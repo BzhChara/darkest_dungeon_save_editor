@@ -3958,10 +3958,6 @@ Backup directory:
     <value>Input file changed during generation: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/OfficialModManifestGenerator.cs</comment>
   </data>
-  <data xml:space="preserve" name="OfficialModManifestGenerator_010">
-    <value>The official manifest differs from verified file enumeration/base-game difference rules. Writing stopped.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/OfficialModManifestGenerator.cs</comment>
-  </data>
   <data xml:space="preserve" name="ProfileCatalogSnapshotReader_001">
     <value>persist.game.json changed while reading the profile.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ProfileCatalogSnapshotReader.cs</comment>

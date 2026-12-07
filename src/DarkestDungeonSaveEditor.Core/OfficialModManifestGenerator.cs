@@ -47,24 +47,17 @@ internal static class OfficialModManifestGenerator
             // Native startup appends these bytes to the EXE directory. No BOM or newline.
             File.WriteAllText(Path.Combine(runtime, "project_paths.txt"), "../base/", new UTF8Encoding(false));
             var original = ModManifestFiles.Snapshot(source, token);
-            var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var relative in original.Directories)
             {
                 token.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(Path.Combine(payload, relative));
             }
-            foreach (var (relative, stamp) in original.Files)
+            foreach (var relative in original.Files.Keys)
             {
                 Copy(Path.Combine(source, relative), Path.Combine(payload, relative));
                 var vanilla = Path.Combine(game, relative);
-                var identical = false;
                 if (File.Exists(vanilla))
-                {
                     Copy(vanilla, Path.Combine(baseline, "content", relative));
-                    identical = inputs[vanilla] == stamp.Hash;
-                }
-                if (!identical && relative.Contains('.') && NativeDirectoryDiscovery.IsDiscovered(payload, Path.Combine(payload, relative)))
-                    expected.Add(relative);
             }
             new XDocument(new XElement("project",
                 new XElement("PreviewIconFile", "preview_icon.png"),
@@ -123,9 +116,7 @@ internal static class OfficialModManifestGenerator
                 .Select(line => line.TrimEnd('\r')).Where(line => line.StartsWith("content/", StringComparison.Ordinal))
                 .Select(line => line["content/".Length..]).ToArray();
             var bytes = Encoding.UTF8.GetBytes(string.Join('\n', rows) + "\n");
-            var records = ModManifestFiles.Validate(bytes, original);
-            if (!expected.SetEquals(records.Where(record => !record.IsDirectory).Select(record => record.RelativePath)))
-                throw new InvalidDataException(EditorText.Get("OfficialModManifestGenerator_010"));
+            ModManifestFiles.Validate(bytes, original);
             return bytes;
         }
         finally

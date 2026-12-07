@@ -3958,10 +3958,6 @@
     <value>生成期间输入文件发生变化：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/OfficialModManifestGenerator.cs</comment>
   </data>
-  <data xml:space="preserve" name="OfficialModManifestGenerator_010">
-    <value>官方清单与已验证的文件枚举、原版差异规则不一致，停止写入。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/OfficialModManifestGenerator.cs</comment>
-  </data>
   <data xml:space="preserve" name="ProfileCatalogSnapshotReader_001">
     <value>读取存档期间 persist.game.json 发生变化。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ProfileCatalogSnapshotReader.cs</comment>

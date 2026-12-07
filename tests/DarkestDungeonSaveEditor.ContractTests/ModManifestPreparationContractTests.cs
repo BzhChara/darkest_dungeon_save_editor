@@ -119,9 +119,21 @@ internal static partial class ContractSuite
     private static async Task RunOfficialManifestContractAsync(string runRoot, string game)
     {
         var root = Path.Combine(runRoot, "official-manifest");
+        var gameFixture = Path.Combine(root, "game");
         var source = Path.Combine(root, "mod");
         var evidence = Path.Combine(root, "evidence");
         Directory.CreateDirectory(evidence);
+        foreach (var path in new[]
+        {
+            "_windows/win32/steam_workshop_upload.exe", "_windows/win32/SDL2.dll", "_windows/win32/fmodstudio.dll",
+            "_windows/win32/fmod.dll", "_windows/win32/steam_api.dll", "_windows/win32/glew32.dll",
+            "colours/base.colours.darkest", "mods/preview_icon.png"
+        })
+        {
+            var destination = Path.Combine(gameFixture, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(Path.Combine(game, path), destination);
+        }
         WriteMultiMash(source, "inventory/ddse_probe.inventory.items.darkest", "inventory_item: .type estate .id ddse_probe .base_stack_limit 3\n");
         // Invalid source formats would fail or be rewritten if the native compilation phases ran on these originals.
         WriteMultiMash(source, "maps/source.json", "leave authored source untouched");
@@ -132,19 +144,25 @@ internal static partial class ContractSuite
         WriteMultiMash(source, "fx/dotted.folder/child/empty.png", "");
         WriteMultiMash(source, "fx/ordinary.sprite", "ordinary file");
         Directory.CreateDirectory(Path.Combine(source, "fx/empty.sprite"));
-        var vanilla = Directory.EnumerateFiles(Path.Combine(game, "inventory"), "*.darkest").First();
-        var relative = Path.GetRelativePath(game, vanilla);
-        File.Copy(vanilla, Path.Combine(source, relative));
+        const string identicalFile = "inventory/ddse_probe_identical.inventory.items.darkest";
+        const string identicalEmptyFile = "localization/ddse_probe_identical_empty.txt";
+        foreach (var directory in new[] { gameFixture, source })
+        {
+            WriteMultiMash(directory, identicalFile, "inventory_item: .type estate .id ddse_probe_identical .base_stack_limit 1\n");
+            WriteMultiMash(directory, identicalEmptyFile, "");
+        }
         var original = ModManifestFiles.Snapshot(source, default);
-        var bytes = await OfficialModManifestGenerator.GenerateAsync(game, source, evidence, default);
+        var bytes = await OfficialModManifestGenerator.GenerateAsync(gameFixture, source, evidence, default);
         ModManifestFiles.RequireSnapshot(source, original, default);
         var manifest = Encoding.UTF8.GetString(bytes);
         Assert(manifest.Contains("inventory/ddse_probe.inventory.items.darkest ", StringComparison.Ordinal) &&
             manifest.Contains("maps/source.json ", StringComparison.Ordinal) && manifest.Contains("localization/probe.loc2 ", StringComparison.Ordinal) &&
-            !manifest.Contains(relative.Replace('\\', '/'), StringComparison.Ordinal) && !manifest.Contains(".backup", StringComparison.Ordinal),
-            "The actual official dont_submit tool must include changed files, omit vanilla-identical/hidden files, and leave compiled/authored originals untouched.");
+            !manifest.Contains(identicalFile, StringComparison.Ordinal) && !manifest.Contains(".backup", StringComparison.Ordinal),
+            "The official tool must include changed files and omit the matching nonempty base file and hidden files.");
         Assert(!File.Exists(Path.Combine(source, "modfiles.txt")), "The official generator prepares bytes; only the preparation service installs them.");
         var rows = manifest.Split('\n');
+        Assert(rows.Contains($"{identicalEmptyFile} 0"),
+            "The editor must accept a zero-byte row emitted by the official tool even when the base game has the same empty file.");
         Assert(rows.Contains("fx/town_event_idle_first_fleshgolem.sprite/ 0") &&
             rows.Contains("fx/dotted.folder/ 0") && rows.Contains("fx/dotted.folder/child/ 0") &&
             rows.Contains("fx/empty.sprite/ 0") && rows.Contains("fx/dotted.folder/child/empty.png 0") &&
@@ -158,7 +176,7 @@ internal static partial class ContractSuite
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
         var content = new ActiveContentSnapshot(profile, "base", [new("local:official", "Official Probe", "local", source, 1000)], [],
             locations.WorkspaceDirectory, "", 1, ModManifestFiles.Hash(Path.Combine(profile.ProfileDirectory, "persist.game.json")));
-        var result = await new ModManifestPreparationService(locations, () => false, (_, _, _, _) => Task.FromResult(bytes)).EnsureAsync(content, game);
+        var result = await new ModManifestPreparationService(locations, () => false, (_, _, _, _) => Task.FromResult(bytes)).EnsureAsync(content, gameFixture);
         Assert(result.CreatedCount == 1 && File.ReadAllBytes(Path.Combine(source, "modfiles.txt")).SequenceEqual(bytes) &&
             QuantityItemCatalog.LoadDefinitions(content, QuantityItemSaveContext.Raid).Single().ItemId == "ddse_probe" &&
             ContentFileInventory.Scan(content).Mods.Single() is { IsComplete: true, Issues.Count: 0 },

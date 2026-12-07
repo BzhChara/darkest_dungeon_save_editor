@@ -51,8 +51,8 @@ trinket and stagecoach hero generation, raid inventory edits, chest placement
 and interaction, party movement, return-to-town entry and editor synchronization.
 The user manually confirmed recruitment, trinket equipping and subsequent
 save/reload. These results cover the tested samples and actions, not every Mod
-or save layout. The issue reporter's own in-game environment and a full MO2
-virtual merged environment still need separate validation.
+or save layout. The issue reporter's own in-game environment still needs
+separate validation.
 
 ## Attribution
 

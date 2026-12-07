@@ -18,7 +18,7 @@ Download a **Windows x64 ZIP** from [GitHub Releases](https://github.com/BzhChar
 
 See [Installation and first use](docs/release-installation.md) for requirements, checksum verification, backups and updates. This is a prerelease: keep a separate save backup and check the selected profile before editing. The **Source code** archives on GitHub require building the project.
 
-The current source version is `0.1.0-beta.9`. This release aligns hero generation, town events, map pools and item-source analysis with the official game's resource consumers, and clarifies Mod manifest diagnostics. [Read the beta.9 release notes](docs/releases/v0.1.0-beta.9.md).
+The current source version is `0.1.0-beta.10`. This prerelease fixes a Mod manifest error that could stop save loading and retires the optional MO2 components. [Read the beta.10 release notes](docs/releases/v0.1.0-beta.10.md).
 
 ## License
 
@@ -34,12 +34,12 @@ The [native C# codec](docs/dson-codec-migration.md) is the default throughout de
 
 ### Loading and synchronization
 
-- Loading and synchronization first resolve every Mod enabled in the save. If any cannot be located, they stop before manifest preparation or resource scanning and list the missing local Mod titles or Workshop IDs. Restore those sources or correct the enabled list through the game, then reload explicitly. For MO2 saves, this checks the native saved list, typically `merge mod` and any separate Bridge, rather than requiring each MO2 entry to appear individually in the save.
+- Loading and synchronization first resolve every Mod enabled in the save. If any cannot be located, they stop before manifest preparation or resource scanning and list the missing local Mod titles or Workshop IDs. Restore those sources or correct the enabled list through the game, then reload explicitly.
 - Items, trinkets, events, heroes/quirks, and battle maps share synchronization at operation boundaries. **Load current save** includes the initial synchronization. Preview checks refresh saves and active content before preparing an edit; apply checks reject a preview if its context changed. Map menus and candidate browsing use the loaded snapshot with lightweight process/busy checks. After final confirmation, map writes (including force town) perform the full check and reject stale selections. After an edit, controls remain busy until synchronization finishes. Search, selection, entered quantities, hero level, and quirks are preserved within the same context; entering or leaving an expedition clears the previous context's item target. Relevant changes invalidate old previews, which must then be regenerated.
 - Idle windows do not watch saves, scan resources, or retry failed synchronization. A lightweight process check every 2 seconds detects `Darkest` or `DarkestDungeon`; each operation also checks immediately. While the game runs, loading and editing are disabled and the window shows the last loaded data. After the game exits, one synchronization waits for stable saves and refreshes active content before editing resumes. If it fails, editing stays disabled and **Load current save** retries explicitly. Outside this transition, external changes appear on the next operation check or explicit reload. Resource checks still detect definition changes with unchanged length and modification time; final save/resource guards remain enforced inside the write transaction.
 - If editor-placed battle bindings or Bridge formations become invalid or change index, maintenance removes invalid Bridge formations, recalculates retained indexes, and clears all battles in the current expedition that successful placement records prove were placed by the editor, including direct local placements. Curios, treasure, scouting state, and native battles are preserved. Maintenance runs during profile loading, synchronization, and pre-write map checks, with profile/Bridge backups and rollback on failure. It defers while the game is running, reads are incomplete, or indexes cannot be proved. See [Encounter Indexes and Automatic Maintenance](docs/encounter-runtime-order.md#automatic-editor-battle-maintenance-2026-09-07).
 - Game, Workshop, local-Mod, and save paths start empty. **Auto discover** reads the Steam registry and `libraryfolders.vdf` to locate Darkest Dungeon and Steam `profile_*` saves. It selects `profile_0` when present, otherwise the first discovered profile. It derives `steamapps\workshop\content\262060` from the game's Steam library and `DarkestDungeon\mods` from the game directory. All paths remain editable; the local-Mod path must identify that game's `mods` folder, which may be empty. Workshop is optional unless the save enables Workshop items. Only clicking **Auto discover** fills these fields automatically.
-- Explicit loading prepares missing `modfiles.txt` files for enabled Mods that can be located, using the game's official tool in `dont_submit` mode without uploading. Generation runs in an isolated copy, adds only the missing manifest to the original Mod, and preserves existing manifests. Files identical to the base game are omitted according to the official rules. This requires the game to be closed; a failure stops that load and reports the preparation record. All Mod resources then pass the manifest gate before each native consumer's directory, ordering, overlay, and duplicate-ID rules are applied. See [Resource Rules](docs/resource-duplicate-semantics.md).
+- Explicit loading prepares missing `modfiles.txt` files for enabled Mods that can be located, using the game's official tool in `dont_submit` mode. The tool generates the list in an isolated copy, and the editor validates each entry against the original Mod before installing the missing manifest. Close the game before loading. A preparation failure stops the load. All Mod resources then pass the manifest gate before each native consumer's directory, ordering, overlay, and duplicate-ID rules are applied. See [Resource Rules](docs/resource-duplicate-semantics.md).
 - Enabled Mods and their numeric top-to-bottom UI order come from `persist.game.json/base_root.applied_ugcs_1_0`. File overlays are applied from the bottom Mod to the top Mod, matching the game.
 
 ### Current town event
@@ -95,13 +95,9 @@ Manual creation and replacement may bypass natural generation requirements. The 
 
 The main window and quirk picker share Darkest Dungeon-style panels, dark/red native window frames, and a full-window charcoal texture visible through translucent panels. Presentation does not change the preview → confirmation → backup → commit workflow. Encoding is followed by another decode to verify target quantities, profile summaries, and DSON revision fields. Real saves are replaced only after explicit confirmation, a closed-game check, unchanged source hashes, and a backup of all profile `persist*.json` files.
 
-## Standalone Mod order converter
+## Archived MO2 components
 
-The optional [Mod Order Converter](tools/Mo2ModlistConverter/README.md) transfers
-enabled Mods and priority between a native `persist.game.json` and an MO2 profile's
-`modlist.txt`. Reverse conversion restores individual native Mod entries for
-launching without MO2. It previews mappings and exports new files with originals
-retained, without modifying the editor or its MO2 compatibility patch.
+The [MO2 compatibility patch and Mod Order Converter](archive/mo2/README.md) were last released with `v0.1.0-beta.9`.
 
 ## Build and test
 

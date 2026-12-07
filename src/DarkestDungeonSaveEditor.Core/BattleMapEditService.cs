@@ -167,7 +167,7 @@ public sealed class BattleMapEditService
                     EditorText.Get("BattleMapEditService_004"));
             }
             // Validate resources once at the actual write boundary, after backup and
-            // save locking. Repeating this during backup re-scans all MO2 inputs.
+            // save locking.
             ValidateContentGuards(prepared);
 
             replacement.Replace();
