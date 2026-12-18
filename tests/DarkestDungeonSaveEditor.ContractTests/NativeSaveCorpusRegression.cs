@@ -21,13 +21,11 @@ internal static partial class ContractSuite
         }
         Directory.CreateDirectory(root);
         var native = DsonSaveCodec.CreateNative();
-        var java = new DsonSaveCodec(Path.Combine(repositoryRoot, "tools", "DDSaveEditor", "DDSaveEditor.jar"));
         var originals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<object>();
         var maps = new List<object>();
         var workflows = new List<object>();
         var errors = new List<string>();
-        var referenceLimitations = new List<object>();
         var copied = new List<(string Source, string Relative, string Path)>();
         try
         {
@@ -62,25 +60,8 @@ internal static partial class ContractSuite
                     Assert(bytes.SequenceEqual(File.ReadAllBytes(Output("native-roundtrip"))), "No-op was not byte-exact.");
                     var duplicateGroups = 0;
                     var opaqueFields = 0;
-                    var opaqueNames = new HashSet<string>(StringComparer.Ordinal);
                     var document = binary ? DsonReader.Read(bytes, default) : null;
-                    if (document is not null) CountCorpusFields(document.Fields, ref duplicateGroups, ref opaqueFields, opaqueNames);
-                    var javaViewMatches = false;
-                    string? javaUnsupportedField = null;
-                    try
-                    {
-                        await java.DecodeAsync(file.Path, Output("java-json"));
-                        Assert(JsonNode.DeepEquals(view, JsonNode.Parse(File.ReadAllText(Output("java-json")))), "Native and JAR JSON views differ.");
-                        javaViewMatches = true;
-                    }
-                    catch (InvalidOperationException ex) when (opaqueNames.Any(name =>
-                        ex.Message.Split('\n').Any(line => line.TrimEnd('\r').EndsWith("Couldn't parse field " + name, StringComparison.Ordinal))))
-                    {
-                        // The retained JAR has no type rule for some multiplayer
-                        // fields. This is an unavailable reference, not a match.
-                        javaUnsupportedField = opaqueNames.First(name => ex.Message.Contains("Couldn't parse field " + name, StringComparison.Ordinal));
-                        referenceLimitations.Add(new { source = file.Source, path = file.Relative, field = javaUnsupportedField, error = ex.Message });
-                    }
+                    if (document is not null) CountCorpusFields(document.Fields, ref duplicateGroups, ref opaqueFields);
                     string? editedField = null;
                     if (binary)
                     {
@@ -126,9 +107,9 @@ internal static partial class ContractSuite
                         }
                     }
                     files.Add(new { source = file.Source, path = file.Relative, binary, sourceSha256 = ComputeSha256(file.Path),
-                        javaViewMatches, javaUnsupportedField, noOpByteExact = true, appendPreservesNativeData = binary,
+                        noOpByteExact = true, appendPreservesNativeData = binary,
                         editedField, duplicateGroups, opaqueFields });
-                    Console.WriteLine($"PASS: {file.Source}/{file.Relative}: {(binary ? "native preservation + edit" : "plain JSON passthrough")}, {(javaViewMatches ? "JAR view matches" : "JAR reference unavailable: " + javaUnsupportedField)}, byte-exact no-op; duplicates={duplicateGroups}, opaque={opaqueFields}.");
+                    Console.WriteLine($"PASS: {file.Source}/{file.Relative}: {(binary ? "native preservation + edit" : "plain JSON passthrough")}, byte-exact no-op; duplicates={duplicateGroups}, opaque={opaqueFields}.");
                 }
                 catch (Exception ex)
                 {
@@ -226,8 +207,7 @@ internal static partial class ContractSuite
             if (originalChanges.Count > 0) errors.Add("Original input changed: " + string.Join("; ", originalChanges));
             var report = new { root, sources = sources.Select(s => new { name = s.Name, directory = s.Directory }),
                 inputSaveFiles = copied.Count, checkedFiles = files.Count, originalFilesHashed = originals.Count,
-                originalsUnchanged = originalChanges.Count == 0, originalChanges, files, maps, workflows, referenceLimitations, errors,
-                javaJarSha256 = ComputeSha256(java.JarPath),
+                originalsUnchanged = originalChanges.Count == 0, originalChanges, files, maps, workflows, errors,
                 inGameValidation = "Not performed; all edits are isolated regression artifacts." };
             var reportPath = Path.Combine(root, "report.json");
             File.WriteAllText(reportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
@@ -263,7 +243,7 @@ internal static partial class ContractSuite
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(source, destination, false);
         }
-        var codec = DarkestDungeonSaveEditor.App.DesktopCodecSession.Create(["--codec=native"], target).Codec;
+        var codec = DsonSaveCodec.CreateNative();
         var profile = SteamDiscovery.OpenProfile(target);
         var work = target + "-work";
         var locations = new SaveEditorLocations(work, Path.Combine(work, "sessions"), Path.Combine(work, "backups"));
@@ -295,14 +275,14 @@ internal static partial class ContractSuite
             contentIssues = content.Issues, catalogIssues = catalog.Issues };
     }
 
-    private static void CountCorpusFields(List<DsonField> fields, ref int duplicates, ref int opaque, HashSet<string> opaqueNames)
+    private static void CountCorpusFields(List<DsonField> fields, ref int duplicates, ref int opaque)
     {
         duplicates += fields.GroupBy(f => f.Name, StringComparer.Ordinal).Count(group => group.Count() > 1);
         foreach (var field in fields)
         {
-            if (field.Kind == DsonKind.Opaque) { opaque++; opaqueNames.Add(field.Name); }
-            CountCorpusFields(field.Children, ref duplicates, ref opaque, opaqueNames);
-            if (field.Embedded is not null) CountCorpusFields(field.Embedded.Fields, ref duplicates, ref opaque, opaqueNames);
+            if (field.Kind == DsonKind.Opaque) opaque++;
+            CountCorpusFields(field.Children, ref duplicates, ref opaque);
+            if (field.Embedded is not null) CountCorpusFields(field.Embedded.Fields, ref duplicates, ref opaque);
         }
     }
 

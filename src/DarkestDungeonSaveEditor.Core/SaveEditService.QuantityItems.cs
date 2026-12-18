@@ -26,7 +26,6 @@ public sealed partial class SaveEditService
                 $"Quantity item '{item.DisplayId}' has unresolved definitions and is read-only; review the catalog diagnostics.");
         }
 
-        _codec.ValidateAvailability();
         ValidateProfile(profile);
         if (activeContent is null)
         {

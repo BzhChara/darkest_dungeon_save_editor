@@ -149,12 +149,9 @@ internal static partial class ContractSuite
             await VerifyMissingModLoadUiAsync(modLoadFixture);
             await VerifyEditorLocalizationUiAsync(repositoryRoot, runRoot);
             await VerifySelectionAndMenuAsync(runRoot);
-            if (UseNativeCodec)
-            {
-                var desktop = BuildContractFixture(repositoryRoot);
-                await SeedSyncFixtureAsync(desktop);
-                await VerifyDesktopNativeWorkflowAsync(desktop);
-            }
+            var desktop = BuildContractFixture(repositoryRoot);
+            await SeedSyncFixtureAsync(desktop);
+            await VerifyDesktopNativeWorkflowAsync(desktop);
             await VerifyQuirkSelectionInteractionAsync(repositoryRoot);
             await VerifyProfileSyncInteractionAsync(syncFixture);
         });

@@ -33,7 +33,7 @@ public partial class MainWindow
             InvalidatePreparedEdit();
             if (_quantitySaveContext != QuantityItemSaveContext.Town)
                 throw new InvalidOperationException(EditorText.Get("TownOnlyOperation"));
-            var service = new SaveEditService(_codecSession.Codec, _saveLocations, _gameRunningProbe);
+            var service = new SaveEditService(_codec, _saveLocations, _gameRunningProbe);
             var prepared = await Task.Run(() => service.PrepareQuestBoardEditAsync(content.Profile, request, content));
             var summary = FormatQuestBoardEdit(prepared.Preview);
             if (!ThemedDialog.Confirm(this, summary + Environment.NewLine + Environment.NewLine +

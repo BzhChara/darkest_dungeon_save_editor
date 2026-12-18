@@ -19,7 +19,6 @@ public sealed partial class SaveEditService
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(trinket);
         NativeInventoryIdentity.RequireWritable(trinket.SaveIdentityIssue);
-        _codec.ValidateAvailability();
         ValidateProfile(profile);
         RequireVerifiedTrinket(trinket, activeContent);
 

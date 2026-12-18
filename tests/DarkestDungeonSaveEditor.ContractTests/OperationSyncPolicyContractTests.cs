@@ -10,20 +10,14 @@ internal static partial class ContractSuite
 {
     public static async Task RunOperationSyncOnlyAsync(string repositoryRoot)
     {
-        var previousCodec = UseNativeCodec;
-        UseNativeCodec = true;
-        try
+        var fixture = BuildContractFixture(repositoryRoot);
+        await SeedSyncFixtureAsync(fixture);
+        await RunWpfContractsAsync(async () =>
         {
-            var fixture = BuildContractFixture(repositoryRoot);
-            await SeedSyncFixtureAsync(fixture);
-            await RunWpfContractsAsync(async () =>
-            {
-                await VerifyOperationSyncPolicyAsync(fixture);
-                await VerifyRaidStateMaintenanceSyncAsync(fixture, closeDuringCleanup: true);
-            });
-            Console.WriteLine($"Artifacts: {fixture.RunRoot}");
-        }
-        finally { UseNativeCodec = previousCodec; }
+            await VerifyOperationSyncPolicyAsync(fixture);
+            await VerifyRaidStateMaintenanceSyncAsync(fixture, closeDuringCleanup: true);
+        });
+        Console.WriteLine($"Artifacts: {fixture.RunRoot}");
     }
 
     private static async Task VerifyOperationSyncPolicyAsync(ContractFixture f)

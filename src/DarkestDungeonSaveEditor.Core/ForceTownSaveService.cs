@@ -50,7 +50,6 @@ public sealed class ForceTownSaveService
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(expectedSnapshot);
         cancellationToken.ThrowIfCancellationRequested();
-        _codec.ValidateAvailability();
         profile = (await RaidSaveLocation.ReadAsync(profile.ProfileDirectory, _codec, cancellationToken)
             .ConfigureAwait(false)).Bind(profile);
 

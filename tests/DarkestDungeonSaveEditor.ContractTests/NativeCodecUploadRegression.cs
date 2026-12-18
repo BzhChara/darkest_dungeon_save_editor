@@ -9,7 +9,6 @@ internal static partial class ContractSuite
         var originals = Directory.GetFiles(uploadRoot, "*", SearchOption.AllDirectories)
             .ToDictionary(path => path, ComputeSha256);
         var native = DsonSaveCodec.CreateNative();
-        var java = new DsonSaveCodec(Path.Combine(repositoryRoot, "tools", "DDSaveEditor", "DDSaveEditor.jar"));
         var files = new List<object>();
         var maps = new List<object>();
         var errors = new List<string>();
@@ -27,16 +26,12 @@ internal static partial class ContractSuite
                 try
                 {
                     var decoded = Path.Combine(root, group, "native-json", name);
-                    var reference = Path.Combine(root, group, "java-json", name);
                     var encoded = Path.Combine(root, group, "native-roundtrip", name);
                     var proposed = Path.Combine(root, group, "proposed", name);
                     var edited = Path.Combine(root, group, "edited", name);
                     var editedJson = Path.Combine(root, group, "edited-json", name);
                     await native.DecodeAsync(path, decoded);
-                    await java.DecodeAsync(path, reference);
                     var nativeView = JsonNode.Parse(File.ReadAllText(decoded));
-                    var javaView = JsonNode.Parse(File.ReadAllText(reference));
-                    Assert(JsonNode.DeepEquals(nativeView, javaView), "Native and reference JSON views differ: " + name);
                     await native.EncodeAsync(decoded, encoded, path);
                     var originalBytes = File.ReadAllBytes(path);
                     Assert(originalBytes.SequenceEqual(File.ReadAllBytes(encoded)), "No-op is not byte-exact: " + name);
@@ -60,10 +55,10 @@ internal static partial class ContractSuite
                         originalBytes.AsSpan(originalTable, originalCount * 12).SequenceEqual(
                             editedBytes.AsSpan(editedTable, originalCount * 12)), "Original field metadata changed: " + name);
                     Assert(originalBytes.AsSpan(4, 4).SequenceEqual(editedBytes.AsSpan(4, 4)), "Revision changed: " + name);
-                    files.Add(new { group, name, javaViewMatches = true, noOpByteExact = true,
+                    files.Add(new { group, name, noOpByteExact = true,
                         editReadBack = true, originalPayloadsAndFieldMetadataPreserved = true,
                         originalFields = originalCount, sourceSha256 = ComputeSha256(path) });
-                    Console.WriteLine($"PASS: {group}/{name}: Java view, byte-exact no-op, edited readback, original DATA/field metadata preserved.");
+                    Console.WriteLine($"PASS: {group}/{name}: byte-exact no-op, edited readback, original DATA/field metadata preserved.");
                 }
                 catch (Exception ex) { errors.Add($"{group}/{name}: {ex}"); Console.WriteLine($"FAIL: {group}/{name}: {ex.Message}"); }
             }
@@ -84,9 +79,9 @@ internal static partial class ContractSuite
         }
         var unchanged = originals.All(entry => ComputeSha256(entry.Key) == entry.Value);
         if (!unchanged) errors.Add("Uploaded original files changed.");
-        var report = new { root, javaJarSha256 = ComputeSha256(java.JarPath), fileCount = files.Count, files, maps,
+        var report = new { root, fileCount = files.Count, files, maps,
             originalFileCount = originals.Count, originalsUnchanged = unchanged, errors,
-            inGameValidation = "Not performed. The application still defaults to Java." };
+            inGameValidation = "Not performed." };
         var reportPath = Path.Combine(root, "report.json");
         File.WriteAllText(reportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Report: {reportPath}");

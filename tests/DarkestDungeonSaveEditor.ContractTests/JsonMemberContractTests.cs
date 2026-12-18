@@ -65,7 +65,7 @@ internal static partial class ContractSuite
         File.WriteAllText(decoded, mutation.UpdatedTown.ToJsonString());
         await codec.EncodeAsync(decoded, binary, null); await codec.DecodeAsync(binary, restored);
         var restoredTown = JsonNode.Parse(File.ReadAllText(restored))!.AsObject();
-        Assert(SaveEditService.HasEquivalentStagecoachTownRoundTrip(mutation.UpdatedTown, restoredTown, mutation.Preview) &&
+        Assert(JsonNode.DeepEquals(mutation.UpdatedTown, restoredTown) &&
                restoredTown["base_root"]!["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["generated"]!["900"]!
                    ["actor"]!["current_hp"]!.GetValue<double>() == 30,
             "The repeated Buff's HP must reach the actual town DSON, not merely the catalog or candidate preview.");

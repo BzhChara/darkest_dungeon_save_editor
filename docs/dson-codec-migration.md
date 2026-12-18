@@ -1,36 +1,27 @@
 # Native C# DSON codec migration
 
-The native codec is available through `DsonSaveCodec.CreateNative()`. It needs
-neither Java nor a JAR and uses the same decode/encode API as existing services.
-Starting with `v0.1.0-beta.3`, regular desktop builds default to C# throughout
-catalog loading, initial synchronization, map reads, edit previews and commits.
-The JAR remains an explicit reference backend. There is no automatic fallback
-to Java.
+All desktop reads and writes use `DsonSaveCodec.CreateNative()`. A window
+shares its C# codec across catalog loading, synchronization, map reads,
+previews and commits.
+
+## Change from previous builds
+
+The Java reference mode and its launcher have been removed. The editor
+ignores old `--codec` arguments and starts normally with the built-in codec.
+No settings or save files need conversion.
 
 ## Regular release
 
-`tools/Publish-Release.ps1` builds a self-contained Windows x64 package. Normal
-startup uses C# without Java or a separate .NET installation. The window keeps
-its ordinary title; the startup log records `DSON codec: native-csharp`.
-`Start-JarReference.cmd` selects Java explicitly and the title identifies the
-JAR reference session. That mode requires Java 8 or newer on `PATH`.
+`tools/Publish-Release.ps1` builds a self-contained Windows x64 package.
+Run `DarkestDungeonSaveEditor.App.exe` directly from the extracted folder.
 
 ## Desktop test build
 
 Run `tools/Build-NativeCodecTest.ps1` from PowerShell 7 on Windows. It publishes
 into a new `artifacts/native-desktop-builds/<run>/` directory without replacing an
 existing package. This local package requires the installed .NET 8 Desktop Runtime.
-Open `DarkestDungeonSaveEditor.App.exe`; its title includes **C# test build** and
-the startup log records `DSON codec: native-csharp`. The immutable session codec
-is shared by all readers and edit services in that window.
-
-`Start-JarReference.cmd` launches the same executable with `--codec=java`. Its
-title identifies the JAR reference build. The JAR and its MIT notices remain in
-the package. `--codec=native` also selects C# explicitly in either build. Codec
-selection applies only to that process; no persistent preference is changed.
-Invalid or duplicate codec arguments stop startup instead of selecting another
-backend. The test-label build property is `-p:NativeCodecTestBuild=true`; it no
-longer changes the default backend.
+Open `DarkestDungeonSaveEditor.App.exe`. The title includes **C# test build**
+when built with `-p:NativeCodecTestBuild=true`. Both packages use the same codec.
 
 The test build retains the normal profile selector and write guards. Test on
 copies first; selecting an original profile can write that original when an edit
@@ -40,11 +31,9 @@ test profile.
 
 ## Validation coverage
 
-The supplied issue #3 save and local sample copies passed native decode/edit/
-encode/readback checks, with byte-exact unchanged roundtrips and comparisons
-against the retained JAR where it can parse the input. The native codec also
-preserves sample fields the JAR cannot interpret; this does not make those
-fields editable.
+The supplied issue #3 save and local sample copies passed native decode,
+edit, encode and readback checks. Unchanged saves were byte-exact. The
+codec also preserves unsupported fields as opaque bytes.
 
 On 2026-10-13, a dedicated modded test profile passed in-game loading, town gold,
 trinket and stagecoach hero generation, raid inventory edits, chest placement
@@ -59,9 +48,8 @@ separate validation.
 Binary layout, the 53-based UTF-8 name hash and known field-type paths derive
 from [robojumper/DarkestDungeonSaveEditor v0.0.70](https://github.com/robojumper/DarkestDungeonSaveEditor/tree/13fa97a28b9f405a85d93ba05fc9bad269b3c7da).
 Copyright (c) 2018 robojumper. The full MIT notice is retained beside the C# source
-in `src/DarkestDungeonSaveEditor.Core/Dson/LICENSE` and in
-`tools/DDSaveEditor/LICENSE`, which is copied into application output and releases.
-`tools/DDSaveEditor/THIRD-PARTY-NOTICES.md` describes both implementations.
+in `src/DarkestDungeonSaveEditor.Core/Dson/LICENSE`. Application builds and
+release packages include a copy at `licenses/Dson/LICENSE`.
 The editor's GPL-3.0-or-later license does not remove the original MIT notice.
 
 ## Preservation and compatibility
@@ -98,7 +86,6 @@ The editor's GPL-3.0-or-later license does not remove the original MIT notice.
 JSON equality alone cannot prove that a decoder preserved native information.
 Regression checks therefore include independent binary fixtures, direct payload
 and metadata inspection, and byte-exact no-op comparisons with original saves.
-The Java codec is only an oracle for cases where its behavior is known to be valid.
 
 ## Validation commands
 
@@ -113,33 +100,28 @@ dotnet run --project tests/DarkestDungeonSaveEditor.ContractTests -c Release --n
 dotnet run --project tests/DarkestDungeonSaveEditor.ContractTests -c Release --no-build -- . --native-save-regression path/to/corpus.json
 ```
 
-The native unit group uses no Java. The full suite retains the existing isolated
-Java-process cancellation probe; the uploaded-save comparison needs Java on PATH
-to run the retained JAR. All uploaded files are hashed, copied into a new local
-artifact directory, and checked again after regression. Player saves are not
-committed or redistributed. The upload runner checks current and backup profiles,
-compares JSON views, verifies byte-exact no-op output, and appends a synthetic
-test-only scalar to verify that all original DATA bytes and field metadata remain
-intact. Its edited output is a test artifact, not a save to install in the game.
+The upload runner hashes the supplied files, copies them into an isolated
+artifact directory and rechecks the originals after the run. It checks current
+and backup profiles for byte-exact unchanged output. It also appends a
+test-only scalar, checks the edited JSON view and verifies that the original
+DATA and field metadata remain intact. Never install these outputs in the game.
 
 The full native suite covers application edit/preview/commit guards and map,
 inventory, hero and encounter workflows using synthetic workspaces. None of
 these checks substitutes for loading edited saves in the actual game.
 
-The desktop group runs the compiled WPF handlers in a hidden window, verifies
-backend selection and localized titles, and tests catalog/sync/map binding,
-quantity preview, the prepared commit service, verified backup and post-commit
-refresh without Java. Both regular and test builds also exercise initial-sync
-failure/retry and close/cancellation. Confirmation dialogs are not automated.
+The desktop group runs the compiled WPF handlers in a hidden window and
+verifies localized titles, shared codec instances, quantity previews, guarded
+commits, verified backups and post-commit refresh. It also checks initial-sync
+failure, retry, closing and cancellation. Confirmation dialogs are not automated.
 
 The corpus manifest lists `sources`, each with a unique simple `name` and an
 absolute `directory`. The runner hashes all input files, copies JSON-named saves
 to a unique artifact directory, and rechecks all originals after testing. It
 covers binary and plain JSON saves, backups and nested expeditions. In addition
 to no-op byte comparisons and an append preserving every original DATA span,
-it edits an existing scalar in each supported binary file. Reports explicitly
-separate a matching JAR view from a JAR that cannot parse an opaque field; other
-decode errors or mismatches fail. Unknown fields remain opaque and unchanged.
+it edits an existing scalar in each supported binary file. Decode errors or
+mismatches fail the regression. Unknown fields remain opaque and unchanged.
 
 Optional `workflows` entries identify a `source` and relative `profile` path.
 With `gameDirectory` and optional `workshopDirectory`, these exercise the real

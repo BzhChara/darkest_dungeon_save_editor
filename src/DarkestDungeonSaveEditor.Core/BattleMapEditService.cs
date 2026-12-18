@@ -221,7 +221,6 @@ public sealed class BattleMapEditService
         ArgumentException.ThrowIfNullOrWhiteSpace(areaId);
         ArgumentException.ThrowIfNullOrWhiteSpace(tileId);
         cancellationToken.ThrowIfCancellationRequested();
-        _codec.ValidateAvailability();
         profile = (await RaidSaveLocation.ReadAsync(profile.ProfileDirectory, _codec, cancellationToken)
             .ConfigureAwait(false)).Bind(profile);
         var (mapPath, raidPath) = ValidateBattleProfile(profile);

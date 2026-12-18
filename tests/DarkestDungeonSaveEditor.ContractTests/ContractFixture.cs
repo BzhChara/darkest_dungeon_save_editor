@@ -37,11 +37,6 @@ internal static partial class ContractSuite
 
     private static ContractFixture BuildContractFixture(string repositoryRoot)
     {
-        var jarPath = Path.Combine(
-            repositoryRoot,
-            "tools",
-            "DDSaveEditor",
-            "DDSaveEditor.jar");
         var runRoot = Path.Combine(
             repositoryRoot,
             "artifacts",
@@ -1913,7 +1908,7 @@ internal static partial class ContractSuite
     """,
             new UTF8Encoding(false));
 
-        var codec = UseNativeCodec ? DsonSaveCodec.CreateNative() : new DsonSaveCodec(jarPath);
+        var codec = DsonSaveCodec.CreateNative();
 
         WriteFixtureManifest(localModRoot);
         WriteFixtureManifest(externalLocalModRoot);

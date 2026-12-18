@@ -10,7 +10,6 @@ public sealed partial class SaveEditService
         BattleMapSnapshot snapshot, ActiveContentSnapshot content, CancellationToken cancellationToken = default)
     {
         RequireGameStopped();
-        _codec.ValidateAvailability();
         ValidateProfile(profile);
         ValidateActiveContentSnapshot(profile, content);
         var build = new CatalogBuild();

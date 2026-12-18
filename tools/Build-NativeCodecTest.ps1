@@ -21,12 +21,11 @@ $output = Join-Path $outputRoot $runId
 if (Test-Path -LiteralPath $output) { throw "Refusing to overwrite $output" }
 [void][IO.Directory]::CreateDirectory($output)
 # This local test package uses the installed .NET 8 Desktop Runtime. The normal
-# release package includes its own runtime. Both builds default to native C#.
+# release package includes its own runtime. Both builds use the built-in C# codec.
 & dotnet publish $appProject -c Release --self-contained false -p:NativeCodecTestBuild=true -m:1 -o $output
 if ($LASTEXITCODE -ne 0) { throw "Native test publish failed: $LASTEXITCODE" }
 $files = @('DarkestDungeonSaveEditor.App.exe', 'DarkestDungeonSaveEditor.App.dll',
-    'DarkestDungeonSaveEditor.Core.dll', 'LICENSE', 'NOTICE', 'tools/DDSaveEditor/DDSaveEditor.jar',
-    'tools/DDSaveEditor/LICENSE', 'tools/DDSaveEditor/THIRD-PARTY-NOTICES.md')
+    'DarkestDungeonSaveEditor.Core.dll', 'LICENSE', 'NOTICE', 'licenses/Dson/LICENSE')
 $hashes = [ordered]@{}
 foreach ($relative in $files) {
     $path = Join-Path $output $relative
@@ -34,10 +33,9 @@ foreach ($relative in $files) {
     $hashes[$relative] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
 }
 $encoding = [Text.UTF8Encoding]::new($false)
-[IO.File]::WriteAllText((Join-Path $output 'Start-JarReference.cmd'), "@echo off`r`n`"%~dp0DarkestDungeonSaveEditor.App.exe`" --codec=java`r`n", $encoding)
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/dson-codec-migration.md') -Destination (Join-Path $output 'NATIVE-TEST.md')
 $metadata = [ordered]@{ NativeCodecTestBuild = $true; DefaultCodec = 'native-csharp';
-    JavaReferenceArgument = '--codec=java'; Requires = '.NET 8 Desktop Runtime';
+    Requires = '.NET 8 Desktop Runtime';
     ValidationScope = 'This package needs validation; earlier sample results are documented in docs/dson-codec-migration.md'; Files = $hashes }
 [IO.File]::WriteAllText((Join-Path $output 'native-build.json'), ($metadata | ConvertTo-Json -Depth 4), $encoding)
 Write-Output "Native desktop test package: $output"

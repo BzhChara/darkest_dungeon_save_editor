@@ -134,7 +134,7 @@ internal static partial class ContractSuite
                     var pool = shard ? "shard_hero_recruit" : "hero_recruit";
                     Assert(JsonNode.DeepEquals(mutation.UpdatedTown, restored) &&
                            restored["base_root"]!["buildings"]!["stage_coach"]!["store"]![pool]!["generated"]!["894"]!["actor"]!["current_hp"]!.GetValue<double>() == test.Hp &&
-                           SaveEditService.HasEquivalentStagecoachTownRoundTrip(mutation.UpdatedTown, restored, mutation.Preview),
+                           JsonNode.DeepEquals(mutation.UpdatedTown, restored),
                         $"{kind}/{test.Name}/{pool}: corrected HP and the entire town document must survive DSON.");
                     Assert(originals.SequenceEqual(new[] { town.ToJsonString(), roster.ToJsonString(), upgrades.ToJsonString(), candidate.ToJsonString() }) &&
                            JsonNode.DeepEquals(roster["base_root"]!["heroes"], mutation.UpdatedRoster["base_root"]!["heroes"]) &&

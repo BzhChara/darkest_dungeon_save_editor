@@ -35,16 +35,8 @@
              Link="NOTICE"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\tools\DDSaveEditor\DDSaveEditor.jar"
-             Link="tools\DDSaveEditor\DDSaveEditor.jar"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\tools\DDSaveEditor\LICENSE"
-             Link="tools\DDSaveEditor\LICENSE"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\tools\DDSaveEditor\THIRD-PARTY-NOTICES.md"
-             Link="tools\DDSaveEditor\THIRD-PARTY-NOTICES.md"
+    <Content Include="..\DarkestDungeonSaveEditor.Core\Dson\LICENSE"
+             Link="licenses\Dson\LICENSE"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

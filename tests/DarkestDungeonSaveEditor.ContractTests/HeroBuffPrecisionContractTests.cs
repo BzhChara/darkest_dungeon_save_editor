@@ -60,37 +60,11 @@ internal static partial class ContractSuite
             await codec.EncodeAsync(decoded, binary, null);
             await codec.DecodeAsync(binary, restored);
             var restoredTown = JsonNode.Parse(File.ReadAllText(restored))!.AsObject();
-            Assert(SaveEditService.HasEquivalentStagecoachTownRoundTrip(mutation.UpdatedTown, restoredTown, mutation.Preview) &&
+            Assert(JsonNode.DeepEquals(mutation.UpdatedTown, restoredTown) &&
                    (float)restoredTown["base_root"]!["buildings"]!["stage_coach"]!["store"]!
                        ["hero_recruit"]!["generated"]!["894"]!["actor"]!["current_hp"]!.GetValue<double>() == (float)stable.Preview.CurrentHp,
                 "Finite boundary/fractional HP must survive actual DSON serialization with exact float bits and full equality of every other field.");
 
-            JsonObject Actor(JsonObject document, string key = "894") => document["base_root"]!["buildings"]!["stage_coach"]!["store"]!
-                ["hero_recruit"]!["generated"]![key]!["actor"]!.AsObject();
-            var before = restoredTown.ToJsonString();
-            foreach (var change in new Action<JsonObject>[]
-            {
-                document => Actor(document)["current_hp"] = (double)MathF.BitIncrement((float)stable.Preview.CurrentHp),
-                document => Actor(document).Remove("current_hp"),
-                document => Actor(document)["current_hp"] = "not-a-number",
-                document => Actor(document)["current_hp"] = 0,
-                document => Actor(document)["current_hp"] = 24,
-                document => Actor(document)["m_Stress"] = 1.0,
-                document => Actor(document, "893")["current_hp"] = JsonNode.Parse("13.40000001"),
-                document => document["extra_data"] = 1
-            })
-            {
-                var damaged = (JsonObject)restoredTown.DeepClone(); change(damaged);
-                Assert(!SaveEditService.HasEquivalentStagecoachTownRoundTrip(mutation.UpdatedTown, damaged, mutation.Preview),
-                    "Round-trip comparison must reject changed HP bits/types, other new-hero fields, existing HP and unrelated save data.");
-            }
-            Assert(restoredTown.ToJsonString() == before, "Float comparison must not mutate the decoded document.");
-            if (amount == 4999999999.0)
-            {
-                var java8 = (JsonObject)restoredTown.DeepClone(); Actor(java8)["current_hp"] = JsonNode.Parse("9.9999998E10");
-                Assert(SaveEditService.HasEquivalentStagecoachTownRoundTrip(mutation.UpdatedTown, java8, mutation.Preview),
-                    "Java 8 and newer Java decimal spellings of the identical generated HP float must both remain valid.");
-            }
         }
 
         foreach (var (field, value) in new[]

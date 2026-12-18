@@ -40,7 +40,7 @@ public partial class MainWindow : Window
             var profile = await GetPreviewProfileAsync(ProfileDirectoryTextBox.Text.Trim(), token);
             if (!IsCurrent()) return;
             var content = _activeContentSnapshot;
-            var editService = new SaveEditService(_codecSession.Codec, _saveLocations, _gameRunningProbe);
+            var editService = new SaveEditService(_codec, _saveLocations, _gameRunningProbe);
             AppendStatus(EditorText.Format("MainWindow_EditWorkflow_001", profile.ProfileId));
 
             if (tab == 0)

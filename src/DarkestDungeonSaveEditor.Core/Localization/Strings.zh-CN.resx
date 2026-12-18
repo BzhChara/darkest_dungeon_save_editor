@@ -4608,9 +4608,6 @@
   <data name="Codec_NativeTestTitle" xml:space="preserve">
     <value>C# 测试版</value>
   </data>
-  <data name="Codec_JavaReferenceTitle" xml:space="preserve">
-    <value>JAR 对照版</value>
-  </data>
   <data name="ActiveContentResolver_InvalidGameRoot" xml:space="preserve"><value>游戏目录 {0} 中找不到原版文件 {1}。请检查安装是否完整，并选择暗黑地牢的安装根目录后重新载入。</value></data>
   <data name="ActiveContentResolver_InvalidDlcList" xml:space="preserve"><value>persist.game.json 中的启用 DLC 列表（dlc）结构异常。请检查存档后重新载入。</value></data>
   <data name="ActiveContentResolver_InvalidDlcRecord" xml:space="preserve"><value>启用 DLC 列表中的第 {0} 项格式异常。</value></data>

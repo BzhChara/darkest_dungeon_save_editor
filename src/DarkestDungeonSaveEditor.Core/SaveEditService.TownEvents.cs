@@ -16,7 +16,6 @@ public sealed partial class SaveEditService
         TownEventDefinition selectedEvent, ActiveContentSnapshot content, CancellationToken cancellationToken = default)
     {
         RequireGameStopped();
-        _codec.ValidateAvailability();
         ValidateProfile(profile);
         var gameHash = ValidateTownSnapshot(profile, content);
         var build = new CatalogBuild();

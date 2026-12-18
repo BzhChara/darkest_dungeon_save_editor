@@ -4,50 +4,40 @@ using DarkestDungeonSaveEditor.Core.Dson;
 
 internal static partial class ContractSuite
 {
-    private static bool UseNativeCodec = true;
     private static string ContractTestHost => Path.Combine(AppContext.BaseDirectory,
         "DarkestDungeonSaveEditor.ContractTests.exe");
 
     public static async Task RunNativeAllAsync(string repositoryRoot)
     {
-        var previousCodec = UseNativeCodec;
-        UseNativeCodec = true;
-        try
+        await RunAsync(repositoryRoot);
+        // Each standalone UI group owns a WPF Application. It cannot be
+        // recreated in the process that already ran the shared UI tests.
+        string[] groups =
+        [
+            "--quest-completion", "--quest-board-edits", "--quest-board-data",
+            "--quest-board-categories", "--quest-board-preview", "--tutorial-battle",
+            "--wave-battle", "--battle-map-viewport", "--operation-sync", "--mod-directories"
+        ];
+        foreach (var group in groups)
         {
-            await RunAsync(repositoryRoot);
-            // Each standalone UI group owns a WPF Application. It cannot be
-            // recreated in the process that already ran the shared UI tests.
-            string[] groups =
-            [
-                "--quest-completion", "--quest-board-edits", "--quest-board-data",
-                "--quest-board-categories", "--quest-board-preview", "--tutorial-battle",
-                "--wave-battle", "--battle-map-viewport", "--operation-sync", "--mod-directories"
-            ];
-            foreach (var group in groups)
+            Console.WriteLine($"Running {group}");
+            var start = new ProcessStartInfo(ContractTestHost)
             {
-                Console.WriteLine($"Running {group}");
-                var start = new ProcessStartInfo(ContractTestHost)
-                {
-                    UseShellExecute = false,
-                    ArgumentList = { repositoryRoot, group }
-                };
-                using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {group}.");
-                await process.WaitForExitAsync();
-                if (process.ExitCode != 0)
-                    throw new InvalidOperationException($"{group} failed with exit code {process.ExitCode}.");
-            }
-            Console.WriteLine("PASS: --native-all including isolated desktop groups.");
+                UseShellExecute = false,
+                ArgumentList = { repositoryRoot, group }
+            };
+            using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {group}.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"{group} failed with exit code {process.ExitCode}.");
         }
-        finally { UseNativeCodec = previousCodec; }
+        Console.WriteLine("PASS: --native-all including isolated desktop groups.");
     }
 
     public static async Task RunNativeEquipmentOnlyAsync(string repositoryRoot)
     {
         var root = Path.Combine(repositoryRoot, "artifacts", "native-equipment-contracts", Guid.NewGuid().ToString("N"));
-        var previousCodec = UseNativeCodec;
-        UseNativeCodec = true;
-        try { await VerifyEquipmentProgressionGuardsAsync(root, DsonSaveCodec.CreateNative()); }
-        finally { UseNativeCodec = previousCodec; }
+        await VerifyEquipmentProgressionGuardsAsync(root, DsonSaveCodec.CreateNative());
         Console.WriteLine($"Artifacts: {root}");
     }
 
@@ -208,18 +198,7 @@ internal static partial class ContractSuite
 
         var inputPath = Path.Combine(root, "original.dson"); File.WriteAllBytes(inputPath, duplicates);
         var jsonPath = Path.Combine(root, "input.json"); File.WriteAllText(jsonPath, "{\"base_root\":{}}");
-        using (var cancelled = new CancellationTokenSource())
-        {
-            cancelled.Cancel();
-            foreach (var operation in new Func<Task>[] {
-                () => codec.DecodeAsync(inputPath, Path.Combine(root, "cancelled", "read"), cancelled.Token),
-                () => codec.EncodeAsync(jsonPath, Path.Combine(root, "cancelled", "write"), inputPath, cancelled.Token) })
-            {
-                var threw = false;
-                try { await operation(); } catch (OperationCanceledException) { threw = true; }
-                Assert(threw && !Directory.Exists(Path.Combine(root, "cancelled")), "Pre-cancelled native operations do no output work.");
-            }
-        }
+        await RunCodecCancellationContractsAsync(root);
         var failedOutput = Path.Combine(root, "existing-output"); File.WriteAllText(failedOutput, "keep-existing");
         File.WriteAllText(jsonPath, "{\"base_root\":{\"x\":null}}");
         var failed = false;

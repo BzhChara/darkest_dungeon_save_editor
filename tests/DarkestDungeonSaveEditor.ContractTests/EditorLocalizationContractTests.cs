@@ -167,7 +167,7 @@ internal static partial class ContractSuite
                             .All(name => ((TextBox)window.FindName(name)).Text == ""),
                         "Showing the window must load the title frame without discovering or changing any paths.");
                     var expectedTitle = (language == "en" ? "Darkest Dungeon Save Editor" : "Darkest Dungeon 存档修改器") +
-                        (DesktopCodecSession.IsNativeTestBuild ? " — " + EditorText.Get("Codec_NativeTestTitle") : string.Empty);
+                        (App.IsNativeTestBuild ? " — " + EditorText.Get("Codec_NativeTestTitle") : string.Empty);
                     Assert(window.Title == expectedTitle &&
                            ((Button)window.FindName("LoadCatalogButton")).Content as string == EditorText.Get("MainWindow_021"),
                         "The actual compiled main window must resolve its title and load action in both languages.");

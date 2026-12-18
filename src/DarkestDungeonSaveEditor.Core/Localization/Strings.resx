@@ -4608,9 +4608,6 @@ Backup directory:
   <data name="Codec_NativeTestTitle" xml:space="preserve">
     <value>C# test build</value>
   </data>
-  <data name="Codec_JavaReferenceTitle" xml:space="preserve">
-    <value>JAR reference build</value>
-  </data>
   <data name="ActiveContentResolver_InvalidGameRoot" xml:space="preserve"><value>The game folder {0} is missing the base game file {1}. Check your installation, select the Darkest Dungeon installation folder and reload.</value></data>
   <data name="ActiveContentResolver_InvalidDlcList" xml:space="preserve"><value>The enabled DLC list (dlc) in persist.game.json has an invalid structure. Check the save and reload.</value></data>
   <data name="ActiveContentResolver_InvalidDlcRecord" xml:space="preserve"><value>Invalid entry {0} in the enabled DLC list.</value></data>

@@ -9,14 +9,6 @@ internal static partial class ContractSuite
 {
     public static async Task RunMissingModLoadOnlyAsync(string repositoryRoot)
     {
-        var previousCodec = UseNativeCodec;
-        UseNativeCodec = true;
-        try { await RunMissingModLoadContractsAsync(repositoryRoot); }
-        finally { UseNativeCodec = previousCodec; }
-    }
-
-    private static async Task RunMissingModLoadContractsAsync(string repositoryRoot)
-    {
         var f = BuildContractFixture(repositoryRoot);
         await SeedSyncFixtureAsync(f);
         VerifyMissingModSourceGuard(f);

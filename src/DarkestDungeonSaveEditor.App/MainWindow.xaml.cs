@@ -46,18 +46,16 @@ public partial class MainWindow : Window
     private DispatcherTimer? _titleLogoTimer;
     private CroppedBitmap[]? _titleLogoFrames;
     private int _titleLogoFrameIndex;
-    private readonly DesktopCodecSession _codecSession;
+    private readonly DsonSaveCodec _codec = DsonSaveCodec.CreateNative();
     private readonly SaveEditorLocations _saveLocations;
 
     public MainWindow() : this(EditorLanguageSettings.DefaultPath) { }
 
-    internal MainWindow(string languageSettingsPath, DesktopCodecSession? codecSession = null,
+    internal MainWindow(string languageSettingsPath,
         SaveEditorLocations? saveLocations = null, Func<bool>? gameRunningProbe = null)
     {
         _gameRunningProbe = gameRunningProbe ?? GameProcessGuard.IsRunning;
         _saveLocations = saveLocations ?? SaveEditorLocations.CreateDefault();
-        _codecSession = codecSession ?? (Application.Current as App)?.CodecSession
-            ?? DesktopCodecSession.Create([], AppContext.BaseDirectory);
         _languageSettingsPath = languageSettingsPath;
         InitializeComponent();
         InitialQuirksButton.IsEnabledChanged += (_, change) =>
@@ -65,9 +63,7 @@ public partial class MainWindow : Window
             if (change.NewValue is false) _initialQuirkPicker.Dismiss();
         };
         LocalizedUi.Set(this, TitleProperty, () => EditorText.Get("MainWindow_001") +
-            (!_codecSession.IsNative ? " — " + EditorText.Get("Codec_JavaReferenceTitle") :
-                DesktopCodecSession.IsNativeTestBuild ? " — " + EditorText.Get("Codec_NativeTestTitle") : string.Empty));
-        CrashDiagnostics.RecordStatus($"Window DSON codec: {_codecSession.Identity}");
+            (App.IsNativeTestBuild ? " — " + EditorText.Get("Codec_NativeTestTitle") : string.Empty));
         InitializeLanguageSelection();
         foreach (var grid in new[] { ItemGrid, TrinketGrid, EventGrid, HeroGrid }) EditorNameColumns.Apply(grid);
         BattleMapPanel.SaveLocations = _saveLocations;

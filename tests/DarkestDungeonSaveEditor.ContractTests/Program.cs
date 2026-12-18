@@ -9,7 +9,6 @@ try
         Environment.ExitCode = instance is null ? 2 : 0;
         return;
     }
-    if (await ContractSuite.TryRunCodecProcessProbeAsync(args)) return;
     if (args.Length == 2 && args[1] == "--official-mod-update")
     {
         await ContractSuite.RunOfficialModUpdateOnlyAsync(Path.GetFullPath(args[0]));

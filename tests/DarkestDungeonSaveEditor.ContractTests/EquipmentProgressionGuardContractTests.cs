@@ -123,15 +123,9 @@ internal static partial class ContractSuite
             Directory.CreateDirectory(codeRoot);
             var raw = JsonNode.Parse("""{"base_root":{"purchases":{"0":{"instance_number":950,"tree_id":1,"requirement_code":"0","is_purchased":true}}}}""")!.AsObject();
             raw["base_root"]!["purchases"]!["0"]!["requirement_code"] = code;
-            JsonObject? decoded = null;
-            JsonException? codecFailure = null;
-            try { decoded = await RoundtripDirectoryQueryAsync(codeRoot, "upgrades", raw, codec); }
-            catch (JsonException error) { codecFailure = error; }
-            // The native backend fixes character escaping/typing. Keep checking
-            // the application's conservative purchase policy below for both backends.
-            Assert((UseNativeCodec || supported) ? codecFailure is null && JsonNode.DeepEquals(raw, decoded) :
-                    codecFailure is JsonException || (codecFailure is null && !JsonNode.DeepEquals(raw, decoded)),
-                "The native codec must preserve all tested single-byte characters; the retained Java codec must match its documented boundary.");
+            var decoded = await RoundtripDirectoryQueryAsync(codeRoot, "upgrades", raw, codec);
+            Assert(JsonNode.DeepEquals(raw, decoded), "DSON must preserve all tested single-byte characters.");
+            // Upgrade purchase rules are narrower than the characters the codec can preserve.
             if (supported) continue;
             var unsafeTree = EquipmentContent(Path.Combine(codeRoot, "catalog"), "base",
                 ordinary with { Requirements = [("a", 1), (code, 0)] });

@@ -169,10 +169,7 @@ internal static partial class ContractSuite
                beforeMap == ComputeSha256(profile.MapSavePath) && beforeRaid == ComputeSha256(profile.RaidSavePath) &&
                File.Exists(Path.Combine(result.BackupDirectory, "persist.game.json")),
             "Force-town must remain usable for wave raids, preserve week/map/raid state, and create its normal backup.");
-        var previousCodec = UseNativeCodec;
-        UseNativeCodec = true;
-        try { await RunBattleMapContractsAsync(root, codec); }
-        finally { UseNativeCodec = previousCodec; }
+        await RunBattleMapContractsAsync(root, codec);
         Console.WriteLine("PASS: Wave detection, write rejection, localized WPF notice, normal/wave transitions, shared synchronization, clearing, and force-town recovery.");
         Console.WriteLine("Artifacts: " + root);
     }

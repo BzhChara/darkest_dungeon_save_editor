@@ -57,7 +57,7 @@ public partial class MainWindow : Window
             var localModDirectory = Path.GetFullPath(LocalModDirectoryTextBox.Text.Trim());
             var profileDirectory = RequireDirectory(ProfileDirectoryTextBox.Text, EditorText.Get("ProfileDirectory_Label"));
             var profile = SteamDiscovery.OpenProfile(profileDirectory);
-            var codec = _codecSession.Codec;
+            var codec = _codec;
             AppendStatus(
                 EditorText.Get("MainWindow_CatalogLoading_003") +
                 EditorText.Format("MainWindow_CatalogLoading_004", localModDirectory));
