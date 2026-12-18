@@ -10,9 +10,10 @@ Keep reusable project code and confirmed rules in version control. Local evidenc
 | `local-analysis/save-snapshots/` | Retained standalone save captures and decoded copies from earlier investigations. These are historical inputs, not live profiles. |
 | `backups/` | Retained manual profile backups, Git recovery bundles/repositories and retired documentation archives. Preserve complete backup sets and their records together. |
 | `archive/` | Versioned historical components and their original build instructions. |
+| `tools/` | Packaging scripts for the desktop test build and Windows release. |
 | `docs/` | Maintained, versioned rules, designs and release summaries. |
 
-The former repository-level `workspaces/` has been retired. New tests and diagnostic scripts must use `artifacts/` or the matching tool's own `artifacts/` directory. The manifest-loading probe writes to `artifacts/manifest_loading_probe/`.
+The former repository-level `workspaces/` has been retired. New tests and diagnostic scripts must use `artifacts/` or the matching tool's own `artifacts/` directory. The [archived manifest-loading probe](../archive/manifest-loading-probe/manifest-loading-probe.md) writes to `artifacts/manifest_loading_probe/`. Local build and test output from the [archived MO2 converter](../archive/mo2/README.md) is kept under `artifacts/Mo2ModlistConverter/`.
 
 Do not treat `artifacts/` as automatically disposable: historical diagnostic runs can contain the only retained copy of save evidence. This organization moves files without deleting saves or backup sets. Storage changes have a local path mapping and SHA-256 verification record under `artifacts/workspace-organization-20261025/`. Raw saves, historical logs, result manifests, recovery records and external source trees retain their original bytes; paths embedded in those records describe their original capture location. Maintained documentation and executable diagnostic helpers use the relocated paths. Code snapshots and previously built binaries are historical evidence, not current tool entry points.
 

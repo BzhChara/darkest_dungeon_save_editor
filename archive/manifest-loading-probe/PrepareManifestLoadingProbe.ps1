@@ -7,10 +7,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-$projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../..")).Path
 $coreProject = Join-Path $projectRoot "src/DarkestDungeonSaveEditor.Core/DarkestDungeonSaveEditor.Core.csproj"
 if (-not (Test-Path -LiteralPath $coreProject -PathType Leaf)) {
-    throw "Run the generator from the save-editor repository's tools directory."
+    throw "Keep the generator in the save-editor repository's archive/manifest-loading-probe directory."
 }
 $gameRoot = (Resolve-Path -LiteralPath $GameDirectory).Path
 $utf8 = [System.Text.UTF8Encoding]::new($false, $true)

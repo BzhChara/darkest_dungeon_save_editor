@@ -1,4 +1,4 @@
-# Local Mod manifest loading probe
+# Archived local Mod manifest loading probe
 
 This A/B probe compares existing hero `.info.darkest` overrides that are listed in `modfiles.txt` with an override that is present on disk but omitted from the manifest. It does not establish loading rules for every resource type or every game version.
 
@@ -14,7 +14,7 @@ The two packages have identical hero files and project metadata. Only the manife
 From the repository root, use PowerShell 7.1 or later:
 
 ```powershell
-./tools/PrepareManifestLoadingProbe.ps1 -GameDirectory 'E:/Steam/steamapps/common/DarkestDungeon'
+./archive/manifest-loading-probe/PrepareManifestLoadingProbe.ps1 -GameDirectory 'E:/Steam/steamapps/common/DarkestDungeon'
 ```
 
 The script reads the two base-game hero definitions and creates a unique directory under `artifacts/manifest_loading_probe/`. It does not install or enable a Mod, read or edit profiles, start the game, or upload anything. The returned `PackageDirectory` contains:
