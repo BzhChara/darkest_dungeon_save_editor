@@ -4033,7 +4033,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_007">
-    <value>职业 '{0}' 的购买码不能由 DSON 转换器无损保存，请检查升级树。</value>
+    <value>职业 '{0}' 的升级购买码必须是单个非空格的可打印 ASCII 字符，请检查升级树。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_008">
@@ -4696,8 +4696,13 @@
   <data name="TownEvent_CuredVampires" xml:space="preserve"><value>清除 {0} 名名单英雄的猩红诅咒。</value></data>
   <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>将仓库中的 {0} 件饰品移入失物找回池。</value></data>
   <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>无法确定遗失饰品清单的容量（loot）。{0}</value></data>
+  <data name="TownEvent_EquipmentUnavailable" xml:space="preserve"><value>无法确定英雄可装备的饰品格数（hero_equipped_trinkets）。{0}</value></data>
+  <data name="TownEvent_TrinketStoreUnavailable" xml:space="preserve"><value>无法确定普通饰品商店的容量（trinket_store）。{0}</value></data>
   <data name="TownEvent_StorageUnavailable" xml:space="preserve"><value>无法确定饰品仓库的容量（trinket_storage）。</value></data>
   <data name="TownEvent_RetentionFull" xml:space="preserve"><value>遗失饰品清单共 {0} 格，剩余空间不足以存放本次被盗的 {1} 件饰品。已停止预览，仓库中的饰品未扣除。</value></data>
+  <data name="Inventory_EstateUnavailable" xml:space="preserve"><value>无法确定城镇物品的容量（estate），请检查当前启用的库存配置。</value></data>
+  <data name="Inventory_EstateFull" xml:space="preserve"><value>城镇物品的 {0} 个格子已全部占用，无法添加新物品。</value></data>
+  <data name="Inventory_EstateChanged" xml:space="preserve"><value>城镇物品容量配置已变化，请重新生成预览。</value></data>
   <data name="Inventory_InvalidSlot" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。有效格号为 0 至 {2}，不能带前导零。请检查存档和当前启用的库存容量配置。</value></data>
   <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。格号应为不带前导零的非负整数。</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>死亡候选仍佩戴饰品，无法验证复活生命值。</value></data>
@@ -4913,6 +4918,9 @@
   <data name="QuestBoard_ExploreOneRoom" xml:space="preserve"><value>探索 {0} 个房间。</value></data>
   <data name="QuestBoard_ExploreRooms" xml:space="preserve"><value>探索 {0} 个房间。</value></data>
   <data name="QuestBoard_ExploreRoomPercentage" xml:space="preserve"><value>探索 {0}% 的房间。</value></data>
+  <data name="QuestBoard_BattlePercentage" xml:space="preserve"><value>完成 {0}% 的战斗。</value></data>
+  <data name="QuestBoard_OneBattle" xml:space="preserve"><value>完成 {0} 场战斗。</value></data>
+  <data name="QuestBoard_Battles" xml:space="preserve"><value>完成 {0} 场战斗。</value></data>
   <data name="QuestBoard_RoomBattlePercentage" xml:space="preserve"><value>完成 {0}% 的房间战斗。</value></data>
   <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>
   <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>

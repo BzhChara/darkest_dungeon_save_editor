@@ -391,6 +391,7 @@ public sealed record QuantityItemCatalogResult(
 {
     public QuantityItemSaveContext SaveContext { get; init; } = QuantityItemSaveContext.Town;
     public RaidInventoryStorageDefinition? RaidStorage { get; init; }
+    internal int? EstateCapacity { get; init; }
     public int RaidOccupiedSlots { get; init; }
     public IReadOnlyList<string> DefinitionReadFailures { get; init; } = [];
     internal IReadOnlyList<string> ResourceIssues { get; init; } = [];
@@ -589,9 +590,9 @@ public sealed record PreparedQuantityItemContentGuard(
 {
     public ActiveContentResolution? Resolution { get; init; }
     public QuantityItemSaveContext SaveContext { get; init; } = QuantityItemSaveContext.Town;
-    public int? RaidInventoryCapacity { get; init; }
-    public string RaidStorageSourcePath { get; init; } = string.Empty;
-    public string RaidStorageSourceSha256 { get; init; } = string.Empty;
+    public int? InventoryCapacity { get; init; }
+    public string StorageSourcePath { get; init; } = string.Empty;
+    public string StorageSourceSha256 { get; init; } = string.Empty;
 }
 
 public sealed record PreparedTrinketContentGuard(

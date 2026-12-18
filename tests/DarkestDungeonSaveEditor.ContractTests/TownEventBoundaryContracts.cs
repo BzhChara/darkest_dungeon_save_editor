@@ -353,6 +353,32 @@ internal static partial class ContractSuite
         Assert(repeated.Count == 2 && repeated["1"]!["id"]!.GetValue<string>() == "quest_prize" &&
                repeated["1"]!["amount"]!.GetValue<int>() == 2,
             "An event quest can draw the same limit-one trinket twice and stores both units in one slot.");
+        // Use non-default capacities so hard-coded game defaults cannot satisfy the test.
+        WriteMultiMash(game, "inventory/owner.inventory.system_configs.darkest", """
+            inventory_system_config: .type "hero_equipped_trinkets" .max_slots 3
+            inventory_system_config: .type "trinket_store" .max_slots 4
+            """);
+        foreach (var (owner, capacity) in new[] { ("hero", 3), ("shop", 4) })
+        foreach (var key in new[] { (capacity - 1).ToString(), capacity.ToString(), "01" })
+        {
+            var saves = f.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+            var items = new JsonObject { [key] = new JsonObject { ["type"] = "trinket", ["id"] = "quest_prize", ["amount"] = 1 } };
+            var heroes = saves["persist.roster.json"]["base_root"]!["heroes"]!;
+            var shop = saves["persist.town.json"]["base_root"]!["buildings"]!["nomad_wagon"]!["store"]!;
+            if (owner == "hero")
+                heroes["1"]!["hero_file_data"]!["raw_data"]!["base_root"]!["trinkets"] = new JsonObject { ["items"] = items };
+            else
+                shop["trinket_supply"]!["inventory"]!["items"] = items;
+            var before = items.DeepClone();
+            var preview = TownEventSaveEditor.ReplaceCurrent(saves, effect, new TownEventInitializer(f.Content, 7).Initialize);
+            var reward = saves["persist.quest.json"]["base_root"]!["quests"]!["1"]!["completion_reward"]!["items_definition"]!["items"]!;
+            var awarded = reward.AsObject().Any(row => row.Value!["id"]!.GetValue<string>() == "quest_prize");
+            var invalidSlot = key != (capacity - 1).ToString();
+            Assert(awarded == invalidSlot && preview.Warnings.Contains(InventorySlots.InvalidSlot(items, key, capacity)) == invalidSlot &&
+                   JsonNode.DeepEquals(before, items), $"{owner}/{key}: count only valid occupied slots without changing the owner.");
+        }
+        Console.WriteLine("PASS: active equipment and ordinary store slot limits for quest trinket ownership.");
+
         definition["trinket_retention_count"] = 2;
         definition["trinket_retention_minimum_rarity"] = "event_rarity";
         void Retained(Dictionary<string, JsonObject> saves, params string[] ids) => saves["persist.quest.json"]["base_root"]!["trinket_retention_ids"] =

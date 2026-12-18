@@ -49,7 +49,7 @@ internal static partial class ContractSuite
                 $"Expected the path of the invalid entry in {items.GetPath()}, got {error.Message}.");
         }
         Reject(() => QuantityItemSaveEditor.SetAmount(town, gold, 8), wallet);
-        Reject(() => QuantityItemSaveEditor.SetAmount(town, stored, 2), storage);
+        Reject(() => QuantityItemSaveEditor.SetAmount(town, stored, 2, estate.EstateCapacity), storage);
         Reject(() => RaidInventorySaveEditor.SetAmount(raid, carried, 2, 40), bag);
         Reject(() => RaidInventorySaveEditor.CountAmount(raid, carried, 40), bag);
         var trinkets = town["base_root"]!["trinkets"]!["items"]!.AsObject();
@@ -195,7 +195,8 @@ internal static partial class ContractSuite
             $"\ninventory_item: .type heirloom .id {ascii}b .base_stack_limit 9" +
             $"\ninventory_item: .type gold .id {ascii}b .base_stack_limit 9\n");
         WriteMultiMash(contentRoot, "inventory/persistence.inventory.system_configs.darkest",
-            "inventory_system_config: .type raid .max_slots 40\ninventory_system_config: .type trinket_storage .max_slots 100\n");
+            "inventory_system_config: .type estate .max_slots 40\ninventory_system_config: .type raid .max_slots 40\n" +
+            "inventory_system_config: .type trinket_storage .max_slots 100\n");
         if (kind != "base") WriteFixtureManifest(contentRoot);
         var estate = JsonNode.Parse("""{"base_root":{"version":1,"wallet":{},"estate_items":{"items":{}},"trinkets":{"items":{}}}}""")!.AsObject();
         var raid = JsonNode.Parse("""{"base_root":{"party":{"inventory":{"items":{}}}}}""")!.AsObject();

@@ -57,6 +57,8 @@ internal static partial class ContractSuite
                        {"id":"singleton","is_positive":false,"random_chance":0,"buffs":[]}]}
             """);
         Write("inventory/base.inventory.system_configs.darkest", """
+            inventory_system_config: .type "hero_equipped_trinkets" .max_slots 2 .use_stack_limits true
+            inventory_system_config: .type "trinket_store" .max_slots 16 .use_stack_limits true
             inventory_system_config: .type "quest_rewards" .max_slots 16 .use_stack_limits false
             inventory_system_config: .type "loot" .max_slots 99 .use_stack_limits true
             inventory_system_config: .type "trinket_storage" .max_slots 9999 .use_stack_limits true

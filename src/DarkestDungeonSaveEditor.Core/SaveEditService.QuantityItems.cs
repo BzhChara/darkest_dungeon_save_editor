@@ -47,8 +47,8 @@ public sealed partial class SaveEditService
         }
         ValidateQuantityItemSaveContext(profile, saveContext);
         var readFailures = new List<string>();
-        var (currentDefinitions, raidStorage, manifestFingerprints) =
-            ReadQuantityItemInputs(activeContent, saveContext, readFailures);
+        var (currentDefinitions, storage, manifestFingerprints) =
+            ReadQuantityItemInputs(activeContent, saveContext, item.StorageKind, readFailures);
         ValidateManifestFingerprints(
             manifestFingerprints,
             "after the quantity-item catalog was loaded; reload the content catalog");
@@ -72,10 +72,11 @@ public sealed partial class SaveEditService
                 "The selected quantity-item definition changed after the catalog was loaded; reload the content catalog.");
         }
 
-        if (saveContext == QuantityItemSaveContext.Raid && raidStorage is null)
+        if (item.StorageKind != QuantityItemStorageKind.Wallet && storage is null)
         {
-            throw new InvalidOperationException(
-                "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics.");
+            throw new InvalidOperationException(saveContext == QuantityItemSaveContext.Town
+                ? EditorText.Get("Inventory_EstateUnavailable")
+                : "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics.");
         }
 
         var itemSourceSha256 = item.IsSaveOnly ? string.Empty : ComputeSha256(item.SourcePath);
@@ -122,16 +123,16 @@ public sealed partial class SaveEditService
                 originalRoot,
                 item,
                 targetAmount,
-                raidStorage!.MaxSlots)
-            : QuantityItemSaveEditor.SetAmount(originalRoot, item, targetAmount);
+                storage!.MaxSlots)
+            : QuantityItemSaveEditor.SetAmount(originalRoot, item, targetAmount, storage?.MaxSlots);
         JsonSupport.WriteObject(proposedPath, updatedRoot);
 
         await _codec.EncodeAsync(proposedPath, encodedPath, sourceCopy, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(encodedPath, roundTripPath, cancellationToken).ConfigureAwait(false);
         var roundTripRoot = JsonSupport.ReadObject(roundTripPath);
         var roundTripAmount = saveContext == QuantityItemSaveContext.Raid
-            ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item, raidStorage!.MaxSlots)
-            : QuantityItemSaveEditor.CountAmount(roundTripRoot, item);
+            ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item, storage!.MaxSlots)
+            : QuantityItemSaveEditor.CountAmount(roundTripRoot, item, storage?.MaxSlots);
         if (roundTripAmount != targetAmount || !JsonNode.DeepEquals(updatedRoot, roundTripRoot))
         {
             throw new InvalidDataException(
@@ -159,9 +160,9 @@ public sealed partial class SaveEditService
             {
                 Resolution = activeContent.Resolution,
                 SaveContext = saveContext,
-                RaidInventoryCapacity = raidStorage?.MaxSlots,
-                RaidStorageSourcePath = raidStorage?.SourcePath ?? string.Empty,
-                RaidStorageSourceSha256 = raidStorage?.SourceSha256 ?? string.Empty
+                InventoryCapacity = storage?.MaxSlots,
+                StorageSourcePath = storage?.SourcePath ?? string.Empty,
+                StorageSourceSha256 = storage?.SourceSha256 ?? string.Empty
             },
             workspace,
             sourceCopy,
@@ -191,7 +192,7 @@ public sealed partial class SaveEditService
             prepared.Preview.TargetAmount
         }, GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
-            [guard.ItemSourcePath, guard.RaidStorageSourcePath], () => ValidateQuantityItemContentGuard(prepared));
+            [guard.ItemSourcePath, guard.StorageSourcePath], () => ValidateQuantityItemContentGuard(prepared));
     });
 
     private static string GetQuantityItemTargetPath(
@@ -214,9 +215,9 @@ public sealed partial class SaveEditService
 
     }
 
-    private static (IReadOnlyList<QuantityItemDefinition> Definitions, RaidInventoryStorageDefinition? Storage,
+    private static (IReadOnlyList<QuantityItemDefinition> Definitions, EffectiveInventoryCapacity? Storage,
         IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadQuantityItemInputs(
-        ActiveContentSnapshot content, QuantityItemSaveContext context, List<string> readFailures,
+        ActiveContentSnapshot content, QuantityItemSaveContext context, QuantityItemStorageKind kind, List<string> readFailures,
         IReadOnlyList<PreparedContentFileFingerprint>? expected = null)
     {
         // Both inventory queries use the same suffix. Hash all bytes, but validate
@@ -225,7 +226,8 @@ public sealed partial class SaveEditService
         var fingerprints = CheckManifestInputs(content.Sources, expected,
             path => manifests.Read(path).Sha256.ToLowerInvariant(), "after preview; prepare a new preview");
         var definitions = QuantityItemCatalog.LoadDefinitions(content, context, readFailures: readFailures);
-        var storage = context == QuantityItemSaveContext.Raid ? RaidInventoryStorageCatalog.Load(content).Storage : null;
+        var storage = kind == QuantityItemStorageKind.Wallet ? null :
+            InventorySystemConfigCatalog.ReadCapacity(content.Sources, context == QuantityItemSaveContext.Raid ? "raid" : "estate", []);
         return (definitions, storage, fingerprints);
     }
 
@@ -255,20 +257,21 @@ public sealed partial class SaveEditService
             prepared.ContentGuard.SourceGameSha256);
         var readFailures = new List<string>();
         var (currentDefinitions, currentStorage, _) = ReadQuantityItemInputs(currentSnapshot,
-            prepared.ContentGuard.SaveContext, readFailures, prepared.ContentGuard.ManifestFingerprints);
-        if (prepared.ContentGuard.SaveContext == QuantityItemSaveContext.Raid)
+            prepared.ContentGuard.SaveContext, prepared.Item.StorageKind, readFailures, prepared.ContentGuard.ManifestFingerprints);
+        if (prepared.Item.StorageKind != QuantityItemStorageKind.Wallet)
         {
             if (currentStorage is null ||
-                currentStorage.MaxSlots != prepared.ContentGuard.RaidInventoryCapacity ||
+                currentStorage.MaxSlots != prepared.ContentGuard.InventoryCapacity ||
                 !Path.GetFullPath(currentStorage.SourcePath).Equals(
-                    Path.GetFullPath(prepared.ContentGuard.RaidStorageSourcePath),
+                    Path.GetFullPath(prepared.ContentGuard.StorageSourcePath),
                     StringComparison.OrdinalIgnoreCase) ||
                 !currentStorage.SourceSha256.Equals(
-                    prepared.ContentGuard.RaidStorageSourceSha256,
+                    prepared.ContentGuard.StorageSourceSha256,
                     StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException(
-                    "The active expedition inventory capacity changed after preview; prepare a new preview.");
+                throw new InvalidOperationException(prepared.ContentGuard.SaveContext == QuantityItemSaveContext.Town
+                    ? EditorText.Get("Inventory_EstateChanged")
+                    : "The active expedition inventory capacity changed after preview; prepare a new preview.");
             }
         }
 

@@ -148,6 +148,19 @@ internal static partial class ContractSuite
                 CheckAllowed();
                 CheckAllowed(d => d["is_repeatable"] = true, s => Complete(s, "event_plot"));
                 CheckAllowed(d => d["plot_quest_dependency"] = "previous_plot", s => Complete(s, "previous_plot"));
+                void RequireKeep(JsonObject d) => d["estate_inventory_dependency"] = JsonNode.Parse("""
+                    {"consume_on_attempt":false,"items_definition":{"items":{"0":{"id":"keep","type":"estate","amount":7}}}}
+                    """);
+                void MoveKeep(Dictionary<string, JsonObject> saves, string slot)
+                {
+                    var items = Root(saves, "estate")["estate_items"]!["items"]!.AsObject();
+                    items[slot] = items["0"]!.DeepClone();
+                    items.Remove("0");
+                }
+                CheckAllowed(RequireKeep, s => MoveKeep(s, "998"));
+                foreach (var slot in new[] { "999", "01" })
+                    Check("所需物品 estate/keep 数量不足（需要 7，当前 0）", "not enough required items estate/keep (requires 7, current 0)",
+                        RequireKeep, s => MoveKeep(s, slot));
                 CheckAllowed(d => d["estate_inventory_dependency"] = JsonNode.Parse("""
                     {"consume_on_attempt":true,"items_definition":{"items":{"0":{"id":"keep","type":"estate","amount":8}}}}
                     """));

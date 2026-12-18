@@ -161,6 +161,8 @@ internal sealed partial class TownEventInitializer
         return quest;
     }
 
+    private int? _estateCapacity;
+
     private string PlotQuestUnavailableReason(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition,
         int requiredRetained, IReadOnlyList<JsonObject> losses)
     {
@@ -233,7 +235,10 @@ internal sealed partial class TownEventInitializer
         {
             var requirements = RewardItems(inventory).ToArray();
             var required = InventoryAmounts(requirements);
-            var available = InventoryAmounts(JsonSupport.SavedObjects(Root(saves, "estate")["estate_items"]?["items"]));
+            if (required.Count == 0) return string.Empty;
+            _estateCapacity ??= InventorySystemConfigCatalog.ReadCapacity(content.Sources, "estate", [])?.MaxSlots;
+            if (_estateCapacity is null) return EditorText.Get("Inventory_EstateUnavailable");
+            var available = InventoryAmounts(InventorySlots.Read(Root(saves, "estate")["estate_items"]?["items"], _estateCapacity));
             foreach (var pair in required)
             {
                 var amount = available.GetValueOrDefault(pair.Key);

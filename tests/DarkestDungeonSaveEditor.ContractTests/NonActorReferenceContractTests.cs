@@ -122,7 +122,7 @@ internal static partial class ContractSuite
                     var originalText = original.ToJsonString();
                     var catalog = town ? QuantityItemCatalog.Load(f.Content, original) : QuantityItemCatalog.LoadRaid(f.Content, original);
                     var item = catalog.Items.Single(i => i.ItemId == "na_pair");
-                    var mutation = town ? QuantityItemSaveEditor.SetAmount(original, item, 5)
+                    var mutation = town ? QuantityItemSaveEditor.SetAmount(original, item, 5, catalog.EstateCapacity)
                         : RaidInventorySaveEditor.SetAmount(original, item, 5, catalog.RaidStorage!.MaxSlots);
                     Assert(original.ToJsonString() == originalText, "A quantity preview must not mutate its input.");
                     var proposed = WriteMultiMash(f.Content.WorkspaceDirectory, "proposed.json", mutation.UpdatedRoot.ToJsonString());

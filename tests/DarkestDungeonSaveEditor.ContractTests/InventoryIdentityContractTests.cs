@@ -20,6 +20,7 @@ internal static partial class ContractSuite
             ]}
             """);
         Write("inventory/identity.inventory.system_configs.darkest", """
+            inventory_system_config: .type estate .max_slots 16
             inventory_system_config: .type raid .max_slots 16
             inventory_system_config: .type trinket_storage .max_slots 16
             """);
@@ -66,6 +67,7 @@ internal static partial class ContractSuite
         var residueRoot = Path.Combine(runRoot, "inventory-identity-residue");
         WriteMultiMash(residueRoot, "inventory/residue.inventory.items.darkest",
             "inventory_item: .type estate .id ni_case .base_stack_limit 3\n");
+        WriteMultiMash(residueRoot, "inventory/residue.inventory.system_configs.darkest", QueryCapacity(16));
         WriteFixtureManifest(residueRoot);
         var residueContent = content with { Sources =
             [new ActiveContentSource("local:identity-residue", "Identity residue", "local", residueRoot, 0)] };
@@ -77,7 +79,8 @@ internal static partial class ContractSuite
         Check(Loc2LocalizationReader.HashName("ni_case") != Loc2LocalizationReader.HashName("NI_CASE"),
             "The native identity hash must distinguish case.");
         Check(QuantityItemSaveEditor.CountAmount(estate, definition) == 2, "Town count merged distinct IDs.");
-        var reducedTown = QuantityItemSaveEditor.SetAmount(estate, definition, 0).UpdatedRoot;
+        var townCatalog = QuantityItemCatalog.Load(content, estate);
+        var reducedTown = QuantityItemSaveEditor.SetAmount(estate, definition, 0, townCatalog.EstateCapacity).UpdatedRoot;
         Check(reducedTown["base_root"]!["estate_items"]!["items"]!["1"]!["amount"]!.GetValue<int>() == 5 &&
               reducedTown["base_root"]!["estate_items"]!["items"]!["2"]!["amount"]!.GetValue<int>() == 8,
             "Town reduction changed a case/space-distinct ID.");
@@ -90,7 +93,6 @@ internal static partial class ContractSuite
               TrinketSaveEditor.Summarize(estate).UniqueTrinketIds == 3,
             "Trinket counts merged distinct IDs.");
 
-        var townCatalog = QuantityItemCatalog.Load(content, estate);
         var raidCatalog = QuantityItemCatalog.LoadRaid(content, raid);
         var trinkets = TrinketCatalog.Load(content);
         foreach (var (id, amount, limit) in new[] { ("ni_case", 2, 3), ("NI_CASE", 5, 7), (" ni_case ", 8, 9) })

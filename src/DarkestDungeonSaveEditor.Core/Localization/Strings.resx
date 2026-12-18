@@ -4033,7 +4033,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_007">
-    <value>Class '{0}' purchase codes cannot be saved losslessly by the DSON converter. Check its upgrade trees.</value>
+    <value>Each upgrade purchase code for class '{0}' must be one printable ASCII character other than a space.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_008">
@@ -4696,8 +4696,13 @@ Backup directory:
   <data name="TownEvent_CuredVampires" xml:space="preserve"><value>Remove Crimson Curse from {0} roster heroes.</value></data>
   <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>Move {0} trinkets from storage into the recovery pool.</value></data>
   <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>Cannot determine the active capacity of the trinket recovery pool (loot). {0}</value></data>
+  <data name="TownEvent_EquipmentUnavailable" xml:space="preserve"><value>Cannot determine the number of equipped trinket slots (hero_equipped_trinkets). {0}</value></data>
+  <data name="TownEvent_TrinketStoreUnavailable" xml:space="preserve"><value>Cannot determine the trinket store capacity (trinket_store). {0}</value></data>
   <data name="TownEvent_StorageUnavailable" xml:space="preserve"><value>Cannot determine the active trinket storage capacity (trinket_storage).</value></data>
   <data name="TownEvent_RetentionFull" xml:space="preserve"><value>The {0}-slot recovery pool has insufficient space for all {1} stolen trinkets. Preview stopped. No trinkets were removed from storage.</value></data>
+  <data name="Inventory_EstateUnavailable" xml:space="preserve"><value>Cannot determine the town item capacity (estate). Check the active inventory settings.</value></data>
+  <data name="Inventory_EstateFull" xml:space="preserve"><value>All {0} town item slots are occupied. Cannot add another item.</value></data>
+  <data name="Inventory_EstateChanged" xml:space="preserve"><value>The town item capacity configuration changed. Generate a new preview.</value></data>
   <data name="Inventory_InvalidSlot" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Valid slots range from 0 to {2} without leading zeros. Check the save and the active inventory capacity settings.</value></data>
   <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Use a nonnegative integer without leading zeros.</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>A dead candidate still has equipped trinkets; revival HP cannot be verified.</value></data>
@@ -4913,6 +4918,9 @@ Backup directory:
   <data name="QuestBoard_ExploreOneRoom" xml:space="preserve"><value>Explore {0} room.</value></data>
   <data name="QuestBoard_ExploreRooms" xml:space="preserve"><value>Explore {0} rooms.</value></data>
   <data name="QuestBoard_ExploreRoomPercentage" xml:space="preserve"><value>Explore {0}% of rooms.</value></data>
+  <data name="QuestBoard_BattlePercentage" xml:space="preserve"><value>Complete {0}% of battles.</value></data>
+  <data name="QuestBoard_OneBattle" xml:space="preserve"><value>Complete {0} battle.</value></data>
+  <data name="QuestBoard_Battles" xml:space="preserve"><value>Complete {0} battles.</value></data>
   <data name="QuestBoard_RoomBattlePercentage" xml:space="preserve"><value>Complete {0}% of room battles.</value></data>
   <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>Complete {0} room battle.</value></data>
   <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>Complete {0} room battles.</value></data>

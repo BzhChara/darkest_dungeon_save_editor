@@ -4,27 +4,24 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class QuantityItemCatalog
 {
-    private static IReadOnlyList<SavedQuantityEntry> ReadSavedEntries(JsonObject estateRoot, List<string> issues)
+    private static IReadOnlyList<SavedQuantityEntry> ReadSavedEntries(JsonObject root, QuantityItemSaveContext scene,
+        int? capacity, List<string> issues, out int raidOccupiedSlots)
     {
         var result = new List<SavedQuantityEntry>();
-        var baseRoot = JsonSupport.RequireObject(estateRoot, "base_root");
-        var wallet = JsonSupport.RequireObject(baseRoot, "wallet");
-        foreach (var entry in wallet)
-            ReadSavedEntry(wallet, entry, QuantityItemStorageKind.Wallet, result, issues);
+        var baseRoot = JsonSupport.RequireObject(root, "base_root");
+        var raid = scene == QuantityItemSaveContext.Raid;
+        if (!raid)
+        {
+            var wallet = JsonSupport.RequireObject(baseRoot, "wallet");
+            foreach (var entry in wallet)
+                ReadSavedEntry(wallet, entry, QuantityItemStorageKind.Wallet, result, issues);
+        }
 
-        var estateItems = JsonSupport.RequireObject(baseRoot, "estate_items", "items");
-        foreach (var entry in estateItems)
-            ReadSavedEntry(estateItems, entry, QuantityItemStorageKind.EstateItems, result, issues);
-        return result;
-    }
-
-    private static IReadOnlyList<SavedQuantityEntry> ReadSavedRaidEntries(
-        JsonObject raidRoot, int? capacity,
-        List<string> issues, out int occupiedSlots)
-    {
-        var result = new List<SavedQuantityEntry>();
-        var items = JsonSupport.RequireObject(raidRoot, "base_root", "party", "inventory", "items");
-        occupiedSlots = 0;
+        var kind = raid ? QuantityItemStorageKind.RaidInventory : QuantityItemStorageKind.EstateItems;
+        var items = raid
+            ? JsonSupport.RequireObject(baseRoot, "party", "inventory", "items")
+            : JsonSupport.RequireObject(baseRoot, "estate_items", "items");
+        raidOccupiedSlots = 0;
         foreach (var entry in items)
         {
             if (!NativeJsonReader.IsSlotKey(entry.Key, capacity))
@@ -32,8 +29,8 @@ public static partial class QuantityItemCatalog
                 issues.Add(InventorySlots.InvalidSlot(items, entry.Key, capacity));
                 continue;
             }
-            occupiedSlots++;
-            ReadSavedEntry(items, entry, QuantityItemStorageKind.RaidInventory, result, issues);
+            if (raid) raidOccupiedSlots++;
+            ReadSavedEntry(items, entry, kind, result, issues);
         }
         return result;
     }

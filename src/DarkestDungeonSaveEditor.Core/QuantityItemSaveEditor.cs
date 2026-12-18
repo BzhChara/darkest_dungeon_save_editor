@@ -19,21 +19,29 @@ public static class QuantityItemSaveEditor
     public static (JsonObject UpdatedRoot, QuantityItemMutationPreview Preview) SetAmount(
         JsonObject estateRoot,
         QuantityItemDefinition definition,
-        int targetAmount)
+        int targetAmount,
+        int? estateCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(estateRoot);
         var updated = estateRoot.DeepClone().AsObject();
-        return (updated, SetAmountInPlace(updated, definition, targetAmount, allowUnchanged: false));
+        return (updated, SetAmountInPlace(updated, definition, targetAmount, allowUnchanged: false, estateCapacity));
     }
 
     internal static QuantityItemMutationPreview SetAmountInPlace(JsonObject updated, QuantityItemDefinition definition,
-        int targetAmount, bool allowUnchanged)
+        int targetAmount, bool allowUnchanged, int? estateCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         NativeInventoryIdentity.RequireWritable(definition.SaveIdentityIssue);
         ValidateTargetAmount(definition, targetAmount);
 
         var items = GetStorageItems(updated, definition.StorageKind);
+        InventorySlots? slots = null;
+        if (definition.StorageKind == QuantityItemStorageKind.EstateItems)
+        {
+            if (estateCapacity is null or <= 0)
+                throw new InvalidOperationException(EditorText.Get("Inventory_EstateUnavailable"));
+            slots = new InventorySlots(items, estateCapacity.Value);
+        }
         var matches = FindMatches(items, definition).ToArray();
         var existingAmount = SumAmounts(matches.Select(ReadRequiredAmount),
             definition.StorageKind, definition.DisplayId);
@@ -49,7 +57,9 @@ public static class QuantityItemSaveEditor
         var createdEntry = false;
         if (matches.Length == 0)
         {
-            var nextKey = JsonSupport.NextNumericKey(items, NumberStyles.Integer);
+            var nextKey = slots is null
+                ? JsonSupport.NextNumericKey(items, NumberStyles.Integer)
+                : slots.TryNextFree() ?? throw new InvalidOperationException(EditorText.Format("Inventory_EstateFull", estateCapacity));
             items[nextKey] = CreateItem(definition, targetAmount);
             createdEntry = true;
         }
@@ -76,7 +86,7 @@ public static class QuantityItemSaveEditor
             }
         }
 
-        var resultingAmount = CountAmount(updated, definition);
+        var resultingAmount = CountAmount(updated, definition, estateCapacity);
         if (resultingAmount != targetAmount)
         {
             throw new InvalidDataException(
@@ -87,11 +97,13 @@ public static class QuantityItemSaveEditor
             existingAmount, targetAmount, matches.Length, createdEntry);
     }
 
-    public static int CountAmount(JsonObject estateRoot, QuantityItemDefinition definition)
+    public static int CountAmount(JsonObject estateRoot, QuantityItemDefinition definition, int? estateCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(estateRoot);
         ArgumentNullException.ThrowIfNull(definition);
         var items = GetStorageItems(estateRoot, definition.StorageKind);
+        if (definition.StorageKind == QuantityItemStorageKind.EstateItems && estateCapacity is int capacity)
+            InventorySlots.Validate(items, capacity);
         return SumAmounts(FindMatches(items, definition).Select(ReadRequiredAmount),
             definition.StorageKind, definition.DisplayId);
     }
@@ -99,9 +111,12 @@ public static class QuantityItemSaveEditor
     private static JsonObject GetStorageItems(JsonObject estateRoot, QuantityItemStorageKind storageKind)
     {
         var baseRoot = JsonSupport.RequireObject(estateRoot, "base_root");
-        return storageKind == QuantityItemStorageKind.Wallet
-            ? JsonSupport.RequireObject(baseRoot, "wallet")
-            : JsonSupport.RequireObject(baseRoot, "estate_items", "items");
+        return storageKind switch
+        {
+            QuantityItemStorageKind.Wallet => JsonSupport.RequireObject(baseRoot, "wallet"),
+            QuantityItemStorageKind.EstateItems => JsonSupport.RequireObject(baseRoot, "estate_items", "items"),
+            _ => throw new ArgumentException("The selected item does not target town storage.", nameof(storageKind))
+        };
     }
 
     private static IEnumerable<JsonObject> FindMatches(

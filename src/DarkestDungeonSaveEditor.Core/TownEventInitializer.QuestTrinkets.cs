@@ -32,6 +32,14 @@ internal sealed partial class TownEventInitializer
     private EffectiveInventoryCapacity RetentionInventory => _retentionInventory ??=
         ReadQuestInventory("loot", "TownEvent_RetentionUnavailable");
 
+    private int? _equipmentCapacity;
+    private int EquipmentCapacity => _equipmentCapacity ??=
+        ReadQuestInventory("hero_equipped_trinkets", "TownEvent_EquipmentUnavailable").MaxSlots;
+
+    private int? _shopCapacity;
+    private int ShopCapacity => _shopCapacity ??=
+        ReadQuestInventory("trinket_store", "TownEvent_TrinketStoreUnavailable").MaxSlots;
+
     private int? _storageCapacity;
     private int StorageCapacity => _storageCapacity ??=
         TrinketStorageCatalog.Load(content).Storage?.MaxSlots
@@ -108,10 +116,9 @@ internal sealed partial class TownEventInitializer
                 counts[id] = checked(counts.GetValueOrDefault(id) + 1);
             }
         }
-        void Inventory(JsonNode? items) => CountTrinkets(JsonSupport.SavedObjects(items).Where(TrinketSaveEditor.IsHeldTrinket));
         CountTrinkets(ReadTrinkets(Root(saves, "estate")["trinkets"]?["items"], () => StorageCapacity, changes, warnings));
         foreach (var hero in RosterHeroes(saves).Where(hero => JsonSupport.ReadInt(hero, "roster.status") != 3))
-            Inventory(hero["trinkets"]?["items"]);
+            CountTrinkets(ReadTrinkets(hero["trinkets"]?["items"], () => EquipmentCapacity, changes, warnings));
         CountTrinkets(retained);
         foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
             CountTrinkets(SavedQuestTrinkets(quest, "items_definition", changes, warnings));
@@ -123,7 +130,7 @@ internal sealed partial class TownEventInitializer
                 .FirstOrDefault() ?? throw new InvalidDataException("Missing ordinary Nomad Wagon store definition.");
             var id = Hash(Text(definition, "id"));
             foreach (var store in stores.Where(pair => Hash(pair.Key) == id))
-                Inventory(store.Value?["inventory"]?["items"]);
+                CountTrinkets(ReadTrinkets(store.Value?["inventory"]?["items"], () => ShopCapacity, changes, warnings));
         }
         return counts;
     }

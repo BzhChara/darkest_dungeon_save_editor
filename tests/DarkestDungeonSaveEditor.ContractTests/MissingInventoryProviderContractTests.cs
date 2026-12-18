@@ -16,7 +16,8 @@ internal static partial class ContractSuite
         var low = Path.Combine(root, "low");
         var high = Path.Combine(root, "high");
         WriteMultiMash(baseline, "inventory/base.inventory.system_configs.darkest",
-            "inventory_system_config: .type raid .max_slots 32\ninventory_system_config: .type trinket_storage .max_slots 100\n");
+            "inventory_system_config: .type estate .max_slots 32\ninventory_system_config: .type raid .max_slots 32\n" +
+            "inventory_system_config: .type trinket_storage .max_slots 100\n");
         if (mode != "low-missing") WriteProviderDefinitions(low, 2);
         if (mode != "high-missing") WriteProviderDefinitions(high, 5);
         WriteMultiMash(low, "modfiles.txt", ProviderItemPath + "\n" + ProviderTrinketPath + "\n");

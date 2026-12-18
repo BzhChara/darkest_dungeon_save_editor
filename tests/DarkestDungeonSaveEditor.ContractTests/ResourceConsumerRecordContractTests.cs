@@ -31,7 +31,7 @@ internal static partial class ContractSuite
             if (!invalid)
             {
                 var item = items.Items.Single(item => item.ItemId == "header_token");
-                var mutation = QuantityItemSaveEditor.SetAmount(emptyTown, item, 1);
+                var mutation = QuantityItemSaveEditor.SetAmount(emptyTown, item, 1, 1);
                 Assert(QuantityItemSaveEditor.CountAmount(mutation.UpdatedRoot, item) == 1, "Ordinary item quantity writes must remain available.");
             }
         }

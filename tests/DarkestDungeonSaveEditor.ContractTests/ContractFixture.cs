@@ -31,6 +31,8 @@ internal static partial class ContractSuite
 
     private static void CreateBaseGameResources(string game)
     {
+        WriteMultiMash(game, "inventory/mode.inventory.system_configs.darkest",
+            """inventory_system_config: .type "estate" .max_slots 999 .use_stack_limits false""");
         WriteMultiMash(game, "dungeons/crypts/crypts.dungeon.json", """{"requires_quest_to_display":true}""");
         WriteMultiMash(game, "monsters/skeleton_common/skeleton_common_A/skeleton_common_A.info.darkest", "display: .size 1\n");
     }

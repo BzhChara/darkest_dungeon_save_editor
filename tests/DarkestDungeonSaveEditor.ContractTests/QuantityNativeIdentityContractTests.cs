@@ -22,6 +22,7 @@ internal static partial class ContractSuite
         }
         foreach (var scene in new[] { "estate", "raid" })
             await VerifyQuantityRefreshIssuesAsync(Path.Combine(root, scene, "warnings"), scene, codec);
+        await VerifyTownItemCapacityAsync(Path.Combine(root, "town-capacity"), codec);
         await VerifyNativeWalletCapAsync(Path.Combine(root, "wallet-cap"), codec);
         await VerifySharedWalletAliasBalanceAsync(Path.Combine(root, "wallet-alias-definitions"), codec);
         await VerifyQuantityProvenanceAsync(Path.Combine(root, "provenance"), codec);
@@ -84,6 +85,74 @@ internal static partial class ContractSuite
 
     private static QuantityItemCatalogResult LoadQuantityNative(QuantityNativeFixture f, string scene) =>
         scene == "raid" ? QuantityItemCatalog.LoadRaid(f.Content, f.Save) : QuantityItemCatalog.Load(f.Content, f.Save);
+
+    private static async Task VerifyTownItemCapacityAsync(string root, DsonSaveCodec codec)
+    {
+        const string scene = "estate";
+        var save = QuantityNativeSave(scene);
+        var slots = QuantityNativeItems(save, scene);
+        slots["1"] = QuantityNativeItem(scene, "estate", "keep", 2);
+        var f = await BuildQuantityNativeFixtureAsync(root, scene,
+            "inventory_item: .type estate_currency .id token .base_stack_limit 1\n" +
+            "inventory_item: .type estate .id extra .base_stack_limit 1\n", save, codec);
+        var path = Path.Combine(root, "game", "inventory", "mode.inventory.system_configs.darkest");
+        const string config = "inventory_system_config: .type estate .max_slots ";
+        File.WriteAllText(path, config + "2");
+        var profile = f.Content.Profile;
+        var catalog = LoadQuantityNative(f, scene);
+        var token = catalog.Items.Single(item => item.ItemId == "token");
+        var keep = catalog.Items.Single(item => item.ItemId == "keep");
+        Assert(catalog.EstateCapacity == 2 && keep.IsSaveOnly && keep.CurrentAmount == 2,
+            "Town items use the active estate capacity including the last valid slot.");
+
+        var raidItem = token with { StorageKind = QuantityItemStorageKind.RaidInventory };
+        Assert(CaptureSaveFailure(() => QuantityItemSaveEditor.SetAmount(save, raidItem, 7, 2)) is ArgumentException &&
+            CaptureSaveFailure(() => QuantityItemSaveEditor.CountAmount(save, raidItem, 2)) is ArgumentException,
+            "The town editor must reject raid definitions before accessing estate slots.");
+
+        var invalid = save.DeepClone().AsObject();
+        var entries = QuantityNativeItems(invalid, scene);
+        foreach (var key in new[] { "2", "00" })
+            entries[key] = QuantityNativeItem(scene, "estate_currency", "token", 9);
+        var loaded = QuantityItemCatalog.Load(f.Content, invalid);
+        var refreshed = QuantityItemCatalog.RefreshSavedAmounts(f.Content, catalog, invalid, "invalid");
+        Assert(loaded.SaveIssues.Count == 2 && refreshed.SaveIssues.SequenceEqual(loaded.SaveIssues) &&
+            loaded.Items.Concat(refreshed.Items).Where(i => i.ItemId == "token").All(i => !i.IsPresentInSave && i.CurrentAmount == 0) &&
+            CaptureSaveFailure(() => QuantityItemSaveEditor.SetAmount(invalid, token, 7, 2)) is InvalidDataException &&
+            entries.Count == 3, "Town load and refresh skip invalid slots. Editing must not silently repair them.");
+
+        var original = ComputeSha256(profile.EstateSavePath);
+        var pending = await f.Service.PrepareQuantityItemEditAsync(profile, token, 7, f.Content);
+        File.WriteAllText(path, config + "1");
+        var stale = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(pending));
+        Assert(stale is InvalidOperationException && stale.Message == EditorText.Get("Inventory_EstateChanged") &&
+            ComputeSha256(profile.EstateSavePath) == original, "Changing town capacity must invalidate a pending insertion.");
+        File.WriteAllText(path, config + "0");
+        var missing = await CaptureSaveFailureAsync(() => f.Service.PrepareQuantityItemEditAsync(profile, token, 7, f.Content));
+        Assert(missing is InvalidOperationException && missing.Message == EditorText.Get("Inventory_EstateUnavailable"),
+            "A missing positive estate capacity must not permit an unbounded insertion.");
+
+        File.WriteAllText(path, config + "2");
+        var preview = await f.Service.PrepareQuantityItemEditAsync(profile, token, 7, f.Content);
+        await f.Service.CommitAsync(preview);
+        var decoded = Path.Combine(root, "committed.json");
+        await codec.DecodeAsync(profile.EstateSavePath, decoded);
+        var full = JsonSupport.ReadObject(decoded);
+        var result = QuantityNativeItems(full, scene);
+        Assert(result.Count == 2 && result["0"]!["amount"]!.GetValue<int>() == 7 &&
+            result["0"]!["id"]!.GetValue<string>() == "token" && JsonNode.DeepEquals(result["1"], slots["1"]) &&
+            QuantityItemCatalog.RefreshSavedAmounts(f.Content, catalog, full, "written").Items.Single(i => i.ItemId == "token").CurrentAmount == 7,
+            "A DSON town item insertion fills the first hole, preserves other entries and refreshes its amount.");
+        var before = ComputeSha256(profile.EstateSavePath);
+        var extra = catalog.Items.Single(item => item.ItemId == "extra");
+        var failure = await CaptureSaveFailureAsync(() => f.Service.PrepareQuantityItemEditAsync(profile, extra, 1, f.Content));
+        Assert(failure is InvalidOperationException && failure.Message == EditorText.Format("Inventory_EstateFull", 2) &&
+            ComputeSha256(profile.EstateSavePath) == before, "A full estate must reject new identities without a write.");
+        var change = await f.Service.PrepareQuantityItemEditAsync(profile, keep, 3, f.Content);
+        Assert(change.Preview is { ExistingAmount: 2, TargetAmount: 3, CreatedEntry: false },
+            "A full estate can still update an existing save-only stack.");
+        Console.WriteLine("PASS: estate slot limits, sparse allocation, refresh, full storage and capacity changes.");
+    }
 
     private static async Task VerifyQuantityRefreshIssuesAsync(string root, string scene, DsonSaveCodec codec)
     {
@@ -168,7 +237,7 @@ internal static partial class ContractSuite
             $"{scene}/{form}: post-write refresh agrees with the target.");
         var cleared = scene == "raid"
             ? RaidInventorySaveEditor.SetAmount(after, selected, 0, 2).UpdatedRoot
-            : QuantityItemSaveEditor.SetAmount(after, selected, 0).UpdatedRoot;
+            : QuantityItemSaveEditor.SetAmount(after, selected, 0, catalog.EstateCapacity).UpdatedRoot;
         var clearedItems = QuantityNativeItems(cleared, scene);
         Assert(JsonNode.DeepEquals(clearedItems["1"], unrelated) &&
                (scene == "raid" ? !clearedItems.ContainsKey("0") : clearedItems["0"]!["amount"]!.GetValue<int>() == 0),
@@ -254,7 +323,7 @@ internal static partial class ContractSuite
             "Reducing an over-cap wallet removes hidden excess while preserving duplicate identities.");
         var estate = QuantityNativeSave("estate");
         var estateItem = gold with { InventoryType = "estate", ItemId = "token", StorageKind = QuantityItemStorageKind.EstateItems };
-        Assert(QuantityItemSaveEditor.SetAmount(estate, estateItem, int.MaxValue).Preview.TargetAmount == int.MaxValue,
+        Assert(QuantityItemSaveEditor.SetAmount(estate, estateItem, int.MaxValue, 1).Preview.TargetAmount == int.MaxValue,
             "The wallet cap does not impose an unsupported cap on estate items.");
         var raidItem = estateItem with { InventoryType = "supply", StorageKind = QuantityItemStorageKind.RaidInventory, BaseStackLimit = int.MaxValue };
         Assert(RaidInventorySaveEditor.SetAmount(QuantityNativeSave("raid"), raidItem, int.MaxValue, 1).Preview.TargetAmount == int.MaxValue,

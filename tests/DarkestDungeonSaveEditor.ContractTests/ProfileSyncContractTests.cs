@@ -198,7 +198,7 @@ internal static partial class ContractSuite
             restoredGame.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 5432,
             "Restoring the prior game bytes after a failed speculative decode must recover without reloading the profile.");
         var orphan = restoredGame.QuantityItems.Items.Single(item => item.DisplayId == "orphan_mod_essence");
-        estate = QuantityItemSaveEditor.SetAmount(estate, orphan, 1).UpdatedRoot;
+        estate = QuantityItemSaveEditor.SetAmount(estate, orphan, 1, restoredGame.QuantityItems.EstateCapacity).UpdatedRoot;
         File.WriteAllText(profile.EstateSavePath, estate.ToJsonString());
         var residue = await reader.ReadAsync();
         Assert(!residue.QuantityItems.Items.Single(item => item.DisplayId == orphan.DisplayId).IsHiddenByDefault,

@@ -21,7 +21,7 @@ internal static partial class ContractSuite
     private const string QueryPropCsv = "Name,Sprite,Type,UI\nquery_curio,query_sprite,query_curio,query_name\n";
     private const string QueryLootJson = """{"loot_tables":[{"id":"query_loot","entries":[{"type":"item","chances":1,"data":{"type":"estate","id":"query_token","amount":1}}]}]}""";
     private static string QueryCapacity(int count) =>
-        $"inventory_system_config: .type raid .max_slots {count}\ninventory_system_config: .type trinket_storage .max_slots {count}\n";
+        $"inventory_system_config: .type estate .max_slots {count}\ninventory_system_config: .type raid .max_slots {count}\ninventory_system_config: .type trinket_storage .max_slots {count}\n";
 
     private static async Task RunTextResourceQueryContractsAsync(string runRoot, DsonSaveCodec codec)
     {

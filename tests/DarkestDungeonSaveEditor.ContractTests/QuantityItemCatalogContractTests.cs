@@ -275,7 +275,7 @@ internal static partial class ContractSuite
         var (essenceAddedRoot, essencePreview) = QuantityItemSaveEditor.SetAmount(
             quantityEstateRoot,
             catalogModEssence,
-            11);
+            11, quantityCatalog.EstateCapacity);
         var createdEssence = ((JsonObject)((JsonObject)((JsonObject)essenceAddedRoot["base_root"]!)["estate_items"]!)["items"]!)
             .Select(pair => pair.Value as JsonObject)
             .Single(item => item is not null && item["id"]?.GetValue<string>() == "local_mod_essence")!;
@@ -287,7 +287,7 @@ internal static partial class ContractSuite
             createdEssence["did_transform"]?.GetValue<bool>() == false &&
             createdEssence["trinkets_gained_count"]?.GetValue<int>() == 0,
             "Adding an absent Mod estate item must use the complete game-compatible default saved-item shape.");
-        var (bloodZeroRoot, bloodPreview) = QuantityItemSaveEditor.SetAmount(quantityEstateRoot, catalogBlood, 0);
+        var (bloodZeroRoot, bloodPreview) = QuantityItemSaveEditor.SetAmount(quantityEstateRoot, catalogBlood, 0, quantityCatalog.EstateCapacity);
         Assert(
             bloodPreview is { ExistingAmount: 3, TargetAmount: 0, CreatedEntry: false } &&
             QuantityItemSaveEditor.CountAmount(bloodZeroRoot, catalogBlood) == 0,
@@ -330,7 +330,7 @@ internal static partial class ContractSuite
         var (duplicateRaisedRoot, duplicateRaisedPreview) = QuantityItemSaveEditor.SetAmount(
             duplicateQuantityRoot,
             catalogBlood,
-            12);
+            12, quantityCatalog.EstateCapacity);
         var raisedDuplicateEstateItems = (JsonObject)((JsonObject)((JsonObject)duplicateRaisedRoot["base_root"]!)["estate_items"]!)["items"]!;
         var raisedDuplicateBlood = (JsonObject)raisedDuplicateEstateItems["99"]!;
         Assert(
