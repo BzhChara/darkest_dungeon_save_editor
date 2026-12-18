@@ -309,45 +309,6 @@ public static partial class HeroClassCatalog
         }
     }
 
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadProviderSourcesByQuirkId(
-        EffectiveContentFile file)
-    {
-        var sourcesById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var provider in file.Providers)
-        {
-            try
-            {
-                foreach (var quirk in ReadQuirkDefinitions(
-                             provider.Path,
-                             provider.SourceId,
-                             [provider.SourceId]))
-                {
-                    if (!sourcesById.TryGetValue(quirk.Id, out var sources))
-                    {
-                        sources = [];
-                        sourcesById[quirk.Id] = sources;
-                    }
-
-                    if (!sources.Contains(provider.SourceId, StringComparer.OrdinalIgnoreCase))
-                    {
-                        sources.Add(provider.SourceId);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-            {
-                // Provenance is optional evidence. The effective file is parsed separately;
-                // an unreadable overridden provider must not make a winning Mod-only entry
-                // inherit an unverified official origin.
-            }
-        }
-
-        return sourcesById.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyList<string>)pair.Value.ToArray(),
-            StringComparer.Ordinal);
-    }
-
     private static IEnumerable<BuffDefinition> ReadBuffDefinitions(string path, string source)
     {
         using var document = NativeJsonReader.OpenDefinition(path);

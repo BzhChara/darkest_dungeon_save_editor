@@ -66,7 +66,7 @@ internal sealed partial class TownEventInitializer
         changes.Add(EditorText.Format(ordinary ? "TownEvent_StagecoachCandidates" : "TownEvent_EventCandidates", count));
     }
 
-    private HeroClassDefinition ChooseRecruitClass(IReadOnlyDictionary<string, JsonObject> saves)
+    private HeroClassDefinition[] EligibleRecruitClasses(IReadOnlyDictionary<string, JsonObject> saves)
     {
         var history = (TownEventSaveEditor.Root(saves, "town_event")["result_event_history"] as JsonArray)!
             .Select(node => node!.GetValue<int>()).ToHashSet();
@@ -74,6 +74,12 @@ internal sealed partial class TownEventInitializer
             (hero.Generation.TownEventDependency.Length == 0 || history.Contains(unchecked((int)Hash(hero.Generation.TownEventDependency)))))
             .ToArray();
         if (eligible.Length == 0) throw new InvalidDataException(EditorText.Get("TownEvent_NoRecruitClasses"));
+        return eligible;
+    }
+
+    private HeroClassDefinition ChooseRecruitClass(IReadOnlyDictionary<string, JsonObject> saves)
+    {
+        var eligible = EligibleRecruitClasses(saves);
         // Event quirked_recruit passes no deck-history pointer: the native
         // generator uses one equal-weight entry per eligible class in that case.
         return eligible[_random.Next(eligible.Length)];
@@ -83,7 +89,8 @@ internal sealed partial class TownEventInitializer
         HeroClassDefinition hero, IReadOnlyCollection<string> forced, JsonObject? upgrade)
     {
         var selected = new List<HeroInitialQuirkDefinition>();
-        var generation = hero.Generation ?? throw new InvalidDataException("Missing hero generation rules.");
+        var generation = hero.Generation ?? throw new InvalidDataException(
+            EditorText.Format("TownEvent_MissingGeneration", hero.Id, hero.SourcePath));
         // Native GetQuirksToExclude (0x1405C6D90) queries the roster and
         // stagecoach. Event-owned offers do not enter either query; counting
         // them here would add a singleton restriction absent from the game.
@@ -94,8 +101,16 @@ internal sealed partial class TownEventInitializer
         {
             var min = positive ? generation.PositiveQuirksMin : generation.NegativeQuirksMin;
             var max = positive ? generation.PositiveQuirksMax : generation.NegativeQuirksMax;
-            if (min is null || max is null || min < 0 || max < min || max > 4096)
-                throw new InvalidDataException("Invalid natural recruit quirk counts.");
+            // Build 28385, 0x58A40D and 0x58A473 draw from max - min + 1.
+            // The native zero-width draw returns 0. Next(min, min) likewise yields min.
+            if (min is null or < 0 or > 4096 || max is null or < 0 or > 4096 || max + 1 < min)
+            {
+                var sources = positive ? generation.PositiveQuirkSources : generation.NegativeQuirkSources;
+                throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitQuirks", hero.Id,
+                    positive ? "number_of_positive_quirks" : "number_of_negative_quirks",
+                    min?.ToString(CultureInfo.InvariantCulture) ?? "?", sources.Min ?? hero.SourcePath,
+                    max?.ToString(CultureInfo.InvariantCulture) ?? "?", sources.Max ?? hero.SourcePath));
+            }
             var limit = (positive ? Heroes.InitialQuirkLimits.Positive : Heroes.InitialQuirkLimits.Negative)
                 ?? throw new InvalidDataException("Unknown recruit quirk limit.");
             var existing = selected.Count(q => q.IsPositive == positive);

@@ -4683,7 +4683,12 @@
   <data name="TownEvent_HistoryMismatch" xml:space="preserve"><value>当前事件与历史记录不一致，未写入任何修改。</value></data>
   <data name="TownEvent_UnsupportedEffect" xml:space="preserve"><value>未知事件效果：{0}。</value></data>
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>事件所需的职业不可用：{0}。</value></data>
-  <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>事件所需的货币不可用：{0}。</value></data>
+  <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>庄园货币表中没有登记 {0}，无法设置这项事件费用。</value></data>
+  <data name="TownEvent_SkippedCurrency" xml:space="preserve"><value>庄园货币表中没有登记 {0}，游戏会跳过这笔奖励。应用后仍会更换事件并执行其他效果。</value></data>
+  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>无法完整读取庄园货币表，请检查目录加载记录。</value></data>
+  <data name="TownEvent_InvalidEffectField" xml:space="preserve"><value>事件 {0} 的效果字段 {1} 格式无效。请检查 {2}。</value></data>
+  <data name="TownEvent_InvalidRecruitQuirks" xml:space="preserve"><value>职业 {0} 的初始怪癖数量范围无效。&#xA;{1}_min = {2}（{3}）&#xA;{1}_max = {4}（{5}）</value></data>
+  <data name="TownEvent_MissingGeneration" xml:space="preserve"><value>职业 {0} 缺少 generation 配置。请检查 {1}。</value></data>
   <data name="TownEvent_NoRecruitClasses" xml:space="preserve"><value>没有符合该事件生成条件的职业。</value></data>
   <data name="TownEvent_CurrencyChange" xml:space="preserve"><value>{0}：{1} → {2}。</value></data>
   <data name="TownEvent_EventCandidates" xml:space="preserve"><value>新事件招募候选：{0}。</value></data>

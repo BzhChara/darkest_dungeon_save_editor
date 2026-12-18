@@ -158,10 +158,11 @@ internal static partial class QuantityItemReferenceAnalyzer
             var obtainableQuirkActOuts = quirkGroups.Where(group => group.Count() == 1 || group.First().Random)
                 .Select(group => group.Key).ToHashSet();
             var townEvents = JsonLibrary("campaign/town_events", NativeResourceFileRules.IsTownEventFile, "events",
-                row => NativeJsonReader.Array(row, "data")
+                row => ReadReferences(NativeJsonReader.Array(row, "data")
                     .Where(entry => NativeResourceIdentity.HashCString(NativeJsonReader.ReadBoundedString(entry, "type", 63)) ==
-                        NativeResourceIdentity.HashCString("embark_party_buff"))
-                    .Select(entry => NativeJsonReader.ReadCString(entry, "string_data")).ToArray(),
+                                    NativeResourceIdentity.HashCString("embark_party_buff"))
+                    .Select(entry => NativeJsonReader.ReadCString(entry, "string_data")))
+                    ?? throw new JsonException("Invalid town event Buff reference."),
                 first: true, out var eventsComplete);
             var sources = new LootBuffSources(content, graphIssues);
             var trinkets = JsonLibrary("trinkets", NativeResourceFileRules.IsTrinketFile, "entries",

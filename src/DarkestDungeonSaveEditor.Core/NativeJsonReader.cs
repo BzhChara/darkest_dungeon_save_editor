@@ -64,6 +64,37 @@ internal static class NativeJsonReader
         TryGetProperty(node, name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)
             ? (double)(float)number : null;
 
+    internal readonly record struct EventEffect(string Type, string StringData, double? NumberData);
+
+    // Keep a malformed winner visible and preserve first-match ordering. Never apply a partial effect list.
+    internal static (EventEffect[] Effects, string? InvalidField) ReadEventEffects(JsonElement entry)
+    {
+        if (!TryGetProperty(entry, "data", out var data)) return ([], null);
+        if (data.ValueKind != JsonValueKind.Array) return ([], "data");
+        var effects = new EventEffect[data.GetArrayLength()];
+        var index = 0;
+        foreach (var row in data.EnumerateArray())
+        {
+            var field = $"data[{index}].type";
+            try
+            {
+                var type = ReadBoundedString(row, "type", 63);
+                if (type.Length == 0) return ([], field);
+                field = $"data[{index}].string_data";
+                if (TryGetProperty(row, "string_data", out var text) &&
+                    text.ValueKind != JsonValueKind.String) return ([], field);
+                var id = ReadCString(row, "string_data");
+                field = $"data[{index}].number_data";
+                var number = ReadFloat(row, "number_data");
+                if (number is null && TryGetProperty(row, "number_data", out _) ||
+                    number is { } value && !double.IsFinite(value)) return ([], field);
+                effects[index++] = new(type, id, number);
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException) { return ([], field); }
+        }
+        return (effects, null);
+    }
+
     // Plot quest rewards embed inventories with the same numeric slots as saves.
     internal static bool IsSlotKey(string key) =>
         int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var slot) &&

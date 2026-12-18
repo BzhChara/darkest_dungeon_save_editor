@@ -69,34 +69,17 @@ public static partial class HeroClassCatalog
             var eventId = NativeJsonReader.CString(idNode.GetString()!);
             if (eventId.Length == 0) continue;
             var recruits = new List<HeroRecruitEventDefinition>();
-            if (NativeJsonReader.TryGetProperty(eventNode, "data", out var data) && data.ValueKind == JsonValueKind.Array)
+            foreach (var effect in NativeJsonReader.ReadEventEffects(eventNode).Effects)
             {
-                foreach (var dataNode in data.EnumerateArray())
+                var type = Loc2LocalizationReader.HashName(effect.Type);
+                var specific = type == Loc2LocalizationReader.HashName("specific_recruit");
+                if (effect.StringData.Length == 0 || !specific && type != Loc2LocalizationReader.HashName("bonus_recruit"))
+                    continue;
+                recruits.Add(new HeroRecruitEventDefinition(eventId, effect.StringData,
+                    specific ? 1 : effect.NumberData, source, Path.GetFullPath(path))
                 {
-                    var type = Loc2LocalizationReader.HashName(NativeJsonReader.ReadBoundedString(dataNode, "type", 63));
-                    var specific = type == Loc2LocalizationReader.HashName("specific_recruit");
-                    if (dataNode.ValueKind != JsonValueKind.Object ||
-                        !specific && type != Loc2LocalizationReader.HashName("bonus_recruit"))
-                    {
-                        continue;
-                    }
-
-                    var heroClass = NativeJsonReader.ReadCString(dataNode, "string_data");
-                    if (string.IsNullOrEmpty(heroClass))
-                    {
-                        continue;
-                    }
-
-                    recruits.Add(new HeroRecruitEventDefinition(
-                        eventId,
-                        heroClass,
-                        specific ? 1 : NativeJsonReader.ReadFloat(dataNode, "number_data"),
-                        source,
-                        Path.GetFullPath(path))
-                    {
-                        ResolveLevel = specific ? (int)(NativeJsonReader.ReadFloat(dataNode, "number_data") ?? 0) : null
-                    });
-                }
+                    ResolveLevel = specific ? (int)(effect.NumberData ?? 0) : null
+                });
             }
 
             yield return new RecruitEventGroup(eventId, recruits, source, Path.GetFullPath(path));

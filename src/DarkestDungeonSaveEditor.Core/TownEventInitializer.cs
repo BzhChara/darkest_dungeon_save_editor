@@ -19,14 +19,15 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
         "nomad_wagon_trinket_discount", "bonus_recruit_stage_coach_level", "specific_recruit"
     ];
 
-    internal static string EffectType(TownEventEffect effect) => NativeEffectTypes.FirstOrDefault(type =>
-        Hash(type) == Hash(effect.Type)) ?? throw new InvalidOperationException(
+    internal static string? KnownEffectType(TownEventEffect effect) =>
+        NativeEffectTypes.FirstOrDefault(type => Hash(type) == Hash(effect.Type));
+
+    internal static string EffectType(TownEventEffect effect) =>
+        KnownEffectType(effect) ?? throw new InvalidOperationException(
             EditorText.Format("TownEvent_UnsupportedEffect", effect.Type));
 
     internal IReadOnlyList<string> Initialize(IReadOnlyDictionary<string, JsonObject> saves, TownEventDefinition definition, List<string> changes)
     {
-        var unavailable = TownEventAvailability.UnavailableReason(definition);
-        if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
         var state = TownEventSaveEditor.Root(saves, "town_event");
         // 28385, RVA 0x471540: the paid buff is an interaction only when the
         // event also supplies an interaction texture. Zero costs still qualify.
@@ -47,8 +48,8 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
                     upgrades[Hash(effect.StringData)] = checked(upgrades.GetValueOrDefault(Hash(effect.StringData)) + Integer(effect.NumberData));
                     break;
                 case "event_cost":
-                    var currency = ResolveCurrency(saves, effect.StringData).PersistedType;
-                    var key = Hash(currency);
+                    var key = Hash(effect.StringData);
+                    var currency = definition.Currencies![key].PersistedType;
                     costs[key] = (currency, checked(costs.GetValueOrDefault(key).Amount + Integer(effect.NumberData)));
                     break;
                 case "roster_stress_heal":
@@ -99,31 +100,32 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
         state["free_upgrade_tags"] = tags;
         // ApplyStart precedes the town callbacks. In particular, theft must
         // inspect the old quest board before new event rewards are generated.
+        var warnings = new List<string>();
         foreach (var effect in definition.Effects.Where(effect => EffectType(effect) == "bonus_currency"))
-            GrantCurrency(saves, effect, changes);
+        {
+            // 0x588104 skips just this grant if the estate has no registered currency.
+            if (definition.Currencies!.TryGetValue(Hash(effect.StringData), out var currency))
+                GrantCurrency(saves, currency, effect, changes);
+            else
+            {
+                var warning = TownEventAvailability.SkippedCurrency(effect);
+                changes.Add(warning);
+                warnings.Add(warning);
+            }
+        }
         if (definition.Effects.Any(effect => EffectType(effect) == "remove_vampire"))
             RemoveVampire(saves, changes);
         foreach (var effect in definition.Effects.Where(effect => EffectType(effect) == "stage_coach_bonus_recruits"))
             AddRecruits(saves, definition, effect, "stage_coach_bonus_recruits", changes);
-        ReserveExistingRecoveryQuests(saves);
         // Event editing only creates explicitly requested plots. The separate
         // weekly recovery-quest scan is not part of starting or replacing an event.
-        var warnings = new List<string>();
         AddPlotQuests(saves, definition.Effects.Where(effect => EffectType(effect) == "plot_quest").ToArray(), changes, warnings);
         return warnings.ToArray();
     }
 
-    private QuantityItemDefinition ResolveCurrency(IReadOnlyDictionary<string, JsonObject> saves, string id)
+    private static void GrantCurrency(IReadOnlyDictionary<string, JsonObject> saves, QuantityItemDefinition currency,
+        TownEventEffect effect, List<string> changes)
     {
-        var catalog = QuantityItemCatalog.Load(content, saves["persist.estate.json"]);
-        var match = catalog.Items.FirstOrDefault(item => item.StorageKind == QuantityItemStorageKind.Wallet &&
-            Hash(item.PersistedType) == Hash(id) && !item.HasProviderConflict && !item.IsSaveOnly && item.SaveIdentityIssue.Length == 0);
-        return match ?? throw new InvalidDataException(EditorText.Format("TownEvent_MissingCurrency", id));
-    }
-
-    private void GrantCurrency(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect, List<string> changes)
-    {
-        var currency = ResolveCurrency(saves, effect.StringData);
         var estate = saves["persist.estate.json"];
         var before = QuantityItemSaveEditor.CountAmount(estate, currency);
         var after = (int)Math.Clamp((long)before + Integer(effect.NumberData), 0, QuantityItemSaveEditor.MaximumWalletAmount);

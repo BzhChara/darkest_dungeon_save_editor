@@ -184,8 +184,18 @@ internal static partial class ContractSuite
             }
             var mapService = new BattleMapEditService(codec, locations);
             var direct = BattleEncounterCatalog.Load(content, snapshot).DirectEncounters.Single(row => row.MashType == 1 && row.MashIndex == 0);
+            FileStream LockMonsterInfo() => File.Open(Directory.EnumerateFiles(Path.Combine(game, "monsters"),
+                "valid.info.darkest", SearchOption.AllDirectories).Single(), FileMode.Open, FileAccess.Read, FileShare.None);
             if (scenario == "direct-only")
             {
+                using (LockMonsterInfo())
+                {
+                    Assert(CaptureSaveFailure(() => BattleEncounterCatalog.CaptureContentFingerprint(content.Sources)) is IOException,
+                        "The locked file must be a required part of the encounter fingerprint.");
+                    foreach (var inspect in new[] { true, false })
+                        Assert(await bridge.ReconcileAsync(content, game, mods, inspectOnly: inspect) == EditorBattleMaintenanceResult.Unchanged,
+                            "With no Bridge or recorded placement, inspection and maintenance must skip encounter discovery.");
+                }
                 // File.OpenHandle in .NET 8 rejects FILE_FLAG_BACKUP_SEMANTICS for directories.
                 const uint listDirectory = 1, backupSemantics = 0x02000000;
                 using (var locked = CreateFileW(Path.Combine(game, "monsters"), listDirectory, FileShare.None,
@@ -242,6 +252,12 @@ internal static partial class ContractSuite
             VerifySaveJournal(localCommit.BackupDirectory, "PlaceBattle");
             Assert(History().HasRecords,
                 "A successful map placement publishes a complete ownership marker.");
+            if (scenario == "direct-only")
+            {
+                using var locked = LockMonsterInfo();
+                Assert(await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods, inspectOnly: true)) is IOException,
+                    "The first direct placement must re-enable the encounter fingerprint even without an installed Bridge.");
+            }
             snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
             SaveCommitResult? bridgeCommit = null;
             if (installed is not null)

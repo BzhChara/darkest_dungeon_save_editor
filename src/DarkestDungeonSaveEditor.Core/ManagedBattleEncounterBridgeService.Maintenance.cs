@@ -85,14 +85,21 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var hashes = ProfileCatalogSnapshotReader.CaptureHashes(profile);
         if (hashes["persist.game.json"] != content.SourceGameSha256)
             throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006"));
+        var locations = MaintenanceMaps(profile, ProfileGameState.Read(content).InRaid).ToArray();
+        var history = locations.Length == 0 ? null : new EditorBattleHistory(_locations, profile, token);
+        var hasPackage = Directory.Exists(package);
+        token.ThrowIfCancellationRequested();
+        if (!hasPackage && history?.HasRecords != true)
+        {
+            _maintenanceCheckedKey = null;
+            return EditorBattleMaintenanceResult.Unchanged;
+        }
+
         using var check = CatalogBuild.BeginManifestCheck(out var manifests);
         var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(content.Sources, manifests);
         var externalSources = content.Sources.Where(source => !Path.GetFullPath(source.Directory)
             .Equals(package, StringComparison.OrdinalIgnoreCase)).ToArray();
         var bridgeEnabled = externalSources.Length != content.Sources.Count;
-        var locations = MaintenanceMaps(profile, ProfileGameState.Read(content).InRaid).ToArray();
-        var history = locations.Length == 0 ? null : new EditorBattleHistory(_locations, profile, token);
-        var hasPackage = Directory.Exists(package);
         // The fingerprint includes the enabled Bridge's manifest and tables, but no files from a disabled package.
         var key = hasPackage && !bridgeEnabled ? null :
             Path.GetFullPath(profile.ProfileDirectory) + fingerprint + history?.Stamp + string.Join('|', hashes.Values);
@@ -225,7 +232,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
         }
 
-        var maps = history is not null && (history.HasRecords || hasPackage)
+        var maps = history is not null
             ? await PlanMapsAsync(finalTables, profile, history, locations, allBridgeBindings, affectedBridgeTables,
                 originalFiles, reasons, token).ConfigureAwait(false)
             : [];

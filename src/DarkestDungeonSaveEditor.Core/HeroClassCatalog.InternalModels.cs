@@ -12,10 +12,10 @@ public static partial class HeroClassCatalog
     {
         private bool _hasGeneration;
         private bool? _isGenerationEnabled;
-        private int? _positiveQuirksMin;
-        private int? _positiveQuirksMax;
-        private int? _negativeQuirksMin;
-        private int? _negativeQuirksMax;
+        private (int? Count, string? Path) _positiveQuirksMin;
+        private (int? Count, string? Path) _positiveQuirksMax;
+        private (int? Count, string? Path) _negativeQuirksMin;
+        private (int? Count, string? Path) _negativeQuirksMax;
         private int? _classCampingSkills;
         private int? _sharedCampingSkills;
         private int? _randomCombatSkills;
@@ -61,10 +61,10 @@ public static partial class HeroClassCatalog
             {
                 _hasGeneration = true;
                 _isGenerationEnabled = generation.IsEnabled;
-                _positiveQuirksMin = generation.PositiveQuirksMin;
-                _positiveQuirksMax = generation.PositiveQuirksMax;
-                _negativeQuirksMin = generation.NegativeQuirksMin;
-                _negativeQuirksMax = generation.NegativeQuirksMax;
+                _positiveQuirksMin = (generation.PositiveQuirksMin, generation.PositiveQuirkSources.Min);
+                _positiveQuirksMax = (generation.PositiveQuirksMax, generation.PositiveQuirkSources.Max);
+                _negativeQuirksMin = (generation.NegativeQuirksMin, generation.NegativeQuirkSources.Min);
+                _negativeQuirksMax = (generation.NegativeQuirksMax, generation.NegativeQuirkSources.Max);
                 _classCampingSkills = generation.ClassCampingSkills;
                 _sharedCampingSkills = generation.SharedCampingSkills;
                 _randomCombatSkills = generation.RandomCombatSkills;
@@ -233,14 +233,18 @@ public static partial class HeroClassCatalog
             return Convert.ToHexString(bytes.AsSpan(0, Math.Min(bytes.Length, 63)));
         }
 
-        public void UpdateGeneration(string body)
+        public void UpdateGeneration(string body, string path)
         {
             _hasGeneration = true;
             _isGenerationEnabled = NativeDarkestReader.ReadBoolean(body, ".is_generation_enabled") ?? _isGenerationEnabled;
-            _positiveQuirksMin = NativeDarkestReader.ReadInt(body, ".number_of_positive_quirks_min") ?? _positiveQuirksMin;
-            _positiveQuirksMax = NativeDarkestReader.ReadInt(body, ".number_of_positive_quirks_max") ?? _positiveQuirksMax;
-            _negativeQuirksMin = NativeDarkestReader.ReadInt(body, ".number_of_negative_quirks_min") ?? _negativeQuirksMin;
-            _negativeQuirksMax = NativeDarkestReader.ReadInt(body, ".number_of_negative_quirks_max") ?? _negativeQuirksMax;
+            if (NativeDarkestReader.ReadInt(body, ".number_of_positive_quirks_min") is { } positiveMin)
+                _positiveQuirksMin = (positiveMin, path);
+            if (NativeDarkestReader.ReadInt(body, ".number_of_positive_quirks_max") is { } positiveMax)
+                _positiveQuirksMax = (positiveMax, path);
+            if (NativeDarkestReader.ReadInt(body, ".number_of_negative_quirks_min") is { } negativeMin)
+                _negativeQuirksMin = (negativeMin, path);
+            if (NativeDarkestReader.ReadInt(body, ".number_of_negative_quirks_max") is { } negativeMax)
+                _negativeQuirksMax = (negativeMax, path);
             _classCampingSkills = NativeDarkestReader.ReadInt(body, ".number_of_class_specific_camping_skills") ?? _classCampingSkills;
             _sharedCampingSkills = NativeDarkestReader.ReadInt(body, ".number_of_shared_camping_skills") ?? _sharedCampingSkills;
             _randomCombatSkills = NativeDarkestReader.ReadInt(body, ".number_of_random_combat_skills") ?? _randomCombatSkills;
@@ -255,10 +259,10 @@ public static partial class HeroClassCatalog
             var generation = _hasGeneration
                 ? new HeroGenerationDefinition(
                     _isGenerationEnabled,
-                    _positiveQuirksMin,
-                    _positiveQuirksMax,
-                    _negativeQuirksMin,
-                    _negativeQuirksMax,
+                    _positiveQuirksMin.Count,
+                    _positiveQuirksMax.Count,
+                    _negativeQuirksMin.Count,
+                    _negativeQuirksMax.Count,
                     _classCampingSkills,
                     _sharedCampingSkills,
                     _randomCombatSkills,
@@ -266,7 +270,9 @@ public static partial class HeroClassCatalog
                     _cardChance,
                     _townEventDependency)
                 {
-                    DeckReductionTarget = _deckReductionTarget
+                    DeckReductionTarget = _deckReductionTarget,
+                    PositiveQuirkSources = (_positiveQuirksMin.Path, _positiveQuirksMax.Path),
+                    NegativeQuirkSources = (_negativeQuirksMin.Path, _negativeQuirksMax.Path)
                 }
                 : null;
             var skillEffects = _skillEffects

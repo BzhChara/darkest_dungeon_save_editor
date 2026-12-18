@@ -99,7 +99,6 @@ public static class TrinketCatalog
         var path = file.Path;
         try
         {
-            var providerSourcesById = ReadProviderSourcesByTrinketId(file);
             using var document = NativeJsonReader.OpenDefinition(path);
             var root = document.RootElement;
             if (!NativeJsonReader.TryGetProperty(root, "entries", out var entries) ||
@@ -110,6 +109,7 @@ public static class TrinketCatalog
                 return;
             }
 
+            var sourcesFor = file.BuildDefinitionSourceLookup(provider => ReadTrinketIds(provider.Path));
             var parsed = new List<TrinketDefinition>();
             foreach (var entry in entries.EnumerateArray())
             {
@@ -170,10 +170,6 @@ public static class TrinketCatalog
                     issues.Add($"Trinket '{id}' hero dependencies could not be verified and are read-only: {path}");
                 var unresolvedDependencies = unresolvedBuffs || unresolvedHeroes;
 
-                var providerSources = providerSourcesById.TryGetValue(id, out var declaringSources)
-                    ? declaringSources
-                    : [file.Source.Id];
-
                 var statefulFields = StatefulFieldNames
                     .Where(name => NativeJsonReader.TryGetProperty(entry, name, out _))
                     .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
@@ -193,7 +189,7 @@ public static class TrinketCatalog
                     statefulFields.Length > 0,
                     statefulFields,
                     unresolvedDependencies,
-                    providerSources)
+                    sourcesFor(id))
                 {
                     QuestUses = questUses,
                     TriggerLimit = triggerLimit,
@@ -218,42 +214,6 @@ public static class TrinketCatalog
             reads.RecordFailure();
             issues.Add($"Failed to read trinket file '{path}': {ex.Message}");
         }
-    }
-
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadProviderSourcesByTrinketId(
-        EffectiveContentFile file)
-    {
-        var sourcesById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var provider in file.Providers)
-        {
-            try
-            {
-                foreach (var id in ReadTrinketIds(provider.Path))
-                {
-                    if (!sourcesById.TryGetValue(id, out var sources))
-                    {
-                        sources = [];
-                        sourcesById[id] = sources;
-                    }
-
-                    if (!sources.Contains(provider.SourceId, StringComparer.OrdinalIgnoreCase))
-                    {
-                        sources.Add(provider.SourceId);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-            {
-                // Provenance is optional evidence. The effective file is checked separately below;
-                // if an overridden provider cannot be inspected, fail closed by not attributing
-                // its origin to entries from the winning file.
-            }
-        }
-
-        return sourcesById.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyList<string>)pair.Value.ToArray(),
-            StringComparer.Ordinal);
     }
 
     private static IEnumerable<string> ReadTrinketIds(string path)

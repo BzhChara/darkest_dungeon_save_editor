@@ -47,6 +47,8 @@ public partial class MainWindow
         if (warning.Length == 0 && _preparedTownEventEdit is { } prepared)
             warning = string.Join(Environment.NewLine, prepared.Preview.Warnings
                 .Prepend(FormatExpiringOffers(prepared.Preview)).Where(line => line.Length > 0));
+        else if (warning.Length == 0 && EventGrid?.SelectedItem is TownEventRow selected)
+            warning = TownEventAvailability.RewardWarning(selected.Definition);
         PreviewWarningTextBlock.Text = warning;
         PreviewWarningTextBlock.Visibility = warning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

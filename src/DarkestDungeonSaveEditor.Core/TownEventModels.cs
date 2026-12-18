@@ -14,6 +14,8 @@ public sealed record TownEventDefinition(
     public BilingualContentName LocalizedDescription { get; init; } = BilingualContentName.Empty;
     public TownEventTriggerRules TriggerRules { get; init; } = new();
     public string InteractionTextureId { get; init; } = string.Empty;
+    internal string? InvalidEffectField { get; init; }
+    internal IReadOnlyDictionary<uint, QuantityItemDefinition>? Currencies { get; init; }
     internal ContentSourceLabel? LocalizedSource { get; init; }
     public string SourceLabel => LocalizedSource?.ToString() ?? Source;
 }

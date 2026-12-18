@@ -236,7 +236,7 @@ public static partial class HeroClassCatalog
             }
             else if (kind == "generation")
             {
-                builder.UpdateGeneration(body);
+                builder.UpdateGeneration(body, path);
             }
             else if (kind == "armour")
             {

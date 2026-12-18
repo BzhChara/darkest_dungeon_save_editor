@@ -17,8 +17,8 @@ internal static class TownEventSaveEditor
         var state = Root(saves, "town_event");
         var log = Root(saves, "campaign_log");
         var oldId = RequiredInt(state, "current_result_event_id");
-        if (next.HasProviderConflict || next.NativeId == 0)
-            throw new InvalidOperationException(EditorText.Get("TownEvent_Unresolved"));
+        var unavailable = TownEventAvailability.UnavailableReason(next);
+        if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
 
         var candidates = JsonSupport.RequireObject(state, "bonus_hero_entries");
         var dead = state["dead_hero_entries"] as JsonArray

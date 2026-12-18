@@ -14,7 +14,38 @@ internal sealed record EffectiveContentFile(
     string RelativePath,
     IReadOnlyList<string> ProviderSources,
     IReadOnlyList<string> ProviderPaths,
-    IReadOnlyList<ContentFileProvider> Providers);
+    IReadOnlyList<ContentFileProvider> Providers)
+{
+    // Look up only keys parsed from this effective file. It declares every queried key,
+    // so only the overridden files need to be opened for provenance.
+    internal Func<string, IReadOnlyList<string>> BuildDefinitionSourceLookup(
+        Func<ContentFileProvider, IEnumerable<string>> readKeys)
+    {
+        if (Providers.Count == 1) return _ => ProviderSources;
+
+        var providers = new List<(string Source, HashSet<string>? Keys)>();
+        foreach (var provider in Providers)
+        {
+            if (provider.Path.Equals(Path, StringComparison.OrdinalIgnoreCase))
+            {
+                providers.Add((provider.SourceId, null));
+                continue;
+            }
+            try
+            {
+                providers.Add((provider.SourceId, readKeys(provider).ToHashSet(StringComparer.Ordinal)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or System.Text.DecoderFallbackException or System.Text.Json.JsonException)
+            {
+                // An unreadable override cannot establish the origin of a definition.
+            }
+        }
+
+        return key => providers.Where(provider => provider.Keys is null || provider.Keys.Contains(key))
+            .Select(provider => provider.Source).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+}
 
 internal static class ContentFileOverlay
 {

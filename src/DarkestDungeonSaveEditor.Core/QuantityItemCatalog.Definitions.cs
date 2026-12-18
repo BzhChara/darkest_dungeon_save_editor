@@ -76,8 +76,10 @@ public static partial class QuantityItemCatalog
     {
         try
         {
-            var providerSources = ReadProviderSourcesByKey(file, saveContext);
-            foreach (var parsed in ReadDefinitions(file.Path, saveContext).ToArray())
+            var entries = ReadDefinitions(file.Path, saveContext);
+            var sourcesFor = file.BuildDefinitionSourceLookup(provider =>
+                ReadDefinitions(provider.Path, saveContext).Select(entry => entry.DefinitionKey));
+            foreach (var parsed in entries)
             {
                 var definition = new QuantityItemDefinition(
                     parsed.InventoryType,
@@ -89,9 +91,7 @@ public static partial class QuantityItemCatalog
                     file.Source.Id,
                     Path.GetFullPath(file.Path),
                     forceProviderConflict,
-                    providerSources.TryGetValue(parsed.DefinitionKey, out var sources)
-                        ? sources
-                        : [file.Source.Id]);
+                    sourcesFor(parsed.DefinitionKey));
                 if (!definitions.TryGetValue(definition.DefinitionKey, out var group))
                 {
                     group = [];
@@ -181,41 +181,6 @@ public static partial class QuantityItemCatalog
         }
 
         return result;
-    }
-
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadProviderSourcesByKey(
-        EffectiveContentFile file,
-        QuantityItemSaveContext saveContext)
-    {
-        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var provider in file.Providers)
-        {
-            try
-            {
-                foreach (var definition in ReadDefinitions(provider.Path, saveContext))
-                {
-                    if (!result.TryGetValue(definition.DefinitionKey, out var sources))
-                    {
-                        sources = [];
-                        result[definition.DefinitionKey] = sources;
-                    }
-
-                    if (!sources.Contains(provider.SourceId, StringComparer.OrdinalIgnoreCase))
-                    {
-                        sources.Add(provider.SourceId);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
-            {
-                // Provenance is supplemental. The effective winning file is parsed separately.
-            }
-        }
-
-        return result.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyList<string>)pair.Value.ToArray(),
-            StringComparer.Ordinal);
     }
 
     private static IReadOnlyList<ParsedItemDefinition> ReadDefinitions(

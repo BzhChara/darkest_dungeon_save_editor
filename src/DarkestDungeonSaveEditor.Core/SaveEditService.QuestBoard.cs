@@ -19,7 +19,8 @@ public sealed partial class SaveEditService
             (request.Kind == QuestBoardEditKind.Create) != (request.SaveKey is null) ||
             (request.Kind == QuestBoardEditKind.Delete) != (request.TemplateKey is null))
             throw new ArgumentException("Invalid quest board operation.");
-        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
+        var build = new CatalogBuild();
+        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, build.StartCheck());
         var hashes = QuestBoardSaveNames.ToDictionary(name => name, name => ReadTownSaveHash(profile, name, gameHash));
         if (!string.Equals(hashes["persist.quest.json"], request.SourceSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
@@ -39,32 +40,9 @@ public sealed partial class SaveEditService
             saves[name] = JsonSupport.ReadObject(decodedPath);
         }
         TownSceneGuard.RequireTown(saves["persist.game.json"]);
-        var document = saves["persist.quest.json"];
-        var root = JsonSupport.RequireObject(document, "base_root");
-        var board = JsonSupport.RequireObject(root, "quests");
-        var before = QuestBoardSnapshotReader.Read(content, document, request.SourceSha256);
-        var previous = request.SaveKey is null ? null : before.Quests.SingleOrDefault(item => item.SaveKey == request.SaveKey)
-            ?? throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
-        var originalOrder = board.Select(pair => pair.Key).ToArray();
-        if (request.SaveKey is not null) board.Remove(request.SaveKey);
-        JsonObject? created = null;
-        if (request.Kind != QuestBoardEditKind.Delete)
-            created = new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue))
-                .CreateBoardQuest(saves, request.TemplateKey!);
-        if (request.Kind == QuestBoardEditKind.Replace)
-        {
-            // Replace in place as one mutation. No ignored/failed-quest callback,
-            // retained-item removal, progression edit or persistent-map cleanup.
-            var ordered = new JsonObject();
-            foreach (var key in originalOrder)
-                ordered[key] = (key == request.SaveKey ? created : board[key])?.DeepClone();
-            root["quests"] = ordered;
-        }
-        var after = QuestBoardSnapshotReader.Read(content, document, "");
-        var result = created is null ? null : request.Kind == QuestBoardEditKind.Replace
-            ? after.Quests.Single(item => item.SaveKey == request.SaveKey) : after.Quests.Last();
-        var preview = new QuestBoardMutationPreview(request.Kind, previous, result, []);
+        var preview = BuildQuestBoardPreview(content, request, saves, build);
         const string fileName = "persist.quest.json";
+        var document = saves[fileName];
         var source = Path.Combine(workspace, "source", fileName);
         var proposed = Path.Combine(workspace, "proposed", fileName);
         var encoded = Path.Combine(workspace, "encoded", fileName);
@@ -82,6 +60,44 @@ public sealed partial class SaveEditService
         ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: true);
         WriteJson(Path.Combine(workspace, "session.json"), prepared);
         return prepared;
+    }
+
+    internal static QuestBoardMutationPreview BuildQuestBoardPreview(ActiveContentSnapshot content,
+        QuestBoardEditRequest request, IReadOnlyDictionary<string, JsonObject> saves, CatalogBuild build)
+    {
+        // Only the preview uses the initial manifest batch. Guards always capture fresh content.
+        using var scope = build.EnterRead();
+        var document = saves["persist.quest.json"];
+        var root = JsonSupport.RequireObject(document, "base_root");
+        var board = JsonSupport.RequireObject(root, "quests");
+        // Creation validates the entire board after appending. Deletion validates it before removal.
+        QuestBoardQuest? previous = null;
+        string[]? originalOrder = null;
+        if (request.SaveKey is not null)
+        {
+            var before = QuestBoardSnapshotReader.Read(content, document, request.SourceSha256);
+            previous = before.Quests.SingleOrDefault(item => item.SaveKey == request.SaveKey)
+                ?? throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
+            if (request.Kind == QuestBoardEditKind.Replace) originalOrder = board.Select(pair => pair.Key).ToArray();
+            board.Remove(request.SaveKey);
+            if (request.Kind == QuestBoardEditKind.Delete) return new(request.Kind, previous, null, []);
+        }
+
+        var created = new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue))
+            .CreateBoardQuest(saves, request.TemplateKey!);
+        if (originalOrder is not null)
+        {
+            // Replace in place as one mutation. No ignored/failed-quest callback,
+            // retained-item removal, progression edit or persistent-map cleanup.
+            var ordered = new JsonObject();
+            foreach (var key in originalOrder)
+                ordered[key] = (key == request.SaveKey ? created : board[key])?.DeepClone();
+            root["quests"] = ordered;
+        }
+        var after = QuestBoardSnapshotReader.Read(content, document, "");
+        var result = request.Kind == QuestBoardEditKind.Replace
+            ? after.Quests.Single(item => item.SaveKey == request.SaveKey) : after.Quests.Last();
+        return new(request.Kind, previous, result, []);
     }
 
     public async Task<SaveCommitResult> CommitAsync(PreparedQuestBoardEdit prepared, CancellationToken cancellationToken = default)

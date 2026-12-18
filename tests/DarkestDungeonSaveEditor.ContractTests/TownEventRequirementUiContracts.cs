@@ -124,7 +124,12 @@ internal static partial class ContractSuite
         var oldEvents = eventsField.GetValue(window);
         var oldTab = tabs.SelectedIndex;
         // These are presentation fixtures, not new native event combinations.
-        TownEventDefinition[] definitions = [new("preview_notice", [], "base", "", false), new("other_notice", [], "base", "", false)];
+        TownEventDefinition[] definitions =
+        [
+            new("preview_notice", [], "base", "", false), new("other_notice", [], "base", "", false),
+            new("skipped_reward", [new("bonus_currency", "warm_stone", 2)], "base", "", false)
+                { Currencies = new Dictionary<uint, QuantityItemDefinition>() }
+        ];
         var normal = EditorText.Format("TownEvent_QuestCreated", "new_plot");
         var existing = EditorText.Format("TownEvent_QuestAlreadyPresent", "existing_plot");
         var bypassed = EditorText.Format("TownEvent_QuestEligibilityBypassed", "locked_plot",
@@ -173,6 +178,16 @@ internal static partial class ContractSuite
             grid.SelectedIndex = 1;
             Assert(preparedField.GetValue(window) is null && summary.Text.Length == 0 && warning.Visibility == Visibility.Collapsed,
                 "Selecting another event must invalidate both the old summary and quest warnings.");
+            grid.SelectedIndex = 2;
+            var skipped = EditorText.Format("TownEvent_SkippedCurrency", "warm_stone");
+            Assert(warning.Text == skipped && warning.Visibility == Visibility.Visible,
+                "An unregistered reward must be visible before generating a preview.");
+            var grant = new TownEventMutationPreview(17, definitions[2].Id, 13, 0, 0, [skipped]) { Warnings = [skipped] };
+            Show(grant);
+            var report = (string)type.GetMethod("FormatTownEventPreview", flags)!.Invoke(window, [grant])!;
+            Assert(warning.Text == skipped && !summary.Text.Contains(skipped) && report.Split(skipped).Length == 2,
+                "The reward warning must appear once in the preview and once in confirmation.");
+            grid.SelectedIndex = 0;
             Show(preview);
             tabs.SelectedIndex = 1;
             Assert(preparedField.GetValue(window) is null && summary.Text.Length == 0 && warning.Visibility == Visibility.Collapsed,

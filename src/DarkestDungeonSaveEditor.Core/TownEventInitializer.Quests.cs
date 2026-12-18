@@ -22,6 +22,8 @@ internal sealed partial class TownEventInitializer
         foreach (var effect in effects)
             if (!definitions.Any(item => Hash(Text(item, "id")) == Hash(effect.StringData)))
                 throw new InvalidDataException($"Unresolved event quest: {effect.StringData}.");
+        if (definitions.Any(quest => JsonSupport.ReadInt(quest, "trinket_retention_count") > 0))
+            ReserveExistingRecoveryQuests(saves);
         // The native quest callback walks definitions, not effect rows. A
         // duplicate effect must not create a second copy or change precedence.
         foreach (var definition in definitions)

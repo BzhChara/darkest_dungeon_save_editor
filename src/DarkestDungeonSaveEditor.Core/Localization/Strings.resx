@@ -4683,7 +4683,12 @@ Backup directory:
   <data name="TownEvent_HistoryMismatch" xml:space="preserve"><value>Current event and campaign history do not agree; no changes were written.</value></data>
   <data name="TownEvent_UnsupportedEffect" xml:space="preserve"><value>Unknown event effect: {0}.</value></data>
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>Event hero class is unavailable: {0}.</value></data>
-  <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>Event currency is unavailable: {0}.</value></data>
+  <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>The estate has no currency registered as {0}. This event cost cannot be set.</value></data>
+  <data name="TownEvent_SkippedCurrency" xml:space="preserve"><value>The estate has no currency registered as {0}, so the game skips this reward. Applying the change still replaces the event and runs its other effects.</value></data>
+  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>The estate currency definitions could not be fully read. Check the catalog log.</value></data>
+  <data name="TownEvent_InvalidEffectField" xml:space="preserve"><value>Event {0} has an invalid effect field {1}. Check {2}.</value></data>
+  <data name="TownEvent_InvalidRecruitQuirks" xml:space="preserve"><value>Hero class {0} has an invalid starting quirk range.&#xA;{1}_min = {2} ({3})&#xA;{1}_max = {4} ({5})</value></data>
+  <data name="TownEvent_MissingGeneration" xml:space="preserve"><value>Hero class {0} has no generation rules. Check {1}.</value></data>
   <data name="TownEvent_NoRecruitClasses" xml:space="preserve"><value>No eligible hero classes are available for this event.</value></data>
   <data name="TownEvent_CurrencyChange" xml:space="preserve"><value>{0}: {1} → {2}.</value></data>
   <data name="TownEvent_EventCandidates" xml:space="preserve"><value>New event recruitment offers: {0}.</value></data>

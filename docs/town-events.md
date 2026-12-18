@@ -42,6 +42,8 @@ Curse removal and revival use effective quirk tags, compared by native hash (`0x
 
 ## Effect families
 
+An event can omit `data` or supply an empty array. When present, each effect needs a nonempty string `type`. Optional `string_data` and `number_data` default to an empty string and zero only when absent. The editor reports the file and field of an invalid effect and disables that event as a whole. A malformed first match keeps its position so a later definition cannot silently take its place.
+
 All 32 known native effect types, including the November 2026 update's `specific_recruit`, are classified by timing. Composite events initialize each applicable effect; costs and free-upgrade quotas combine by native identity.
 
 | Effects | Replacement behavior |
@@ -61,7 +63,13 @@ All 32 known native effect types, including the November 2026 update's `specific
 
 Native plot eligibility checks completed/dependent plots, dungeon and hero levels, infestation progress, applicable estate inventory and retained-trinket rarity/count requirements. The hero-level dependency uses the roster's saved `highest_resolve_xp` (`0x14057661C`), not a new maximum computed from living heroes. Native limits allow one new progression plot and one new retention plot per dungeon in a generation pass. Since beta.6, manual event editing may bypass these natural predicates, matching the manual quest-board policy. This is an explicit editor behavior, not a claim that the game naturally repeats unique quests. Preserved old-event quests are not abandoned. Generation does not consume attempt-time inventory requirements, reset completed-plot history or advance progression.
 
+The game registers currencies from `campaign/estate/*estate.json` (build 28385, RVA `0x452FC0`). Both event lookups use the last matching currency hash. An inventory definition alone cannot register a currency. A missing `bonus_currency` match skips that grant and continues the event (`0x5880D0–0x588123`). The editor warns on selection, preview and confirmation. An `event_cost` needs a resolved type to create a pending payment (`0x5982AB`). The editor blocks an unresolved cost and blocks currency effects when the registry could not be read reliably.
+
 Currency grants use the item editor's wallet rules. Saved entries with the same native currency identity contribute to one balance, capped at 2,000,000,000. Each entry retains its identity and other fields. A grant that cannot increase an already capped balance leaves existing rows intact.
+
+Random event recruits and ordinary coach bonuses use the same class availability and event-history checks. A quirked event recruit draws uniformly, while the coach uses its own weights and deck history. For natural quirks the game adds a draw of width `max - min + 1` to the minimum (build 28385, RVAs `0x58A40D`, `0x58A473`). The zero-width draw returns zero (`0x28FF50`), so a minimum of 3 and maximum of 2 requests three quirks, subject to limits and eligible choices. The editor rejects wider inversions and reports the class definition and bounds.
+
+Event initialization scans existing recovery slots only when an explicitly requested plot has a positive `trinket_retention_count`.
 
 Before adding an explicitly requested quest, the event editor uses the quest board's template validation for the quest type, dungeon, goals and rewards. An existing quest with the requested identity is kept without initializing it again.
 

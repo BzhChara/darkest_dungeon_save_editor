@@ -19,13 +19,13 @@ public sealed partial class SaveEditService
         _codec.ValidateAvailability();
         ValidateProfile(profile);
         var gameHash = ValidateTownSnapshot(profile, content);
-        var unavailable = TownEventAvailability.UnavailableReason(selectedEvent);
-        if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
         var current = TownEventCatalog.Load(content).Events.SingleOrDefault(item => item.NativeId == selectedEvent.NativeId);
-        if (current is null || current.HasProviderConflict || current.Id != selectedEvent.Id ||
+        if (current is null || selectedEvent.HasProviderConflict || current.Id != selectedEvent.Id ||
             !current.Effects.SequenceEqual(selectedEvent.Effects))
             throw new InvalidOperationException(EditorText.Get("TownEvent_Unresolved"));
+        var unavailable = TownEventAvailability.UnavailableReason(current);
+        if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
 
         var hashes = TownEventSaveNames.ToDictionary(name => name, name => ReadTownSaveHash(profile, name, gameHash));
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";

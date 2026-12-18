@@ -84,6 +84,8 @@ public sealed record HeroGenerationDefinition(
     string TownEventDependency)
 {
     public string DeckReductionTarget { get; init; } = string.Empty;
+    internal (string? Min, string? Max) PositiveQuirkSources { get; init; }
+    internal (string? Min, string? Max) NegativeQuirkSources { get; init; }
 }
 
 public sealed record HeroRecruitEventDefinition(

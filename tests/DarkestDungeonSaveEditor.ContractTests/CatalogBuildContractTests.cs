@@ -3,6 +3,7 @@ internal static partial class ContractSuite
     private static async Task VerifyCatalogBuildAsync(CatalogBuild build, ProfileCatalogSnapshot snapshot, ContractFixture fixture)
     {
         var content = snapshot.Content;
+        VerifyDefinitionSources(content.Sources[0]);
         var path = Path.Combine(fixture.ActiveWorkshopRoot, "modfiles.txt");
         var expected = ModManifestFile.ReadEntries(path, "json", "darkest");
         Assert(!typeof(CatalogBuild).GetMethods().SelectMany(method => method.GetParameters())
@@ -71,5 +72,34 @@ internal static partial class ContractSuite
         Assert(cancellation is OperationCanceledException && CatalogBuild.Current is null &&
             ModManifestFile.ReadEntries(manifest, "json").Single().RawLine == "inventory/retry.json 1",
             "Cancellation must release the scope so a new build can see changed files.");
+    }
+
+    private static void VerifyDefinitionSources(ActiveContentSource source)
+    {
+        var winner = new ContentFileProvider(source.Id, "effective");
+        var effective = new EffectiveContentFile(source, winner.Path, "entries", [source.Id], [winner.Path], [winner]);
+        var only = effective.BuildDefinitionSourceLookup(_ => throw new InvalidOperationException("Reopened the winner."));
+        Assert(only("item").SequenceEqual([source.Id]), "Single-provider entries need no further reads.");
+
+        var overlay = effective with
+        {
+            Providers = [new("early", "first"), winner, new("late", "last"), new("EARLY", "repeat"), new("missing", "broken")]
+        };
+        var reads = new List<string>();
+        var sourcesFor = overlay.BuildDefinitionSourceLookup(provider =>
+        {
+            reads.Add(provider.Path);
+            return provider.Path switch
+            {
+                "first" or "repeat" => ["item"],
+                "last" => ["item", "other"],
+                "broken" => throw new IOException(),
+                _ => throw new InvalidOperationException("Reopened the winner.")
+            };
+        });
+        Assert(sourcesFor("item").SequenceEqual(["early", source.Id, "late"]) &&
+            sourcesFor("other").SequenceEqual([source.Id, "late"]) && sourcesFor("Item").SequenceEqual([source.Id]) &&
+            reads.SequenceEqual(["first", "last", "repeat", "broken"]),
+            "Read only overridden providers once, keeping exact keys, source order and verified origins.");
     }
 }

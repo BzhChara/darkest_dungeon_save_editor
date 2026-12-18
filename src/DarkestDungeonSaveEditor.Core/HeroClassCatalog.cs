@@ -142,18 +142,12 @@ public static partial class HeroClassCatalog
         {
             try
             {
-                var providerSourcesById = ReadProviderSourcesByQuirkId(file);
-                foreach (var quirk in ReadQuirkDefinitions(
-                             file.Path,
-                             file.Source.Id,
-                             [file.Source.Id]).ToArray())
+                var quirks = ReadQuirkDefinitions(file.Path, file.Source.Id, [file.Source.Id]).ToArray();
+                var sourcesFor = file.BuildDefinitionSourceLookup(provider =>
+                    ReadQuirkDefinitions(provider.Path, provider.SourceId, [provider.SourceId]).Select(quirk => quirk.Id));
+                foreach (var quirk in quirks)
                 {
-                    var providerSources = providerSourcesById.TryGetValue(
-                        quirk.Id,
-                        out var declaringSources)
-                        ? declaringSources
-                        : [file.Source.Id];
-                    quirkCandidates.Add(quirk with { AllSources = providerSources });
+                    quirkCandidates.Add(quirk with { AllSources = sourcesFor(quirk.Id) });
                     quirkReads.RecordDefinition(NativeResourceIdentity.HashCString(quirk.Id));
                 }
             }

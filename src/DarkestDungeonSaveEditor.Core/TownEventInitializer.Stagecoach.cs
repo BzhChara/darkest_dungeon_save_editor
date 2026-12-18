@@ -25,11 +25,7 @@ internal sealed partial class TownEventInitializer
 
     private HeroClassDefinition ChooseStagecoachClass(IReadOnlyDictionary<string, JsonObject> saves)
     {
-        var history = (JsonArray)Root(saves, "town_event")["result_event_history"]!;
-        var eligible = Heroes.HeroClasses.Where(hero => !hero.HasProviderConflict && hero.Generation?.IsEnabled == true &&
-            (hero.Generation.TownEventDependency.Length == 0 || history.Any(id => id!.GetValue<int>() ==
-                unchecked((int)Hash(hero.Generation.TownEventDependency))))).ToArray();
-        if (eligible.Length == 0) throw new InvalidDataException(EditorText.Get("TownEvent_NoRecruitClasses"));
+        var eligible = EligibleRecruitClasses(saves);
         var deck = JsonSupport.RequireObject(Root(saves, "town"), "buildings", "stage_coach", "store", "hero_recruit", "deck_history_version_0");
         var option = Root(saves, "game")["profile_options"]?["values"]?["deck_based_stage_coach"];
         var useDeck = option switch

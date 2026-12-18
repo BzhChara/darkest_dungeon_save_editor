@@ -76,7 +76,10 @@ internal static partial class ContractSuite
         Assert(ordinary.Quest.Difficulty == 1 && ordinary.Quest.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
             "Use levels across files and concatenate all and regional goals from the first matching type.");
         await VerifyQuestDefinitionIsolationAsync(fixture.Content, fixture.Service, catalog, original["persist.quest.json"]);
+        var locked = catalog.Templates.Single(item => item.Quest.Id == "locked_board_plot");
+        await VerifyBoardPreviewReadsAsync(fixture, locked.Key, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
+        Assert(deleted.Preview is { Previous.Id: "generated_1", Result: null }, "Deletion previews only the previous quest.");
         var staleHashes = new Dictionary<string, string?>(deleted.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
         var staleBoard = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(deleted with { SourceHashes = staleHashes }));
         Assert(staleBoard is InvalidOperationException && staleBoard.Message == EditorText.Get("QuestBoard_SaveChanged"),
@@ -102,11 +105,10 @@ internal static partial class ContractSuite
             Assert(ProfileFilesHash(profile.ProfileDirectory)[pair.Key] == pair.Value, "Deletion changes only the quest save: " + pair.Key);
         var created = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Create, ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"], TemplateKey: ordinary.Key), fixture.Content);
-        Assert(created.Preview.Result is { Id: "generated_1", Difficulty: 1, Length: 1 } &&
+        Assert(created.Preview.Previous is null && created.Preview.Result is { Id: "generated_1", Difficulty: 1, Length: 1 } &&
             created.Preview.Result.Rewards.Any(item => item.Type == "gold" && item.Amount == 3000) &&
             created.Preview.Result.Rewards.Any(item => item.Id == "crest" && item.Amount == 3),
             "Generated quest uses an unused native ID and shipped difficulty/length reward cells.");
-        var locked = catalog.Templates.Single(item => item.Quest.Id == "locked_board_plot");
         var replacement = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Replace, created.File.OriginalSha256, "0", locked.Key), fixture.Content);
         var proposedBoard = JsonSupport.ReadObject(replacement.File.ProposedDecodedPath)["base_root"]!["quests"]!.AsObject();
@@ -114,7 +116,7 @@ internal static partial class ContractSuite
         Assert(threshold["items_definition"]!["items"]!["0"]!["amount"]!.GetValue<int>() == 400 &&
             threshold["additional_threshold_trinket_rewards"]!["1"]!["rarity_table"]!["3"]!["rarity"]!.GetValue<string>() == "common",
             "A plot reward keeps its numbered thresholds and nested rarity slots through the binary preview.");
-        Assert(replacement.Preview.Result?.Id == "locked_board_plot" &&
+        Assert(replacement.Preview.Previous?.Id == "generated_0" && replacement.Preview.Result?.Id == "locked_board_plot" &&
             replacement.Preview.Result.Rewards.Any(item => item.Type == "trinket_unlock" && item.Id == "quest_prize" && item.Amount == 3) &&
             proposedBoard.Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }),
             "Manual replacement bypasses natural eligibility and preserves board position.");
@@ -186,6 +188,55 @@ internal static partial class ContractSuite
         });
         Console.WriteLine("PASS: Quest board catalog, native-shaped generation, manual eligibility, deletion/replacement, DSON, backup and guarded recovery.");
         Console.WriteLine("Artifacts: " + root);
+    }
+
+    private static async Task VerifyBoardPreviewReadsAsync(TownEventFixture fixture, string templateKey, string questHash)
+    {
+        var mod = new ActiveContentSource("board", "Board", "local", Path.Combine(fixture.Root, "board-mod"), 1000);
+        var xml = WriteMultiMash(mod.Directory, "localization/board.string_table.xml", """
+            <root><language id="english">
+            <entry id="town_quest_name_explore+1+weald+explore_all_rooms">Previous</entry>
+            <entry id="town_quest_name_locked_board_plot">Replacement</entry>
+            </language></root>
+            """);
+        WriteFixtureManifest(mod.Directory);
+        var content = fixture.Content with { Sources = [.. fixture.Content.Sources, mod], Resolution = null };
+        var manifest = Path.Combine(mod.Directory, "modfiles.txt");
+        var build = new CatalogBuild();
+        ProfileCatalogContentFingerprint.Capture(content.Sources, default, build.StartCheck());
+        using (build.EnterRead())
+            ContentLocalizationCatalog.Load(content, ["town_quest_name_locked_board_plot"]);
+
+        var saves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+        using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(xml, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var preview = SaveEditService.BuildQuestBoardPreview(content,
+                new(QuestBoardEditKind.Replace, "", "0", templateKey), saves, build);
+            Assert(preview.Previous?.LocalizedName.English == "Previous" && preview.Result?.LocalizedName.English == "Replacement"
+                && CatalogBuild.Current is null, "Both views and generation must reuse the preview batch, then release it.");
+        }
+
+        // A creation must still validate existing quests, even without a separate before view.
+        saves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+        saves["persist.quest.json"]["base_root"]!["quests"]!["0"]!.AsObject().Remove("difficulty");
+        var error = CaptureSaveFailure(() => SaveEditService.BuildQuestBoardPreview(content,
+            new(QuestBoardEditKind.Create, "", TemplateKey: templateKey), saves, build));
+        Assert(error is InvalidDataException && error.Message.Contains("difficulty") && CatalogBuild.Current is null,
+            "A malformed existing quest must block creation and release the preview batch.");
+
+        // Change only the test Mod's manifest at the game check after the roundtrip.
+        var checks = 0;
+        var service = new SaveEditService(DsonSaveCodec.CreateNative(),
+            new(fixture.Root, Path.Combine(fixture.Root, "guard-work"), Path.Combine(fixture.Root, "backups")), () =>
+            {
+                if (++checks == 2) File.AppendAllText(manifest, "\n");
+                return false;
+            });
+        var stale = await CaptureSaveFailureAsync(() => service.PrepareQuestBoardEditAsync(content.Profile,
+            new(QuestBoardEditKind.Delete, questHash, "0"), content));
+        Assert(stale is InvalidOperationException && stale.Message == EditorText.Get("QuestBoard_DefinitionChanged"),
+            "The closing guard must reopen manifests independently of the preview.");
     }
 
     private static void VerifyQuestFilePriority(ActiveContentSnapshot content, QuestBoardEditCatalog baseline)

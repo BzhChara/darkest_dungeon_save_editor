@@ -43,6 +43,7 @@ internal static partial class ContractSuite
         var game = template.Sources[0].Directory;
         CreateBaseGameResources(game);
         string Write(string path, string value) => WriteMultiMash(game, path, value);
+        Write("campaign/estate/estate.json", """{"currencies":[{"id":"gold","is_heirloom":false}]}""");
         var info = Path.Combine(game, "heroes", "progression", "progression.info.darkest");
         File.AppendAllText(info, "\ngeneration: .number_of_cards_in_deck 3 .card_chance 1\n");
         Write("campaign/roster/roster.variables.json", """
@@ -232,6 +233,8 @@ internal static partial class ContractSuite
         await VerifyEventTrinketDefinitionSelectionAsync(Path.Combine(root, "trinket-definitions"));
         await VerifyOrdinaryEventRecruitRoutingAsync(Path.Combine(root, "ordinary-routing"));
         await VerifyEventRecruitSingletonScopeAsync(Path.Combine(root, "singleton-scope"));
+        await VerifyEventEffectFieldsAndCurrenciesAsync(Path.Combine(root, "effect-fields"));
+        await VerifyEventRecruitRangesAndEligibilityAsync(Path.Combine(root, "recruit-rules"));
     }
 
     private static void VerifyEventOutcome(string type, Dictionary<string, JsonObject> saves)
