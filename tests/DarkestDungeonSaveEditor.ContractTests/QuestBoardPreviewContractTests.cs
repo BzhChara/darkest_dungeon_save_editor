@@ -86,7 +86,8 @@ internal static partial class ContractSuite
                                Math.Abs(defaultSurface.TransformToAncestor(defaultViewport).Transform(new Point(0, 490)).Y - defaultViewport.ActualHeight / 2) < 0.001 &&
                                defaultBounds.Left < 0 && defaultBounds.Top < 0 && defaultViewport.ClipToBounds &&
                                !((Button)board.FindName("ZoomOutButton")).IsEnabled,
-                            "Both default and minimum windows must center content horizontally at 50%, retain the fixed town vertical reference, and clip background overflow.");
+                            $"The embedded map must center the 50% crop on its layout. Window={size}, viewport={defaultViewport.RenderSize}, " +
+                            $"map={defaultBounds}, content={contentBounds}, zoom-out={((Button)board.FindName("ZoomOutButton")).IsEnabled}.");
                         if (size == defaultWindowSize)
                         {
                             Assert(contentBounds.Left >= 8 && contentBounds.Top >= 8 &&
@@ -203,6 +204,13 @@ internal static partial class ContractSuite
                     Assert(markerScale.ScaleX == 0.5 && new Point(mapOffset.X, mapOffset.Y) == defaultOffset,
                         "Returning from full map must restore the centered 50% default view.");
                     ((Button)board.FindName("ResetZoomButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (gameDirectory is null)
+                    {
+                        // Give the artwork-free fixture a 16:9 image for the zoom
+                        // measurement. An empty Image has zero rendered width.
+                        backdrop.Source = new DrawingImage(new GeometryDrawing(Brushes.Black, null,
+                            new RectangleGeometry(new Rect(0, 0, 16, 9))));
+                    }
                     FlushLanguageBindings();
                     var initialMarkerScale = markerScale.ScaleX;
                     var initialBackdropWidth = backdrop.TransformToAncestor(viewport).TransformBounds(new Rect(backdrop.RenderSize)).Width;
@@ -217,9 +225,9 @@ internal static partial class ContractSuite
                     ((Button)board.FindName("ZoomInButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     FlushLanguageBindings();
                     var enlargedBackdropWidth = backdrop.TransformToAncestor(viewport).TransformBounds(new Rect(backdrop.RenderSize)).Width;
-                    Assert(markerScale.ScaleX > initialMarkerScale &&
+                    Assert(initialBackdropWidth > 0 && markerScale.ScaleX > initialMarkerScale &&
                            Math.Abs(enlargedBackdropWidth / initialBackdropWidth - markerScale.ScaleX / initialMarkerScale) < 0.0001,
-                        "The installed map artwork and quest markers must zoom together.");
+                        "The map artwork and quest markers must zoom together.");
                     Assert(detailCanvas.TransformToAncestor(boardBody).TransformBounds(new Rect(detailCanvas.RenderSize)) == detailBounds,
                         "Zooming the right map must leave the independent detail panel's size and position unchanged.");
                     RenderContractWindow(window, new Size(1120, 720), Path.Combine(runRoot, $"zoomed-{language}.png"));
@@ -560,9 +568,14 @@ internal static partial class ContractSuite
     private static Rect QuestBoardContentBounds(QuestBoardPreview board, Visual relativeTo)
     {
         var bounds = Rect.Empty;
-        foreach (var child in ((Canvas)board.FindName("MapCanvas")).Children.OfType<Canvas>()
-                     .SelectMany(panel => panel.Children.OfType<FrameworkElement>()))
-            bounds.Union(child.TransformToAncestor(relativeTo).TransformBounds(new Rect(child.RenderSize)));
+        // Without installed artwork an Image can render at zero size while its
+        // region bar still occupies the same layout slot used to frame the map.
+        foreach (var panel in ((Canvas)board.FindName("MapCanvas")).Children.OfType<Canvas>())
+        foreach (var child in panel.Children.OfType<FrameworkElement>())
+        {
+            var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(child);
+            bounds.Union(panel.TransformToAncestor(relativeTo).TransformBounds(slot));
+        }
         return bounds;
     }
 

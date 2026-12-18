@@ -5328,6 +5328,18 @@ Backup directory:
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>The quest reward field '{0}' has an invalid format.</value>
   </data>
+  <data name="SaveTransaction_Unreadable" xml:space="preserve">
+    <value>Cannot read the save transaction record at {0}. Inspect the backup before editing.</value>
+  </data>
+  <data name="SaveTransaction_Unfinished" xml:space="preserve">
+    <value>Save operation {0} is unfinished ({1}). Inspect or restore the backup at {2} before editing.</value>
+  </data>
+  <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
+    <value>Battle map maintenance was interrupted. Close the game and reload the profile to resume recovery. Backup at {0}.</value>
+  </data>
+  <data name="QuestBoard_MissingItem" xml:space="preserve">
+    <value>Cannot resolve quest reward item with type “{0}” and ID “{1}”.</value>
+  </data>
   <data name="QuestBoard_MissingTrinket" xml:space="preserve">
     <value>Quest reward trinket cannot be resolved: {0}.</value>
   </data>

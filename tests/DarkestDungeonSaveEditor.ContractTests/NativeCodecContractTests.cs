@@ -1,15 +1,43 @@
+using System.Diagnostics;
 using System.Text.Json;
 using DarkestDungeonSaveEditor.Core.Dson;
 
 internal static partial class ContractSuite
 {
     private static bool UseNativeCodec = true;
+    private static string ContractTestHost => Path.Combine(AppContext.BaseDirectory,
+        "DarkestDungeonSaveEditor.ContractTests.exe");
 
     public static async Task RunNativeAllAsync(string repositoryRoot)
     {
         var previousCodec = UseNativeCodec;
         UseNativeCodec = true;
-        try { await RunAsync(repositoryRoot); }
+        try
+        {
+            await RunAsync(repositoryRoot);
+            // Each standalone UI group owns a WPF Application. It cannot be
+            // recreated in the process that already ran the shared UI tests.
+            string[] groups =
+            [
+                "--quest-completion", "--quest-board-edits", "--quest-board-data",
+                "--quest-board-categories", "--quest-board-preview", "--tutorial-battle",
+                "--wave-battle", "--battle-map-viewport", "--operation-sync", "--mod-directories"
+            ];
+            foreach (var group in groups)
+            {
+                Console.WriteLine($"Running {group}");
+                var start = new ProcessStartInfo(ContractTestHost)
+                {
+                    UseShellExecute = false,
+                    ArgumentList = { repositoryRoot, group }
+                };
+                using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {group}.");
+                await process.WaitForExitAsync();
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException($"{group} failed with exit code {process.ExitCode}.");
+            }
+            Console.WriteLine("PASS: --native-all including isolated desktop groups.");
+        }
         finally { UseNativeCodec = previousCodec; }
     }
 

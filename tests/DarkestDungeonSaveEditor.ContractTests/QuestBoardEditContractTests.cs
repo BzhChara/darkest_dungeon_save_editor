@@ -38,7 +38,8 @@ internal static partial class ContractSuite
         {"plot_quests":[{"id":"locked_board_plot","is_enabled":false,"is_repeatable":false,"plot_quest_dependency":"uncompleted",
           "is_started_by_event":true,"highest_hero_resolve_level_dependency":6,"dungeon_level":7,
           "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":5,"length":3,"goal_ids":["kill_event"],
-            "completion_reward":{"resolve_xp":16,"items_definition":{"items":[{"id":"","type":"gold","amount":15000}]}}}},
+            "completion_reward":{"resolve_xp":16,"items_definition":{"items":[{"id":"","type":"gold","amount":15000},
+              {"id":"quest_prize","type":"trinket_unlock","amount":3}]}}}},
          {"id":"recover_board_plot","trinket_retention_count":8,"trinket_retention_minimum_rarity":"event_rarity",
           "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":3,"length":1,"goal_ids":["kill_event"]}},
          {"id":"invalid_board_plot","quest":{"is_plot_quest":true,"type":"missing_type","dungeon":"weald","difficulty":1,"length":1,"goal_ids":[]}},
@@ -87,6 +88,7 @@ internal static partial class ContractSuite
         var replacement = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Replace, created.File.OriginalSha256, "0", locked.Key), fixture.Content);
         Assert(replacement.Preview.Result?.Id == "locked_board_plot" &&
+            replacement.Preview.Result.Rewards.Any(item => item.Type == "trinket_unlock" && item.Id == "quest_prize" && item.Amount == 3) &&
             JsonSupport.ReadObject(replacement.File.ProposedDecodedPath)["base_root"]!["quests"]!.AsObject().Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }),
             "Manual replacement bypasses natural eligibility and preserves board position.");
         var initializer = new TownEventInitializer(fixture.Content, 13);
@@ -106,6 +108,14 @@ internal static partial class ContractSuite
         Assert(ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"] == questHash, "Commit recovery restores the original quest save.");
         File.AppendAllText(Path.Combine(game, "campaign/quest/board.quest.types.json"), "\n");
         await AssertBoardRejectedAsync(() => fixture.Service.CommitAsync(created), "Changed resources invalidate a prepared board.");
+        var generationPath = Path.Combine(game, "campaign/quest/board.quest.generation.json");
+        File.WriteAllText(generationPath, File.ReadAllText(generationPath).Replace("\"crest\"", "\"missing_crest\"", StringComparison.Ordinal));
+        var missingReward = await CaptureSaveFailureAsync(() => fixture.Service.PrepareQuestBoardEditAsync(profile,
+            new(QuestBoardEditKind.Create, questHash, TemplateKey: ordinary.Key), fixture.Content));
+        Assert(missingReward is InvalidDataException &&
+            missingReward.Message == EditorText.Format("QuestBoard_MissingItem", "heirloom", "missing_crest") &&
+            ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"] == questHash,
+            "A rolled reward must resolve before a generated quest preview can be written.");
         var boardSnapshot = QuestBoardSnapshotReader.Read(fixture.Content, document, original["persist.quest.json"]);
         await RunWpfContractsAsync(() =>
         {

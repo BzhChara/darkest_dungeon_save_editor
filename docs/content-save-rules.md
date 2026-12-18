@@ -612,6 +612,8 @@ The user explicitly ended further repetitive quirk verification after the first 
 
 ## 9. Transactions, backup, and explicitly unaffected state
 
+Before preparing or committing an edit, check the profile's backup journals. An unreadable `transaction-state.json` or any state other than `committed` or `restored` blocks edits across workflows, including map maintenance and bridge installation. An interrupted map maintenance journal also blocks ordinary edits. The maintenance service can recover its own journal after the enabled Mods resolve successfully and the existing file checks pass. A missing Workshop item blocks inspection and recovery even when the two resolved source lists match.
+
 1. Safe preview operates only on a temporary workspace.
 2. Any relevant live-save or content-semantic change after preview invalidates the commit.
 3. Before commit, verify `Darkest.exe` is not running and back up all `persist*.json` files in the profile.

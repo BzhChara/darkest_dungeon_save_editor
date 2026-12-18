@@ -5328,6 +5328,18 @@
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>任务奖励字段“{0}”的格式不正确。</value>
   </data>
+  <data name="SaveTransaction_Unreadable" xml:space="preserve">
+    <value>无法读取存档事务记录 {0}。请先检查备份再编辑。</value>
+  </data>
+  <data name="SaveTransaction_Unfinished" xml:space="preserve">
+    <value>存档操作 {0} 尚未完成（{1}）。请先检查或恢复备份 {2} 再编辑。</value>
+  </data>
+  <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
+    <value>战斗地图维护中断。请关闭游戏并重新加载存档以继续恢复。备份位于 {0}。</value>
+  </data>
+  <data name="QuestBoard_MissingItem" xml:space="preserve">
+    <value>无法解析类型为“{0}”、ID 为“{1}”的任务奖励物品。</value>
+  </data>
   <data name="QuestBoard_MissingTrinket" xml:space="preserve">
     <value>无法解析任务奖励饰品：{0}。</value>
   </data>

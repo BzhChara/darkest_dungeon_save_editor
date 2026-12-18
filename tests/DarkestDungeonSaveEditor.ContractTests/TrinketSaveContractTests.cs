@@ -269,6 +269,9 @@ internal static partial class ContractSuite
         Assert(!Directory.Exists(locations.BackupDirectory), "A stale preview should be rejected before creating a backup.");
         File.Copy(prepared.SourceCopyPath, estatePath, overwrite: true);
 
+        await VerifyUnfinishedSaveBlocksAsync(locations, profile, "replace-town-event",
+            () => service.PrepareTrinketEditAsync(profile, ambiguousTrinket, 1, activeCatalog.Storage, activeContent),
+            () => service.CommitAsync(prepared));
         await VerifyServiceReplacementRacesAsync(estatePath, async (before, after) =>
         {
             service.BeforeTargetReplace = before;

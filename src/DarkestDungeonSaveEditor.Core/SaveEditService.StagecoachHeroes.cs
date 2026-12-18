@@ -21,7 +21,6 @@ public sealed partial class SaveEditService
         ArgumentNullException.ThrowIfNull(activeContent);
         _codec.ValidateAvailability();
         ValidateProfile(profile);
-        EnsureNoUnfinishedStagecoachTransaction(profile);
         ValidateActiveContentSnapshot(profile, activeContent);
         TownSceneGuard.RequireTown(activeContent);
         var manifestFingerprints = CaptureManifestFingerprints(activeContent.Sources);

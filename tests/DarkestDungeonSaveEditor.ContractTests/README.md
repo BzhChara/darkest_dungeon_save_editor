@@ -2,7 +2,12 @@
 
 `--mod-directories` uses the native C# codec to check required desktop local-path input, optional Workshop input for unmodded profiles, exact game-local root selection, no implicit mods/dlc/external scan, independent official DLC, and rejection of maintenance with missing required configuration. It also runs the missing-Mod load/synchronization and inventory/battle source-binding regressions. `--managed-bridge` checks installation refusal for missing, external and individual-Mod roots without modifying the save. Its direct-only scenario checks stale battle cleanup and interrupted map-only recovery with a configured but empty mods folder.
 
-`Program.cs` only handles the command-line boundary and reports an unhandled failure. `ContractSuite.cs` owns the intentionally serial execution order.
+`Program.cs` handles the command-line boundary and reports unhandled failures. `--native-all` runs the shared suite in `ContractSuite.cs`, then runs the following groups in sequence using separate test processes. Each group creates its own WPF application. A failed group stops the run and returns a nonzero exit code.
+
+- Quest completion and board workflows use `--quest-completion`, `--quest-board-edits`, `--quest-board-data`, `--quest-board-categories` and `--quest-board-preview`.
+- Battle and synchronization workflows use `--tutorial-battle`, `--wave-battle`, `--battle-map-viewport`, `--operation-sync` and `--mod-directories`.
+
+These groups use isolated fixtures. Run `--native-codec` and `--native-desktop` separately as described in the [build instructions](../../README.md#build-and-test). Modes that require an installed game, an external profile or a snapshot are separate checks.
 
 Repository-local test output belongs under `artifacts/`, including the shared `artifacts/contract_tests/` fixtures and dedicated codec, localization and manifest runs. A fixture may contain a nested `workspaces/` directory to model the installed editor's application data; it must not create the retired repository-level `workspaces/`. See [Local storage layout](../../docs/local-storage.md).
 

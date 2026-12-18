@@ -227,6 +227,33 @@ internal sealed partial class TownEventInitializer
         .GroupBy(item => (NativeInventoryIdentity.HashSavedField(Text(item, "type")), NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
         .ToDictionary(group => group.Key, group => group.Sum(item => (long)TownEventSaveEditor.RequiredInt(item, "amount")));
 
+    private HashSet<NativeQuantityItemIdentity>? _rewardItems;
+
+    private TrinketDefinition? RequireQuestRewardItem(string type, string id)
+    {
+        if (string.IsNullOrWhiteSpace(type)) throw InvalidRewardField("items_definition.items.type");
+        NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue(type, id));
+        var typeHash = Hash(type);
+        if (typeHash == Hash("trinket") || typeHash == Hash("trinket_unlock"))
+        {
+            if (!EventTrinkets.TryGetValue(Hash(id), out var trinket) || trinket.Definition.HasProviderConflict)
+                throw new InvalidDataException(EditorText.Format("QuestBoard_MissingTrinket", id));
+            NativeInventoryIdentity.RequireWritable(trinket.Definition.SaveIdentityIssue);
+            // plot_darkest_dungeon_1 grants three unlocks. Validate the referenced
+            // trinket, but keep the unlock type and count on the inventory entry.
+            return typeHash == Hash("trinket") ? trinket.Definition : null;
+        }
+
+        // Quest rewards are inventory instances. The town wallet would merge
+        // typed IDs and omit supplies and other expedition-only definitions.
+        _rewardItems ??= QuantityItemCatalog.LoadDefinitions(content, QuantityItemSaveContext.Raid)
+            .Where(item => !item.HasProviderConflict && item.SaveIdentityIssue.Length == 0)
+            .Select(NativeQuantityItemIdentity.FromDefinition).ToHashSet();
+        if (!_rewardItems.Contains(NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id)))
+            throw new InvalidDataException(EditorText.Format("QuestBoard_MissingItem", type, id));
+        return null;
+    }
+
     private JsonObject BuildQuestReward(JsonObject template, IReadOnlyDictionary<uint, int> owned)
     {
         var items = new JsonObject();
@@ -237,15 +264,14 @@ internal sealed partial class TownEventInitializer
             var amount = TownEventSaveEditor.RequiredInt(item, "amount");
             if (amount <= 0) continue;
             JsonObject saved;
-            if (Hash(type) == Hash("trinket"))
+            // Generated reward cells and rolled heirlooms only exist at preview time.
+            if (RequireQuestRewardItem(type, id) is { } trinket)
             {
-                var trinket = RequireEventTrinket(Hash(id));
                 if (TrinketLimitReached(trinket, owned)) continue;
                 saved = TrinketSaveEditor.CreatePristineInstance(trinket);
             }
             else
             {
-                NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue(type, id));
                 saved = new JsonObject { ["id"] = id, ["type"] = type, ["added_buffs"] = 0,
                     ["hero_name"] = "", ["previous_trinket_id"] = "", ["did_transform"] = false, ["trinkets_gained_count"] = 0 };
             }

@@ -13,7 +13,6 @@ public sealed partial class SaveEditService
         _codec.ValidateAvailability();
         ValidateProfile(profile);
         ValidateActiveContentSnapshot(profile, content);
-        EnsureNoUnfinishedStagecoachTransaction(profile);
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
         var workspace = Path.Combine(_locations.WorkspaceDirectory, session);
@@ -68,7 +67,6 @@ public sealed partial class SaveEditService
     public async Task<MultiFileSaveCommitResult> CommitAsync(PreparedQuestCompletionEdit prepared,
         CancellationToken cancellationToken = default)
     {
-        EnsureNoUnfinishedStagecoachTransaction(prepared.Profile);
         ValidateProfile(prepared.Profile);
         if (prepared.Files.Count == 0 || prepared.Files.Count > 2 ||
             prepared.Files.Select(file => file.FileName).Distinct().Count() != prepared.Files.Count)

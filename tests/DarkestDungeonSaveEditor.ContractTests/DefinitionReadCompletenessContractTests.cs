@@ -34,15 +34,30 @@ internal static partial class ContractSuite
         {"id":"progression.attack","requirements":[{"code":"0","prerequisite_resolve_level":0},{"code":"1","prerequisite_resolve_level":1}]}]}
         """.Replace("ARMOUR_LEVEL", armourLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    private static async Task<FileStream> LockDefinitionFixtureAsync(string path)
+    {
+        // A just-written fixture may still have a transient reader. Retry only
+        // acquisition of the test lock, never the operation under test.
+        const int sharingViolation = unchecked((int)0x80070020);
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (IOException error) when (error.HResult == sharingViolation && attempt < 10)
+            {
+                await Task.Delay(25);
+            }
+        }
+    }
+
     private static async Task WithFailedDefinitionAsync(string path, string failure, Func<Task> check)
     {
-        var bytes = File.ReadAllBytes(path);
         if (failure == "locked")
         {
-            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            using var held = await LockDefinitionFixtureAsync(path);
             await check();
             return;
         }
+        var bytes = File.ReadAllBytes(path);
         // Only files in this run's synthetic fixture are removed or corrupted.
         try
         {
@@ -89,7 +104,7 @@ internal static partial class ContractSuite
                 Assert(paths.Select(ComputeSha256).SequenceEqual(original), "Rejected hero writes preserve all three saves.");
             });
         }
-        using (var held = new FileStream(first, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (var held = await LockDefinitionFixtureAsync(first))
         {
             var finalDefinitions = HeroClassCatalog.Load(f.Content);
             var candidate = upgrades ? GenerateProgressionHero(finalDefinitions) : GenerateQuirkRuleHero(finalDefinitions, "other");
@@ -99,7 +114,7 @@ internal static partial class ContractSuite
         {
             // A missing key in the readable subset is not proof of a tree-less skill.
             File.WriteAllText(first, "{\"trees\":[]}");
-            using (var held = new FileStream(last, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (var held = await LockDefinitionFixtureAsync(last))
             {
                 var unavailable = HeroClassCatalog.Load(f.Content).HeroClasses.Single(h => h.Id == "progression");
                 Assert(unavailable.UpgradeTrees.Any(t => t.Id == "progression.attack" && t.UnsupportedReason.Length > 0),
@@ -184,7 +199,7 @@ internal static partial class ContractSuite
                 Assert(paths.Select(ComputeSha256).SequenceEqual(original), "Rejected inventory edits leave all targets untouched.");
             });
         }
-        using (var held = new FileStream(last, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (var held = await LockDefinitionFixtureAsync(last))
         {
             if (item)
             {

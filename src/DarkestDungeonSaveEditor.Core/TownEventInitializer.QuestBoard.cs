@@ -148,15 +148,7 @@ internal sealed partial class TownEventInitializer
                      .Prepend(completionReward?.AsObject() ?? new JsonObject()))
         {
             foreach (var item in RewardItems(reward).Where(item => TownEventSaveEditor.RequiredInt(item, "amount") > 0))
-            {
-                var id = Text(item, "id");
-                var itemType = Text(item, "type");
-                NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue(itemType, id));
-                if (Hash(itemType) != Hash("trinket")) continue;
-                if (!EventTrinkets.TryGetValue(Hash(id), out var trinket) || trinket.Definition.HasProviderConflict)
-                    throw new InvalidDataException(EditorText.Format("QuestBoard_MissingTrinket", id));
-                NativeInventoryIdentity.RequireWritable(trinket.Definition.SaveIdentityIssue);
-            }
+                RequireQuestRewardItem(Text(item, "type"), Text(item, "id"));
             // Check the same XP and threshold reward data without rolling owned items.
             _ = CreateQuestRewardRecord(reward, new JsonObject());
         }

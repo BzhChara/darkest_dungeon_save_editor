@@ -22,7 +22,6 @@ public sealed partial class SaveEditService
         TownSceneGuard.RequireTown(content);
         var unavailable = TownEventAvailability.UnavailableReason(selectedEvent);
         if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
-        EnsureNoUnfinishedStagecoachTransaction(profile);
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
         var current = TownEventCatalog.Load(content).Events.SingleOrDefault(item => item.NativeId == selectedEvent.NativeId);
         if (current is null || current.HasProviderConflict || current.Id != selectedEvent.Id ||
@@ -84,7 +83,6 @@ public sealed partial class SaveEditService
     public async Task<MultiFileSaveCommitResult> CommitAsync(PreparedTownEventEdit prepared,
         CancellationToken cancellationToken = default)
     {
-        EnsureNoUnfinishedStagecoachTransaction(prepared.Profile);
         ValidateProfile(prepared.Profile);
         if (prepared.Files.Count == 0 || prepared.Files.Select(file => file.FileName).Distinct().Count() != prepared.Files.Count ||
             !prepared.Files.Any(file => file.FileName == "persist.town_event.json") ||

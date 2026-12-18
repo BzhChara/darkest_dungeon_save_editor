@@ -20,7 +20,6 @@ public sealed partial class SaveEditService
         ValidatePreparedStagecoachFile(prepared.Profile, prepared.TownFile, "persist.town.json");
         ValidatePreparedStagecoachFile(prepared.Profile, prepared.RosterFile, "persist.roster.json");
         ValidatePreparedStagecoachFile(prepared.Profile, prepared.UpgradesFile, "persist.upgrades.json");
-        EnsureNoUnfinishedStagecoachTransaction(prepared.Profile);
 
         // Make the candidate visible in town only after its upgrade ownership and GUID advance
         // have both been written. Recovery preserves newer external versions of each target.
@@ -232,49 +231,6 @@ public sealed partial class SaveEditService
             files
         });
         return backupDirectory;
-    }
-
-    private void EnsureNoUnfinishedStagecoachTransaction(SaveProfile profile)
-    {
-        var profileBackupRoot = Path.Combine(
-            _locations.BackupDirectory,
-            SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId));
-        if (!Directory.Exists(profileBackupRoot))
-        {
-            return;
-        }
-
-        foreach (var backupDirectory in Directory.EnumerateDirectories(profileBackupRoot)
-                     .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase))
-        {
-            var statePath = Path.Combine(backupDirectory, "transaction-state.json");
-            if (!File.Exists(statePath))
-            {
-                continue;
-            }
-
-            string status;
-            try
-            {
-                status = JsonSupport.ReadString(JsonSupport.ReadObject(statePath), "status");
-            }
-            catch (Exception error)
-            {
-                throw new InvalidOperationException(
-                    $"A stagecoach transaction state could not be read at '{statePath}'. " +
-                    "Inspect its backup before preparing another edit.",
-                    error);
-            }
-
-            if (!status.Equals("committed", StringComparison.OrdinalIgnoreCase) &&
-                !status.Equals("restored", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"An unfinished stagecoach save transaction ('{status}') exists at '{backupDirectory}'. " +
-                    "Inspect or restore that backup before preparing another edit.");
-            }
-        }
     }
 
     private static void ValidateUnchangedDuringCopy(

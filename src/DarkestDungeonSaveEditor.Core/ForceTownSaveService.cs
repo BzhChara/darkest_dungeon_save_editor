@@ -212,10 +212,11 @@ public sealed class ForceTownSaveService
         }
     }
 
-    private static ForceTownProfilePaths ValidateProfile(
+    private ForceTownProfilePaths ValidateProfile(
         SaveProfile profile,
         BattleMapSnapshot? expectedSnapshot)
     {
+        SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
         if (!Directory.Exists(profileDirectory))
         {

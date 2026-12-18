@@ -2,9 +2,6 @@ using System.Diagnostics;
 
 internal static partial class ContractSuite
 {
-    private static string CodecProbeHost => Path.Combine(AppContext.BaseDirectory,
-        "DarkestDungeonSaveEditor.ContractTests.exe");
-
     public static async Task RunCodecCancellationOnlyAsync(string repositoryRoot)
     {
         var root = Path.Combine(repositoryRoot, "artifacts", "codec_contracts", Guid.NewGuid().ToString("N"));
@@ -22,7 +19,7 @@ internal static partial class ContractSuite
         File.WriteAllText(jar, "Contract process fixture; not a Java archive.");
         File.WriteAllBytes(binary, [0x01, 0xB1, 0x00, 0x00]);
         File.WriteAllText(json, "{\"base_root\":{}}");
-        var codec = new DsonSaveCodec(jar, CodecProbeHost);
+        var codec = new DsonSaveCodec(jar, ContractTestHost);
 
         async Task RequireCancellation(Task operation)
         {
@@ -120,7 +117,7 @@ internal static partial class ContractSuite
         if (args is not ["-jar", var jar, "decode" or "encode", "--output", var output, _] ||
             Path.GetFileName(jar) != "codec-process-probe.jar") return false;
 
-        var start = new ProcessStartInfo(CodecProbeHost) { UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo(ContractTestHost) { UseShellExecute = false, CreateNoWindow = true };
         start.ArgumentList.Add("--codec-probe-child");
         start.ArgumentList.Add(output);
         using var child = Process.Start(start) ?? throw new IOException("Cannot start codec contract child.");

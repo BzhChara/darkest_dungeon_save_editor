@@ -412,8 +412,9 @@ public sealed class BattleMapEditService
         return prepared;
     }
 
-    private static (string MapPath, string RaidPath) ValidateBattleProfile(SaveProfile profile)
+    private (string MapPath, string RaidPath) ValidateBattleProfile(SaveProfile profile)
     {
+        SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
         if (!Directory.Exists(profileDirectory))
         {

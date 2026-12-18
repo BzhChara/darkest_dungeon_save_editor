@@ -7,7 +7,7 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
-    private static void ValidateProfile(SaveProfile profile)
+    private void ValidateProfile(SaveProfile profile)
     {
         var expectedEstatePath = Path.GetFullPath(Path.Combine(profile.ProfileDirectory, "persist.estate.json"));
         if (!expectedEstatePath.Equals(Path.GetFullPath(profile.EstateSavePath), StringComparison.OrdinalIgnoreCase))
@@ -18,6 +18,71 @@ public sealed partial class SaveEditService
         if (!File.Exists(expectedEstatePath))
         {
             throw new FileNotFoundException("persist.estate.json was not found in the selected profile.", expectedEstatePath);
+        }
+
+        RequireNoUnfinishedTransaction(_locations, profile);
+    }
+
+    internal static void RequireNoUnfinishedTransaction(SaveEditorLocations locations, SaveProfile profile)
+    {
+        RequireNoUnfinishedSave(locations, profile);
+        var pending = ManagedBattleEncounterBridgeService.PendingMaintenance(locations, profile).FirstOrDefault();
+        if (pending.Backup is not null)
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_PendingMaintenance", pending.Backup));
+    }
+
+    internal static string[] BackupDirectories(string root)
+    {
+        try { return Directory.GetDirectories(root); }
+        catch (DirectoryNotFoundException) { return []; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", root), error);
+        }
+    }
+
+    // File.Exists also returns false for an inaccessible folder or a directory
+    // occupying the marker path. Only an absent marker permits an edit.
+    internal static bool HasJournalFile(string backup, string name)
+    {
+        try
+        {
+            var entry = new DirectoryInfo(backup).EnumerateFileSystemInfos(name).FirstOrDefault();
+            if (entry is DirectoryInfo) throw new InvalidDataException(entry.FullName);
+            return entry is not null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", Path.Combine(backup, name)), error);
+        }
+    }
+
+    // Maintenance recovery may resume its own journal, but must not replace a map
+    // that is still part of an interrupted multi-file save.
+    internal static void RequireNoUnfinishedSave(SaveEditorLocations locations, SaveProfile profile)
+    {
+        var root = Path.Combine(locations.BackupDirectory, SanitizePathSegment(profile.SteamUserId),
+            SanitizePathSegment(profile.ProfileId));
+        foreach (var backup in BackupDirectories(root).OrderDescending(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!HasJournalFile(backup, "transaction-state.json")) continue;
+            var path = Path.Combine(backup, "transaction-state.json");
+            string status, operation;
+            try
+            {
+                var state = JsonSupport.ReadObject(path);
+                status = JsonSupport.ReadString(state, "status");
+                if (status.Equals("committed", StringComparison.OrdinalIgnoreCase) ||
+                    status.Equals("restored", StringComparison.OrdinalIgnoreCase)) continue;
+                // Original stagecoach journals predate the operation field.
+                operation = JsonSupport.ReadString(state, "operation");
+                if (operation.Length == 0) operation = "add-stagecoach-hero";
+            }
+            catch (Exception error)
+            {
+                throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", path), error);
+            }
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unfinished", operation, status, backup));
         }
     }
 

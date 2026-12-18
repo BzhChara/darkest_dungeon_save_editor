@@ -16,7 +16,6 @@ public sealed partial class SaveEditService
         ValidateProfile(profile);
         ValidateActiveContentSnapshot(profile, content);
         TownSceneGuard.RequireTown(content);
-        EnsureNoUnfinishedStagecoachTransaction(profile);
         if (!Enum.IsDefined(request.Kind) ||
             (request.Kind == QuestBoardEditKind.Create) != (request.SaveKey is null) ||
             (request.Kind == QuestBoardEditKind.Delete) != (request.TemplateKey is null))
@@ -89,7 +88,6 @@ public sealed partial class SaveEditService
 
     public async Task<SaveCommitResult> CommitAsync(PreparedQuestBoardEdit prepared, CancellationToken cancellationToken = default)
     {
-        EnsureNoUnfinishedStagecoachTransaction(prepared.Profile);
         ValidateProfile(prepared.Profile);
         var file = prepared.File;
         if (file.FileName != "persist.quest.json" ||

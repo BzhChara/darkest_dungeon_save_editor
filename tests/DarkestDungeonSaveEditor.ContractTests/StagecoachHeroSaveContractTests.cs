@@ -528,7 +528,8 @@ internal static partial class ContractSuite
                 heroCatalog,
                 activeContent);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("unfinished stagecoach save transaction", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Format("SaveTransaction_Unfinished",
+                   "add-stagecoach-hero", "replaced_roster", unfinishedBackupDirectory))
         {
             unfinishedTransactionBlocked = true;
         }

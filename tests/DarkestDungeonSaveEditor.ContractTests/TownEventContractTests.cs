@@ -54,7 +54,10 @@ internal static partial class ContractSuite
                        {"id":"vampire","is_positive":false,"random_chance":0,"buffs":[]},
                        {"id":"singleton","is_positive":false,"random_chance":0,"buffs":[]}]}
             """);
-        Write("inventory/event.inventory.items.darkest", "inventory_item: .type heirloom .id gold .base_stack_limit 1750\n");
+        Write("inventory/event.inventory.items.darkest", """
+            inventory_item: .type "gold" .id "" .base_stack_limit 1750
+            inventory_item: .type "heirloom" .id "crest" .base_stack_limit 12
+            """);
         Write("trinkets/event.entries.trinkets.json", """
             {"entries":[{"id":"old_owned","rarity":"common","limit":0,"price":100,"buffs":[]},
              {"id":"quest_prize","rarity":"event_rarity","limit":1,"price":100,"buffs":[]},

@@ -4,25 +4,34 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class ManagedBattleEncounterBridgeService
 {
-    private async Task<bool> RecoverInterruptedMaintenanceAsync(SaveProfile profile, string gameDirectory,
-        string? localModDirectory, CancellationToken cancellationToken, bool inspectOnly)
+    internal static IEnumerable<(string Backup, JsonObject Manifest)> PendingMaintenance(
+        SaveEditorLocations locations, SaveProfile profile)
     {
-        var recovered = false;
-        var journalRoot = Path.Combine(_locations.BackupDirectory, SanitizeSegment(profile.SteamUserId, 48), SanitizeSegment(profile.ProfileId, 48));
-        if (!Directory.Exists(journalRoot)) return false;
-        var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
-        var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
-        foreach (var backup in Directory.EnumerateDirectories(journalRoot).Order(StringComparer.Ordinal))
+        var journalRoot = Path.Combine(locations.BackupDirectory, SanitizeSegment(profile.SteamUserId, 48), SanitizeSegment(profile.ProfileId, 48));
+        foreach (var backup in SaveEditService.BackupDirectories(journalRoot).Order(StringComparer.Ordinal))
         {
-            if (!File.Exists(Path.Combine(backup, "maintenance-pending.json")) ||
+            if (!SaveEditService.HasJournalFile(backup, "maintenance-pending.json") ||
                 SaveCommitMarker.IsComplete(Path.Combine(backup, "commit-result.json"), profile.ProfileDirectory) ||
-                File.Exists(Path.Combine(backup, "maintenance-recovered.json"))) continue;
+                SaveEditService.HasJournalFile(backup, "maintenance-recovered.json")) continue;
             var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
             if (JsonSupport.ReadString(manifest, "operation") != EditorBattleHistory.CleanupOperation ||
                 JsonSupport.ReadString(manifest, "ProfileId") != profile.ProfileId ||
                 JsonSupport.ReadString(manifest, "SteamUserId") != profile.SteamUserId ||
                 !Path.GetFullPath(JsonSupport.ReadString(manifest, "ProfileDirectory"))
                     .Equals(Path.GetFullPath(profile.ProfileDirectory), StringComparison.OrdinalIgnoreCase)) continue;
+            yield return (backup, manifest);
+        }
+    }
+
+    private async Task<bool> RecoverInterruptedMaintenanceAsync(ActiveContentSnapshot content, string gameDirectory,
+        string? localModDirectory, CancellationToken cancellationToken, bool inspectOnly)
+    {
+        var profile = content.Profile;
+        var recovered = false;
+        var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
+        var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
+        foreach (var (backup, manifest) in PendingMaintenance(_locations, profile))
+        {
             EnsureGameIsNotRunning();
             profile = (await RaidSaveLocation.ReadAsync(profile.ProfileDirectory, _codec, cancellationToken).ConfigureAwait(false)).Bind(profile);
             var sharing = inspectOnly ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;
@@ -30,7 +39,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 FileMode.Open, FileAccess.Read, sharing);
             var raidPath = profile.RaidSavePath;
             using var raidLock = File.Exists(raidPath) ? new FileStream(raidPath, FileMode.Open, FileAccess.Read, sharing) : null;
-            if (ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist.game.json")) != JsonSupport.ReadString(manifest, "GameSha256") ||
+            var gameHash = ComputeSha256(gameLock.Name);
+            if (gameHash != content.SourceGameSha256)
+                throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006"));
+            if (gameHash != JsonSupport.ReadString(manifest, "GameSha256") ||
                 (File.Exists(raidPath) ? ComputeSha256(raidPath) : null) != manifest["RaidSha256"]?.GetValue<string>())
                 throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_001", backup));
             var plan = new List<(string Target, string Original, string OriginalHash, string FinalHash)>();

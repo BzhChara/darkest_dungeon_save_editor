@@ -36,10 +36,13 @@ internal static partial class ContractSuite
         File.WriteAllText(inactiveProject,
             $"<project><Title>DDSE Managed Encounter Bridge - {profile.ProfileId}-{oldHash}</Title></project>");
         var inactiveProjectHash = ComputeSha256(inactiveProject);
+        var brokenInactive = WriteMultiMash(mods, "unused-broken/project.xml", "<project><Title>");
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
         var service = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
         var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(profile.ProfileDirectory);
         var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+        Assert(content.Issues.Any(issue => issue.Contains(brokenInactive, StringComparison.OrdinalIgnoreCase)),
+            "An unreadable inactive local project must be diagnosed without blocking Bridge installation.");
         var catalog = BattleEncounterCatalog.Load(content, snapshot);
         var encounter = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MashType == 0);
         var beforeBridge = ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist.game.json"));
@@ -86,6 +89,7 @@ internal static partial class ContractSuite
         Assert(!reused.EncounterWasAdded && !reused.ProfileConfigurationChanged &&
                reused.MashIndex == installed.MashIndex && reused.PackageDirectory == installed.PackageDirectory,
             "A current Bridge must be reused without duplicating its row or saved Mod entry.");
+        File.WriteAllText(brokenInactive, "<project><Title>Unused</Title></project>");
 
         // Model an existing package with an ASCII folder but the old display/save title.
         const string oldTitle = "DDSE_Managed_Encounter_Bridge（profile - contract-user）";

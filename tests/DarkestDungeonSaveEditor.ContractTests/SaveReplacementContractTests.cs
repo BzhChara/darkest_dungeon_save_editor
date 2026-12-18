@@ -144,6 +144,38 @@ internal static partial class ContractSuite
         throw new InvalidOperationException("Expected the save operation to fail.");
     }
 
+    private static async Task VerifyUnfinishedSaveBlocksAsync(SaveEditorLocations locations, SaveProfile profile,
+        string operation, params Func<Task>[] edits)
+    {
+        var root = Path.Combine(locations.BackupDirectory, profile.SteamUserId, profile.ProfileId);
+        var backup = Path.Combine(root, "interrupted-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(backup);
+        var state = Path.Combine(backup, "transaction-state.json");
+        var count = Directory.EnumerateDirectories(root).Count();
+        var before = ProfileFilesHash(profile.ProfileDirectory);
+        Directory.CreateDirectory(state);
+        var invalidPath = await CaptureSaveFailureAsync(edits[0]);
+        Assert(invalidPath is InvalidOperationException && invalidPath.Message == EditorText.Format("SaveTransaction_Unreadable", state),
+            "A directory in place of a transaction record must never look like an absent journal.");
+        Directory.Delete(state);
+        File.WriteAllText(state, new JsonObject { ["operation"] = operation, ["status"] = "restore_failed" }.ToJsonString());
+        foreach (var edit in edits)
+        {
+            var error = await CaptureSaveFailureAsync(edit);
+            Assert(error is InvalidOperationException &&
+                error.Message == EditorText.Format("SaveTransaction_Unfinished", operation, "restore_failed", backup),
+                $"An unfinished {operation} must block this edit. Got {error}");
+        }
+        File.WriteAllText(state, "{");
+        var unreadable = await CaptureSaveFailureAsync(edits[0]);
+        Assert(unreadable is InvalidOperationException && unreadable.Message == EditorText.Format("SaveTransaction_Unreadable", state),
+            "Unreadable transaction records must fail closed.");
+        Assert(Directory.EnumerateDirectories(root).Count() == count &&
+            ProfileFilesHash(profile.ProfileDirectory).OrderBy(p => p.Key).SequenceEqual(before.OrderBy(p => p.Key)),
+            "Blocked edits must not write another backup or alter the live profile.");
+        File.WriteAllText(state, """{"status":"restored"}""");
+    }
+
     private static async Task<Exception> CaptureSaveFailureAsync(Func<Task> action)
     {
         try { await action(); }

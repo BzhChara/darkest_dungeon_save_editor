@@ -1490,6 +1490,9 @@ internal static partial class ContractSuite
         var preparedForceTown = await forceTownService.PrepareAsync(
             battleEditProfile,
             snapshotAfterForwardCorridorMove);
+        await VerifyUnfinishedSaveBlocksAsync(battleEditLocations, battleEditProfile, "complete-quest-objectives",
+            () => forceTownService.PrepareAsync(battleEditProfile, snapshotAfterForwardCorridorMove),
+            () => forceTownService.CommitAsync(preparedForceTown));
         Assert(
             preparedForceTown.Preview.PreviousInRaid &&
             preparedForceTown.Preview.PreviousRaidDungeon == "cove" &&

@@ -162,6 +162,7 @@ internal static partial class ContractSuite
         // Policy fixtures cover completed and locked plots through the real
         // binary preview/commit path; they are not claimed installed Mod cases.
         foreach (var scenario in new[] { "completed", "prerequisite", "invalid-reward", "malformed-reward", "scalar-items",
+                     "no-item-type", "unknown-item-type", "unknown-item-id", "invalid-threshold-item", "missing-unlock",
                      "scalar-thresholds", "invalid-extra-reward", "invalid-rarity", "missing-goal" })
         {
             var run = Path.Combine(root, scenario);
@@ -180,9 +181,19 @@ internal static partial class ContractSuite
                 await codec.EncodeAsync(WriteMultiMash(run, "input/progression.json", progression.ToJsonString()),
                     Path.Combine(profile.ProfileDirectory, "persist.progression.json"), null);
             }
-            if (scenario == "invalid-reward")
+            if (scenario is "invalid-reward" or "missing-unlock")
                 definition["quest"]!["completion_reward"]!["items_definition"]!["items"]!["0"] = new JsonObject
-                    { ["id"] = "missing_event_reward", ["type"] = "trinket", ["amount"] = 1 };
+                    { ["id"] = "missing_event_reward", ["type"] = scenario == "missing-unlock" ? "trinket_unlock" : "trinket", ["amount"] = 1 };
+            if (scenario == "no-item-type")
+                definition["quest"]!["completion_reward"]!["items_definition"]!["items"]!["0"] = new JsonObject { ["amount"] = 7 };
+            if (scenario == "unknown-item-type")
+                definition["quest"]!["completion_reward"]!["items_definition"]!["items"]!["0"]!["type"] = "missing_type";
+            if (scenario == "unknown-item-id")
+                definition["quest"]!["completion_reward"]!["items_definition"]!["items"]!["0"]!["id"] = "missing_variant";
+            if (scenario == "invalid-threshold-item")
+                definition["quest"]!["threshold_rewards"] = JsonNode.Parse("""
+                    [{"items_definition":{"items":[{"type":"heirloom","id":"missing_crest","amount":2}]}}]
+                    """);
             if (scenario == "malformed-reward")
                 definition["quest"]!["completion_reward"] = "malformed";
             if (scenario == "scalar-items")
@@ -206,7 +217,11 @@ internal static partial class ContractSuite
                 catch (InvalidDataException error) { failure = error; }
                 var expected = scenario switch
                 {
-                    "invalid-reward" => EditorText.Format("QuestBoard_MissingTrinket", "missing_event_reward"),
+                    "invalid-reward" or "missing-unlock" => EditorText.Format("QuestBoard_MissingTrinket", "missing_event_reward"),
+                    "no-item-type" => EditorText.Format("QuestBoard_InvalidRewardField", "items_definition.items.type"),
+                    "unknown-item-type" => EditorText.Format("QuestBoard_MissingItem", "missing_type", ""),
+                    "unknown-item-id" => EditorText.Format("QuestBoard_MissingItem", "gold", "missing_variant"),
+                    "invalid-threshold-item" => EditorText.Format("QuestBoard_MissingItem", "heirloom", "missing_crest"),
                     "missing-goal" => EditorText.Format("QuestBoard_MissingGoal", "absent_goal"),
                     "scalar-items" => EditorText.Format("QuestBoard_InvalidRewardField", "items_definition.items"),
                     "scalar-thresholds" => EditorText.Format("QuestBoard_InvalidRewardField", "threshold_rewards"),

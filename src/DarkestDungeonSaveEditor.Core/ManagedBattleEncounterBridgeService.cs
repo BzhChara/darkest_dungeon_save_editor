@@ -75,6 +75,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
         ArgumentException.ThrowIfNullOrWhiteSpace(gameDirectory);
         cancellationToken.ThrowIfCancellationRequested();
         EnsureGameIsNotRunning();
+        SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
+        ValidateBridgeSources(activeContent, cancellationToken);
         ValidateInputs(profile, snapshot, activeContent, catalog, encounter);
         BattleEncounterCatalog.ValidateBridgeEncounter(encounter);
 
@@ -388,6 +390,16 @@ public sealed partial class ManagedBattleEncounterBridgeService
                File.Exists(Path.Combine(source.Directory, ManifestFileName));
     }
 
+    private static IReadOnlyList<string> ValidateBridgeSources(ActiveContentSnapshot content, CancellationToken token)
+    {
+        // Equal source lists can both omit an enabled Mod. Check the resolution
+        // diagnostics from the snapshot and the fresh lookup.
+        ActiveContentResolver.RequireResolvedModSources(content);
+        ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, out var currentIssues, token);
+        ActiveContentResolver.RequireResolvedModSources(currentIssues);
+        return currentIssues;
+    }
+
     private static void ValidateInputs(
         SaveProfile profile,
         BattleMapSnapshot snapshot,
@@ -395,7 +407,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
         BattleEncounterCatalogResult catalog,
         BattleEncounterDefinition encounter)
     {
-        ActiveContentResolver.ValidateSourceBindings(activeContent.Resolution, activeContent.Sources);
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
         if (!Path.GetFullPath(snapshot.ProfileDirectory).Equals(
                 profileDirectory,

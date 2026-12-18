@@ -59,7 +59,7 @@ internal static partial class ContractSuite
                     if (fault == "malformed") File.WriteAllText(middle, "{ broken JSON");
                     if (fault == "decode-failure") File.WriteAllText(middle, Events(Event("partial", "nested"),
                         JsonSerializer.Serialize(new { id = "broken", data = new[] { new { type = new string('x', 62) + "中" } } })));
-                    using var held = fault == "locked" ? File.Open(middle, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+                    using var held = fault == "locked" ? await LockDefinitionFixtureAsync(middle) : null;
                     failed = Load();
                     Assert(failed.Items.Single(i => i.DisplayId == "early").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
                         failed.Items.Single(i => i.DisplayId == "provision").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive,
@@ -98,7 +98,7 @@ internal static partial class ContractSuite
             WriteMultiMash(overlay, Relative("a"), File.ReadAllText(first));
             WriteFixtureManifest(overlay);
             var overridden = content with { Sources = sources.Append(new ActiveContentSource("overlay", "Overlay", "local", overlay, -2000)).ToArray() };
-            using (var held = File.Open(first, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (var held = await LockDefinitionFixtureAsync(first))
             {
                 var catalog = family == "event" ? QuantityItemCatalog.Load(overridden, town) : QuantityItemCatalog.LoadRaid(overridden, raid);
                 Assert(catalog.Items.Select(i => i.ReferenceStatus).SequenceEqual(healthy.Items.Select(i => i.ReferenceStatus)),
@@ -137,7 +137,7 @@ internal static partial class ContractSuite
             {
                 if (fault == "missing") File.Delete(first);
                 if (fault == "malformed") File.WriteAllText(first, "{ incomplete JSON");
-                using var held = fault == "locked" ? File.Open(first, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+                using var held = fault == "locked" ? await LockDefinitionFixtureAsync(first) : null;
                 if (fault == "locked")
                     Assert(await CaptureSaveFailureAsync(async () => { _ = await reader.ReadAsync(refreshContent: true); }) is IOException,
                         "Locked resource fingerprints must reject speculative snapshots.");

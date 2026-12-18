@@ -62,6 +62,9 @@ internal static partial class ContractSuite
                 {
                     var catalog = BattleEncounterCatalog.Load(content, snapshot);
                     var source = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MonsterIds.SequenceEqual([monster]));
+                    if (scenario == "cleanup" && monster == "lost")
+                        await VerifyUnfinishedSaveBlocksAsync(locations, profile, "complete-quest-objectives",
+                            () => bridge.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods));
                     installed = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
                     content = installed.ActiveContent;
                 }
@@ -70,6 +73,11 @@ internal static partial class ContractSuite
             var mapService = new BattleMapEditService(codec, locations);
             var direct = BattleEncounterCatalog.Load(content, snapshot).DirectEncounters.Single(row => row.MashType == 1 && row.MashIndex == 0);
             var localPlacement = await mapService.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0", direct);
+            if (scenario == "cleanup")
+                await VerifyUnfinishedSaveBlocksAsync(locations, profile, "complete-quest-objectives",
+                    () => mapService.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0", direct),
+                    () => mapService.CommitAsync(localPlacement), () => bridge.ReconcileAsync(content, game, mods),
+                    () => bridge.ReconcileAsync(content, game, mods, inspectOnly: true));
             var localCommit = await mapService.CommitAsync(localPlacement);
             Assert(SaveCommitMarker.IsComplete(Path.Combine(localCommit.BackupDirectory, "commit-result.json"), profile.ProfileDirectory),
                 "A successful map placement publishes a complete ownership marker.");
@@ -110,7 +118,7 @@ internal static partial class ContractSuite
                 Assert(unresolvedContent.Issues.Any(issue => issue.Contains("could not be mapped", StringComparison.OrdinalIgnoreCase)),
                     "The real resolver must report the unmapped enabled local Mod despite its files remaining installed.");
                 var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(unresolvedContent, game, mods));
-                Assert(error is InvalidOperationException && error.Message.Contains("活动来源尚未完整识别", StringComparison.Ordinal) &&
+                Assert(error is InvalidOperationException && error.Message.Contains(EditorText.Get("ActiveContentResolver_UnresolvedMods"), StringComparison.Ordinal) &&
                     ComputeSha256(mapPath) == beforeMap && packageHashes.All(pair => ComputeSha256(pair.Key) == pair.Value),
                     "An unresolved project title must not turn installed monsters into missing formations or clear any placement.");
                 File.WriteAllText(localProject, "<project><Title>Monster Provider</Title></project>");
@@ -388,6 +396,40 @@ internal static partial class ContractSuite
                 else File.Delete(marker);
                 Assert(!SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory), "A missing, truncated or incomplete marker cannot commit a cleanup.");
                 bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+                if (scenario == "interrupted")
+                {
+                    var blocked = await CaptureSaveFailureAsync(() => mapService.CommitAsync(localPlacement));
+                    Assert(blocked is InvalidOperationException &&
+                        blocked.Message == EditorText.Format("SaveTransaction_PendingMaintenance", cleaned.BackupDirectory!),
+                        "An unrecovered maintenance journal blocks ordinary map writes before stale preview checks.");
+                    var workshop = Directory.CreateDirectory(Path.Combine(root, "workshop")).FullName;
+                    var configuration = JsonSupport.ReadObject(content.DecodedGamePath);
+                    configuration["base_root"]!["applied_ugcs_1_0"]!["99"] = new JsonObject
+                        { ["name"] = "999888777666", ["source"] = "Steam" };
+                    var decoded = WriteMultiMash(root, "missing-workshop.json", configuration.ToJsonString());
+                    var missing = ActiveContentResolver.ResolveDecoded(profile, game, workshop, mods, root, decoded, ComputeSha256(decoded));
+                    var mapHash = ComputeSha256(mapPath);
+                    var packageHash = ComputeSha256(installed!.MashFilePath);
+                    var stale = content with { SourceGameSha256 = new string('0', 64) };
+                    foreach (var inspect in new[] { true, false })
+                    {
+                        var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(stale, game, mods, inspectOnly: inspect));
+                        Assert(failure is IOException && failure.Message == EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006") &&
+                            !File.Exists(Path.Combine(cleaned.BackupDirectory!, "maintenance-recovered.json")) &&
+                            ComputeSha256(mapPath) == mapHash && ComputeSha256(installed.MashFilePath) == packageHash,
+                            "Recovery must reject stale configuration before changing the map or package.");
+                    }
+                    foreach (var input in new[] { missing, missing with { Issues = [] } })
+                    foreach (var inspect in new[] { true, false })
+                    {
+                        var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(input, game, mods, inspectOnly: inspect));
+                        Assert(failure is InvalidOperationException &&
+                            failure.Message.Contains(EditorText.Format("ActiveContentResolver_MissingWorkshopMod", "999888777666")) &&
+                            !File.Exists(Path.Combine(cleaned.BackupDirectory!, "maintenance-recovered.json")) &&
+                            ComputeSha256(mapPath) == mapHash && ComputeSha256(installed.MashFilePath) == packageHash,
+                            "A missing Workshop item must block maintenance before it recovers a map or package.");
+                    }
+                }
                 if (scenario == "external")
                 {
                     File.AppendAllText(mapPath, "\n ");
@@ -400,6 +442,7 @@ internal static partial class ContractSuite
                 else
                 {
                     var resumed = await bridge.ReconcileAsync(content, game, mods);
+                    SaveEditService.RequireNoUnfinishedTransaction(locations, profile);
                     Assert(resumed.Changed && File.Exists(Path.Combine(cleaned.BackupDirectory!, "maintenance-recovered.json")),
                         "An interrupted group with matching before/after hashes must recover on the next service instance and then retry cleanup.");
                     bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);

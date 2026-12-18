@@ -40,8 +40,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
         {
             // Missing editor configuration must not report successful maintenance.
             localModDirectory = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true);
-            ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, cancellationToken);
-            var recovery = await RecoverInterruptedMaintenanceAsync(content.Profile, gameDirectory,
+            ValidateMaintenanceSources(content, cancellationToken);
+            SaveEditService.RequireNoUnfinishedSave(_locations, content.Profile);
+            var recovery = await RecoverInterruptedMaintenanceAsync(content, gameDirectory,
                 localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
             if (inspectOnly && recovery) return EditorBattleMaintenanceResult.Unchanged with { RequiresWrite = true };
             var result = await ReconcileCoreAsync(content, gameDirectory, localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
@@ -63,20 +64,20 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
     }
 
+    private static void ValidateMaintenanceSources(ActiveContentSnapshot content, CancellationToken token)
+    {
+        var currentIssues = ValidateBridgeSources(content, token);
+        var unresolved = content.Issues.Concat(currentIssues).FirstOrDefault(issue =>
+            issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal) ||
+            issue.StartsWith("Ignored ", StringComparison.Ordinal));
+        if (unresolved is not null)
+            throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_005") + unresolved);
+    }
+
     private async Task<EditorBattleMaintenanceResult> ReconcileCoreAsync(ActiveContentSnapshot content,
         string gameDirectory, string? localModDirectory, CancellationToken token, bool inspectOnly)
     {
         var profile = content.Profile;
-        var unresolved = content.Issues.FirstOrDefault(issue =>
-            issue.Contains("ambiguous", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("Failed to read", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("could not be mapped", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("Unsupported", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("Ignored", StringComparison.OrdinalIgnoreCase) ||
-            issue.Contains("invalid", StringComparison.OrdinalIgnoreCase));
-        if (unresolved is not null)
-            throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_005") + unresolved);
         var title = GetProjectTitle(profile);
         var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
         var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
@@ -390,7 +391,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_022"));
             token.ThrowIfCancellationRequested();
             EnsureGameIsNotRunning();
-            ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, token);
+            ValidateMaintenanceSources(content, token);
+            SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
             var readOnlyFiles = originalFiles.Where(pair => !stagedFiles.ContainsKey(pair.Key)).Concat(retainedGuards).ToArray();
             backup = CreateProfileBackup(profile, Path.GetFileName(Workspace()), content.SourceGameSha256);
             if (Directory.Exists(package)) CopyDirectory(package, Path.Combine(backup, "bridge-package"));

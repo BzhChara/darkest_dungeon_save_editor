@@ -78,6 +78,9 @@ internal static partial class ContractSuite
             catalogModEssence,
             11,
             quantityActiveContent);
+        await VerifyUnfinishedSaveBlocksAsync(quantityLocations, quantityProfile, "replace-town-event",
+            () => quantityService.PrepareQuantityItemEditAsync(quantityProfile, catalogModEssence, 11, quantityActiveContent),
+            () => quantityService.CommitAsync(preparedQuantity));
         await VerifyServiceReplacementRacesAsync(quantityEstatePath, async (before, after) =>
         {
             quantityService.BeforeTargetReplace = before;
