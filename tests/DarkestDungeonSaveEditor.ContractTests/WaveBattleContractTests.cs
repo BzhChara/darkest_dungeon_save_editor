@@ -111,7 +111,13 @@ internal static partial class ContractSuite
                     ["persist.map.json"] = ComputeSha256(profile.MapSavePath),
                     ["persist.raid.json"] = ComputeSha256(profile.RaidSavePath)
                 }, DateTime.UtcNow);
-                await view.SynchronizeProfileAsync(sync, contentChanged: true, CancellationToken.None);
+                var ordinaryMap = view.CurrentSnapshot;
+                var publish = await view.PrepareProfileAsync(sync, quantities.SaveContext, contentChanged: true,
+                    CancellationToken.None, new CatalogBuild());
+                Assert(publish is not null && ReferenceEquals(view.CurrentSnapshot, ordinaryMap) &&
+                       Named<Canvas>("MapCanvas").Visibility == Visibility.Visible && Field("_selectedCell") is not null,
+                    "A pending wave transition must leave the rendered raid and its selection intact until publication.");
+                publish!.Publish();
                 AssertWaveUi();
                 await view.SynchronizeProfileAsync(sync, contentChanged: false, CancellationToken.None);
                 AssertWaveUi();

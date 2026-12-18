@@ -11,8 +11,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         private readonly HashSet<uint> selectedTorchKeys = [NativeResourceIdentity.HashCString("default")];
         private void UnverifiedRuntimeRoot(NativeEffectReferences.Reference entry) => unverifiedRuntimeRoots.Add(entry);
 
-        internal bool ReadRuntime(IReadOnlyList<ScannedContentFile> roots, TrinketHeroDependencies heroes,
-            IReadOnlySet<uint> obtainableQuirkActOuts, bool quirksComplete, IReadOnlyDictionary<uint, JsonElement> buffs,
+        internal bool ReadRuntime(RaidInputs raid, TrinketHeroDependencies heroes,
+            IReadOnlySet<uint> obtainableQuirkActOuts, bool quirksComplete, IReadOnlyDictionary<uint, NativeEffectReferences.Reference[]?> buffs,
             Action<NativeEffectReferences.Reference, bool> reference)
         {
             void Source(Action<Action<NativeEffectReferences.Reference>> read)
@@ -43,7 +43,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (!quirksComplete) Incomplete("Quirk act-outs have an incomplete quirk library.");
                 ReadQuirkActOuts(obtainableQuirkActOuts, heroes, add);
             });
-            Source(add => ReadCurioEffects(roots, add));
+            Source(add => ReadCurioEffects(raid, add));
             Source(ReadTraps);
             foreach (var entry in unverifiedRuntimeRoots) reference(entry, false);
             return failures == 0;
@@ -89,28 +89,39 @@ internal static partial class QuantityItemReferenceAnalyzer
             foreach (var id in Strings(node, key, bytes)) add(new(id, Combat: combat));
         }
 
+        private sealed record TorchSetting(List<NativeEffectReferences.Reference> Links, List<TorchItemEffects> Items);
+
         private void ReadTorch(Action<NativeEffectReferences.Reference> add)
         {
             var prior = failures;
             // 0x4C13E0 uses flags 9; 0x4C16E0 replaces the entire map value.
             // The key is bounded to 511 bytes before hashing, not its 63-byte label.
-            var settings = new Dictionary<uint, JsonElement>();
+            var settings = new Dictionary<uint, Extracted<TorchSetting>>();
             foreach (var document in Documents("scripts", NativeResourceFileRules.IsRaidSettingsFile, additive: true))
                 foreach (var entry in Objects(document, "torch_settings_data_table"))
                 {
                     var key = Text(entry, "key", 511, required: true);
                     if (key.Length == 0) { Incomplete("Empty torch setting key."); continue; }
-                    settings[NativeResourceIdentity.HashCString(key)] = Object(entry, "data", required: true);
+                    var data = Object(entry, "data", required: true);
+                    settings[NativeResourceIdentity.HashCString(key)] = Extract(() => ReadSetting(data));
                 }
-            foreach (var (key, data) in settings)
+            foreach (var (key, value) in settings)
             {
                 // Loading a map value does not select it. Other selectors are
                 // retained as uncertain named paths until their activation is modeled.
+                var setting = Use(value);
                 var selected = selectedTorchKeys.Contains(key);
+                possibleTorchStates.Add(setting.Items);
+                if (selected) torchStates.Add(setting.Items);
                 var collect = selected ? add : UnverifiedRuntimeRoot;
+                foreach (var link in setting.Links) collect(link);
+            }
+
+            TorchSetting ReadSetting(JsonElement data)
+            {
+                var links = new List<NativeEffectReferences.Reference>();
+                Action<NativeEffectReferences.Reference> collect = links.Add;
                 var itemEffects = new List<TorchItemEffects>();
-                possibleTorchStates.Add(itemEffects);
-                if (selected) torchStates.Add(itemEffects);
                 BuffList(data, "hero_buff_list", collect, 127);
                 BuffList(data, "monster_buff_list", collect, 127);
                 EffectList(data, "hero_effect_list", collect, combat: false, 127);
@@ -147,7 +158,9 @@ internal static partial class QuantityItemReferenceAnalyzer
                     itemEffects.Add(new((NativeResourceIdentity.HashCString(Text(entry, "item_type", 127)),
                         NativeResourceIdentity.HashCString(Text(entry, "item_name", 127))), normal, sequences));
                 }
+                return new(links, itemEffects);
             }
+
             foreach (var item in useItems.Values.Where(item => IsUsable(item.Type)))
             {
                 foreach (var includeUnverified in new[] { false, true })
@@ -185,14 +198,18 @@ internal static partial class QuantityItemReferenceAnalyzer
             // 0x465DB0 bounds IDs to 63 bytes; 0x616320 keeps the last hash.
             // Conditions are
             // potential quest states, not predicates on the currently open save.
-            foreach (var entry in Library("campaign/quest", NativeResourceFileRules.IsQuestModifierFile, "modifiers", idBytes: 63).Values)
+            var modifiers = Library("campaign/quest", NativeResourceFileRules.IsQuestModifierFile, "modifiers", entry =>
             {
                 var condition = Text(entry, "condition_type", 63, required: true);
-                if (condition is not ("always" or "wave_kill_count")) continue;
-                BuffList(entry, "hero_buffs", add);
-                BuffList(entry, "monster_buffs", add);
-            }
+                return condition is "always" or "wave_kill_count"
+                    ? Strings(entry, "hero_buffs").Concat(Strings(entry, "monster_buffs")).ToArray()
+                    : System.Array.Empty<string>();
+            }, idBytes: 63);
+            foreach (var modifier in modifiers.Values)
+                foreach (var id in Use(modifier)) add(new(id, Buff: true));
         }
+
+        private sealed record Flashback(string Torch, List<NativeEffectReferences.Reference> Links);
 
         private void ReadFlashbacks(TrinketHeroDependencies heroes, Action<NativeEffectReferences.Reference> add)
         {
@@ -201,31 +218,45 @@ internal static partial class QuantityItemReferenceAnalyzer
             // Completed-camp Buffs visit every declaration (0x5CB390). Active
             // starting Effects/results instead look up the FIRST bounded ID
             // (0x5A4570/0x5CAD96), after candidate selection from the whole list.
-            var entries = Documents("raid/flashback", NativeResourceFileRules.IsFlashbackFile)
-                .SelectMany(document => Objects(document, "flashbacks", required: true)).ToArray();
-            bool HasRequiredHero(JsonElement entry) => Strings(entry, "required_hero_class_ids").Any(id => heroes.Contains(id) != false);
-            foreach (var entry in entries)
-                if (HasRequiredHero(entry)) BuffList(entry, "completed_camping_start_buffs", add);
-            foreach (var group in entries.GroupBy(entry => NativeResourceIdentity.HashCString(Text(entry, "id", 63, required: true))))
+            var first = new Dictionary<uint, Extracted<Flashback>?>();
+            var eligible = new HashSet<uint>();
+            foreach (var document in Documents("raid/flashback", NativeResourceFileRules.IsFlashbackFile))
+            foreach (var entry in Objects(document, "flashbacks", required: true))
             {
-                var entry = group.First();
                 // 0x4BD1E0 requires ANY matching class, not every listed class.
-                if (group.Key == 0 || !HasRequiredHero(entry) || !group.Any(candidate => HasRequiredHero(candidate) &&
-                    Number(candidate, "chance") > 0 && Text(candidate, "start_type", 63) == "camp_finish")) continue;
+                var hasHero = Strings(entry, "required_hero_class_ids").Any(id => heroes.Contains(id) != false);
+                if (hasHero) BuffList(entry, "completed_camping_start_buffs", add);
+                var id = NativeResourceIdentity.HashCString(Text(entry, "id", 63, required: true));
+                if (id == 0) continue;
+                if (!first.ContainsKey(id)) first[id] = hasHero ? Extract(() => ReadStart(entry)) : null;
+                if (first[id] is not null && !eligible.Contains(id) && hasHero &&
+                    Number(entry, "chance") > 0 && Text(entry, "start_type", 63) == "camp_finish") eligible.Add(id);
+            }
+            foreach (var (id, value) in first)
+            {
+                if (value is null || !eligible.Contains(id)) continue;
+                var start = Use(value);
+                if (start.Torch.Length > 0) torchKeys.Add(NativeResourceIdentity.HashCString(start.Torch));
+                foreach (var link in start.Links) add(link);
+            }
+            if (failures == prior && heroes.IsComplete) selectedTorchKeys.UnionWith(torchKeys);
+
+            Flashback ReadStart(JsonElement entry)
+            {
+                var links = new List<NativeEffectReferences.Reference>();
                 var required = Strings(entry, "required_hero_class_ids").ToArray();
                 var torchKey = Text(entry, "torch_settings", 63);
-                if (torchKey.Length > 0) torchKeys.Add(NativeResourceIdentity.HashCString(torchKey));
-                EffectList(entry, "required_heroes_starting_effects", add, combat: false);
+                EffectList(entry, "required_heroes_starting_effects", links.Add, combat: false);
                 foreach (var result in Objects(entry, "results"))
                 {
                     if (Text(result, "type", 63) != "buff") continue;
                     var target = Text(result, "target_type", 63);
                     if (target is not ("hero" or "required_hero" or "not_required_hero")) continue;
                     if (target == "not_required_hero" && heroes.Ids.All(id => required.Any(name => NativeResourceIdentity.HashCString(name) == id))) continue;
-                    add(new(Text(result, "string_data", 63), Buff: true));
+                    links.Add(new(Text(result, "string_data", 63), Buff: true));
                 }
+                return new(torchKey, links);
             }
-            if (failures == prior && heroes.IsComplete) selectedTorchKeys.UnionWith(torchKeys);
         }
     }
 }

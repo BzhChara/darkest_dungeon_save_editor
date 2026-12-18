@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
@@ -44,7 +43,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             }
 
             var raid = prior.QuantityItems.SaveContext == QuantityItemSaveContext.Raid;
-            var quantityFile = raid ? "persist.raid.json" : "persist.estate.json";
+            var quantityFile = ProfileQuantityItems.FileName(prior.QuantityItems.SaveContext);
             if (commit.QuantityEdit is not null && (targets.Count != 1 || !targets.Contains(quantityFile))) return null;
             if (commit.TrinketOnly && (commit.QuantityEdit is not null ||
                 targets.Count != 1 || !targets.Contains("persist.estate.json"))) return null;
@@ -68,73 +67,24 @@ public sealed partial class ProfileCatalogSnapshotReader
                     return null;
             }
 
-            var workspace = Path.Combine(_workspace, "commit");
-            async Task<JsonObject> ReadAsync(string name) => JsonSupport.ReadObject(await DecodeCopyAsync(
-                workspace, name, hashes, cancellationToken, profile).ConfigureAwait(false));
-
-            var quantities = prior.QuantityItems;
-            if (targets.Contains(quantityFile))
-            {
-                var finalHash = hashes[quantityFile]!;
-                if (commit.QuantityEdit is { } edit)
-                {
-                    if (edit.ContentGuard.SaveContext != quantities.SaveContext ||
-                        !edit.ContentGuard.SourceGameSha256.Equals(prior.Content.SourceGameSha256, StringComparison.OrdinalIgnoreCase) ||
-                        !edit.EncodedSha256.Equals(finalHash, StringComparison.OrdinalIgnoreCase) ||
-                        !edit.OriginalSha256.Equals(quantities.SourceSaveSha256, StringComparison.OrdinalIgnoreCase)) return null;
-                    var identity = NativeQuantityItemIdentity.FromDefinition(edit.Item);
-                    var count = edit.Preview.ResultingMatchingEntries;
-                    var matched = false;
-                    var items = new List<QuantityItemDefinition>(quantities.Items.Count);
-                    foreach (var item in quantities.Items)
-                    {
-                        if (NativeQuantityItemIdentity.FromDefinition(item) != identity)
-                        {
-                            items.Add(item);
-                            continue;
-                        }
-                        matched = true;
-                        if (count == 0 && item.IsSaveOnly) continue;
-                        items.Add(item with { CurrentAmount = edit.Preview.TargetAmount, IsPresentInSave = count > 0, SavedEntryCount = count });
-                    }
-                    if (!matched) return null;
-                    quantities = quantities with { Items = items.ToArray(), SourceSaveSha256 = finalHash,
-                        RaidOccupiedSlots = raid ? edit.Preview.ResultingInventoryEntries : quantities.RaidOccupiedSlots };
-                }
-                else if (commit.TrinketOnly)
-                    quantities = quantities with { SourceSaveSha256 = finalHash };
-                else
-                    quantities = QuantityItemCatalog.RefreshSavedAmounts(prior.Content, quantities,
-                        await ReadAsync(quantityFile).ConfigureAwait(false), finalHash);
-            }
-
-            var board = prior.QuestBoard;
-            var catalog = prior.QuestBoardCatalog;
-            var artwork = _questBoardArtwork;
-            var boardResources = _questBoardResources;
-            if (boardChanged)
-            {
-                if (hashes["persist.quest.json"] is not { } questHash || catalog is not { } picker || boardResources is null)
-                    return null;
-                boardResources = boardResources with { };
-                board = QuestBoardSnapshotReader.ReadData(prior.Content, await ReadAsync("persist.quest.json").ConfigureAwait(false),
-                    questHash, hashes["persist.progression.json"] is null ? null : await ReadAsync("persist.progression.json").ConfigureAwait(false),
-                    boardResources);
-                // A locked provider cannot establish that a newly requested key is absent.
-                // Discard the tentative cache so normal sync can retry the changed board.
-                if (boardResources.ReadBlocked) return null;
-                (board, catalog, artwork) = QuestBoardArtwork.RefreshCommitted(
-                    prior.Content.Sources, board, picker, artwork, cancellationToken);
-            }
+            var files = Files(prior.Content, hashes, prior.QuantityItems.SaveContext, cancellationToken,
+                Path.Combine(_workspace, "commit"));
+            var quantities = targets.Contains(quantityFile)
+                ? await ProfileQuantityItems.RefreshCommittedAsync(files, prior.QuantityItems, commit).ConfigureAwait(false)
+                : prior.QuantityItems;
+            if (quantities is null) return null;
+            var board = boardChanged
+                ? await _questBoard.RefreshCommittedAsync(files, prior, cancellationToken).ConfigureAwait(false)
+                : _questBoard.Reuse(prior);
+            if (board is null) return null;
 
             cancellationToken.ThrowIfCancellationRequested();
-            _quantityCache[quantities.SaveContext] = quantities;
-            _questBoardArtwork = artwork;
-            _questBoardResources = boardResources;
+            _quantityItems.Publish(quantities);
+            _questBoard.Publish(board);
             return _lastSnapshot = prior with
             {
                 FileHashes = hashes, ReadAtUtc = DateTime.UtcNow, QuantityItems = quantities,
-                QuestBoard = board, QuestBoardCatalog = catalog, QuestBoardArtworkFingerprint = artwork.Fingerprint
+                QuestBoard = board.Board, QuestBoardCatalog = board.Catalog, QuestBoardArtworkFingerprint = board.Artwork.Fingerprint
             };
         }
         finally

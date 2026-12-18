@@ -9,6 +9,14 @@ internal static class NativeJsonReader
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    // Each caller owns its document and disposes it after extracting its definitions.
+    internal static JsonDocument OpenDefinition(string path) =>
+        JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip
+        });
+
     internal static bool TryGetProperty(JsonElement node, string name, out JsonElement value)
     {
         if (node.ValueKind == JsonValueKind.Object)

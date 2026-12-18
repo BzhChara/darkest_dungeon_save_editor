@@ -106,14 +106,9 @@ public static class TrinketCatalog
         try
         {
             var providerSourcesById = ReadProviderSourcesByTrinketId(file);
-            using var document = JsonDocument.Parse(
-                File.ReadAllBytes(path),
-                new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
-            if (!NativeJsonReader.TryGetProperty(document.RootElement, "entries", out var entries) ||
+            using var document = NativeJsonReader.OpenDefinition(path);
+            var root = document.RootElement;
+            if (!NativeJsonReader.TryGetProperty(root, "entries", out var entries) ||
                 entries.ValueKind != JsonValueKind.Array)
             {
                 reads.RecordFailure();
@@ -255,7 +250,7 @@ public static class TrinketCatalog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                // Provenance is optional evidence. The effective file is parsed separately below;
+                // Provenance is optional evidence. The effective file is checked separately below;
                 // if an overridden provider cannot be inspected, fail closed by not attributing
                 // its origin to entries from the winning file.
             }
@@ -269,14 +264,9 @@ public static class TrinketCatalog
 
     private static IEnumerable<string> ReadTrinketIds(string path)
     {
-        using var document = JsonDocument.Parse(
-            File.ReadAllBytes(path),
-            new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-        if (!NativeJsonReader.TryGetProperty(document.RootElement, "entries", out var entries) ||
+        using var document = NativeJsonReader.OpenDefinition(path);
+        var root = document.RootElement;
+        if (!NativeJsonReader.TryGetProperty(root, "entries", out var entries) ||
             entries.ValueKind != JsonValueKind.Array)
         {
             yield break;

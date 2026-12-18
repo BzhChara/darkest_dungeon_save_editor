@@ -28,20 +28,40 @@ internal static class NativeEffectReferences
         "on_dodge", "was_killed", "round_end", "turn_start", "move_skill", "combat_start"
     ];
 
-    internal static IEnumerable<Reference> BuffTriggers(JsonElement node) =>
-        Triggers(node, BuffCombatTriggers, "_additional_effect_ids");
+    private static readonly Dictionary<string, int> BuffFields = TriggerFields(BuffCombatTriggers, "_additional_effect_ids");
+    private static readonly Dictionary<string, int> TrinketFields = TriggerFields(TrinketCombatTriggers, "_additional_effects");
 
-    internal static IEnumerable<Reference> TrinketTriggers(JsonElement node) =>
-        Triggers(node, TrinketCombatTriggers, "_additional_effects");
+    private static Dictionary<string, int> TriggerFields(string[] combat, string suffix) =>
+        combat.Append("quest_start").Select((name, index) => (name, index))
+            .ToDictionary(field => field.name + suffix, field => field.index, StringComparer.Ordinal);
 
-    private static IEnumerable<Reference> Triggers(JsonElement node, IEnumerable<string> combatTriggers, string suffix)
+    internal static IEnumerable<Reference> BuffTriggers(JsonElement node) => Triggers(node, BuffFields);
+    internal static IEnumerable<Reference> TrinketTriggers(JsonElement node) => Triggers(node, TrinketFields);
+
+    private static IEnumerable<Reference> Triggers(JsonElement node, Dictionary<string, int> fields)
     {
-        // Quest-start can install a Buff for later combat. Quest-completion
-        // carryover across expeditions is outside this graph's lifetime model.
-        foreach (var trigger in combatTriggers.Append("quest_start"))
-            foreach (var value in NativeJsonReader.Array(node, trigger + suffix))
+        if (node.ValueKind != JsonValueKind.Object) yield break;
+        // Most definitions have no triggers. Visit the object once and keep the
+        // first occurrence of each field, including an invalid first member.
+        JsonElement[]? triggers = null;
+        foreach (var member in node.EnumerateObject())
+        {
+            string name;
+            try { name = member.Name; }
+            catch (InvalidOperationException) { continue; } // Cannot be a known field.
+            if (!fields.TryGetValue(name, out var index)) continue;
+            triggers ??= new JsonElement[fields.Count];
+            if (triggers[index].ValueKind == JsonValueKind.Undefined) triggers[index] = member.Value;
+        }
+        if (triggers is null) yield break;
+        // Retain native trigger order. The final quest_start field is noncombat.
+        for (var i = 0; i < triggers.Length; i++)
+        {
+            if (triggers[i].ValueKind != JsonValueKind.Array) continue;
+            foreach (var value in triggers[i].EnumerateArray())
                 if (value.ValueKind == JsonValueKind.String)
-                    yield return new(NativeJsonReader.CString(value.GetString()!), Combat: trigger != "quest_start");
+                    yield return new(NativeJsonReader.CString(value.GetString()!), Combat: i < triggers.Length - 1);
+        }
     }
 
     internal static IEnumerable<Reference> Camping(JsonElement skill)

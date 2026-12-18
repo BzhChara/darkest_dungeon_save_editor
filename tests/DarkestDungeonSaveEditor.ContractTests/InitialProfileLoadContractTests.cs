@@ -14,12 +14,17 @@ internal static partial class ContractSuite
     {
         var f = BuildContractFixture(repositoryRoot);
         await SeedSyncFixtureAsync(f);
+        var content = await ActiveContentResolver.ResolveAsync(SteamDiscovery.OpenProfile(f.ProfileRoot),
+            f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, f.Codec, f.RunRoot);
+        var gold = (await QuantityItemCatalog.LoadAsync(content, f.Codec)).Items.Single(item => item.DisplayId == "gold");
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "load-work"),
             Path.Combine(f.RunRoot, "load-backups"));
         await VerifyReloadWaitsForPreviousSyncCleanupAsync(locations);
-        foreach (var scenario in new[] { "success", "failure", "close" })
+        foreach (var scenario in new[] { "success", "failure", "game-exit", "close" })
         {
-            var window = new MainWindow();
+            var running = false;
+            var window = new MainWindow(Path.Combine(f.RunRoot, "load-language.json"),
+                saveLocations: locations, gameRunningProbe: () => running);
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
             void Set(string name, object? value) => typeof(MainWindow).GetField(name, flags)!.SetValue(window, value);
@@ -78,7 +83,9 @@ internal static partial class ContractSuite
                     // the snapshot users receive when loading reports success.
                     var decoded = Path.Combine(f.RunRoot, "load-estate.decoded.json");
                     await f.Codec.DecodeAsync(f.EstatePath, decoded);
-                    var gold = ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold");
+                    Assert(((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Count == 0 &&
+                        ((ProfileCatalogSnapshotReader)Get("_catalogSnapshotReader")!).CurrentSnapshot is null,
+                        "Initial loading must not publish preliminary rows before the shared read.");
                     var updated = QuantityItemSaveEditor.SetAmount(JsonNode.Parse(File.ReadAllText(decoded))!.AsObject(),
                         gold, 4567).UpdatedRoot;
                     File.WriteAllText(f.EstatePath, updated.ToJsonString());
@@ -90,6 +97,23 @@ internal static partial class ContractSuite
                         log.Text.Contains("当前存档载入完成，首次同步已完成。"),
                         "Successful loading must include the fresh initial snapshot before enabling the screen.");
                     Console.WriteLine("PASS: WPF catalog loading includes initial synchronization and intervening save changes without enabling controls early.");
+                }
+                else if (scenario == "game-exit")
+                {
+                    var reader = (ProfileCatalogSnapshotReader)Get("_catalogSnapshotReader")!;
+                    running = true;
+                    Call("CheckGameProcess");
+                    heldGate!.Release(); heldGate = null;
+                    await load.WaitAsync(TimeSpan.FromSeconds(60));
+                    Assert(!Flag("_syncReady") && reader.CurrentSnapshot is null && Get("_activeContentSnapshot") is null,
+                        "A launch during first load must not publish an incomplete profile.");
+                    running = false;
+                    Call("CheckGameProcess");
+                    await ((Task)Get("_catalogSyncTask")!).WaitAsync(TimeSpan.FromSeconds(60));
+                    Assert(Flag("_syncReady") && !Flag("_waitForStableProfile") && reader.CurrentSnapshot is not null &&
+                        ReferenceEquals(reader.CurrentSnapshot.Content, Get("_activeContentSnapshot")),
+                        "Exit after an interrupted first load must wait for a stable profile before publishing.");
+                    Console.WriteLine("PASS: WPF game exit waits for a stable profile even before the first publication.");
                 }
                 else if (scenario == "failure")
                 {

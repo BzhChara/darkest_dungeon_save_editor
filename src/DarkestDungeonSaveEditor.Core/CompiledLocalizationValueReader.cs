@@ -47,12 +47,12 @@ internal static class CompiledLocalizationValueReader
             catch (DecoderFallbackException)
             {
                 values[index] = string.Empty;
-                diagnostics.Skip(EditorText.Format("CompiledLocalizationValueReader_001", index), EditorText.Get("CompiledLocalizationValueReader_002"));
+                diagnostics.Skip("CompiledLocalizationValueReader_001", "CompiledLocalizationValueReader_002", index);
             }
             catch (InvalidDataException)
             {
                 values[index] = string.Empty;
-                diagnostics.Skip(EditorText.Format("CompiledLocalizationValueReader_001", index), EditorText.Get("CompiledLocalizationValueReader_003"));
+                diagnostics.Skip("CompiledLocalizationValueReader_001", "CompiledLocalizationValueReader_003", index);
             }
         }
 

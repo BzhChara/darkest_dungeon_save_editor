@@ -55,9 +55,19 @@ public static partial class QuantityItemCatalog
         await codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
         _ = QuantityItemSaveScene.Read(activeContent);
         var catalog = Load(activeContent, JsonSupport.ReadObject(decodedPath), originalSha256);
-        return scene.HasRaidResidue
-            ? catalog with { Issues = catalog.Issues.Append(CatalogIssueCode.TownRaidResidue + EditorText.Get("QuantityItemCatalog_001")).ToArray() }
-            : catalog;
+        return WithRaidResidueNotice(catalog, scene.HasRaidResidue);
+    }
+
+    internal static QuantityItemCatalogResult WithRaidResidueNotice(QuantityItemCatalogResult catalog, bool hasResidue)
+    {
+        static bool IsNotice(string issue) => issue.StartsWith(CatalogIssueCode.TownRaidResidue, StringComparison.Ordinal);
+        if (catalog.Issues.Any(IsNotice) == hasResidue) return catalog;
+        return catalog with
+        {
+            Issues = hasResidue
+                ? catalog.Issues.Append(CatalogIssueCode.TownRaidResidue + EditorText.Get("QuantityItemCatalog_001")).ToArray()
+                : catalog.Issues.Where(issue => !IsNotice(issue)).ToArray()
+        };
     }
 
     private static async Task<QuantityItemCatalogResult> LoadRaidAsync(

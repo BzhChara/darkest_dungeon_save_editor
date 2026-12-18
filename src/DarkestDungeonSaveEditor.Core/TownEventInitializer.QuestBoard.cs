@@ -8,12 +8,52 @@ namespace DarkestDungeonSaveEditor.Core;
 internal sealed partial class TownEventInitializer
 {
     private sealed record BoardTemplate(string Key, JsonObject Definition, bool Generated);
-    private JsonObject[]? _boardGeneration;
-    private JsonObject[] BoardGeneration => _boardGeneration ??= ReadResources("campaign/quest", NativeReferenceJsonKind.QuestGeneration)
-        .Select(root => root["generation"] as JsonObject).OfType<JsonObject>().ToArray();
-    private JsonObject[]? _boardTypes;
-    private JsonObject[] BoardTypes => _boardTypes ??= ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes).ToArray();
-    private BoardTemplate[]? _boardTemplates;
+    private sealed record GoalList(string? Dungeon, string[]? Goals);
+    private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, HashSet<uint> Goals, string? GoalError);
+    private sealed record GeneratedRow(string Dungeon, string Type, int Override, int? Length, string? InvalidLength,
+        string Torch, string Rules);
+    private BoardTypes? _boardTypes;
+    private readonly HashSet<string> _validatedDungeons = new(StringComparer.Ordinal);
+    private readonly List<JsonObject> _previewRewards = [];
+
+    private BoardTypes ReadBoardTypes()
+    {
+        if (_boardTypes is not null) return _boardTypes;
+        var types = new Dictionary<uint, GoalList[]>();
+        var goals = new HashSet<uint>();
+        string? goalError = null;
+        foreach (var root in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes))
+        {
+            // Goal lookup belongs to per-template validation. Keep the picker
+            // available when a malformed ID prevents creating a quest.
+            foreach (var goal in Objects(root["goals"]))
+            {
+                try { goals.Add(Hash(Text(goal, "id"))); }
+                catch (InvalidOperationException error) { goalError ??= error.Message; break; }
+            }
+            foreach (var type in Objects(root["types"]))
+            {
+                var id = Hash(Text(type, "id"));
+                if (types.ContainsKey(id)) continue;
+                types[id] = Objects(type["goal_lists"]).Select(list =>
+                {
+                    string dungeon;
+                    try { dungeon = Text(list, "dungeon"); }
+                    catch (InvalidOperationException) { return new GoalList(null, null); }
+                    // Unused regional goals must not invalidate an unrelated quest.
+                    var ids = new List<string>();
+                    foreach (var group in (list["goals"] as JsonArray ?? []).OfType<JsonArray>())
+                    foreach (var value in group)
+                    {
+                        if (value is not JsonValue scalar || !scalar.TryGetValue<string>(out var name)) return new GoalList(dungeon, null);
+                        ids.Add(NativeJsonReader.CString(name));
+                    }
+                    return new GoalList(dungeon, ids.ToArray());
+                }).ToArray();
+            }
+        }
+        return _boardTypes = new(types, goals, goalError);
+    }
 
     internal QuestBoardEditCatalog ReadQuestBoardCatalog(QuestBoardSnapshotReader.ResourceCache? resources)
     {
@@ -26,7 +66,7 @@ internal sealed partial class TownEventInitializer
             try { ValidateQuestTemplate(entry.Definition); }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             { errors[entry.Key] = error.Message; }
-            var display = (JsonObject)template.DeepClone();
+            var display = new JsonObject();
             display["id"] = Text(entry.Definition, "id");
             display["is_plot_quest"] = !entry.Generated;
             // Invalid definitions stay inspectable, but these display fallbacks
@@ -50,9 +90,11 @@ internal sealed partial class TownEventInitializer
 
     internal JsonObject CreateBoardQuest(IReadOnlyDictionary<string, JsonObject> saves, string key)
     {
-        var entry = BoardTemplates().SingleOrDefault(item => item.Key == key)
+        var entry = BoardTemplates(prepareRewards: key.StartsWith("generated:", StringComparison.Ordinal))
+            .Where(item => item.Key == key)
+            .Select(item => item with { Definition = (JsonObject)item.Definition.DeepClone() }).SingleOrDefault()
             ?? throw new InvalidOperationException(EditorText.Get("QuestBoard_DefinitionChanged"));
-        var definition = (JsonObject)entry.Definition.DeepClone();
+        var definition = entry.Definition;
         var board = JsonSupport.RequireObject(Root(saves, "quest"), "quests");
         if (entry.Generated)
         {
@@ -71,54 +113,73 @@ internal sealed partial class TownEventInitializer
         return board[slot]?.AsObject() ?? throw new InvalidDataException("Quest initialization produced no entry.");
     }
 
-    private BoardTemplate[] BoardTemplates()
+    private IEnumerable<BoardTemplate> BoardTemplates(bool prepareRewards = false)
     {
-        if (_boardTemplates is not null) return _boardTemplates;
-        var result = new List<BoardTemplate>();
         foreach (var definition in ReadPlotQuestDefinitions())
             if (definition["quest"] is JsonObject)
-                result.Add(new("plot:" + Hash(Text(definition, "id")).ToString("X8"), definition, false));
+                yield return new("plot:" + Hash(Text(definition, "id")).ToString("X8"), definition, false);
 
-        var levels = BoardGeneration.SelectMany(root => Objects(root["difficulty"]?["generated_resolve_level_difficulties"]))
-            .Select(row => TownEventSaveEditor.RequiredInt(row, "difficulty")).Distinct().ToArray();
-        var types = BoardTypes.SelectMany(root => Objects(root["types"]))
-            .GroupBy(row => Hash(Text(row, "id"))).ToDictionary(group => group.Key, group => group.First());
-        var ordinal = 0;
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var region in BoardGeneration.SelectMany(root => Objects(root["type"]?["available_quests_table"])))
-        foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
-        foreach (var row in Objects(table))
+        // A later file can add levels for an earlier region. Keep the rows, not
+        // the generation documents, until all effective levels are known.
+        var levels = new List<int>();
+        var rows = new List<GeneratedRow>();
+        _previewRewards.Clear();
+        foreach (var file in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestGeneration))
         {
-            var type = Text(row, "type");
-            var dungeon = Text(region, "dungeon");
+            if (file["generation"] is not JsonObject root) continue;
+            foreach (var level in Objects(root["difficulty"]?["generated_resolve_level_difficulties"]))
+                levels.Add(TownEventSaveEditor.RequiredInt(level, "difficulty"));
+            foreach (var region in Objects(root["type"]?["available_quests_table"]))
+            foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
+            foreach (var row in Objects(table))
+            {
+                var length = JsonSupport.ReadInt(row, "length");
+                rows.Add(new(Text(region, "dungeon"), Text(row, "type"), JsonSupport.ReadInt(row, "difficulty_override") ?? 0,
+                    length, length is null ? row["length"]?.ToJsonString() : null, Text(row, "torch_setting"), Text(row, "raid_rules_override")));
+            }
+            // Only the write preview needs the reward tables. Detach that section
+            // so its Parent cannot keep the whole resource alive.
+            if (prepareRewards && root["rewards"] is JsonObject rewards)
+            {
+                root.Remove("rewards");
+                _previewRewards.Add(rewards);
+            }
+        }
+        var difficulties = levels.Distinct().ToArray();
+        var types = ReadBoardTypes().Types;
+        var ordinal = 0;
+        var seen = new HashSet<(string Template, string? InvalidLength)>();
+        foreach (var row in rows)
+        {
+            var type = row.Type;
+            var dungeon = row.Dungeon;
             // Native 0x140574A25 applies only a nonzero override.
-            var overrideLevel = JsonSupport.ReadInt(row, "difficulty_override") ?? 0;
-            foreach (var difficulty in overrideLevel != 0 ? new[] { overrideLevel } : levels)
+            var overrideLevel = row.Override;
+            foreach (var difficulty in overrideLevel != 0 ? new[] { overrideLevel } : difficulties)
             {
                 var template = new JsonObject
                 {
                     ["is_plot_quest"] = false, ["type"] = type, ["dungeon"] = dungeon,
-                    ["difficulty"] = difficulty, ["length"] = row["length"]?.DeepClone(),
-                    ["torch_setting"] = Text(row, "torch_setting"), ["raid_rules_override"] = Text(row, "raid_rules_override"),
+                    ["difficulty"] = difficulty, ["length"] = row.Length,
+                    ["torch_setting"] = row.Torch, ["raid_rules_override"] = row.Rules,
                     ["goal_ids"] = new JsonArray()
                 };
                 // GetGoalIds (0x140456900) concatenates every all-region list
                 // and every matching region list; it does not randomly choose one.
                 if (types.TryGetValue(Hash(type), out var typeDefinition))
                 {
-                    var goals = Objects(typeDefinition["goal_lists"])
-                        .Where(list => Text(list, "dungeon") == "all" || Hash(Text(list, "dungeon")) == Hash(dungeon))
-                        .OrderBy(list => Text(list, "dungeon") == "all" ? 0 : 1)
-                        .SelectMany(list => list["goals"] as JsonArray ?? [])
-                        .SelectMany(Strings).ToArray();
+                    var goals = typeDefinition
+                        .Where(list => list.Dungeon == "all" || Hash(list.Dungeon ??
+                            throw new InvalidDataException("Invalid quest goal dungeon.")) == Hash(dungeon))
+                        .OrderBy(list => list.Dungeon == "all" ? 0 : 1)
+                        .SelectMany(list => list.Goals ?? throw new InvalidDataException("Invalid quest goal list."));
                     template["goal_ids"] = new JsonArray(goals.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
                 }
-                if (!seen.Add(template.ToJsonString())) continue;
+                if (!seen.Add((template.ToJsonString(), row.InvalidLength))) continue;
                 var key = "generated:" + ordinal++.ToString(CultureInfo.InvariantCulture);
-                result.Add(new(key, new JsonObject { ["id"] = key, ["quest"] = template }, true));
+                yield return new(key, new JsonObject { ["id"] = key, ["quest"] = template }, true);
             }
         }
-        return _boardTemplates = result.ToArray();
     }
 
     private JsonObject ValidateQuestTemplate(JsonObject definition)
@@ -127,16 +188,22 @@ internal sealed partial class TownEventInitializer
             ?? throw new InvalidDataException($"Missing quest template: {Text(definition, "id")}.");
         var type = Text(template, "type");
         var dungeon = Text(template, "dungeon");
-        if (!BoardTypes.SelectMany(root => Objects(root["types"])).Any(row => Hash(Text(row, "id")) == Hash(type)))
+        var types = ReadBoardTypes();
+        if (!types.Types.ContainsKey(Hash(type)))
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingType", type));
         if (dungeon.Length == 0 || dungeon.IndexOfAny(['/', '\\', ':']) >= 0 || dungeon is "." or "..")
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingDungeon", dungeon));
-        _ = OpenResource($"dungeons/{dungeon}/{dungeon}.dungeon.json");
+        if (!_validatedDungeons.Contains(dungeon))
+        {
+            _ = ReadOpenedResource($"dungeons/{dungeon}/{dungeon}.dungeon.json");
+            _validatedDungeons.Add(dungeon);
+        }
         foreach (var value in new[] { Text(definition, "id"), type, dungeon, Text(template, "map_name"), Text(template, "torch_setting"), Text(template, "raid_rules_override") })
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", value));
         if (TownEventSaveEditor.RequiredInt(template, "difficulty") < 0 || TownEventSaveEditor.RequiredInt(template, "length") < 0)
             throw new InvalidDataException("Negative quest difficulty or length.");
-        var goals = BoardTypes.SelectMany(root => Objects(root["goals"])).Select(row => Hash(Text(row, "id"))).ToHashSet();
+        if (types.GoalError is { } error) throw new InvalidOperationException(error);
+        var goals = types.Goals;
         if (!Strings(template["goal_ids"]).Any()) throw new InvalidDataException(EditorText.Get("QuestBoard_NoGoals"));
         foreach (var goal in Strings(template["goal_ids"]).Concat(Strings(template["progression_goal_ids"])))
         {
@@ -162,7 +229,7 @@ internal sealed partial class TownEventInitializer
         var difficulty = TownEventSaveEditor.RequiredInt(quest, "difficulty");
         var length = TownEventSaveEditor.RequiredInt(quest, "length");
         var dungeon = Hash(Text(quest, "dungeon"));
-        var rewards = BoardGeneration.Select(root => root["rewards"] as JsonObject).OfType<JsonObject>().ToArray();
+        var rewards = _previewRewards;
         // Native loader appends array rows in file-query order. It does not
         // replace the entire generation table with the last resource file.
         var itemRows = rewards.SelectMany(root => root["item_table"] as JsonArray ?? []).ToArray();
@@ -183,21 +250,28 @@ internal sealed partial class TownEventInitializer
         }
         var owned = CountOwnedTrinkets(saves);
         var draws = new List<(TrinketDefinition Trinket, float Chance)>();
-        var rarities = ReadMatchingResources("trinkets", "\\.rarities.trinkets.json").SelectMany(root => Objects(root["rarities"]))
-            .GroupBy(row => Hash(Text(row, "id"))).Select(group => group.First()).ToArray();
+        static string? AwardCategory(JsonObject item)
+        {
+            try { return Text(item, "award_category"); }
+            catch (InvalidOperationException) { return null; }
+        }
+        var rarities = ReadMatchingResources("trinkets", "\\.rarities.trinkets.json")
+            .SelectMany(root => Objects(root["rarities"])).DistinctBy(item => Hash(Text(item, "id")))
+            .Select(item => (Id: Hash(Text(item, "id")), Category: AwardCategory(item))).ToArray();
+        string Category(int index) => rarities[index].Category ?? throw new InvalidDataException("Invalid trinket award category.");
         foreach (var row in rewards.SelectMany(root => Objects(root["trinket_chance_table"])))
         {
             if (Hash(Text(row, "dungeon")) is var restriction && restriction != 0 && restriction != dungeon) continue;
             var chance = (float)(Cell((row["chances"] as JsonArray ?? []).ToArray(), difficulty, length)?.GetValue<double>() ?? 0);
             if (!float.IsFinite(chance)) throw new InvalidDataException("Invalid quest trinket chance.");
             if (chance <= 0) continue;
-            var rarityIndex = Array.FindIndex(rarities, item => Hash(Text(item, "id")) == Hash(Text(row, "rarity")));
+            var rarityIndex = Array.FindIndex(rarities, item => item.Id == Hash(Text(row, "rarity")));
             if (rarityIndex < 0) throw new InvalidDataException(EditorText.Format("QuestBoard_MissingRarity", Text(row, "rarity")));
-            var category = Text(rarities[rarityIndex], "award_category");
+            var category = Category(rarityIndex);
             for (var index = rarityIndex; index < rarities.Length; index++)
             {
-                if (index != rarityIndex && Text(rarities[index], "award_category") != category) continue;
-                var rarity = Hash(Text(rarities[index], "id"));
+                if (index != rarityIndex && Category(index) != category) continue;
+                var rarity = rarities[index].Id;
                 var eligible = EventTrinkets.Values.Where(item => !item.Definition.HasProviderConflict &&
                     (Hash(item.Definition.Rarity) == 0 || Hash(item.Definition.Rarity) == rarity) &&
                     (Hash(item.Dungeon) == 0 || Hash(item.Dungeon) == dungeon) && !TrinketLimitReached(item.Definition, owned)).ToArray();

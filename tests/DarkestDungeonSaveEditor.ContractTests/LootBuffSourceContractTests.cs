@@ -89,6 +89,12 @@ internal static partial class ContractSuite
         const string empty = """{"id":"courage","overstress_type":"virtue","buff_ids":[]}""";
         File.WriteAllText(file, "{\"traits\":[" + active + "]}");
         f.Check(QuantityItemReferenceStatus.ConfirmedActive, "An assigned non-generated virtue still applies Buffs");
+        File.WriteAllText(f.Buffs, """
+        {"buffs":[{"id":"trigger","attack_additional_effect_ids":["\ud800"]},
+          {"id":"unused","turn_start_additional_effect_ids":["\ud800"]},
+          {"id":"trigger","turn_start_additional_effect_ids":["gain"]}]}
+        """);
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "Only reachable winning Buffs need decodable triggers.");
         File.WriteAllText(file, "{\"traits\":[" + active.Replace("virtue", "affliction") + "]}");
         f.Check(QuantityItemReferenceStatus.ConfirmedActive, "Afflictions share the trait Buff consumer");
         File.WriteAllText(file, "{\"traits\":[" + active + "," + empty + "]}");
@@ -156,6 +162,8 @@ internal static partial class ContractSuite
         const string b = """{"id":"b","set_id":"pair","buffs":[],"hero_class_requirements":["selection"]}""";
         var entries = f.Write("trinkets/query.entries.trinkets.json", "{\"entries\":[" + a + "]}");
         f.Check(QuantityItemReferenceStatus.SuspectedUnused, "A set definition and one member cannot activate its Buffs");
+        File.WriteAllText(entries, """{"entries":[{"id":"a","set_id":1,"buffs":[]}]}""");
+        f.Check(QuantityItemReferenceStatus.AnalysisIncomplete, "Invalid set membership cannot establish that an item is unused.", globalIncomplete: true);
         File.WriteAllText(entries, "{\"entries\":[" + a + "," + a + "]}");
         f.Check(QuantityItemReferenceStatus.SuspectedUnused, "Duplicate item IDs cannot form the two distinct native members");
         File.WriteAllText(entries, "{\"entries\":[" + a + "," + b + "]}");
@@ -248,6 +256,8 @@ internal static partial class ContractSuite
             f.Check(QuantityItemReferenceStatus.ConfirmedActive, "A malformed shadowed provider cannot downgrade the effective trait");
             var lateTrait = f.Write("shared/trait/z.trait_library.json", """{"traits":[{"id":"test","buff_ids":[]}]}""");
             f.Check(QuantityItemReferenceStatus.SuspectedUnused, "Trait hash replacement also applies across ordered files");
+            File.WriteAllText(highTrait, """{"traits":[{"id":"test","buff_ids":{},"reaction_act_outs":false}]}""");
+            f.Check(QuantityItemReferenceStatus.SuspectedUnused, "Discarded trait payloads must not publish Buff or act-out errors.");
             File.WriteAllText(lateTrait, "{\"traits\":[]}");
             File.WriteAllText(highTrait, "{\"traits\":[]}");
             var lowDistrict = WriteMultiMash(baseline, "campaign/town/districts/query.districts.json", DistrictDocument());

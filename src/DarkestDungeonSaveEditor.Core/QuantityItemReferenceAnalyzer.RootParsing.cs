@@ -32,7 +32,9 @@ internal static partial class QuantityItemReferenceAnalyzer
                         return VisitReferenceJson(document.RootElement, file, index, knownLootTables, saveContext,
                             activeEvidence, incompleteEvidence, uncertainLootEvidence, eventIds, eventReads, issues);
                     }
-                    catch (Exception error) when (error is DecoderFallbackException or EncoderFallbackException)
+                    // JsonElement decodes escaped strings lazily. An unpaired
+                    // surrogate is reported by GetString as InvalidOperationException.
+                    catch (Exception error) when (error is DecoderFallbackException or EncoderFallbackException or InvalidOperationException)
                     {
                         issues.Add($"Quantity-item JSON identity could not be parsed: {file.File.Path} ({error.Message})");
                         return false;

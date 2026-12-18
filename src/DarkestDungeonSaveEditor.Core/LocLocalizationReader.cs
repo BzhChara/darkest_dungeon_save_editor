@@ -15,17 +15,11 @@ internal static class LocLocalizationReader
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(requestedKeys);
         ArgumentNullException.ThrowIfNull(issues);
-        var keysByHash = requestedKeys
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.Ordinal)
-            .GroupBy(Loc2LocalizationReader.HashName)
-            .ToDictionary(group => group.Key, group => group.ToArray());
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (keysByHash.Count == 0)
-        {
-            return result;
-        }
+        return CompiledLocalizationTable.Read(path, CompiledLocalizationTable.GroupKeys(requestedKeys), issues, Parse);
+    }
 
+    internal static CompiledLocalizationTable Parse(string path)
+    {
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length < HashRecordOffset)
         {
@@ -51,41 +45,16 @@ internal static class LocLocalizationReader
         var diagnostics = new LocalizationEntryDiagnostics(path);
         var values = CompiledLocalizationValueReader.Read(
             bytes, path, "LOC", valueTableOffset, stringDataOffset, valueCount, diagnostics);
-        foreach (var pair in keysByHash)
-        {
-            if (!groups.TryGetValue(pair.Key, out var group))
-            {
-                continue;
-            }
-
-            for (var index = 0; index < group.Count; index++)
-            {
-                var value = values[group.First + index];
-                if (string.IsNullOrWhiteSpace(value))
-                {
-                    continue;
-                }
-
-                foreach (var key in pair.Value)
-                {
-                    result[key] = value;
-                }
-
-                break;
-            }
-        }
-
-        diagnostics.AppendTo(issues);
-        return result;
+        return new(groups, values, diagnostics);
     }
 
-    private static IReadOnlyDictionary<uint, ValueGroup> ReadAndValidateIndex(
+    private static IReadOnlyDictionary<uint, CompiledValueGroup> ReadAndValidateIndex(
         byte[] bytes,
         string path,
         int valueTableOffset,
         int valueCount)
     {
-        var groups = new Dictionary<uint, ValueGroup>();
+        var groups = new Dictionary<uint, CompiledValueGroup>();
         for (var offset = HashRecordOffset; offset < valueTableOffset; offset += RecordSize)
         {
             // Unlike LOC2, LOC stores each hash's value count and first index here,
@@ -98,7 +67,7 @@ internal static class LocLocalizationReader
                 throw new InvalidDataException($"LOC '{path}' value range {first}+{count} is outside the value table.");
             }
 
-            if (!groups.TryAdd(hash, new ValueGroup((int)first, (int)count)) && hash != 0)
+            if (!groups.TryAdd(hash, new CompiledValueGroup((int)first, (int)count)) && hash != 0)
             {
                 throw new InvalidDataException($"LOC '{path}' contains duplicate hash records for 0x{hash:X8}.");
             }
@@ -120,6 +89,4 @@ internal static class LocLocalizationReader
 
     private static uint ReadUInt32(byte[] bytes, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, sizeof(uint)));
-
-    private readonly record struct ValueGroup(int First, int Count);
 }

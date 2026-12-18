@@ -10,20 +10,15 @@ public static partial class HeroClassCatalog
 {
     private static IEnumerable<CampingSkillDefinition> ReadCampingSkills(string path)
     {
-        using var document = JsonDocument.Parse(
-            File.ReadAllBytes(path),
-            new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
+        using var document = NativeJsonReader.OpenDefinition(path);
+        var root = document.RootElement;
         uint threshold = 0;
-        if (NativeJsonReader.TryGetProperty(document.RootElement, "configuration", out var configuration) && configuration.ValueKind == JsonValueKind.Object)
+        if (NativeJsonReader.TryGetProperty(root, "configuration", out var configuration) && configuration.ValueKind == JsonValueKind.Object)
         {
             threshold = unchecked((uint)(ReadJsonInt(configuration, "class_specific_number_of_classes_threshold") ?? 0));
         }
 
-        if (!NativeJsonReader.TryGetProperty(document.RootElement, "skills", out var skills) ||
+        if (!NativeJsonReader.TryGetProperty(root, "skills", out var skills) ||
             skills.ValueKind != JsonValueKind.Array)
         {
             yield break;
@@ -51,14 +46,9 @@ public static partial class HeroClassCatalog
 
     private static IEnumerable<RecruitEventGroup> ReadRecruitEvents(string path, string source)
     {
-        using var document = JsonDocument.Parse(
-            File.ReadAllBytes(path),
-            new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-        if (!NativeJsonReader.TryGetProperty(document.RootElement, "events", out var events) ||
+        using var document = NativeJsonReader.OpenDefinition(path);
+        var root = document.RootElement;
+        if (!NativeJsonReader.TryGetProperty(root, "events", out var events) ||
             events.ValueKind != JsonValueKind.Array)
         {
             yield break;

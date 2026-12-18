@@ -10,11 +10,16 @@ internal sealed partial class TownEventInitializer
     private JsonObject OpenResource(string relative)
     {
         if (_opened.TryGetValue(relative, out var cached)) return cached;
+        return _opened[relative] = ReadOpenedResource(relative);
+    }
+
+    private JsonObject ReadOpenedResource(string relative)
+    {
         var issues = new List<string>();
         var files = NativeContentFileResolver.ResolveOpenedFiles(content.Sources, [relative], "Town event dependency", issues);
         if (issues.Count > 0 || files.Count != 1)
             throw new InvalidDataException($"Town event dependency is unresolved: {relative}. {string.Join("; ", issues)}");
-        return _opened[relative] = ReadResource(files[0].Path);
+        return ReadResource(files[0].Path);
     }
 
     private IEnumerable<JsonObject> ReadResources(string directory, NativeReferenceJsonKind kind)
@@ -42,7 +47,7 @@ internal sealed partial class TownEventInitializer
         }
         var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Town event dependency", issues);
         if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues));
-        return files.Select(file => ReadResource(file.Path)).ToArray();
+        return files.Select(file => ReadResource(file.Path));
     }
 
     private static JsonObject ReadResource(string path)

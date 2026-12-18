@@ -89,7 +89,7 @@ internal static partial class ContractSuite
                 var residue = CatalogIssueCode.TownRaidResidue + EditorText.Get("QuantityItemCatalog_001");
                 var partial = new List<string>();
                 var diagnostics = new LocalizationEntryDiagnostics(@"E:\fixture\names.loc");
-                diagnostics.Skip("entry_id", "invalid UTF-8");
+                diagnostics.Skip("entry_id", "CompiledLocalizationValueReader_002");
                 diagnostics.AppendTo(partial);
                 var inputs = new[] { slot, residue, partial.Single() };
                 var otherPathCase = inputs.Select(issue => issue.Replace(@"E:\fixture", @"e:\fixture", StringComparison.Ordinal)).ToArray();

@@ -5,15 +5,16 @@ namespace DarkestDungeonSaveEditor.Core;
 internal static partial class QuantityItemReferenceAnalyzer
 {
     private static bool ParseUpgradeReferences(
-        IReadOnlyList<ScannedContentFile> files, QuantityItemIndex index,
+        IEnumerable<ScannedContentFile> files, QuantityItemIndex index,
         Dictionary<string, List<string>> activeEvidence,
         Dictionary<string, List<string>> incompleteEvidence, List<string> issues, bool identitiesComplete)
     {
         // 0x1404703D0 retains the last full tree matching its native ID hash.
-        // Clone only winning trees so disposed documents cannot escape this pass.
-        var trees = new Dictionary<uint, (string Id, JsonElement Node, string Path)>();
-        foreach (var file in files.Where(file => file.JsonKind == NativeReferenceJsonKind.Upgrades))
+        // Only the winning tree's costs or parse failure contribute evidence.
+        var trees = new Dictionary<uint, (string Id, string Path, List<string> Keys, string[] Uncertain, string? Error)>();
+        foreach (var file in files)
         {
+            if (file.ReadFailed) { identitiesComplete = false; continue; }
             if (!TryParseJson(file.Text, out var document) || document is null)
             {
                 identitiesComplete = false;
@@ -46,7 +47,23 @@ internal static partial class QuantityItemReferenceAnalyzer
                         issues.Add($"Upgrade tree has no usable ID; item-reference analysis is incomplete: {file.File.Path}");
                         continue;
                     }
-                    trees[Loc2LocalizationReader.HashName(id)] = (id, node.Clone(), file.File.RelativePath);
+                    var hash = Loc2LocalizationReader.HashName(id);
+                    var path = file.File.RelativePath;
+                    var keys = new List<string>();
+                    try
+                    {
+                        foreach (var requirement in NativeUpgradeRequirements.Read(node, id))
+                            foreach (var cost in NativeJsonReader.Array(requirement, "currency_cost"))
+                                keys.AddRange(index.ResolveCurrencyHash(NativeJsonReader.ReadCString(cost, "type")));
+                        trees[hash] = (id, path, keys, [], null);
+                    }
+                    catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
+                    {
+                        var raw = node.GetRawText();
+                        var uncertain = index.Identities.Where(item => ContainsQuotedToken(raw, item.Identity))
+                            .SelectMany(item => item.CatalogKeys).ToArray();
+                        trees[hash] = (id, path, keys, uncertain, error.Message);
+                    }
                 }
             }
         }
@@ -54,23 +71,13 @@ internal static partial class QuantityItemReferenceAnalyzer
         var complete = identitiesComplete;
         foreach (var tree in trees.Values)
         {
-            try
-            {
-                var requirements = NativeUpgradeRequirements.Read(tree.Node, tree.Id);
-                // An unreadable later file may contain replacements of these IDs.
-                // Other independent, confirmed item uses remain in activeEvidence.
-                var evidence = identitiesComplete ? activeEvidence : incompleteEvidence;
-                foreach (var requirement in requirements)
-                    foreach (var cost in NativeJsonReader.Array(requirement, "currency_cost"))
-                        MarkResolved(index.ResolveCurrencyHash(NativeJsonReader.ReadCString(cost, "type")), evidence, tree.Path);
-            }
-            catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
-            {
-                complete = false;
-                MarkExactIdentities(tree.Node.GetRawText(), index, incompleteEvidence,
-                    EditorText.Format("QuantityItemReferenceAnalyzer_Upgrades_002", tree.Path));
-                issues.Add($"Quantity-item upgrade references are incomplete for '{tree.Id}' ({tree.Path}): {error.Message}");
-            }
+            // An unreadable later file may contain replacements of these IDs.
+            // A malformed cost does not erase earlier costs in the winning tree.
+            MarkResolved(tree.Keys, identitiesComplete ? activeEvidence : incompleteEvidence, tree.Path);
+            if (tree.Error is null) continue;
+            complete = false;
+            MarkResolved(tree.Uncertain, incompleteEvidence, EditorText.Format("QuantityItemReferenceAnalyzer_Upgrades_002", tree.Path));
+            issues.Add($"Quantity-item upgrade references are incomplete for '{tree.Id}' ({tree.Path}): {tree.Error}");
         }
         return complete;
     }

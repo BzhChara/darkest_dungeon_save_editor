@@ -124,11 +124,9 @@ internal static partial class QuantityItemReferenceAnalyzer
         private void ReadInventoryReplacements(Action<NativeEffectReferences.Reference> add)
         {
             if (!itemsComplete || !torchComplete) Incomplete("Item replacement callbacks have an incomplete inventory/torch dependency.");
-            var buildings = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach (var document in Documents("campaign/town/districts", NativeResourceFileRules.IsDistrictFile, additive: true))
-                foreach (var building in Array(document, "buildings", required: true))
-                    buildings[Text(building, "name", 127, required: true)] = building;
-            foreach (var building in buildings.Values)
+            var buildings = Districts(building =>
+            {
+                var effects = new List<(NativeEffectReferences.Reference Effect, bool Verified)>();
                 foreach (var entry in Array(building, "buff_list"))
                 {
                     if (Text(entry, "type", 511) != "DistrictReplacementInventoryEffectBuffData") continue;
@@ -142,8 +140,13 @@ internal static partial class QuantityItemReferenceAnalyzer
                     // district listener replaces the same-name item Effect;
                     // an unbuilt district still permits the normal route.
                     var effect = new NativeEffectReferences.Reference(Text(entry, "effect", 63, required: true));
-                    if (verified) add(effect); else UnverifiedRuntimeRoot(effect);
+                    effects.Add((effect, verified));
                 }
+                return effects;
+            }, rejectEmptyName: false);
+            foreach (var building in buildings)
+                foreach (var (effect, verified) in building)
+                    if (verified) add(effect); else UnverifiedRuntimeRoot(effect);
         }
     }
 }

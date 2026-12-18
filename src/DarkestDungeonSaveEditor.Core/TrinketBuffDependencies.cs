@@ -45,12 +45,9 @@ internal sealed record TrinketBuffDependencies(
         {
             try
             {
-                using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
-                foreach (var buff in NativeJsonReader.Array(document.RootElement, "buffs"))
+                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                var root = document.RootElement;
+                foreach (var buff in NativeJsonReader.Array(root, "buffs"))
                     if (NativeJsonReader.TryGetProperty(buff, "id", out var id) && id.ValueKind == JsonValueKind.String)
                         ids.Add(Loc2LocalizationReader.HashName(NativeJsonReader.CString(id.GetString()!)));
             }

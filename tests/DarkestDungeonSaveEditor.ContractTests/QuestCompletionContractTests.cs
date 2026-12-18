@@ -24,7 +24,8 @@ internal static partial class ContractSuite
           {"id":"gather_holy_relic","type":"gather","data":{"curio_name":"reliquary","item":{"type":"quest_item","id":"holy_relic","amount":3}}},
           {"id":"gather_tome","type":"gather","data":{"curio_name":"vermintide_bone_alter","item":{"type":"quest_item","id":"vermintide_tome","amount":3}}},
           {"id":"tutorial_final_room","type":"tutorial_room","data":{"room_id":"rooB"}},
-          {"id":"town_progression_battle","type":"battle","data":{"amount":2,"percentage":0}}
+          {"id":"town_progression_battle","type":"battle","data":{"amount":2,"percentage":0}},
+          {"id":"unused_bad_item","type":"gather","data":{"item":{"id":"\ud800","amount":1}}}
         ]}
         """;
         var gameDirectory = Path.Combine(root, "game");
@@ -95,7 +96,7 @@ internal static partial class ContractSuite
         var gather = Complete("gather_holy_relic");
         Assert(RaidInventorySaveEditor.CountAmount(gather.Raid, item) == 3 && gather.Preview.AddedItems == 3,
             "Gather uses actual one-per-stack relics, not a fabricated progress counter.");
-        void Reject(JsonObject raid, IReadOnlyDictionary<uint, JsonElement>? goals = null)
+        void Reject(JsonObject raid, IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal>? goals = null)
         {
             var before = raid.ToJsonString();
             var rejected = false;
@@ -109,9 +110,9 @@ internal static partial class ContractSuite
                      """{"percentage":1e100}""", """{"amount":1,"percentage":1}""" })
         {
             using var invalid = JsonDocument.Parse($$"""{"id":"battle_all_rooms","type":"battle_room","data":{{data}}}""");
-            var goals = new Dictionary<uint, JsonElement>(definitions)
+            var goals = new Dictionary<uint, QuestCompletionSaveEditor.Goal>(definitions)
             {
-                [NativeInventoryIdentity.HashSavedField("battle_all_rooms")] = invalid.RootElement
+                [NativeInventoryIdentity.HashSavedField("battle_all_rooms")] = QuestCompletionSaveEditor.Goal.Read(invalid.RootElement)
             };
             Reject(CompletionTestRaid(["battle_all_rooms"]), goals);
         }
@@ -121,6 +122,7 @@ internal static partial class ContractSuite
         Reject(CompletionTestRaid(["tutorial_final_room"]));
         var fighting = CompletionTestRaid(["battle_all_rooms"]); fighting["base_root"]!["inbattle"] = true; Reject(fighting);
         Reject(CompletionTestRaid(["missing_goal"]));
+        Reject(CompletionTestRaid(["unused_bad_item"]));
         // A known progression definition is deliberately placed in the main list solely
         // to test refusal of the unsolved fixed-count case, not as a claimed real quest.
         Reject(CompletionTestRaid(["battle_all_rooms", "town_progression_battle"]));

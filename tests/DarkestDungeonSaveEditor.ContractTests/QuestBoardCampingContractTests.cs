@@ -26,7 +26,10 @@ internal static partial class ContractSuite
           {"id":"survive_endless","type":"survival","data":{"amount":0},"starting_items":[]},
           {"id":"survive_short","type":"survival","data":{"amount":20},"starting_items":[]},
           {"id":"kill_formless_flesh_A","type":"kill_monster","data":{"monster_class_ids":["formless_guard_A","formless_melee_A","formless_ranged_A","formless_weak_A"],"amount":4}},
-          {"id":"supplied_goal","type":"activate","data":{},"starting_items":[{"type":"supply","id":"firewood","amount":4}]}
+          {"id":"supplied_goal","type":"activate","data":{},"starting_items":[{"type":"supply","id":"firewood","amount":4}]},
+          {"id":"supplied_goal","type":"activate","data":{},"starting_items":[]},
+          {"id":"unused","type":"kill_monster","data":{"monster_class_ids":[1]}},
+          {"id":"unused_item","type":"gather","data":{"item":{"id":"\ud800","amount":1}}}
         ]}
         """);
         foreach (var part in new[] { "guard", "melee", "ranged", "weak" })

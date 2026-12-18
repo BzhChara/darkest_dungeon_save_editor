@@ -64,6 +64,27 @@ internal static partial class ContractSuite
         var artTime = File.GetLastWriteTimeUtc(mapArtPath);
         WriteMapPixel(mapArtPath, 64);
         File.SetLastWriteTimeUtc(mapArtPath, artTime);
+        using (var pending = await reader.BeginReadAsync(default))
+        {
+            var batch = new CatalogBuild();
+            var state = await pending.InspectAsync(batch, true, default);
+            Assert(state is not ProfileCatalogSnapshot && ReferenceEquals(reader.CurrentSnapshot, beforeArt) &&
+                CatalogBuild.Current is null, "Inspection must not publish or attach the manifest cache to maintenance.");
+            using var locked = File.Open(manifestPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            var items = pending.LoadQuantityItemsAsync(default);
+            var board = pending.LoadQuestBoardAsync(default);
+            await Task.WhenAll(items, board, Task.Run(() => batch.LoadTrinkets(state.Content)),
+                Task.Run(() => batch.LoadTownEvents(state.Content)), Task.Run(() => batch.LoadHeroes(state.Content)));
+            Assert(ReferenceEquals(items, pending.LoadQuantityItemsAsync(default)) &&
+                ReferenceEquals(board, pending.LoadQuestBoardAsync(default)) && CatalogBuild.Current is null,
+                "Each page must use a single job per inspection without exporting the build scope.");
+            Assert(ReferenceEquals(reader.CurrentSnapshot, beforeArt),
+                "Finishing the last catalog must still leave the previous snapshot published.");
+            var error = await CaptureSaveFailureAsync(() => Task.Run(() => pending.Validate(default)));
+            Assert(error is InvalidDataException && error.Message.Contains(manifestPath, StringComparison.OrdinalIgnoreCase) &&
+                ReferenceEquals(reader.CurrentSnapshot, beforeArt),
+                "All jobs may reuse the first manifest read but final validation must reopen it before changing any cache.");
+        }
         var changedArt = await reader.ReadAsync(refreshContent: true);
         Assert(changedArt.ContentFingerprint == beforeArt.ContentFingerprint &&
                changedArt.BattleMapArtworkFingerprint != beforeArt.BattleMapArtworkFingerprint &&
@@ -212,6 +233,28 @@ internal static partial class ContractSuite
         gameBase["inraid"] = true;
         gameBase["raiddungeon"] = "cove";
         File.WriteAllText(gamePath, game.ToJsonString());
+        var townSnapshot = reader.CurrentSnapshot;
+        using (var pending = await reader.BeginReadAsync(default))
+        {
+            await pending.InspectAsync(new CatalogBuild(), true, default);
+            await pending.LoadQuantityItemsAsync(default);
+            var incomplete = await CaptureSaveFailureAsync(() => Task.Run(() => pending.Validate(default)));
+            Assert(incomplete is InvalidOperationException && ReferenceEquals(reader.CurrentSnapshot, townSnapshot),
+                "A raid inventory alone cannot publish while the town board still needs clearing.");
+            await pending.LoadQuestBoardAsync(default);
+            var original = File.ReadAllBytes(manifestPath);
+            try
+            {
+                File.AppendAllText(manifestPath, "\n");
+                var error = await CaptureSaveFailureAsync(() => Task.Run(() => pending.Validate(default)));
+                Assert(error is IOException && ReferenceEquals(reader.CurrentSnapshot, townSnapshot),
+                    "Rebuilding raid definitions on scene change must catch manifest changes before publication.");
+            }
+            finally { File.WriteAllBytes(manifestPath, original); }
+            pending.Validate(default);
+            Assert(ReferenceEquals(reader.CurrentSnapshot, townSnapshot),
+                "An interrupted publication must be able to discard even a fully validated read.");
+        }
         var inRaid = await reader.ReadAsync();
         Assert(inRaid.QuantityItems.SaveContext == QuantityItemSaveContext.Raid &&
             inRaid.QuantityItems.RaidOccupiedSlots == 2 &&
@@ -229,8 +272,9 @@ internal static partial class ContractSuite
         File.WriteAllText(gamePath, game.ToJsonString());
         var backInTown = await reader.ReadAsync();
         Assert(backInTown.QuantityItems.SaveContext == QuantityItemSaveContext.Town &&
+            backInTown.QuantityItems.Issues.Count(issue => issue.StartsWith(CatalogIssueCode.TownRaidResidue, StringComparison.Ordinal)) == 1 &&
             backInTown.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 5432,
-            "Returning to town must ignore residual raid files and reuse the town classification cache.");
+            "Returning to town must report residual raid files once and reuse the town classification cache.");
         gameBase["game_mode"] = "radiant";
         File.WriteAllText(gamePath, game.ToJsonString());
         var changedContent = await reader.ReadAsync();

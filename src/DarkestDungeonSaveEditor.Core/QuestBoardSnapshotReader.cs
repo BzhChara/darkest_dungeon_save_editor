@@ -30,16 +30,15 @@ public static partial class QuestBoardSnapshotReader
         var cache = shared ?? new ResourceCache();
         var resourceIssues = cache.Issues.ToList();
         var resources = new QuestBoardResources(content, resourceIssues);
-        var goals = cache.Goals ??= resources.Definitions(NativeReferenceJsonKind.QuestTypes, "goals");
+        var goals = cache.Goals ??= resources.ReadGoals(QuestBoardResources.ReadBoardGoal);
         // Runtime provision lookup scans the entire plot vector and retains its last match.
-        var plots = cache.Plots ??= resources.Definitions(NativeReferenceJsonKind.PlotQuests, "plot_quests", lastMatch: true);
+        var plots = cache.Plots ??= resources.ReadPlots();
         var trinkets = cache.Trinkets ??= resources.Trinkets();
         var monsterSharedHealth = resources.MonsterSharedHealth(entries.SelectMany(pair => SavedStrings(pair.Value, "goal_ids"))
             .Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)])
-            .SelectMany(goal => NativeJsonReader.Array(Child(goal, "data"), "monster_class_ids"))
-            .Select(value => value.GetString()!), cache);
+            .SelectMany(goal => goal.Error is { } error ? throw new InvalidOperationException(error) : goal.Monsters), cache);
         var savedRegions = entries.Select(pair => RequiredText(pair.Value, "dungeon")).ToHashSet(StringComparer.Ordinal);
-        var definitions = cache.Regions ??= resources.ReadRegions(shared is null ? savedRegions : null);
+        var definitions = cache.Regions ??= resources.ReadRegions(shared is null ? savedRegions : null, plots.Values);
         var regions = resources.Progression(QuestBoardResources.Regions(definitions, savedRegions, issues), progression, cache, issues);
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var camping = entries.ToDictionary(pair => pair.Key, pair => resources.Camping(
@@ -152,36 +151,27 @@ public static partial class QuestBoardSnapshotReader
     private static string Text(JsonElement node, string name) => NativeJsonReader.ReadCString(node, name);
     private static JsonElement Child(JsonElement node, string name) => NativeJsonReader.TryGetProperty(node, name, out var child) ? child : default;
 
-    private static void AddGoalKeys(JsonElement goal, HashSet<string> keys)
+    private static void AddGoalKeys(BoardGoal goal, HashSet<string> keys)
     {
-        var type = Text(goal, "type");
-        keys.Add("town_quest_goal_start_plural_" + type);
-        keys.Add("town_quest_goal_start_single_" + type);
-        var data = Child(goal, "data");
-        foreach (var monster in NativeJsonReader.Array(data, "monster_class_ids")) keys.Add(ContentLocalizationCatalog.GetMonsterNameKey(monster.GetString()!));
-        keys.Add(ContentLocalizationCatalog.GetCurioTitleKey(Text(data, "curio_name")));
-        var item = Child(data, "item");
-        foreach (var key in ContentLocalizationCatalog.GetInventoryItemKeys(Text(item, "type"), Text(item, "id"))) keys.Add(key);
+        keys.Add("town_quest_goal_start_plural_" + goal.Type);
+        keys.Add("town_quest_goal_start_single_" + goal.Type);
+        foreach (var monster in goal.Monsters) keys.Add(ContentLocalizationCatalog.GetMonsterNameKey(monster));
+        keys.Add(ContentLocalizationCatalog.GetCurioTitleKey(goal.Curio));
+        foreach (var key in ContentLocalizationCatalog.GetInventoryItemKeys(goal.ItemType, goal.ItemId)) keys.Add(key);
     }
 
-    private static BilingualContentName DescribeGoal(string id, JsonElement goal, ContentLocalizationCatalog localization,
+    private static BilingualContentName DescribeGoal(string id, BoardGoal goal, ContentLocalizationCatalog localization,
         IReadOnlyDictionary<uint, uint> monsterSharedHealth)
     {
-        var type = Text(goal, "type");
-        var data = Child(goal, "data");
-        var amount = NativeJsonReader.ReadFloat(data, "amount") ?? 0;
+        var type = goal.Type;
+        var amount = goal.Amount;
         BilingualContentName target = BilingualContentName.Empty;
         if (type == "gather")
-        {
-            var item = Child(data, "item");
-            amount = NativeJsonReader.ReadFloat(item, "amount") ?? 0;
-            target = localization.GetInventoryItemName(Text(item, "type"), Text(item, "id"));
-            target = WithFallback(target, Text(item, "id"));
-        }
-        else if (type == "activate") target = WithFallback(localization.GetCurioTitle(Text(data, "curio_name")), Text(data, "curio_name"));
+            target = WithFallback(localization.GetInventoryItemName(goal.ItemType, goal.ItemId), goal.ItemId);
+        else if (type == "activate") target = WithFallback(localization.GetCurioTitle(goal.Curio), goal.Curio);
         else if (type == "kill_monster")
         {
-            var targets = NativeJsonReader.Array(data, "monster_class_ids").Select(value => value.GetString()!).ToArray();
+            var targets = goal.Monsters;
             var groups = targets.Select(NativeResourceIdentity.HashCString).Where(monsterSharedHealth.ContainsKey)
                 .Select(hash => monsterSharedHealth[hash]).ToArray();
             // Native includes zero in the set, then additionally counts every
@@ -195,7 +185,7 @@ public static partial class QuestBoardSnapshotReader
         var single = type != "kill_monster" && (type == "survival" ? amount != 0 : amount == 1);
         var template = localization.GetQuestText($"town_quest_goal_start_{(single ? "single" : "plural")}_{type}");
         var plural = localization.GetQuestText("town_quest_goal_start_plural_" + type);
-        var number = type is "explore_room" or "battle_room" ? (NativeJsonReader.ReadFloat(data, "percentage") ?? 0) * 100 : amount;
+        var number = type is "explore_room" or "battle_room" ? goal.Percentage * 100 : amount;
         string Format(string text, string alternate, string targetText)
         {
             if (text.Length == 0) text = alternate;

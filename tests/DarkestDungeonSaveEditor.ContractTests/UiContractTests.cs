@@ -18,7 +18,7 @@ internal static partial class ContractSuite
                     SearchOption.TopDirectoryOnly)
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .Select(File.ReadAllText));
-        Assert(mainWindowCode.Contains("await StartProfileSyncAsync(activeContent, quantityItems", StringComparison.Ordinal) &&
+        Assert(mainWindowCode.Contains("await StartProfileSyncAsync(activeContent, null", StringComparison.Ordinal) &&
             mainWindowCode.Contains("confirmationRevision != _editRevision", StringComparison.Ordinal) &&
             mainWindowCode.Contains("RefreshCatalogRowsPreservingInput", StringComparison.Ordinal) &&
             mainWindowCode.Contains("if (_restoringCatalogSelection) return;", StringComparison.Ordinal) &&
@@ -729,7 +729,10 @@ internal static partial class ContractSuite
             catalogTabHeaders.SequenceEqual(
                 new[] { "物品", "饰品", "事件", "人物", "战斗" },
                 StringComparer.Ordinal) &&
-            mainWindowCode.Contains("build.LoadQuantityItemsAsync(activeContent, codec, token)", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("read.LoadQuantityItemsAsync(token)", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("read.LoadQuestBoardAsync(token)", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("Task.WhenAll(quantityTask, boardTask,", StringComparison.Ordinal) &&
+            !mainWindowCode.Contains("read.BuildAsync(token)", StringComparison.Ordinal) &&
             showUnusedItemsCheckBox.Attribute("Checked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             showUnusedItemsCheckBox.Attribute("Unchecked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             mainWindowCode.Contains("definition.IsHiddenByDefault", StringComparison.Ordinal) &&
@@ -1035,11 +1038,14 @@ internal static partial class ContractSuite
             mainWindowCode.Contains("private const int BattleTabIndex = 4;", StringComparison.Ordinal) &&
             mainWindowCode.Contains("CatalogToolsPanel.Visibility = isBattleTab ? Visibility.Collapsed", StringComparison.Ordinal) &&
             mainWindowCode.Contains("CatalogActionPanel.Visibility = isBattleTab ? Visibility.Collapsed", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.LoadProfileAsync", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("BattleMapPanel.InitializeProfile", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("BattleMapPanel.PrepareProfileAsync", StringComparison.Ordinal) &&
             mainWindowCode.Contains("BattleMapPanel.ClearProfile();", StringComparison.Ordinal) &&
             mainWindowCode.Contains("protected override void OnClosed", StringComparison.Ordinal) &&
             mainWindowCode.Contains("BattleMapPanel.SnapshotRefreshed -=", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("LoadCatalog: battle map snapshot", StringComparison.Ordinal) &&
+            mainWindowCode.IndexOf("read.Validate(", StringComparison.Ordinal) >= 0 &&
+            mainWindowCode.IndexOf("read.Validate(", StringComparison.Ordinal) < mainWindowCode.IndexOf("read.Commit(", StringComparison.Ordinal) &&
+            mainWindowCode.IndexOf("read.Commit(", StringComparison.Ordinal) < mainWindowCode.IndexOf("map?.Publish()", StringComparison.Ordinal) &&
             battleMapDesign.Contains("transactional delete and party movement", StringComparison.OrdinalIgnoreCase) &&
             battleMapDesign.Contains("loaded at runtime from the user's selected Darkest Dungeon installation", StringComparison.Ordinal) &&
             battleMapDesign.Contains("Original game artwork is not copied into or redistributed", StringComparison.Ordinal) &&

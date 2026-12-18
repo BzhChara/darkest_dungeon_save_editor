@@ -6,7 +6,7 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal static partial class QuantityItemReferenceAnalyzer
 {
-    private static IReadOnlyList<ScannedContentFile> LoadEffectiveFiles(
+    private static IReadOnlyList<ScannedContentFile> FindEffectiveFiles(
         ActiveContentSnapshot activeContent,
         QuantityItemSaveContext saveContext,
         List<string> issues,
@@ -96,38 +96,34 @@ internal static partial class QuantityItemReferenceAnalyzer
                 NativeResourceFileRules.IsLootFile(file.RelativePath, enabledDlcPrefixes),
                 NativeResourceFileRules.ReferenceJsonKind(file.RelativePath, enabledDlcPrefixes),
                 NativeResourceFileRules.IsCurioTypeFile(file.RelativePath, enabledDlcPrefixes));
+            result.Add(scanned);
+        }
+        return result;
+    }
+
+    // Resolve overlays first, then keep source text only for the file being analyzed.
+    private static IEnumerable<ScannedContentFile> ReadFiles(IEnumerable<ScannedContentFile> files,
+        QuantityItemSaveContext context, List<string> issues)
+    {
+        foreach (var file in files)
+        {
+            string? text;
             try
             {
-                if (DsonSaveCodec.IsDson(file.Path))
-                {
-                    continue;
-                }
-
-                result.Add(scanned with
-                {
-                    Text = scanned.IsCurioTypeFile
-                        ? new UTF8Encoding(false, true).GetString(File.ReadAllBytes(file.Path))
-                        : File.ReadAllText(file.Path, Encoding.UTF8)
-                });
+                if (DsonSaveCodec.IsDson(file.File.Path)) continue;
+                text = file.IsCurioTypeFile
+                    ? new UTF8Encoding(false, true).GetString(File.ReadAllBytes(file.File.Path))
+                    : File.ReadAllText(file.File.Path, Encoding.UTF8);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
-                if (ReferencePathCanAffectContext(
-                        NativeResourceFileRules.MountedPath(file.RelativePath, enabledDlcPrefixes), saveContext))
-                {
-                    scanComplete = false;
-                    if (NativeResourceFileRules.ReferenceJsonKind(file.RelativePath, enabledDlcPrefixes) == NativeReferenceJsonKind.Upgrades)
-                        upgradeFilesComplete = false;
-                    issues.Add($"Failed to read quantity-item reference file '{file.Path}': {ex.Message}");
-                    // Retain unknown slots for first-result consumers. A later
-                    // duplicate cannot become authoritative merely because this file failed.
-                    if (scanned.IsLootFile || scanned.JsonKind == NativeReferenceJsonKind.TownEvents)
-                        result.Add(scanned with { ReadFailed = true });
-                }
+                if (!ReferencePathCanAffectContext(file.MountedPath, context)) continue;
+                issues.Add($"Failed to read quantity-item reference file '{file.File.Path}': {ex.Message}");
+                text = null;
             }
+            // A failed read still occupies a slot for first-match Loot and event consumers.
+            yield return text is null ? file with { ReadFailed = true } : file with { Text = text };
         }
-
-        return result;
     }
 
     private static IReadOnlyList<EffectiveContentFile> ResolveUnverifiedReferenceFiles(

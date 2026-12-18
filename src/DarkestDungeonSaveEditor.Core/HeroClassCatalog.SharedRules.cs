@@ -14,17 +14,14 @@ public static partial class HeroClassCatalog
         {
             try
             {
-                using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
                     throw new InvalidDataException("Shared rules must be a JSON object.");
 
                 int? ReadLimit(string field, int? previous)
                 {
-                    if (!NativeJsonReader.TryGetProperty(document.RootElement, field, out var value)) return previous;
+                    if (!NativeJsonReader.TryGetProperty(root, field, out var value)) return previous;
                     if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var limit) && limit >= 0)
                         return limit;
                     issues.Add($"Initial quirk limit '{field}' is not a supported nonnegative integer in '{file.Path}'.");

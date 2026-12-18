@@ -18,20 +18,25 @@ internal static partial class ContractSuite
         WriteMultiMash(game, "dungeons/weald/weald.dungeon.json", """{"requires_quest_to_display":false}""");
         WriteMultiMash(game, "campaign/quest/board.quest.types.json", """
         {"types":[{"id":"explore","goal_lists":[{"dungeon":"all","goals":[["explore_all_rooms"]]},
-          {"dungeon":"weald","goals":[["regional_goal"]]}]},{"id":"kill_boss","goal_lists":[]}],
+          {"dungeon":"weald","goals":[["regional_goal"]]}]},{"id":"kill_boss","goal_lists":[]},
+          {"id":"explore","goal_lists":[{"dungeon":"all","goals":[["discarded"]]}]}],
          "goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"percentage":0.9}},
           {"id":"regional_goal","type":"activate","data":{"amount":1}},{"id":"kill_event","type":"kill_monster","data":{}}]}
         """);
         // Reduced shipped generation tables. The extra region goal and locked
         // plot below are explicit synthetic controls, not claimed live Mod cases.
         WriteMultiMash(game, "campaign/quest/board.quest.generation.json", """
-        {"generation":{"difficulty":{"generated_resolve_level_difficulties":[{"difficulty":1,"resolve_levels":[0,1,2]}]},
+        {"generation":{
           "type":{"available_quests_table":[{"dungeon":"weald","generated_quest_table":[[
             {"type":"explore","length":1,"chance":1,"difficulty_override":0},{"type":"explore","length":2,"chance":1}]]}]},
           "rewards":{"item_table":[[],[[],[{"type":"gold","id":"","amount":3000}],[{"type":"gold","id":"","amount":4500}]]],
             "resolve_xp_table":[[],[0,2,3]],"heirloom_type_map":[{"dungeon":"weald","types":["crest"]}],
             "heirloom_amount_table":[{"type":"crest","amounts":[[],[0,3,5]]}],
             "trinket_chance_table":[{"rarity":"common","chances":[[],[0,1,1]]}]}}}
+        """);
+        // A separate generation file can supply the levels for earlier regions.
+        WriteMultiMash(game, "campaign/quest/z_levels.quest.generation.json", """
+        {"generation":{"difficulty":{"generated_resolve_level_difficulties":[{"difficulty":1,"resolve_levels":[0,1,2]}]}}}
         """);
         WriteMultiMash(game, "trinkets/board.rarities.trinkets.json", """{"rarities":[{"id":"event_rarity","award_category":"quest"},{"id":"common","award_category":"universal"}]}""");
         WriteMultiMash(game, "campaign/quest/board.quest.plot_quests.json", """
@@ -66,7 +71,8 @@ internal static partial class ContractSuite
         Assert(catalog.Templates.Single(item => item.Quest.Id == "missing_reward_plot").UnavailableReason.Contains("missing_reward"),
             "A missing reward disables its own task with the specific dependency ID.");
         var ordinary = catalog.Templates.Single(item => !item.Quest.IsPlotQuest && item.Quest.Length == 1);
-        Assert(ordinary.Quest.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }), "Native goal lists concatenate all and region entries.");
+        Assert(ordinary.Quest.Difficulty == 1 && ordinary.Quest.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
+            "Use levels across files and concatenate all and regional goals from the first matching type.");
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
         Assert(ProfileFilesHash(profile.ProfileDirectory).OrderBy(pair => pair.Key).SequenceEqual(original.OrderBy(pair => pair.Key)), "Preparing a deletion never changes the profile.");
         var proposal = JsonSupport.ReadObject(deleted.File.ProposedDecodedPath);
@@ -127,6 +133,11 @@ internal static partial class ContractSuite
             ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"] == questHash,
             "A rolled reward must resolve before a generated quest preview can be written.");
         var boardSnapshot = QuestBoardSnapshotReader.Read(fixture.Content, document, original["persist.quest.json"]);
+        WriteMultiMash(game, "campaign/quest/z_bad.quest.types.json", """{"goals":[{"id":1}]}""");
+        var invalidGoal = QuestBoardEditCatalog.Load(fixture.Content);
+        Assert(invalidGoal.Templates.Select(item => item.Key).SequenceEqual(catalog.Templates.Select(item => item.Key)) &&
+               invalidGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason.Length > 0,
+            "A malformed goal identity disables validation but keeps the template list inspectable.");
         await RunWpfContractsAsync(() =>
         {
             RunQuestBoardEditUiContracts(root, boardSnapshot, catalog);

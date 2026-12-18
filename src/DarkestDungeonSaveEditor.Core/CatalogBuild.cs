@@ -2,17 +2,20 @@ using System.Collections.Concurrent;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-/// <summary>Shares manifest data only among the readers of a single catalog build.</summary>
+/// <summary>Only Mod manifests and localization tables are shared across jobs in one build.</summary>
 public sealed class CatalogBuild
 {
     // Nested discovery helpers and Task.Run workers inherit the calling read.
     // Never attach the batch to a saved snapshot, a source or an edit guard.
     private static readonly AsyncLocal<CatalogBuild?> Active = new();
-    private readonly ConcurrentDictionary<string, Lazy<string[]>> _lines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly FileCache<string[]> _lines = new();
     private ModManifestBatch? _checked;
+    internal FileCache<ContentLocalizationCatalog.XmlTable> XmlText { get; } = new();
+    internal FileCache<CompiledLocalizationTable> CompiledText { get; } = new();
 
     internal static CatalogBuild? Current => Active.Value;
     internal static IDisposable? BeginIfNeeded() => Current is null ? new Scope(new CatalogBuild()) : null;
+    internal IDisposable EnterRead() => new Scope(this);
     internal static IDisposable? Suspend() => Current is null ? null : new Scope(null);
 
     // Only named catalog operations can use the batch. A caller must not be able
@@ -61,6 +64,8 @@ public sealed class CatalogBuild
     internal ModManifestBatch StartCheck()
     {
         _lines.Clear();
+        XmlText.Clear();
+        CompiledText.Clear();
         return _checked = new ModManifestBatch();
     }
 
@@ -70,8 +75,18 @@ public sealed class CatalogBuild
     // original per-query validation, including line numbers for malformed paths.
     internal IEnumerable<string> Lines(string path) =>
         CheckedManifest(path)?.Entries.Select(entry => entry.RawLine)
-        ?? _lines.GetOrAdd(Path.GetFullPath(path), static file =>
-            new Lazy<string[]>(() => File.ReadAllLines(file))).Value;
+        ?? _lines.Read(path, File.ReadAllLines);
+
+    internal sealed class FileCache<T>
+    {
+        private readonly ConcurrentDictionary<string, Lazy<T>> _files = new(StringComparer.OrdinalIgnoreCase);
+
+        internal T Read(string path, Func<string, T> parse) =>
+            _files.GetOrAdd(Path.GetFullPath(path), static (file, load) =>
+                new Lazy<T>(() => load(file)), parse).Value;
+
+        internal void Clear() => _files.Clear();
+    }
 
     private sealed class Scope : IDisposable
     {

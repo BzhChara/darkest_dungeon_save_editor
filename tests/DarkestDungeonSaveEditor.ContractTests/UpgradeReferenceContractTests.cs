@@ -166,6 +166,13 @@ internal static partial class ContractSuite
             Assert(invalidCode.Items.All(i => i.ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete),
                 "An undecodable winning purchase code must not crash the quantity catalog or fall back");
             checks++;
+            File.WriteAllText(b, UpgradeTrees(UpgradeTree(alpha, UpgradeReq("0", 0, "currency_b", "bad-cost")))
+                .Replace("bad-cost", "\\ud800"));
+            var partial = QuantityItemCatalog.Load(content, estate);
+            Assert(partial.Items.Single(i => i.DisplayId == "currency_b").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+                partial.Items.Single(i => i.DisplayId == "currency_a").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete,
+                "An unreadable subsequent cost must preserve earlier evidence in the winning tree only.");
+            checks++;
             File.Delete(b);
             var missing = QuantityItemCatalog.Load(content, estate);
             Assert(missing.Items.All(i => i.ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete) && missing.Issues.Any(i => i.Contains("missing")),

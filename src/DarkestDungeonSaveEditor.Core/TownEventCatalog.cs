@@ -31,12 +31,9 @@ public static class TownEventCatalog
         {
             try
             {
-                using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
-                if (!NativeJsonReader.TryGetProperty(document.RootElement, "events", out var events) ||
+                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                var root = document.RootElement;
+                if (!NativeJsonReader.TryGetProperty(root, "events", out var events) ||
                     events.ValueKind != JsonValueKind.Array)
                     throw new InvalidDataException("Missing events array.");
 

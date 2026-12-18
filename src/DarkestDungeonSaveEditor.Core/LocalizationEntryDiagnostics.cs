@@ -3,10 +3,18 @@ namespace DarkestDungeonSaveEditor.Core;
 internal sealed class LocalizationEntryDiagnostics(string path)
 {
     private const int SampleLimit = 3;
-    private readonly List<string> _samples = [];
+    private readonly List<(string Identity, string ReasonKey, int? Index)> _samples = [];
     private int _count;
 
-    public void Skip(string identity, string reason)
+    // Display normalization may add skips that do not apply to the raw hero-name pool.
+    public LocalizationEntryDiagnostics Copy()
+    {
+        var copy = new LocalizationEntryDiagnostics(path) { _count = _count };
+        copy._samples.AddRange(_samples);
+        return copy;
+    }
+
+    public void Skip(string identity, string reasonKey, int? index = null)
     {
         _count++;
         if (_samples.Count < SampleLimit)
@@ -17,7 +25,7 @@ internal sealed class LocalizationEntryDiagnostics(string path)
                 label = label[..120] + "…";
             }
 
-            _samples.Add($"{label}：{reason}");
+            _samples.Add((label, reasonKey, index));
         }
     }
 
@@ -26,9 +34,17 @@ internal sealed class LocalizationEntryDiagnostics(string path)
     {
         if (_count > 0)
         {
+            // One build may serve readers on both sides of a UI language switch.
+            var culture = EditorText.Culture;
+            var examples = _samples.Select(sample =>
+            {
+                var label = sample.Index is int index
+                    ? EditorText.Format(culture, sample.Identity, index) : sample.Identity;
+                return $"{label}：{EditorText.Get(sample.ReasonKey, culture)}";
+            });
             issues.Add(CatalogIssueCode.PartialLocalization + path + "';" +
-                       EditorText.Format("LocalizationEntryDiagnostics_001", _count) +
-                       EditorText.Format("LocalizationEntryDiagnostics_002", string.Join("；", _samples)) + (_count > SampleLimit ? "；…" : string.Empty));
+                       EditorText.Format(culture, "LocalizationEntryDiagnostics_001", _count) +
+                       EditorText.Format(culture, "LocalizationEntryDiagnostics_002", string.Join("；", examples)) + (_count > SampleLimit ? "；…" : string.Empty));
         }
     }
 }

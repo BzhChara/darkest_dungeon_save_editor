@@ -62,8 +62,7 @@ public static partial class BattleRoomAttachmentCatalog
 
     private static void ReadPropFile(EffectiveContentFile file, PropResources resources, bool validateReferenceStructure = false)
     {
-        using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-        { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        using var document = NativeJsonReader.OpenDefinition(file.Path);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException(EditorText.Format("BattleRoomAttachmentCatalog_PropLibrary_001", file.Path));

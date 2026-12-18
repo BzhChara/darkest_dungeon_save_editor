@@ -6,10 +6,10 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class QuestBoardSnapshotReader
 {
-    internal static IReadOnlyDictionary<uint, JsonElement> ReadGoalDefinitions(ActiveContentSnapshot content)
+    internal static IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal> ReadGoalDefinitions(ActiveContentSnapshot content)
     {
         var issues = new List<string>();
-        var goals = new QuestBoardResources(content, issues).Definitions(NativeReferenceJsonKind.QuestTypes, "goals");
+        var goals = new QuestBoardResources(content, issues).ReadGoals(QuestCompletionSaveEditor.Goal.Read);
         if (issues.Count > 0)
             throw new InvalidDataException(EditorText.Format("QuestCompletion_Definitions", string.Join(Environment.NewLine, issues)));
         return goals;
@@ -20,10 +20,10 @@ public static partial class QuestBoardSnapshotReader
     // a shallow copy so cancellation cannot change the published definitions.
     internal sealed record ResourceCache
     {
-        internal IReadOnlyDictionary<uint, JsonElement>? Goals { get; set; }
-        internal IReadOnlyDictionary<uint, JsonElement>? Plots { get; set; }
+        internal IReadOnlyDictionary<uint, BoardGoal>? Goals { get; set; }
+        internal IReadOnlyDictionary<uint, PlotDefinition>? Plots { get; set; }
         internal IReadOnlyDictionary<uint, (string Id, string Rarity)>? Trinkets { get; set; }
-        internal IReadOnlyList<JsonElement>? Provisions { get; set; }
+        internal IReadOnlyDictionary<int, int>? FirewoodByLength { get; set; }
         internal IReadOnlySet<uint> MonsterIds { get; set; } = new HashSet<uint>();
         internal IReadOnlyDictionary<uint, uint> SharedHealth { get; set; } = new Dictionary<uint, uint>();
         internal RegionDefinitions? Regions { get; set; }
@@ -51,9 +51,12 @@ public static partial class QuestBoardSnapshotReader
     internal sealed record RegionDefinitions(QuestBoardLayout Layout,
         IReadOnlyDictionary<string, QuestBoardRegionSnapshot> Layouts, IReadOnlySet<string> VisibleWhenEmpty);
 
+    internal sealed record BoardGoal(string Type, double Amount, double Percentage, string ItemType, string ItemId, string Curio,
+        string[] Monsters, bool HasQuestItem, int Firewood, bool RandomSurvival, string? Error = null);
+    internal sealed record PlotDefinition(string Dungeon, bool DisableFirewood, int Firewood);
+
     private sealed class QuestBoardResources(ActiveContentSnapshot content, List<string> issues)
     {
-        private readonly Dictionary<NativeReferenceJsonKind, JsonElement[]> _json = [];
         internal bool ReadBlocked { get; private set; }
         internal QuestBoardLayout Layout { get; private set; } = new();
 
@@ -137,47 +140,106 @@ public static partial class QuestBoardSnapshotReader
             return NativeContentFileResolver.Resolve(candidates, content.Sources, "Quest board", issues);
         }
 
-        private IEnumerable<JsonElement> ReadJson(IEnumerable<EffectiveContentFile> files)
+        private void ReadJson(IEnumerable<EffectiveContentFile> files, Action<JsonElement> read)
         {
             foreach (var file in files)
             {
-                JsonElement? root = null;
                 try
                 {
                     using var document = JsonDocument.Parse(File.ReadAllText(file.Path), new JsonDocumentOptions
                     { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
                     if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected a resource object.");
-                    root = document.RootElement.Clone();
+                    read(document.RootElement);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
                 {
                     ReadBlocked |= error is UnauthorizedAccessException or (IOException and not FileNotFoundException and not DirectoryNotFoundException);
                     issues.Add($"Quest board resource could not be read: {file.Path}: {error.Message}");
                 }
-                if (root.HasValue) yield return root.Value;
             }
         }
 
-        private JsonElement[] Json(NativeReferenceJsonKind kind)
+        private void ReadJson(NativeReferenceJsonKind kind, Action<JsonElement> read)
         {
-            if (_json.TryGetValue(kind, out var cached)) return cached;
             var directory = kind == NativeReferenceJsonKind.Provision ? "campaign/provision" : "campaign/quest";
-            return _json[kind] = ReadJson(Files(directory, (path, mod, prefixes) =>
-                NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind)).ToArray();
+            ReadJson(Files(directory, (path, mod, prefixes) =>
+                NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read);
         }
 
-        internal Dictionary<uint, JsonElement> Definitions(NativeReferenceJsonKind kind, string array, bool lastMatch = false) =>
-            Json(kind).SelectMany(root => NativeJsonReader.Array(root, array))
-                .Where(value => Text(value, "id").Length > 0)
-                .GroupBy(value => NativeResourceIdentity.HashCString(Text(value, "id")))
-                .ToDictionary(group => group.Key, group => lastMatch ? group.Last() : group.First());
+        internal Dictionary<uint, T> ReadGoals<T>(Func<JsonElement, T> read)
+        {
+            var result = new Dictionary<uint, T>();
+            ReadJson(NativeReferenceJsonKind.QuestTypes, root =>
+            {
+                foreach (var goal in NativeJsonReader.Array(root, "goals"))
+                {
+                    var id = Text(goal, "id");
+                    if (id.Length == 0) continue;
+                    var hash = NativeResourceIdentity.HashCString(id);
+                    if (!result.ContainsKey(hash)) result.Add(hash, read(goal));
+                }
+            });
+            return result;
+        }
 
-        internal Dictionary<uint, (string Id, string Rarity)> Trinkets() =>
-            ReadJson(Files("trinkets", (path, mod, prefixes) => NativeResourceFileRules.IsTrinketFile(path, mod ? prefixes : [], mod)))
-                .SelectMany(root => NativeJsonReader.Array(root, "entries"))
-                .Where(value => Text(value, "id").Length > 0)
-                .GroupBy(value => NativeResourceIdentity.HashCString(Text(value, "id")))
-                .ToDictionary(group => group.Key, group => (Text(group.First(), "id"), Text(group.First(), "rarity")));
+        internal static BoardGoal ReadBoardGoal(JsonElement goal)
+        {
+            try { return ReadBoardFields(goal); }
+            catch (InvalidOperationException error) { return new("", 0, 0, "", "", "", [], false, 0, false, error.Message); }
+        }
+
+        private static BoardGoal ReadBoardFields(JsonElement goal)
+        {
+            var type = Text(goal, "type");
+            var data = Child(goal, "data");
+            var item = Child(data, "item");
+            var amount = NativeJsonReader.ReadFloat(type == "gather" ? item : data, "amount") ?? 0;
+            var starting = NativeJsonReader.Array(goal, "starting_items");
+            var monsters = NativeJsonReader.Array(data, "monster_class_ids").Select(value => value.GetString()!).ToArray();
+            return new(type, amount, NativeJsonReader.ReadFloat(data, "percentage") ?? 0,
+                Text(item, "type"), Text(item, "id"), Text(data, "curio_name"), monsters,
+                starting.Any(entry => Text(entry, "type") == "quest_item" && ItemAmount(entry) > 0),
+                ExtraFirewood(starting), type == "survival" && ItemAmount(data) == 0);
+        }
+
+        internal Dictionary<uint, PlotDefinition> ReadPlots()
+        {
+            var result = new Dictionary<uint, PlotDefinition>();
+            ReadJson(NativeReferenceJsonKind.PlotQuests, root =>
+            {
+                foreach (var plot in NativeJsonReader.Array(root, "plot_quests"))
+                {
+                    var id = Text(plot, "id");
+                    if (id.Length == 0) continue;
+                    var hash = NativeResourceIdentity.HashCString(id);
+                    // The quest constructor uses the first dungeon. Runtime provisions use the last plot.
+                    var dungeon = result.TryGetValue(hash, out var prior) ? prior.Dungeon : Text(Child(plot, "quest"), "dungeon");
+                    var disabled = NativeJsonReader.Array(plot, "disabled_provisions")
+                        .Any(entry => IsFirewood(entry, "item_type", "item_id"));
+                    var items = Child(Child(plot, "additional_provisions"), "items");
+                    var extra = items.ValueKind == JsonValueKind.Object
+                        ? ExtraFirewood(items.EnumerateObject().Select(pair => pair.Value)) : 0;
+                    result[hash] = new(dungeon, disabled, extra);
+                }
+            });
+            return result;
+        }
+
+        internal Dictionary<uint, (string Id, string Rarity)> Trinkets()
+        {
+            var result = new Dictionary<uint, (string Id, string Rarity)>();
+            ReadJson(Files("trinkets", (path, mod, prefixes) => NativeResourceFileRules.IsTrinketFile(path, mod ? prefixes : [], mod)), root =>
+            {
+                foreach (var entry in NativeJsonReader.Array(root, "entries"))
+                {
+                    var id = Text(entry, "id");
+                    if (id.Length == 0) continue;
+                    var hash = NativeResourceIdentity.HashCString(id);
+                    if (!result.ContainsKey(hash)) result.Add(hash, (id, Text(entry, "rarity")));
+                }
+            });
+            return result;
+        }
 
         internal IReadOnlyDictionary<uint, uint> MonsterSharedHealth(IEnumerable<string> requestedIds, ResourceCache cache)
         {
@@ -218,7 +280,7 @@ public static partial class QuestBoardSnapshotReader
             return result;
         }
 
-        internal RegionDefinitions ReadRegions(IReadOnlySet<string>? skipEmptyCheck)
+        internal RegionDefinitions ReadRegions(IReadOnlySet<string>? skipEmptyCheck, IEnumerable<PlotDefinition> plots)
         {
             var layouts = new Dictionary<string, QuestBoardRegionSnapshot>(StringComparer.Ordinal);
             foreach (var file in Files("campaign/town/quest_select", (path, mod, prefixes) =>
@@ -248,7 +310,7 @@ public static partial class QuestBoardSnapshotReader
             }
             // A local deletion can empty any formerly occupied region.
             var visible = new HashSet<string>(StringComparer.Ordinal);
-            var destinations = QuestDestinations();
+            var destinations = QuestDestinations(plots);
             var requests = layouts.Keys.Where(id => skipEmptyCheck?.Contains(id) != true && id.Length > 0 &&
                     id is not ("." or "..") && id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
                 .ToDictionary(id => $"dungeons/{id}/{id}.dungeon.json", id => id, StringComparer.Ordinal);
@@ -256,7 +318,7 @@ public static partial class QuestBoardSnapshotReader
                 "Quest board region", issues);
             foreach (var (path, file) in definitions)
             {
-                foreach (var definition in ReadJson([file]))
+                ReadJson([file], definition =>
                 {
                     var requiresQuest = Child(definition, "requires_quest_to_display");
                     if (requiresQuest.ValueKind is not (JsonValueKind.False or JsonValueKind.True))
@@ -264,7 +326,7 @@ public static partial class QuestBoardSnapshotReader
                     else if (requiresQuest.ValueKind is JsonValueKind.False ||
                              destinations.Contains(NativeResourceIdentity.HashCString(requests[path])))
                         visible.Add(requests[path]);
-                }
+                });
             }
             return new(Layout, layouts, visible);
         }
@@ -282,20 +344,22 @@ public static partial class QuestBoardSnapshotReader
             return regions;
         }
 
-        private HashSet<uint> QuestDestinations()
+        private HashSet<uint> QuestDestinations(IEnumerable<PlotDefinition> plots)
         {
-            // Match the quest constructor's first native plot identity, rather than
-            // the last-match runtime lookup used separately for plot provisions.
-            var plots = Definitions(NativeReferenceJsonKind.PlotQuests, "plot_quests").Values
-                .Select(plot => Text(Child(plot, "quest"), "dungeon"));
-            var generated = Json(NativeReferenceJsonKind.QuestGeneration)
-                .SelectMany(root => NativeJsonReader.Array(Child(Child(root, "generation"), "type"), "available_quests_table"))
-                .Where(region => NativeJsonReader.Array(region, "generated_quest_table")
-                    .Where(table => table.ValueKind == JsonValueKind.Array)
-                    .SelectMany(table => table.EnumerateArray()).Any(quest => Text(quest, "type").Length > 0))
-                .Select(region => Text(region, "dungeon"));
-            return plots.Concat(generated).Where(id => id.Length > 0)
+            var result = plots.Select(plot => plot.Dungeon).Where(id => id.Length > 0)
                 .Select(NativeResourceIdentity.HashCString).ToHashSet();
+            ReadJson(NativeReferenceJsonKind.QuestGeneration, root =>
+            {
+                foreach (var region in NativeJsonReader.Array(Child(Child(root, "generation"), "type"), "available_quests_table"))
+                {
+                    if (!NativeJsonReader.Array(region, "generated_quest_table")
+                        .Where(table => table.ValueKind == JsonValueKind.Array)
+                        .SelectMany(table => table.EnumerateArray()).Any(quest => Text(quest, "type").Length > 0)) continue;
+                    var id = Text(region, "dungeon");
+                    if (id.Length > 0) result.Add(NativeResourceIdentity.HashCString(id));
+                }
+            });
+            return result;
         }
 
         private uint[] ReadThresholds()
@@ -305,8 +369,9 @@ public static partial class QuestBoardSnapshotReader
                 const string path = "campaign/progression/progression.json";
                 var files = NativeContentFileResolver.ResolveOpenRequests(content.Sources, [path], "Quest board progression", issues);
                 if (!files.TryGetValue(path, out var file)) throw new InvalidDataException("Missing dungeon progression thresholds.");
-                var thresholds = NativeJsonReader.Array(Child(ReadJson([file]).Single(), "dungeon"), "level_threshold_table")
-                    .Select(value => unchecked((uint)value.GetInt32())).ToArray();
+                uint[] thresholds = [];
+                ReadJson([file], root => thresholds = NativeJsonReader.Array(Child(root, "dungeon"), "level_threshold_table")
+                    .Select(value => unchecked((uint)value.GetInt32())).ToArray());
                 if (thresholds.Length == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
                 return thresholds;
             }
@@ -346,35 +411,52 @@ public static partial class QuestBoardSnapshotReader
             }
         }
 
-        internal (int Count, bool IsRandom) Camping(string type, int length, bool isPlot, JsonElement plot,
-            IEnumerable<JsonElement> goals, ResourceCache cache)
-        {
-            var goalList = goals.ToArray();
-            var isRandom = isPlot && HashSaved(type) == NativeResourceIdentity.HashCString("wave") &&
-                goalList.Any(goal => Text(goal, "type") == "survival" && ItemAmount(Child(goal, "data")) == 0);
-            // The quest-select UI appends every effective length list, plot provisions and
-            // goal starting items, then removes disabled identities. It passes no heroes.
-            // See docs/quest-board-preview.md for the native consumers and evidence.
-            bool IsFirewood(JsonElement item, string typeField = "type", string idField = "id") =>
-                HashSaved(Text(item, typeField)) == NativeResourceIdentity.HashCString("supply") &&
-                HashSaved(Text(item, idField)) == NativeResourceIdentity.HashCString("firewood");
-            if (isPlot && NativeJsonReader.Array(plot, "disabled_provisions")
-                    .Any(item => IsFirewood(item, "item_type", "item_id"))) return (0, isRandom);
+        private static bool IsFirewood(JsonElement item, string typeField = "type", string idField = "id") =>
+            HashSaved(Text(item, typeField)) == NativeResourceIdentity.HashCString("supply") &&
+            HashSaved(Text(item, idField)) == NativeResourceIdentity.HashCString("firewood");
 
-            var provisions = cache.Provisions ??= Json(NativeReferenceJsonKind.Provision);
-            var lengthItems = provisions.Select(root => Child(root, "raid_starting_length_inventory_item_lists"))
-                .Where(value => value.ValueKind == JsonValueKind.Array && length >= 0 && length < value.GetArrayLength())
-                .Select(value => value[length]).Where(value => value.ValueKind == JsonValueKind.Array)
-                .SelectMany(value => value.EnumerateArray());
-            var additional = Child(Child(plot, "additional_provisions"), "items");
-            var plotItems = isPlot && additional.ValueKind == JsonValueKind.Object
-                ? additional.EnumerateObject().Select(pair => pair.Value) : [];
-            var extraItems = plotItems.Concat(goalList.SelectMany(goal => NativeJsonReader.Array(goal, "starting_items")))
-                .Where(item => ItemAmount(item) > 0);
+        private static int ExtraFirewood(IEnumerable<JsonElement> items)
+        {
             var count = 0;
-            foreach (var item in lengthItems.Concat(extraItems).Where(item => IsFirewood(item)))
-                count = unchecked(count + ItemAmount(item));
-            return (count, isRandom);
+            foreach (var item in items)
+            {
+                var amount = ItemAmount(item);
+                if (amount > 0 && IsFirewood(item)) count = unchecked(count + amount);
+            }
+            return count;
+        }
+
+        private Dictionary<int, int> ReadLengthFirewood()
+        {
+            var counts = new Dictionary<int, int>();
+            ReadJson(NativeReferenceJsonKind.Provision, root =>
+            {
+                var length = 0;
+                foreach (var list in NativeJsonReader.Array(root, "raid_starting_length_inventory_item_lists"))
+                {
+                    if (list.ValueKind == JsonValueKind.Array)
+                        foreach (var item in list.EnumerateArray())
+                            if (IsFirewood(item)) counts[length] = unchecked(counts.GetValueOrDefault(length) + ItemAmount(item));
+                    length++;
+                }
+            });
+            return counts;
+        }
+
+        internal (int Count, bool IsRandom) Camping(string type, int length, bool isPlot, PlotDefinition? plot,
+            IEnumerable<BoardGoal> goals, ResourceCache cache)
+        {
+            var wave = isPlot && HashSaved(type) == NativeResourceIdentity.HashCString("wave");
+            var random = false;
+            var extra = isPlot ? plot?.Firewood ?? 0 : 0;
+            foreach (var goal in goals)
+            {
+                random |= wave && goal.RandomSurvival;
+                extra = unchecked(extra + goal.Firewood);
+            }
+            if (isPlot && plot?.DisableFirewood == true) return (0, random);
+            var counts = cache.FirewoodByLength ??= ReadLengthFirewood();
+            return (unchecked(counts.GetValueOrDefault(length) + extra), random);
         }
 
         private static int ItemAmount(JsonElement item) => Child(item, "amount") is { ValueKind: JsonValueKind.Number } value &&

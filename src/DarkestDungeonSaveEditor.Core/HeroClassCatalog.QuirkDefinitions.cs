@@ -260,14 +260,9 @@ public static partial class HeroClassCatalog
         string source,
         IReadOnlyList<string> providerSources)
     {
-        using var document = JsonDocument.Parse(
-            File.ReadAllBytes(path),
-            new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-        if (!NativeJsonReader.TryGetProperty(document.RootElement, "quirks", out var quirks) ||
+        using var document = NativeJsonReader.OpenDefinition(path);
+        var root = document.RootElement;
+        if (!NativeJsonReader.TryGetProperty(root, "quirks", out var quirks) ||
             quirks.ValueKind != JsonValueKind.Array)
         {
             yield break;
@@ -355,14 +350,9 @@ public static partial class HeroClassCatalog
 
     private static IEnumerable<BuffDefinition> ReadBuffDefinitions(string path, string source)
     {
-        using var document = JsonDocument.Parse(
-            File.ReadAllBytes(path),
-            new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-        if (!NativeJsonReader.TryGetProperty(document.RootElement, "buffs", out var buffs) ||
+        using var document = NativeJsonReader.OpenDefinition(path);
+        var root = document.RootElement;
+        if (!NativeJsonReader.TryGetProperty(root, "buffs", out var buffs) ||
             buffs.ValueKind != JsonValueKind.Array)
         {
             yield break;

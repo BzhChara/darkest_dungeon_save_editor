@@ -260,6 +260,18 @@ internal static partial class ContractSuite
             var quantities = await QuantityItemCatalog.LoadAsync(content, f.Codec);
             var reader = new ProfileCatalogSnapshotReader(content, quantities, f.Codec, f.GameRoot,
                 f.WorkshopRoot, f.LocalModDirectory, f.RunRoot);
+            using (var pending = await reader.BeginReadAsync(default))
+            {
+                await pending.InspectAsync(new CatalogBuild(), true, default);
+                using var locked = File.Open(questPath, FileMode.Open, FileAccess.Read, FileShare.None);
+                var items = pending.LoadQuantityItemsAsync(default);
+                var board = pending.LoadQuestBoardAsync(default);
+                var failure = await CaptureSaveFailureAsync(() => Task.WhenAll(items, board));
+                Assert(failure is IOException && items.IsCompletedSuccessfully && board.IsFaulted &&
+                       reader.CurrentSnapshot is null, "A failed board cannot publish even a successfully loaded inventory.");
+                var rejected = await CaptureSaveFailureAsync(() => Task.Run(() => pending.Validate(default)));
+                Assert(rejected is InvalidOperationException, "Validation requires both page jobs to succeed.");
+            }
             var first = await reader.ReadAsync();
             Assert(first.QuestBoard?.Quests.Count == 3, "Initial town synchronization must decode the real quest board.");
             var second = await reader.ReadAsync();
@@ -267,7 +279,20 @@ internal static partial class ContractSuite
             var changed = questDocument.DeepClone().AsObject();
             changed["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"]!["0"]!["amount"] = 6500;
             await SaveQuest(changed);
-            var refreshed = await reader.ReadAsync();
+            ProfileCatalogSnapshot refreshed;
+            using (var pending = await reader.BeginReadAsync(default))
+            {
+                await pending.InspectAsync(new CatalogBuild(), false, default);
+                // The early artwork check decoded this board. Neither job should open it again.
+                using (File.Open(questPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    await pending.LoadQuestBoardAsync(default);
+                    await pending.LoadQuantityItemsAsync(default);
+                }
+                pending.Validate(default);
+                Assert(ReferenceEquals(reader.CurrentSnapshot, first), "Validation must leave the old board visible.");
+                refreshed = pending.Commit(default);
+            }
             Assert(refreshed.QuestBoard!.Quests[0].Rewards[0].Amount == 6500 &&
                    !ReferenceEquals(first.QuestBoard, refreshed.QuestBoard), "Quest-only writes must refresh actual rewards.");
             var progressionPath = Path.Combine(f.ProfileRoot, "persist.progression.json");

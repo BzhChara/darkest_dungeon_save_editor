@@ -100,6 +100,7 @@ internal sealed class ContentLocalizationCatalog
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var requestedKeySet = requestedKeyArray.ToHashSet(StringComparer.Ordinal);
+        var compiledKeys = CompiledLocalizationTable.GroupKeys(requestedKeyArray);
         var candidates = new List<ContentFileCandidate>();
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         foreach (var source in activeContent.Sources.OrderBy(item => item.LoadOrder))
@@ -126,27 +127,13 @@ internal sealed class ContentLocalizationCatalog
         {
             try
             {
-                var diagnostics = new LocalizationEntryDiagnostics(file.Path);
+                var xml = IsCompiledFile(file.Path) ? null : ReadXml(file.Path);
+                var diagnostics = xml?.DisplayDiagnostics ?? new LocalizationEntryDiagnostics(file.Path);
+                var entries = xml?.DisplayEntries ?? NormalizeEntries(ReadCompiledEntries(file.Path, compiledKeys, issues), diagnostics);
                 var acceptedEntries = 0;
-                foreach (var entry in ReadRequestedEntries(file.Path, requestedKeyArray, issues, diagnostics)
-                             .Where(entry => IsTargetLanguage(entry.LanguageId)))
+                foreach (var entry in entries)
                 {
-                    string displayValue;
-                    try
-                    {
-                        displayValue = NormalizeDisplayName(entry.Value);
-                    }
-                    catch (RegexMatchTimeoutException)
-                    {
-                        diagnostics.Skip(entry.Key, EditorText.Get("ContentLocalizationCatalog_001"));
-                        continue;
-                    }
-
-                    if (string.IsNullOrWhiteSpace(entry.Key) || string.IsNullOrWhiteSpace(displayValue) ||
-                        !requestedKeySet.Contains(entry.Key))
-                    {
-                        continue;
-                    }
+                    if (!requestedKeySet.Contains(entry.Key)) continue;
 
                     if (!builders.TryGetValue(entry.Key, out var builder))
                     {
@@ -156,11 +143,11 @@ internal sealed class ContentLocalizationCatalog
 
                     if (entry.LanguageId.Equals("english", StringComparison.OrdinalIgnoreCase))
                     {
-                        builder.English = displayValue;
+                        builder.English = entry.Value;
                     }
                     else
                     {
-                        builder.Chinese = displayValue;
+                        builder.Chinese = entry.Value;
                     }
                     acceptedEntries++;
                 }
@@ -219,36 +206,34 @@ internal sealed class ContentLocalizationCatalog
     private BilingualContentName Get(string key) =>
         _entries.TryGetValue(key, out var value) ? value : BilingualContentName.Empty;
 
-    private static IReadOnlyList<LocalizedEntry> ReadRequestedEntries(
+    private static IReadOnlyList<LocalizedEntry> ReadCompiledEntries(
         string path,
-        IReadOnlyCollection<string> requestedKeys,
-        ICollection<string> issues,
-        LocalizationEntryDiagnostics diagnostics)
+        IGrouping<uint, string>[] keys,
+        ICollection<string> issues)
     {
-        if (!IsCompiledFile(path))
-        {
-            return ReadLanguageEntries(path, diagnostics);
-        }
-
         var languageId = TryGetCompiledLanguageId(path);
         return languageId is null
             ? []
-            : (IsLoc2File(path)
-                ? Loc2LocalizationReader.Read(path, requestedKeys, issues)
-                : LocLocalizationReader.Read(path, requestedKeys, issues))
+            : CompiledLocalizationTable.Read(path, keys, issues,
+                    IsLoc2File(path) ? Loc2LocalizationReader.Parse : LocLocalizationReader.Parse)
                 .Select(pair => new LocalizedEntry(languageId, pair.Key, pair.Value))
                 .ToArray();
     }
 
     internal static IReadOnlyList<string> ReadHeroNames(string path, ICollection<string> issues)
     {
-        var diagnostics = new LocalizationEntryDiagnostics(path);
-        var groups = ReadLanguageEntries(path, diagnostics)
+        var xml = ReadXml(path);
+        xml.NameDiagnostics.AppendTo(issues);
+        return xml.HeroNames;
+    }
+
+    private static IReadOnlyList<string> SelectHeroNames(IEnumerable<LocalizedEntry> entries)
+    {
+        var groups = entries
             .Where(entry => entry.Key.StartsWith("hero_name_", StringComparison.OrdinalIgnoreCase))
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Value))
             .GroupBy(entry => entry.LanguageId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        diagnostics.AppendTo(issues);
         var selected = groups.FirstOrDefault(group =>
                 group.Key.Equals("english", StringComparison.OrdinalIgnoreCase)) ??
             groups.FirstOrDefault();
@@ -259,10 +244,12 @@ internal sealed class ContentLocalizationCatalog
             [];
     }
 
-    private static IReadOnlyList<LocalizedEntry> ReadLanguageEntries(
-        string path,
-        LocalizationEntryDiagnostics diagnostics)
+    private static XmlTable ReadXml(string path) =>
+        CatalogBuild.Current?.XmlText.Read(path, ParseXml) ?? ParseXml(path);
+
+    private static XmlTable ParseXml(string path)
     {
+        var diagnostics = new LocalizationEntryDiagnostics(path);
         // Finish strict parsing before exposing any entry: invalid byte encoding,
         // declarations, comments or markup can invalidate the document's boundaries.
         var document = XDocument.Load(path, LoadOptions.None);
@@ -277,14 +264,15 @@ internal sealed class ContentLocalizationCatalog
                 var key = (string?)entry.Attribute("id") ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(languageId))
                 {
-                    diagnostics.Skip(EditorText.Format("ContentLocalizationCatalog_005", entryIndex), string.IsNullOrWhiteSpace(key) ? EditorText.Get("ContentLocalizationCatalog_006") : EditorText.Get("ContentLocalizationCatalog_007"));
+                    diagnostics.Skip("ContentLocalizationCatalog_005",
+                        string.IsNullOrWhiteSpace(key) ? "ContentLocalizationCatalog_006" : "ContentLocalizationCatalog_007", entryIndex);
                     continue;
                 }
 
                 if (entry.Ancestors("entry").Any() || entry.Descendants("entry").Any() ||
                     entry.Descendants("language").Any() || entry.Ancestors("language").FirstOrDefault() != language)
                 {
-                    diagnostics.Skip(key, EditorText.Get("ContentLocalizationCatalog_008"));
+                    diagnostics.Skip(key, "ContentLocalizationCatalog_008");
                     continue;
                 }
 
@@ -292,7 +280,32 @@ internal sealed class ContentLocalizationCatalog
             }
         }
 
-        return result;
+        // Keep only names and display keys supported by the editor. Personal names
+        // use their raw spelling, independently of display cleanup and its issues.
+        var displayDiagnostics = diagnostics.Copy();
+        return new XmlTable(SelectHeroNames(result), diagnostics,
+            NormalizeEntries(result, displayDiagnostics).Where(entry => IsSupportedKey(entry.Key)).ToArray(), displayDiagnostics);
+    }
+
+    private static IEnumerable<LocalizedEntry> NormalizeEntries(
+        IEnumerable<LocalizedEntry> entries, LocalizationEntryDiagnostics diagnostics)
+    {
+        foreach (var entry in entries)
+        {
+            if (!IsTargetLanguage(entry.LanguageId)) continue;
+            string displayValue;
+            try
+            {
+                displayValue = NormalizeDisplayName(entry.Value);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                diagnostics.Skip(entry.Key, "ContentLocalizationCatalog_001");
+                continue;
+            }
+            if (!string.IsNullOrWhiteSpace(entry.Key) && !string.IsNullOrWhiteSpace(displayValue))
+                yield return entry with { Value = displayValue };
+        }
     }
 
     private static bool IsTargetLanguage(string languageId) =>
@@ -455,5 +468,7 @@ internal sealed class ContentLocalizationCatalog
         public string English { get; set; } = string.Empty;
     }
 
-    private sealed record LocalizedEntry(string LanguageId, string Key, string Value);
+    internal sealed record XmlTable(IReadOnlyList<string> HeroNames, LocalizationEntryDiagnostics NameDiagnostics,
+        IReadOnlyList<LocalizedEntry> DisplayEntries, LocalizationEntryDiagnostics DisplayDiagnostics);
+    internal readonly record struct LocalizedEntry(string LanguageId, string Key, string Value);
 }

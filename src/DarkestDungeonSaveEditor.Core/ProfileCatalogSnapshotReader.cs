@@ -3,10 +3,9 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-public sealed record ProfileCatalogSnapshot(
+public record ProfileCatalogState(
     ActiveContentSnapshot Content,
     string ConfigurationKey,
-    QuantityItemCatalogResult QuantityItems,
     IReadOnlyDictionary<string, string?> FileHashes,
     DateTime ReadAtUtc)
 {
@@ -14,11 +13,20 @@ public sealed record ProfileCatalogSnapshot(
     public string QuestBoardArtworkFingerprint { get; init; } = string.Empty;
     public string BattleMapArtworkFingerprint { get; init; } = string.Empty;
     public IReadOnlyDictionary<string, string> BattleMapImagePaths { get; init; } = new Dictionary<string, string>();
+}
+
+public sealed record ProfileCatalogSnapshot(
+    ActiveContentSnapshot Content,
+    string ConfigurationKey,
+    QuantityItemCatalogResult QuantityItems,
+    IReadOnlyDictionary<string, string?> FileHashes,
+    DateTime ReadAtUtc) : ProfileCatalogState(Content, ConfigurationKey, FileHashes, ReadAtUtc)
+{
     public QuestBoardSnapshot? QuestBoard { get; init; }
     public QuestBoardEditCatalog? QuestBoardCatalog { get; init; }
 
-    // Both the reader and the UI recheck independently before publishing, even
-    // if only one artwork group needs verification during a catalog build.
+    // The publication check must always read fresh manifests, even when the
+    // catalog builders shared the first pass.
     public bool ResourcesMatch(bool checkDefinitions, bool checkBoard, bool checkMap, CancellationToken token)
     {
         using var independent = CatalogBuild.Suspend();
@@ -32,6 +40,10 @@ public sealed record ProfileCatalogSnapshot(
             BattleMapArtwork.Resolve(sources, [], manifests), token);
     }
 }
+
+// A module reads only its own documents, through the same routed and hash-checked decoder.
+internal sealed record ProfileCatalogFiles(ActiveContentSnapshot Content, IReadOnlyDictionary<string, string?> Hashes,
+    QuantityItemSaveContext Scene, Func<string, Task<JsonObject>> ReadAsync);
 
 /// <summary>One read-only, stable disk snapshot shared by the catalog pages.</summary>
 public sealed partial class ProfileCatalogSnapshotReader
@@ -53,15 +65,14 @@ public sealed partial class ProfileCatalogSnapshotReader
     private ActiveContentSnapshot _content;
     private string _configurationKey;
     private string _contentFingerprint;
-    private Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult> _quantityCache;
-    private QuestBoardArtwork.State _questBoardArtwork = QuestBoardArtwork.State.Empty;
-    private QuestBoardSnapshotReader.ResourceCache? _questBoardResources;
+    private readonly ProfileQuantityItems _quantityItems = new();
+    private readonly ProfileQuestBoard _questBoard = new();
     private ProfileCatalogSnapshot? _lastSnapshot;
     private int _slot;
 
     public ProfileCatalogSnapshotReader(
         ActiveContentSnapshot initialContent,
-        QuantityItemCatalogResult initialItems,
+        QuantityItemCatalogResult? initialItems,
         DsonSaveCodec codec,
         string gameDirectory,
         string? workshopDirectory,
@@ -77,195 +88,142 @@ public sealed partial class ProfileCatalogSnapshotReader
         _workshopDirectory = workshopDirectory;
         _localModDirectory = localModDirectory;
         _configurationKey = ProfileContentConfiguration.GetKey(JsonSupport.ReadObject(initialContent.DecodedGamePath));
-        _contentFingerprint = initialContentFingerprint ?? ProfileCatalogContentFingerprint.Capture(initialContent.Sources);
-        _quantityCache = new() { [initialItems.SaveContext] = initialItems };
+        _contentFingerprint = initialContentFingerprint ?? (initialItems is null
+            ? string.Empty : ProfileCatalogContentFingerprint.Capture(initialContent.Sources));
+        if (initialItems is not null) _quantityItems.Publish(initialItems);
         _workspace = Path.Combine(workspaceRoot ?? SaveEditorLocations.CreateDefault().WorkspaceDirectory,
             "profile_sync", Guid.NewGuid().ToString("N"));
     }
 
     public async Task<ProfileCatalogSnapshot> ReadAsync(CancellationToken cancellationToken = default, bool refreshContent = false)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var before = CaptureHashes(_content.Profile);
-            if (!refreshContent && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
-            {
-                return _lastSnapshot with { ReadAtUtc = DateTime.UtcNow };
-            }
+        using var read = await BeginReadAsync(cancellationToken).ConfigureAwait(false);
+        var state = await read.InspectAsync(CatalogBuild.Current ?? new CatalogBuild(), refreshContent, cancellationToken)
+            .ConfigureAwait(false);
+        if (state is ProfileCatalogSnapshot unchanged) return unchanged;
+        await read.BuildAsync(cancellationToken).ConfigureAwait(false);
+        read.Validate(cancellationToken);
+        return read.Commit(cancellationToken);
+    }
 
-            RequireHash(before, "persist.game.json");
-            RequireHash(before, "persist.estate.json");
-            RequireHash(before, "persist.roster.json");
-            RequireHash(before, "persist.town.json");
-            RequireHash(before, "persist.upgrades.json");
-            // Reuse two private scratch slots, not a new archive for every movement/save event.
-            var nextSlot = 1 - _slot;
-            var workspace = Path.Combine(_workspace, nextSlot.ToString());
-            // Non-game refreshes can rotate the data slot while retaining the previous
-            // decoded game file. Never delete that published cache for a speculative decode.
-            var gameWorkspace = Path.GetFullPath(Path.Combine(workspace, "decoded", "persist.game.json"))
-                .Equals(Path.GetFullPath(_content.DecodedGamePath), StringComparison.OrdinalIgnoreCase)
-                ? Path.Combine(_workspace, _slot.ToString()) : workspace;
-            var gamePath = string.Equals(before["persist.game.json"], _content.SourceGameSha256,
-                StringComparison.OrdinalIgnoreCase)
-                ? _content.DecodedGamePath
-                : await DecodeCopyAsync(gameWorkspace, "persist.game.json", before, cancellationToken).ConfigureAwait(false);
-            var key = ProfileContentConfiguration.GetKey(JsonSupport.ReadObject(gamePath));
-            var profile = RaidSaveLocation.FromGame(_profile.ProfileDirectory, JsonSupport.ReadObject(gamePath)).Bind(_profile);
-            var routedHashes = CaptureHashes(profile);
-            if (routedHashes["persist.game.json"] != before["persist.game.json"])
-                throw new IOException(EditorText.Get("ProfileCatalogSnapshotReader_001"));
-            before = routedHashes;
-            var content = _content with
-            {
-                Profile = profile,
-                WorkspaceDirectory = workspace,
-                DecodedGamePath = gamePath,
-                SourceGameSha256 = before["persist.game.json"]!
-            };
-            var scene = QuantityItemSaveScene.Read(content).Context;
-            // Save-only quantity refreshes retain their definitions. Rebuilding a
-            // town board also opens artwork, so check content before accepting any
-            // newly discovered resource changes into that shared snapshot.
-            var boardSaveChanged = scene == QuantityItemSaveContext.Town && _lastSnapshot is not null &&
-                new[] { "persist.quest.json", "persist.progression.json" }
-                    .Any(name => before[name] != _lastSnapshot.FileHashes[name]);
-            var checkContent = refreshContent || _lastSnapshot is null ||
-                key != _configurationKey || !_quantityCache.ContainsKey(scene) || boardSaveChanged;
-            content = checkContent
-                ? ActiveContentResolver.ResolveDecoded(profile, _gameDirectory, _workshopDirectory,
-                    _localModDirectory, workspace, gamePath, before["persist.game.json"]!, cancellationToken)
-                : content;
-            ActiveContentResolver.RequireResolvedModSources(content);
-            using var buildScope = CatalogBuild.BeginIfNeeded();
-            var manifests = checkContent ? CatalogBuild.Current!.StartCheck() : null;
-            var contentFingerprint = manifests is not null
-                ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, manifests)
-                : _contentFingerprint;
-            var definitionsChanged = _lastSnapshot is null || key != _configurationKey || contentFingerprint != _contentFingerprint;
-            var artworkChanged = checkContent && !definitionsChanged && _lastSnapshot is not null &&
-                QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken, manifests)
-                    != _lastSnapshot.QuestBoardArtworkFingerprint;
-            var mapImages = checkContent ? BattleMapArtwork.Resolve(content.Sources, [], manifests) : _lastSnapshot!.BattleMapImagePaths;
-            var mapArtworkFingerprint = checkContent ? BattleMapArtwork.CaptureResolved(mapImages, cancellationToken)
-                : _lastSnapshot!.BattleMapArtworkFingerprint;
-            var mapArtworkChanged = _lastSnapshot is null || mapArtworkFingerprint != _lastSnapshot.BattleMapArtworkFingerprint;
-            // Artwork-only refresh experiment (2026-11-03), intentionally disabled.
-            // Preserve these alternatives for future performance work; the shipped
-            // policy treats every detected resource change as a full content refresh.
-            // var contentChanged = definitionsChanged;
-            // if (!contentChanged && !artworkChanged && !mapArtworkChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
-            var contentChanged = definitionsChanged || artworkChanged || mapArtworkChanged;
-            if (!contentChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
-            {
-                if (!HashesEqual(before, CaptureHashes(profile)))
-                    throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
-                return _lastSnapshot with { ReadAtUtc = DateTime.UtcNow };
-            }
-            if (scene == QuantityItemSaveContext.Raid)
-            {
-                RequireHash(before, "persist.raid.json");
-                RequireHash(before, "persist.map.json");
-            }
-            var quantityFile = scene == QuantityItemSaveContext.Raid ? "persist.raid.json" : "persist.estate.json";
-            // Hero/quirk context and the trinket warehouse have no live rows to rebuild, but
-            // changed files must still decode successfully before calling the whole profile synced.
-            foreach (var name in new[] { "persist.estate.json", "persist.roster.json", "persist.town.json", "persist.upgrades.json" })
-            {
-                if (name == quantityFile || (_lastSnapshot is not null && _lastSnapshot.FileHashes[name] == before[name]))
-                    continue;
-                var decodedContext = await DecodeCopyAsync(workspace, name, before, cancellationToken).ConfigureAwait(false);
-                _ = JsonSupport.RequireObject(JsonSupport.ReadObject(decodedContext), "base_root");
-            }
-            QuestBoardSnapshot? questBoard = null;
-            QuestBoardEditCatalog? questBoardCatalog = null;
-            QuestBoardSnapshotReader.ResourceCache? boardResources = null;
-            if (scene == QuantityItemSaveContext.Town && before["persist.quest.json"] is { } questHash)
-            {
-                boardResources = !contentChanged && _questBoardResources is { } previousResources
-                    ? previousResources with { } : new();
-                // Disabled experiment: also exclude artworkChanged here while
-                // retaining unrelated definitions through definitionsChanged only.
-                // questBoard = !contentChanged && !artworkChanged && _lastSnapshot?.QuestBoard is { } previousBoard &&
-                questBoard = !contentChanged && _lastSnapshot?.QuestBoard is { } previousBoard &&
-                    previousBoard.SourceSha256 == questHash && _lastSnapshot.FileHashes["persist.progression.json"] == before["persist.progression.json"] ? previousBoard :
-                    QuestBoardSnapshotReader.ReadData(content, JsonSupport.ReadObject(await DecodeCopyAsync(workspace,
-                        "persist.quest.json", before, cancellationToken, profile).ConfigureAwait(false)), questHash,
-                        before["persist.progression.json"] is null ? null : JsonSupport.ReadObject(await DecodeCopyAsync(workspace,
-                            "persist.progression.json", before, cancellationToken, profile).ConfigureAwait(false)), boardResources);
-                questBoardCatalog = !contentChanged && _lastSnapshot?.QuestBoardCatalog is { } cachedBoardCatalog
-                    ? cachedBoardCatalog : QuestBoardEditCatalog.Load(content, boardResources);
-            }
-            var artworkRebuilt = _lastSnapshot is null || !ReferenceEquals(questBoard, _lastSnapshot.QuestBoard) ||
-                !ReferenceEquals(questBoardCatalog, _lastSnapshot.QuestBoardCatalog);
-            if (artworkRebuilt && questBoard is not null)
-                (questBoard, questBoardCatalog) = QuestBoardArtwork.Refresh(content.Sources, questBoard, questBoardCatalog);
-            var artwork = artworkRebuilt
-                ? QuestBoardArtwork.CaptureResolved(questBoard, questBoardCatalog, cancellationToken)
-                : _questBoardArtwork;
-            // A board rebuild can discover new image requests or a replacement
-            // after the initial check. Do not publish that stamp while retaining
-            // quantity/picker definitions under the disabled artwork-only policy.
-            if (!contentChanged && artworkRebuilt && artwork.Fingerprint != _lastSnapshot!.QuestBoardArtworkFingerprint)
-            {
-                contentChanged = true;
-                if (questBoard is not null)
-                {
-                    questBoardCatalog = QuestBoardEditCatalog.Load(content, boardResources);
-                    (questBoard, questBoardCatalog) = QuestBoardArtwork.Refresh(content.Sources, questBoard, questBoardCatalog);
-                    artwork = QuestBoardArtwork.CaptureResolved(questBoard, questBoardCatalog, cancellationToken);
-                }
-            }
-            var cache = contentChanged ? new Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult>()
-                : new Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult>(_quantityCache);
-            QuantityItemCatalogResult quantities;
-            if (cache.TryGetValue(scene, out var cached) && cached.SourceSaveSha256 == before[quantityFile])
-            {
-                quantities = cached;
-            }
-            else
-            {
-                var decoded = await DecodeCopyAsync(workspace, quantityFile, before, cancellationToken, profile).ConfigureAwait(false);
-                var root = JsonSupport.ReadObject(decoded);
-                quantities = cached is not null
-                    ? QuantityItemCatalog.RefreshSavedAmounts(content, cached, root, before[quantityFile]!)
-                    : scene == QuantityItemSaveContext.Raid
-                        ? QuantityItemCatalog.LoadRaid(content, root, before[quantityFile]!)
-                        : QuantityItemCatalog.Load(content, root, before[quantityFile]!);
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!HashesEqual(before, CaptureHashes(profile)))
-            {
-                throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
-            }
-            var candidate = new ProfileCatalogSnapshot(content, key, quantities, before, DateTime.UtcNow)
-            {
-                ContentFingerprint = contentFingerprint,
-                QuestBoardArtworkFingerprint = artwork.Fingerprint,
-                BattleMapArtworkFingerprint = mapArtworkFingerprint,
-                BattleMapImagePaths = mapImages,
-                QuestBoard = questBoard,
-                QuestBoardCatalog = questBoardCatalog
-            };
-            if (!candidate.ResourcesMatch(contentChanged, artworkRebuilt, checkContent, cancellationToken))
-                throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-            if (checkContent)
-                ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, cancellationToken);
-            cache[scene] = quantities;
-            _quantityCache = cache;
-            _questBoardArtwork = artwork;
-            _questBoardResources = boardResources;
-            _content = content;
-            _configurationKey = key;
-            _contentFingerprint = contentFingerprint;
-            _slot = nextSlot;
-            return _lastSnapshot = candidate with { ReadAtUtc = DateTime.UtcNow };
-        }
-        finally
+    private sealed record Inspection(ProfileCatalogState State, QuantityItemSaveContext Scene,
+        bool CheckContent = false, bool ContentChanged = false, ProfileQuestBoard.Result? Board = null);
+
+    private ProfileCatalogFiles Files(ActiveContentSnapshot content, IReadOnlyDictionary<string, string?> hashes,
+        QuantityItemSaveContext scene, CancellationToken token, string? workspace = null) =>
+        new(content, hashes, scene, async name => JsonSupport.ReadObject(await DecodeCopyAsync(
+            workspace ?? content.WorkspaceDirectory, name, hashes, token, content.Profile).ConfigureAwait(false)));
+
+    private async Task<Inspection> InspectAsync(CatalogBuild build, bool refreshContent, CancellationToken cancellationToken)
+    {
+        var before = CaptureHashes(_content.Profile);
+        if (!refreshContent && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
         {
-            _gate.Release();
+            return new Inspection(_lastSnapshot with { ReadAtUtc = DateTime.UtcNow }, _lastSnapshot.QuantityItems.SaveContext);
         }
+
+        RequireHash(before, "persist.game.json");
+        RequireHash(before, "persist.estate.json");
+        RequireHash(before, "persist.roster.json");
+        RequireHash(before, "persist.town.json");
+        RequireHash(before, "persist.upgrades.json");
+        // Reuse two private scratch slots, not a new archive for every movement/save event.
+        var nextSlot = 1 - _slot;
+        var workspace = Path.Combine(_workspace, nextSlot.ToString());
+        // Non-game refreshes can rotate the data slot while retaining the previous
+        // decoded game file. Never delete that published cache for a speculative decode.
+        var gameWorkspace = Path.GetFullPath(Path.Combine(workspace, "decoded", "persist.game.json"))
+            .Equals(Path.GetFullPath(_content.DecodedGamePath), StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(_workspace, _slot.ToString()) : workspace;
+        var gamePath = string.Equals(before["persist.game.json"], _content.SourceGameSha256,
+            StringComparison.OrdinalIgnoreCase)
+            ? _content.DecodedGamePath
+            : await DecodeCopyAsync(gameWorkspace, "persist.game.json", before, cancellationToken).ConfigureAwait(false);
+        var key = ProfileContentConfiguration.GetKey(JsonSupport.ReadObject(gamePath));
+        var profile = RaidSaveLocation.FromGame(_profile.ProfileDirectory, JsonSupport.ReadObject(gamePath)).Bind(_profile);
+        var routedHashes = CaptureHashes(profile);
+        if (routedHashes["persist.game.json"] != before["persist.game.json"])
+            throw new IOException(EditorText.Get("ProfileCatalogSnapshotReader_001"));
+        before = routedHashes;
+        var content = _content with
+        {
+            Profile = profile,
+            WorkspaceDirectory = workspace,
+            DecodedGamePath = gamePath,
+            SourceGameSha256 = before["persist.game.json"]!
+        };
+        var scene = QuantityItemSaveScene.Read(content).Context;
+        // Save-only quantity refreshes retain their definitions. Rebuilding a
+        // town board also opens artwork, so check content before accepting any
+        // newly discovered resource changes into that shared snapshot.
+        var boardSaveChanged = scene == QuantityItemSaveContext.Town && _lastSnapshot is not null &&
+            new[] { "persist.quest.json", "persist.progression.json" }
+                .Any(name => before[name] != _lastSnapshot.FileHashes[name]);
+        var checkContent = refreshContent || _lastSnapshot is null ||
+            key != _configurationKey || !_quantityItems.HasScene(scene) || boardSaveChanged;
+        content = checkContent
+            ? ActiveContentResolver.ResolveDecoded(profile, _gameDirectory, _workshopDirectory,
+                _localModDirectory, workspace, gamePath, before["persist.game.json"]!, cancellationToken)
+            : content;
+        ActiveContentResolver.RequireResolvedModSources(content);
+        using var buildScope = build.EnterRead();
+        var manifests = checkContent ? build.StartCheck() : null;
+        var contentFingerprint = manifests is not null
+            ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, manifests)
+            : _contentFingerprint;
+        var definitionsChanged = _lastSnapshot is null || key != _configurationKey || contentFingerprint != _contentFingerprint;
+        var boardFingerprint = checkContent && !definitionsChanged && _lastSnapshot is not null
+            ? QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken, manifests)
+            : _questBoard.Artwork.Fingerprint;
+        var artworkChanged = boardFingerprint != _questBoard.Artwork.Fingerprint;
+        var mapImages = checkContent ? BattleMapArtwork.Resolve(content.Sources, [], manifests) : _lastSnapshot!.BattleMapImagePaths;
+        var mapArtworkFingerprint = checkContent ? BattleMapArtwork.CaptureResolved(mapImages, cancellationToken)
+            : _lastSnapshot!.BattleMapArtworkFingerprint;
+        var mapArtworkChanged = _lastSnapshot is null || mapArtworkFingerprint != _lastSnapshot.BattleMapArtworkFingerprint;
+        // Artwork-only refresh experiment (2026-11-03), intentionally disabled.
+        // Preserve these alternatives for future performance work; the shipped
+        // policy treats every detected resource change as a full content refresh.
+        // var contentChanged = definitionsChanged;
+        // if (!contentChanged && !artworkChanged && !mapArtworkChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
+        var contentChanged = definitionsChanged || artworkChanged || mapArtworkChanged;
+        if (!contentChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
+        {
+            if (!HashesEqual(before, CaptureHashes(profile)))
+                throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
+            return new Inspection(_lastSnapshot with { ReadAtUtc = DateTime.UtcNow }, _lastSnapshot.QuantityItems.SaveContext);
+        }
+        if (scene == QuantityItemSaveContext.Raid)
+        {
+            RequireHash(before, "persist.raid.json");
+            RequireHash(before, "persist.map.json");
+        }
+        var quantityFile = ProfileQuantityItems.FileName(scene);
+        // Hero/quirk context and the trinket warehouse have no live rows to rebuild, but
+        // changed files must still decode successfully before calling the whole profile synced.
+        foreach (var name in new[] { "persist.estate.json", "persist.roster.json", "persist.town.json", "persist.upgrades.json" })
+        {
+            if (name == quantityFile || (_lastSnapshot is not null && _lastSnapshot.FileHashes[name] == before[name]))
+                continue;
+            var decodedContext = await DecodeCopyAsync(workspace, name, before, cancellationToken).ConfigureAwait(false);
+            _ = JsonSupport.RequireObject(JsonSupport.ReadObject(decodedContext), "base_root");
+        }
+        // A changed board can introduce new artwork requests even if the old
+        // requests still match. Resolve those before deciding which pages to reuse.
+        ProfileQuestBoard.Result? board = null;
+        if (!contentChanged && (boardSaveChanged || _lastSnapshot!.QuantityItems.SaveContext != scene))
+        {
+            board = await _questBoard.LoadAsync(Files(content, before, scene, cancellationToken),
+                _lastSnapshot, false, cancellationToken).ConfigureAwait(false);
+            contentChanged = board.ContentChanged;
+        }
+        var state = new ProfileCatalogState(content, key, before, DateTime.UtcNow)
+        {
+            ContentFingerprint = contentFingerprint,
+            QuestBoardArtworkFingerprint = board?.Artwork.Fingerprint ?? boardFingerprint,
+            BattleMapArtworkFingerprint = mapArtworkFingerprint,
+            BattleMapImagePaths = mapImages
+        };
+        return new Inspection(state, scene, checkContent, contentChanged, board);
     }
 
     public static IReadOnlyDictionary<string, string?> CaptureHashes(SaveProfile profile) =>

@@ -22,44 +22,18 @@ internal static class Loc2LocalizationReader
         ArgumentNullException.ThrowIfNull(requestedKeys);
         ArgumentNullException.ThrowIfNull(issues);
 
-        var keysByHash = requestedKeys
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.Ordinal)
-            .GroupBy(HashName)
-            .ToDictionary(group => group.Key, group => group.ToArray());
-        if (keysByHash.Count == 0)
-        {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
-        }
+        return CompiledLocalizationTable.Read(path, CompiledLocalizationTable.GroupKeys(requestedKeys), issues, Parse);
+    }
 
+    internal static CompiledLocalizationTable Parse(string path)
+    {
         var bytes = File.ReadAllBytes(path);
         var layout = ReadLayout(bytes, path);
         var index = ReadAndValidateIndex(bytes, path, layout);
         var diagnostics = new LocalizationEntryDiagnostics(path);
         var decodedValues = CompiledLocalizationValueReader.Read(bytes, path, "LOC2",
             layout.ValueTableOffset, layout.StringDataOffset, layout.ValueRecordCount, diagnostics);
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var pair in keysByHash)
-        {
-            if (!index.GroupByHash.TryGetValue(pair.Key, out var groupIndex))
-            {
-                continue;
-            }
-
-            var value = ReadFirstNonEmptyValue(decodedValues, index.Groups[groupIndex]);
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                continue;
-            }
-
-            foreach (var key in pair.Value)
-            {
-                values[key] = value;
-            }
-        }
-
-        diagnostics.AppendTo(issues);
-        return values;
+        return new(index, decodedValues, diagnostics);
     }
 
     internal static uint HashName(string value)
@@ -125,12 +99,12 @@ internal static class Loc2LocalizationReader
             valueBytes / ValueRecordSize);
     }
 
-    private static Loc2Index ReadAndValidateIndex(
+    private static IReadOnlyDictionary<uint, CompiledValueGroup> ReadAndValidateIndex(
         byte[] bytes,
         string path,
         Loc2Layout layout)
     {
-        var groups = new ValueGroup[layout.GroupRecordCount];
+        var groups = new CompiledValueGroup[layout.GroupRecordCount];
         for (var groupIndex = 0; groupIndex < layout.GroupRecordCount; groupIndex++)
         {
             var groupOffset = checked(layout.GroupTableOffset + groupIndex * GroupRecordSize);
@@ -142,10 +116,10 @@ internal static class Loc2LocalizationReader
                     $"LOC2 '{path}' value range {firstValueIndex}+{valueCount} is outside the value table.");
             }
 
-            groups[groupIndex] = new ValueGroup((int)firstValueIndex, (int)valueCount);
+            groups[groupIndex] = new CompiledValueGroup((int)firstValueIndex, (int)valueCount);
         }
 
-        var groupByHash = new Dictionary<uint, int>();
+        var groupByHash = new Dictionary<uint, CompiledValueGroup>(layout.HashRecordCount);
         for (var recordIndex = 0; recordIndex < layout.HashRecordCount; recordIndex++)
         {
             var recordOffset = HashRecordOffset + recordIndex * HashRecordSize;
@@ -157,30 +131,14 @@ internal static class Loc2LocalizationReader
                     $"LOC2 '{path}' hash group {groupIndex} is outside the group table.");
             }
 
-            if (!groupByHash.TryAdd(hash, (int)groupIndex) && hash != 0)
+            if (!groupByHash.TryAdd(hash, groups[groupIndex]) && hash != 0)
             {
                 throw new InvalidDataException(
                     $"LOC2 '{path}' contains duplicate hash records for 0x{hash:X8}.");
             }
         }
 
-        return new Loc2Index(groups, groupByHash);
-    }
-
-    private static string ReadFirstNonEmptyValue(
-        IReadOnlyList<string> values,
-        ValueGroup group)
-    {
-        for (var offset = 0; offset < group.ValueCount; offset++)
-        {
-            var value = values[group.FirstValueIndex + offset];
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                return value;
-            }
-        }
-
-        return string.Empty;
+        return groupByHash;
     }
 
     // Legacy LOC uses the same compiled string colour controls as LOC2.
@@ -250,10 +208,4 @@ internal static class Loc2LocalizationReader
         int HashRecordCount,
         int GroupRecordCount,
         int ValueRecordCount);
-
-    private sealed record Loc2Index(
-        IReadOnlyList<ValueGroup> Groups,
-        IReadOnlyDictionary<uint, int> GroupByHash);
-
-    private readonly record struct ValueGroup(int FirstValueIndex, int ValueCount);
 }

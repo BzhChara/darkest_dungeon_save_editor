@@ -40,6 +40,7 @@ internal static partial class ContractSuite
         }
         Assert(CatalogBuild.Current is null && snapshot.ResourcesMatch(true, true, true, default),
             "A failed check must not retain its scope or prevent an independent retry.");
+        await VerifyCatalogResourceIsolationAsync(snapshot, fixture);
 
         var directory = Path.Combine(fixture.RunRoot, "standalone-catalog");
         Directory.CreateDirectory(directory);

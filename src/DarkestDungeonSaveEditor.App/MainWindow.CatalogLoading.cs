@@ -14,6 +14,8 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class MainWindow : Window
 {
+    private CatalogDiagnosticBatch? _loadingDiagnostics;
+
     private async void LoadCatalog_Click(object sender, RoutedEventArgs e)
     {
         if (_catalogCloseRequested || _catalogLoadTask is { IsCompleted: false }) return;
@@ -74,7 +76,8 @@ public partial class MainWindow : Window
             {
                 if (generation == _catalogGeneration) AppendStatus(message);
             });
-            if(activeContent.Sources.Any(s => (s.Kind=="local"||s.Kind=="workshop") && !File.Exists(Path.Combine(s.Directory,"modfiles.txt")))) throw new IOException("Sample manifest missing");
+            await Task.Run(() => new ModManifestPreparationService(gameRunningProbe: _gameRunningProbe).EnsureAsync(activeContent,
+                gameDirectory, manifestProgress, loadCancellation.Token), loadCancellation.Token);
             if (generation != _catalogGeneration) return;
             diagnosticBatch.Add(EditorText.Get("MainWindow_CatalogLoading_005"), activeContent.Issues);
             CrashDiagnostics.RecordStatus(
@@ -85,69 +88,19 @@ public partial class MainWindow : Window
             var inventory = await Task.Run(() => ScanContentFilesForDiagnostics(activeContent, token), token);
             token.ThrowIfCancellationRequested();
             await RecordContentFileDiagnosticsAsync(inventory, token);
-            CrashDiagnostics.SetStage("LoadCatalog: building content catalogs");
-            var build = new CatalogBuild();
-            var contentFingerprint = await Task.Run(() => build.CaptureFingerprint(activeContent.Sources, token), token);
-            var staticCatalogTask = Task.Run(() =>
-            {
-                var trinkets = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"), () => build.LoadTrinkets(activeContent), catalog => catalog.Issues);
-                token.ThrowIfCancellationRequested();
-                var events = diagnosticBatch.Capture(EditorText.Get("TownEvent_Tab"), () => build.LoadTownEvents(activeContent), catalog => catalog.Issues);
-                token.ThrowIfCancellationRequested();
-                var heroes = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_009"), () => build.LoadHeroes(activeContent), catalog => catalog.Issues);
-                return new { Trinkets = trinkets, Events = events, Heroes = heroes };
-            }, token);
-            var quantityItemCatalogTask = diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
-                () => build.LoadQuantityItemsAsync(activeContent, codec, token), catalog => catalog.Issues);
-            await Task.WhenAll(staticCatalogTask, quantityItemCatalogTask);
+            CrashDiagnostics.SetStage("LoadCatalog: waiting for initial profile sync");
+            _loadingDiagnostics = diagnosticBatch;
+            BattleMapPanel.InitializeProfile(profile, codec, gameDirectory, activeContent, workshopDirectory, localModDirectory);
+            await StartProfileSyncAsync(activeContent, null, codec, gameDirectory,
+                workshopDirectory, localModDirectory, null, locations);
             token.ThrowIfCancellationRequested();
-            var catalogs = await staticCatalogTask;
-            var quantityItems = await quantityItemCatalogTask;
-            if (generation != _catalogGeneration) return;
-            CrashDiagnostics.SetStage("LoadCatalog: assigning catalog results");
-            _allItems = quantityItems.Items;
-            _allTrinkets = catalogs.Trinkets.Trinkets;
-            _allHeroes = catalogs.Heroes.HeroClasses;
-            _allEvents = catalogs.Events.Events;
-            _heroCatalog = catalogs.Heroes;
-            _trinketStorage = catalogs.Trinkets.Storage;
-            _raidInventoryStorage = quantityItems.RaidStorage;
-            _activeContentSnapshot = activeContent;
-            PopulateHeroLevels(catalogs.Heroes);
-            _catalogProfileDirectory = profile.ProfileDirectory;
-            _catalogGameSaveSha256 = activeContent.SourceGameSha256;
-            var estateSaveSha256 = ComputeSha256(profile.EstateSavePath);
-            _catalogEstateSaveSha256 = estateSaveSha256;
-            _catalogQuantitySaveSha256 = quantityItems.SourceSaveSha256;
-            _quantitySaveContext = quantityItems.SaveContext;
-            LocalizedUi.Set(ItemTab, HeaderedContentControl.HeaderProperty, () => _quantitySaveContext == QuantityItemSaveContext.Raid
-                ? EditorText.Get("MainWindow_CatalogLoading_011")
-                : EditorText.Get("MainWindow_CatalogLoading_012"));
-            try
-            {
-                _ = await BattleMapPanel.LoadProfileAsync(
-                    profile,
-                    codec,
-                    gameDirectory,
-                    activeContent,
-                    workshopDirectory,
-                    localModDirectory,
-                    cancellationToken: token,
-                    diagnosticBatch: diagnosticBatch, build: build);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception mapException)
-            {
-                CrashDiagnostics.RecordException(
-                    "LoadCatalog: battle map snapshot",
-                    mapException,
-                    EditorText.Format("MainWindow_CatalogLoading_013", profile.ProfileId, profile.ProfileDirectory));
-                AppendStatus(
-                    EditorText.Format("MainWindow_CatalogLoading_014", mapException.Message), level: DiagnosticLogLevel.Warning);
-            }
-            CrashDiagnostics.SetStage("LoadCatalog: populating visible rows");
-            UpdateCatalogMode();
-            ApplyFilter();
+            CrashDiagnostics.SetStage("LoadCatalog: initial profile sync completed");
+            var loaded = _catalogSnapshotReader!.CurrentSnapshot!;
+            activeContent = loaded.Content;
+            var quantityItems = loaded.QuantityItems;
+            var estateSaveSha256 = loaded.FileHashes["persist.estate.json"];
+            var heroes = _heroCatalog!;
+
             CrashDiagnostics.SetStage("LoadCatalog: recording catalog diagnostics");
             var hiddenItemCount = _allItems.Count(item => item.IsHiddenByDefault);
             var defaultVisibleItemCount = _allItems.Count - hiddenItemCount;
@@ -163,7 +116,7 @@ public partial class MainWindow : Window
                     ? $"；persist.estate.json SHA-256={estateSaveSha256}"
                     : string.Empty));
             AppendStatus(
-                EditorText.Format("MainWindow_CatalogLoading_017", profile.ProfileId, catalogs.Heroes.GameMode) +
+                EditorText.Format("MainWindow_CatalogLoading_017", profile.ProfileId, heroes.GameMode) +
                 CatalogLogDiagnostics.FormatSourceCounts(activeContent) + "；" +
                 EditorText.Format("MainWindow_CatalogLoading_018", diagnostics.Count(entry => entry.Level == DiagnosticLogLevel.Information)) +
                 EditorText.Format("MainWindow_CatalogLoading_019", diagnostics.Count(entry => entry.Level == DiagnosticLogLevel.Warning)));
@@ -175,9 +128,9 @@ public partial class MainWindow : Window
                       $"{FormatRaidInventoryCapacity(_raidInventoryStorage)}"
                     : string.Empty) +
                 EditorText.Format("MainWindow_CatalogLoading_023", _allTrinkets.Count, FormatStorageCapacity(_trinketStorage)) +
-                EditorText.Format("MainWindow_CatalogLoading_024", _allHeroes.Count, catalogs.Heroes.InitialQuirks.Count) +
-                EditorText.Format("MainWindow_CatalogLoading_025", catalogs.Heroes.HeroNames.Count) +
-                EditorText.Format("MainWindow_CatalogLoading_026", Math.Max(0, catalogs.Heroes.ResolveLevelThresholds.Count - 1)) +
+                EditorText.Format("MainWindow_CatalogLoading_024", _allHeroes.Count, heroes.InitialQuirks.Count) +
+                EditorText.Format("MainWindow_CatalogLoading_025", heroes.HeroNames.Count) +
+                EditorText.Format("MainWindow_CatalogLoading_026", Math.Max(0, heroes.ResolveLevelThresholds.Count - 1)) +
                 EditorText.Format("MainWindow_CatalogLoading_027", _allHeroes.Count(item => item.RecruitEvents.Count > 0)) +
                 EditorText.Format("MainWindow_CatalogLoading_028", _allHeroes.Count(item => item.RuntimeQuirkSignals.Count > 0)) +
                 EditorText.Get("MainWindow_CatalogLoading_029"));
@@ -187,17 +140,13 @@ public partial class MainWindow : Window
             {
                 AppendStatus(entry.Message, persist: false);
             }
-            if (generation != _catalogGeneration) return;
+            token.ThrowIfCancellationRequested();
 
             if (diagnostics.Count > 30)
             {
                 AppendStatus(EditorText.Format("MainWindow_CatalogLoading_030", diagnostics.Count - 30), persist: false);
             }
 
-            CrashDiagnostics.SetStage("LoadCatalog: waiting for initial profile sync");
-            await StartProfileSyncAsync(activeContent, quantityItems, codec, gameDirectory,
-                workshopDirectory, localModDirectory, contentFingerprint, locations);
-            CrashDiagnostics.SetStage("LoadCatalog: initial profile sync completed");
             AppendStatus(EditorText.Get("MainWindow_CatalogLoading_031"));
         }
         catch (OperationCanceledException) when (loadCancellation.IsCancellationRequested) { }
@@ -210,6 +159,7 @@ public partial class MainWindow : Window
         {
             // Flush partial results even if another catalog or UI update failed.
             CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch);
+            _loadingDiagnostics = null;
             if (ReferenceEquals(_catalogLoadCancellation, loadCancellation)) _catalogLoadCancellation = null;
             try
             {

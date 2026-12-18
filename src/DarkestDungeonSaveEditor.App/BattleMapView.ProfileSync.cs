@@ -40,7 +40,7 @@ public partial class BattleMapView : UserControl
     internal bool DisplaysExpedition(ProfileCatalogSnapshot profile) =>
         _currentSnapshot is { } map && MatchesExpedition(map, profile);
 
-    private static bool MatchesExpedition(BattleMapSnapshot map, ProfileCatalogSnapshot profile) =>
+    private static bool MatchesExpedition(BattleMapSnapshot map, ProfileCatalogState profile) =>
         map.MapSavePath.Equals(profile.Content.Profile.MapSavePath, StringComparison.OrdinalIgnoreCase) &&
         map.MapSha256.Equals(profile.FileHashes["persist.map.json"], StringComparison.OrdinalIgnoreCase) &&
         map.RaidSha256.Equals(profile.FileHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase);
@@ -48,48 +48,62 @@ public partial class BattleMapView : UserControl
     public async Task SynchronizeProfileAsync(ProfileCatalogSnapshot profileSnapshot, bool contentChanged,
         CancellationToken cancellationToken, CatalogBuild? build = null)
     {
+        var map = await PrepareProfileAsync(profileSnapshot, profileSnapshot.QuantityItems.SaveContext,
+            contentChanged, cancellationToken, build ?? new CatalogBuild());
+        cancellationToken.ThrowIfCancellationRequested();
+        map?.Publish();
+    }
+
+    internal sealed record PreparedMap(Action Publish, bool RebuiltDefinitions = false);
+
+    // The shared monitor waits for all pages and the final disk check before
+    // applying this action on the dispatcher. A failed read leaves the old map intact.
+    internal async Task<PreparedMap?> PrepareProfileAsync(ProfileCatalogState profileSnapshot, QuantityItemSaveContext scene,
+        bool contentChanged, CancellationToken cancellationToken, CatalogBuild build, CatalogDiagnosticBatch? diagnostics = null)
+    {
         var generation = _profileGeneration;
         if (_profileDirectory is null || _snapshotReader is null ||
             !Path.GetFullPath(_profileDirectory).Equals(
                 Path.GetFullPath(profileSnapshot.Content.Profile.ProfileDirectory), StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return null;
         }
         await _refreshGate.WaitAsync(cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (generation != _profileGeneration) return;
+            if (generation != _profileGeneration) return null;
             var content = profileSnapshot.Content;
-            _profile = content.Profile;
-            // Artwork-only refresh experiment (disabled):
-            // if (contentChanged || _mapArtworkFingerprint != profileSnapshot.BattleMapArtworkFingerprint)
-            // The shared content policy now includes artwork changes. The empty
-            // stamp still initializes this view on its first shared publication.
-            if (contentChanged || _mapArtworkFingerprint is null)
-            {
-                DismissProfileMenu();
-                ConfigureOriginalMapAssets(_gameDirectory, content, profileSnapshot.BattleMapImagePaths);
-                _mapArtworkFingerprint = profileSnapshot.BattleMapArtworkFingerprint;
-                foreach (var cell in _cells) RefreshCellVisual(cell);
-            }
-            if (profileSnapshot.QuantityItems.SaveContext == QuantityItemSaveContext.Town)
+            void PublishContent()
             {
                 _activeContentSnapshot = content;
-                if (contentChanged)
+                _profile = content.Profile;
+                if (contentChanged || _mapArtworkFingerprint is null)
                 {
-                    _encounterCatalog = null;
-                    _roomAttachmentCatalog = null;
+                    DismissProfileMenu();
+                    ConfigureOriginalMapAssets(_gameDirectory, content, profileSnapshot.BattleMapImagePaths);
+                    _mapArtworkFingerprint = profileSnapshot.BattleMapArtworkFingerprint;
+                    foreach (var cell in _cells) RefreshCellVisual(cell);
                 }
-                if (_currentSnapshot is not null || _isRaidAvailable)
+            }
+
+            if (scene == QuantityItemSaveContext.Town)
+            {
+                return new PreparedMap(() =>
                 {
-                    // The shared monitor switches to the quest board after its final
-                    // checks. Retain the disabled frame until that publication, rather
-                    // than briefly showing the standalone view's town placeholder.
-                    if (UsesSharedProfileMonitor) ClearRaidState();
-                    else ShowUnavailableState("BattleMapView_ProfileSync_001", "BattleMapView_LiveRefresh_006");
-                }
-                return;
+                    if (generation != _profileGeneration) return;
+                    PublishContent();
+                    if (contentChanged)
+                    {
+                        _encounterCatalog = null;
+                        _roomAttachmentCatalog = null;
+                    }
+                    if (_currentSnapshot is not null || _isRaidAvailable)
+                    {
+                        if (UsesSharedProfileMonitor) ClearRaidState();
+                        else ShowUnavailableState("BattleMapView_ProfileSync_001", "BattleMapView_LiveRefresh_006");
+                    }
+                });
             }
 
             var snapshot = _currentSnapshot;
@@ -102,29 +116,72 @@ public partial class BattleMapView : UserControl
 
             if (snapshot.IsWaveBattle || snapshot.IsTutorialRaid)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (generation != _profileGeneration) return;
-                _activeContentSnapshot = content;
-                _encounterCatalog = null;
-                _roomAttachmentCatalog = null;
-                RenderSnapshot(snapshot, fitToView: false);
-                return;
+                return new PreparedMap(() =>
+                {
+                    if (generation != _profileGeneration) return;
+                    PublishContent();
+                    _encounterCatalog = null;
+                    _roomAttachmentCatalog = null;
+                    RenderSnapshot(snapshot, fitToView: false);
+                });
             }
 
-            build ??= new CatalogBuild();
-            var encounters = _encounterCatalog;
-            if (contentChanged || encounters is null || encounters.DungeonId != snapshot.DungeonId ||
-                encounters.Difficulty != snapshot.Difficulty)
+            var priorEncounters = _encounterCatalog;
+            var encountersTask = contentChanged || priorEncounters is null || priorEncounters.DungeonId != snapshot.DungeonId ||
+                priorEncounters.Difficulty != snapshot.Difficulty
+                ? Task.Run(() => build.LoadEncounters(content, snapshot), cancellationToken) : Task.FromResult(priorEncounters);
+            var attachmentsTask = ReadAttachmentsAsync();
+            await Task.WhenAll(encountersTask, attachmentsTask);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (generation != _profileGeneration) return null;
+            var encounters = await encountersTask;
+            var attachments = await attachmentsTask;
+            if (diagnostics is not null)
             {
-                encounters = await Task.Run(() => build.LoadEncounters(content, snapshot), cancellationToken);
+                RecordEncounterDiagnostics(snapshot, encounters, diagnostics);
+                if (attachments is not null) RecordAttachmentDiagnostics(snapshot, attachments, diagnostics);
             }
-            var attachments = _roomAttachmentCatalog;
-            if (contentChanged || attachments is null || attachments.Guard.RequestedDungeonId != snapshot.DungeonId ||
-                attachments.Guard.RequestedDifficulty != snapshot.Difficulty)
+
+            var rebuiltDefinitions = !ReferenceEquals(encounters, priorEncounters) ||
+                (attachments is not null && !ReferenceEquals(attachments, _roomAttachmentCatalog));
+            return new PreparedMap(() =>
             {
+                if (generation != _profileGeneration) return;
+                PublishContent();
+                // Content configuration is unchanged on ordinary saves. Keep definition fingerprints,
+                // while rebinding every candidate to the newly verified game-save hash.
+                BattleEncounterDefinition Rebind(BattleEncounterDefinition item) => item with
+                {
+                    TableGuard = item.TableGuard with { GameSaveSha256 = content.SourceGameSha256 }
+                };
+                _encounterCatalog = encounters with
+                {
+                    TableGuard = encounters.TableGuard with { GameSaveSha256 = content.SourceGameSha256 },
+                    Encounters = encounters.Encounters.Select(Rebind).ToArray(),
+                    BridgeEncounters = encounters.BridgeEncounters.Select(Rebind).ToArray()
+                };
+                _roomAttachmentCatalog = null;
+                if (attachments is not null)
+                {
+                    var guard = attachments.Guard with { GameSaveSha256 = content.SourceGameSha256 };
+                    _roomAttachmentCatalog = attachments with
+                    {
+                        Guard = guard,
+                        Definitions = attachments.Definitions.Select(item => item with { CatalogGuard = guard }).ToArray()
+                    };
+                }
+                if (!ReferenceEquals(snapshot, _currentSnapshot))
+                    RenderSnapshot(snapshot, fitToView: _currentSnapshot is null || _fitToView);
+            }, rebuiltDefinitions);
+
+            async Task<BattleRoomAttachmentCatalogResult?> ReadAttachmentsAsync()
+            {
+                var cached = _roomAttachmentCatalog;
+                if (!contentChanged && cached is not null && cached.Guard.RequestedDungeonId == snapshot.DungeonId &&
+                    cached.Guard.RequestedDifficulty == snapshot.Difficulty) return cached;
                 try
                 {
-                    attachments = await Task.Run(() =>
+                    return await Task.Run(() =>
                         build.LoadRoomAttachments(content, snapshot.DungeonId, snapshot.Difficulty), cancellationToken);
                 }
                 catch (OperationCanceledException) { throw; }
@@ -133,40 +190,12 @@ public partial class BattleMapView : UserControl
                     // Match initial loading: an unavailable prop catalog must
                     // not keep every other page in the shared sync retry loop.
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (generation != _profileGeneration) return;
-                    attachments = null;
+                    if (generation != _profileGeneration) return null;
                     CrashDiagnostics.RecordException("BattleMap: room attachment catalog", error,
                         EditorText.Format("BattleMapView_ProfileLifecycle_014", content.Profile.ProfileId, snapshot.DungeonId, snapshot.Difficulty));
+                    return null;
                 }
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            if (generation != _profileGeneration) return;
-
-            // Content configuration is unchanged on ordinary saves. Keep definition fingerprints,
-            // while rebinding every candidate to the newly verified game-save hash.
-            BattleEncounterDefinition Rebind(BattleEncounterDefinition item) => item with
-            {
-                TableGuard = item.TableGuard with { GameSaveSha256 = content.SourceGameSha256 }
-            };
-            _encounterCatalog = encounters with
-            {
-                TableGuard = encounters.TableGuard with { GameSaveSha256 = content.SourceGameSha256 },
-                Encounters = encounters.Encounters.Select(Rebind).ToArray(),
-                BridgeEncounters = encounters.BridgeEncounters.Select(Rebind).ToArray()
-            };
-            _roomAttachmentCatalog = null;
-            if (attachments is not null)
-            {
-                var guard = attachments.Guard with { GameSaveSha256 = content.SourceGameSha256 };
-                _roomAttachmentCatalog = attachments with
-                {
-                    Guard = guard,
-                    Definitions = attachments.Definitions.Select(item => item with { CatalogGuard = guard }).ToArray()
-                };
-            }
-            _activeContentSnapshot = content;
-            if (!ReferenceEquals(snapshot, _currentSnapshot))
-                RenderSnapshot(snapshot, fitToView: _currentSnapshot is null || _fitToView);
         }
         finally
         {

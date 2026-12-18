@@ -48,7 +48,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         var uncertainLootEvidence = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var scanComplete = true;
         var upgradeFilesComplete = true;
-        var files = LoadEffectiveFiles(activeContent, saveContext, issues, ref scanComplete, ref upgradeFilesComplete);
+        var files = FindEffectiveFiles(activeContent, saveContext, issues, ref scanComplete, ref upgradeFilesComplete);
         var eventIds = new Dictionary<uint, string>();
         var eventReads = new OrderedDefinitionReadState(firstMatch: true);
         var dlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
@@ -64,7 +64,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
 
         var lootFilesComplete = true;
-        foreach (var file in files.Where(file => file.IsLootFile))
+        foreach (var file in ReadFiles(files.Where(file => file.IsLootFile), saveContext, issues))
         {
             var parsed = !file.ReadFailed && ParseLootFile(file, index, lootTables, incompleteEvidence, issues, lootFilesComplete);
             scanComplete &= parsed;
@@ -72,10 +72,14 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
 
         if (saveContext == QuantityItemSaveContext.Town)
-            scanComplete &= ParseUpgradeReferences(files, index, activeEvidence, incompleteEvidence, issues, upgradeFilesComplete);
+            scanComplete &= ParseUpgradeReferences(ReadFiles(files.Where(file => file.JsonKind == NativeReferenceJsonKind.Upgrades),
+                saveContext, issues), index, activeEvidence, incompleteEvidence, issues, upgradeFilesComplete);
 
-        foreach (var file in files.Where(file => !file.IsLootFile && file.JsonKind != NativeReferenceJsonKind.Upgrades))
+        var raid = saveContext == QuantityItemSaveContext.Raid ? RaidInputs.CreateIfNeeded(activeContent) : null;
+        var roots = files.Where(file => !file.IsLootFile && file.JsonKind != NativeReferenceJsonKind.Upgrades);
+        foreach (var file in ReadFiles(roots, saveContext, issues))
         {
+            if (!file.ReadFailed) raid?.Read(file);
             var isEvent = NativeResourceFileRules.IsTownEventFile(file.File.RelativePath, dlcPrefixes);
             var parsed = !file.ReadFailed && ParseRootFile(
                 file,
@@ -93,8 +97,8 @@ internal static partial class QuantityItemReferenceAnalyzer
             if (isEvent && !parsed) eventReads.RecordFailure();
         }
 
-        if (saveContext == QuantityItemSaveContext.Raid)
-            scanComplete &= ParseEffectLootReferences(activeContent, files, rootLootEvidence, uncertainLootEvidence, issues);
+        if (raid is not null)
+            scanComplete &= raid.ResolveLoot(rootLootEvidence, uncertainLootEvidence, issues);
         TraverseLootRoots(lootTables, rootLootEvidence, uncertainLootEvidence, activeEvidence, incompleteEvidence);
 
         var sourcesById = activeContent.Sources.ToDictionary(

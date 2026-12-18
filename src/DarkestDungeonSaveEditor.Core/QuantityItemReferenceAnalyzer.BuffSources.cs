@@ -5,6 +5,9 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal static partial class QuantityItemReferenceAnalyzer
 {
+    private sealed record Extracted<T>(T Value, List<string> Issues);
+    private sealed record SetMember(uint Set, HashSet<uint> Classes);
+
     // Potential sources in effective content, not a simulation of the current
     // party, purchased districts or random trait generation.
     private sealed partial class LootBuffSources(ActiveContentSnapshot content, List<string> issues)
@@ -12,8 +15,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         private int failures;
         private readonly IReadOnlyList<string> prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
 
-        internal bool Read(IReadOnlyList<ScannedContentFile> actors, TrinketHeroDependencies heroes,
-            IReadOnlyDictionary<uint, JsonElement> trinkets, bool trinketsComplete, Action<string, bool> buff)
+        internal bool Read(RaidInputs raid, TrinketHeroDependencies heroes,
+            IReadOnlyDictionary<uint, LootTrinket> trinkets, bool trinketsComplete, Action<string, bool> buff)
         {
             void Source(Action<Action<string>> read)
             {
@@ -27,8 +30,10 @@ internal static partial class QuantityItemReferenceAnalyzer
             // not application of an already assigned trait.
             Source(add =>
             {
-                foreach (var trait in Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits").Values)
-                    foreach (var id in Strings(trait, "buff_ids")) add(id);
+                var traits = Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits",
+                    row => Strings(row, "buff_ids").ToArray());
+                foreach (var trait in traits.Values)
+                    foreach (var id in Use(trait)) add(id);
             });
             Source(add =>
             {
@@ -38,34 +43,52 @@ internal static partial class QuantityItemReferenceAnalyzer
             Source(add =>
             {
                 if (!heroes.IsComplete) Incomplete("District rewards have incomplete hero dependencies.");
-                ReadDistricts(actors, heroes, add);
+                ReadDistricts(raid, heroes, add);
             });
             return failures == 0;
         }
 
+        // Extract while the file is open. Only the winning, applicable payload
+        // contributes diagnostics, just as when lookup preceded field parsing.
+        private List<string>? pendingIssues;
+
+        private Extracted<T> Extract<T>(Func<T> read)
+        {
+            var parent = pendingIssues;
+            pendingIssues = [];
+            try { return new(read(), pendingIssues); }
+            finally { pendingIssues = parent; }
+        }
+
+        private T Use<T>(Extracted<T> entry)
+        {
+            foreach (var issue in entry.Issues) Incomplete(issue);
+            return entry.Value;
+        }
+
         private void Incomplete(string reason)
         {
+            if (pendingIssues is not null) { pendingIssues.Add(reason); return; }
             failures++;
             issues.Add("Effect loot sources could not be verified: " + reason);
         }
 
-        private IReadOnlyList<JsonElement> Documents(string directory,
+        private IEnumerable<JsonElement> Documents(string directory,
             Func<string, IReadOnlyList<string>, bool, bool> accepts, bool additive = false)
         {
-            var documents = new List<JsonElement>();
             foreach (var file in SourceFiles(directory, "*json", accepts, additive))
             {
-                try
-                {
-                    using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-                        { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-                    if (document.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("Expected an object.");
-                    documents.Add(document.RootElement.Clone());
-                }
+                JsonDocument document;
+                try { document = NativeJsonReader.OpenDefinition(file.Path); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-                { Incomplete($"{file.Path}: {error.Message}"); }
+                { Incomplete($"{file.Path}: {error.Message}"); continue; }
+                using (document)
+                {
+                    if (document.RootElement.ValueKind != JsonValueKind.Object)
+                    { Incomplete($"{file.Path}: Expected an object."); continue; }
+                    yield return document.RootElement;
+                }
             }
-            return documents;
         }
 
         private IReadOnlyList<EffectiveContentFile> SourceFiles(string directory, string pattern,
@@ -143,33 +166,39 @@ internal static partial class QuantityItemReferenceAnalyzer
             }
         }
 
-        private Dictionary<uint, JsonElement> Library(string directory,
-            Func<string, IReadOnlyList<string>, bool, bool> accepts, string array, int? idBytes = null)
+        private Dictionary<uint, Extracted<T>> Library<T>(string directory,
+            Func<string, IReadOnlyList<string>, bool, bool> accepts, string array, Func<JsonElement, T> extract, int? idBytes = null)
         {
-            var result = new Dictionary<uint, JsonElement>();
+            var result = new Dictionary<uint, Extracted<T>>();
             foreach (var document in Documents(directory, accepts))
                 foreach (var entry in Array(document, array, required: true))
                 {
                     var id = Text(entry, "id", idBytes, required: true);
-                    if (id.Length > 0) result[NativeResourceIdentity.HashCString(id)] = entry;
+                    if (id.Length > 0) result[NativeResourceIdentity.HashCString(id)] = Extract(() => extract(entry));
                     else Incomplete($"Empty {array} identity.");
                 }
             return result;
         }
 
-        private void ReadSets(TrinketHeroDependencies heroes, IReadOnlyDictionary<uint, JsonElement> trinkets, Action<string> buff)
+        internal Extracted<SetMember?> ReadMember(JsonElement entry) => Extract<SetMember?>(() =>
+        {
+            var id = NativeResourceIdentity.HashCString(Text(entry, "set_id"));
+            if (id == 0) return null;
+            return new SetMember(id, Strings(entry, "hero_class_requirements").Select(NativeResourceIdentity.HashCString).ToHashSet());
+        });
+
+        private void ReadSets(TrinketHeroDependencies heroes, IReadOnlyDictionary<uint, LootTrinket> trinkets, Action<string> buff)
         {
             // 0x501444 replaces the complete hash-keyed set payload, including
             // an omitted/empty Buff list. Entry admission/first-ID selection
             // has already run in the trinket consumer.
-            var sets = Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets");
+            var sets = Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets", row => Strings(row, "buffs").ToArray());
             var members = new Dictionary<uint, List<HashSet<uint>>>();
             foreach (var entry in trinkets.Values)
             {
-                var id = NativeResourceIdentity.HashCString(Text(entry, "set_id"));
-                if (id == 0) continue; // Native sentinel: no set.
-                if (!members.TryGetValue(id, out var list)) members[id] = list = [];
-                list.Add(Strings(entry, "hero_class_requirements").Select(NativeResourceIdentity.HashCString).ToHashSet());
+                if (Use(entry.Member) is not { } member) continue;
+                if (!members.TryGetValue(member.Set, out var list)) members[member.Set] = list = [];
+                list.Add(member.Classes);
             }
             foreach (var (id, set) in sets)
             {
@@ -178,13 +207,13 @@ internal static partial class QuantityItemReferenceAnalyzer
                 // set IDs. Two copies of one item cannot activate a set.
                 var applicable = heroes.Ids.Any(hero => list.Count(required => required.Count == 0 || required.Contains(hero)) >= 2);
                 if (!applicable) continue;
-                foreach (var name in Strings(set, "buffs")) buff(name);
+                foreach (var name in Use(set)) buff(name);
             }
         }
 
-        private void ReadDistricts(IReadOnlyList<ScannedContentFile> actors, TrinketHeroDependencies heroes, Action<string> buff)
+        private IEnumerable<T> Districts<T>(Func<JsonElement, T> extract, bool rejectEmptyName)
         {
-            var buildings = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            var buildings = new Dictionary<string, Extracted<T>>(StringComparer.Ordinal);
             foreach (var document in Documents("campaign/town/districts", NativeResourceFileRules.IsDistrictFile, additive: true))
             {
                 // 0x566293 ORs enabled across files but still loads every
@@ -195,23 +224,19 @@ internal static partial class QuantityItemReferenceAnalyzer
                     // 0x4527B6 bounds the name, strcmp groups it; 0x567030
                     // clears the previous runtime payload before replacing it.
                     var name = Text(building, "name", 127, required: true);
-                    if (name.Length > 0) buildings[name] = building;
+                    if (name.Length > 0 || !rejectEmptyName) buildings[name] = Extract(() => extract(building));
                     else Incomplete("Empty district building name.");
                 }
             }
-            var tags = new HashSet<uint>();
-            var knownHeroes = new HashSet<uint>();
-            foreach (var file in actors.Where(file => file.MountedPath.StartsWith("heroes/", StringComparison.OrdinalIgnoreCase)))
+            return buildings.Values.Select(Use);
+        }
+
+        private void ReadDistricts(RaidInputs raid, TrinketHeroDependencies heroes, Action<string> buff)
+        {
+            foreach (var issue in raid.TagIssues) Incomplete(issue);
+            var buildings = Districts(building =>
             {
-                if (file.ReadFailed) { Incomplete(file.MountedPath); continue; }
-                var info = file.MountedPath.EndsWith(".info.darkest", StringComparison.OrdinalIgnoreCase);
-                if (!info && !file.MountedPath.EndsWith(".override.darkest", StringComparison.OrdinalIgnoreCase)) continue;
-                if (info) knownHeroes.Add(NativeResourceIdentity.HashCString(NativeContentFileResolver.ReadDiscoveredActorId(file.MountedPath)));
-                // Hero tags append across info/override declarations (0x4CF09A).
-                foreach (var (kind, body) in NativeDarkestReader.ReadRecordsFromText(file.Text))
-                    if (kind == "tag") tags.Add(NativeResourceIdentity.HashCString(Bound(NativeDarkestReader.ReadString(body, ".id") ?? "", 63)));
-            }
-            foreach (var building in buildings.Values)
+                var ids = new List<string>();
                 foreach (var entry in Array(building, "buff_list"))
                 {
                     if (NativeResourceIdentity.HashCString(Text(entry, "type", 511, required: true)) !=
@@ -219,14 +244,18 @@ internal static partial class QuantityItemReferenceAnalyzer
                     // Storage tokens are 127 bytes (0x450580); consumers copy
                     // them into 63-byte buffers before tag/Buff hash lookup.
                     var required = Strings(entry, "hero_type_tags", 63).Select(NativeResourceIdentity.HashCString).ToArray();
-                    var applicable = heroes.Ids.Count > 0 && (required.Length == 0 || required.Any(tags.Contains));
+                    var applicable = heroes.Ids.Count > 0 && (required.Length == 0 || required.Any(raid.Tags.Contains));
                     if (!applicable)
                     {
-                        if (!heroes.Ids.IsSubsetOf(knownHeroes)) Incomplete("District hero tags have missing canonical definitions.");
+                        if (!heroes.Ids.IsSubsetOf(raid.HeroIds)) Incomplete("District hero tags have missing canonical definitions.");
                         continue;
                     }
-                    foreach (var id in Strings(entry, "buff_list", 63)) buff(id);
+                    ids.AddRange(Strings(entry, "buff_list", 63));
                 }
+                return ids;
+            }, rejectEmptyName: true);
+            foreach (var building in buildings)
+                foreach (var id in building) buff(id);
         }
     }
 }

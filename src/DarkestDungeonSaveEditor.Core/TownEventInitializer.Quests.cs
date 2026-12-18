@@ -9,22 +9,23 @@ internal sealed partial class TownEventInitializer
     private readonly HashSet<uint> _generatedRetentionDungeons = [];
     private enum QuestSource { TownEvent, BoardPlot, BoardGenerated }
 
-    private JsonObject[] ReadPlotQuestDefinitions() => ReadResources("campaign/quest", NativeReferenceJsonKind.PlotQuests)
+    private IEnumerable<JsonObject> ReadPlotQuestDefinitions() => ReadResources("campaign/quest", NativeReferenceJsonKind.PlotQuests)
         .SelectMany(root => Objects(root["plot_quests"]))
-        .GroupBy(item => Hash(Text(item, "id"))).Select(group => group.First()).ToArray();
+        .DistinctBy(item => Hash(Text(item, "id")));
 
     private void AddPlotQuests(IReadOnlyDictionary<string, JsonObject> saves, IReadOnlyList<TownEventEffect> effects,
         List<string> changes, List<string> warnings)
     {
         if (effects.Count == 0) return;
-        var definitions = ReadPlotQuestDefinitions();
         var requested = effects.Select(effect => Hash(effect.StringData)).ToHashSet();
+        var definitions = ReadPlotQuestDefinitions().Where(item => requested.Contains(Hash(Text(item, "id"))))
+            .Select(item => (JsonObject)item.DeepClone()).ToArray();
         foreach (var effect in effects)
             if (!definitions.Any(item => Hash(Text(item, "id")) == Hash(effect.StringData)))
                 throw new InvalidDataException($"Unresolved event quest: {effect.StringData}.");
         // The native quest callback walks definitions, not effect rows. A
         // duplicate effect must not create a second copy or change precedence.
-        foreach (var definition in definitions.Where(item => requested.Contains(Hash(Text(item, "id")))))
+        foreach (var definition in definitions)
             AddPlotQuest(saves, definition, changes, warnings);
     }
 
@@ -123,11 +124,15 @@ internal sealed partial class TownEventInitializer
         var requestedModifiers = Strings(definition["potential_quest_modifiers"]).ToArray();
         if (requestedModifiers.Length > 0)
         {
-            var modifiers = ReadMatchingResources("campaign/quest", "quest.modifiers.json")
-                .SelectMany(root => Objects(root["modifiers"])).GroupBy(item => Hash(Text(item, "id")))
-                .ToDictionary(group => group.Key, group => group.Last());
+            var modifiers = new Dictionary<uint, string>();
+            foreach (var root in ReadMatchingResources("campaign/quest", "quest.modifiers.json"))
+            foreach (var item in Objects(root["modifiers"]))
+            {
+                var modifier = Text(item, "id");
+                modifiers[Hash(modifier)] = modifier;
+            }
             var eligible = requestedModifiers.Where(value => modifiers.ContainsKey(Hash(value))).ToArray();
-            if (eligible.Length > 0) quest["modifier"] = Text(modifiers[Hash(eligible[_random.Next(eligible.Length)])], "id");
+            if (eligible.Length > 0) quest["modifier"] = modifiers[Hash(eligible[_random.Next(eligible.Length)])];
         }
         board[NextKey(board)] = quest;
         var dungeonHash = Hash(Text(template, "dungeon"));

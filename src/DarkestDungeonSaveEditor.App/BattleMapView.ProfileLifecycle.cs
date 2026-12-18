@@ -54,23 +54,11 @@ public partial class BattleMapView : UserControl
         ShowUnavailableState("BattleMapView_ProfileLifecycle_004", "BattleMapView_ProfileLifecycle_005");
     }
 
-    public async Task<BattleMapSnapshot?> LoadProfileAsync(
-        SaveProfile profile,
-        DsonSaveCodec codec,
-        string? gameDirectory,
-        ActiveContentSnapshot? activeContent = null,
-        string? workshopDirectory = null,
-        string? localModDirectory = null,
-        CancellationToken cancellationToken = default,
-        CatalogDiagnosticBatch? diagnosticBatch = null,
-        CatalogBuild? build = null)
+    internal void InitializeProfile(SaveProfile profile, DsonSaveCodec codec, string? gameDirectory,
+        ActiveContentSnapshot? activeContent, string? workshopDirectory, string? localModDirectory)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(codec);
-        var ownsDiagnosticBatch = diagnosticBatch is null;
-        diagnosticBatch ??= new CatalogDiagnosticBatch();
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
-        var generation = unchecked(++_profileGeneration);
+        unchecked { _profileGeneration++; }
         DismissProfileMenu();
         CancelScheduledRefreshRetry();
         StopProfileMonitoring();
@@ -94,6 +82,63 @@ public partial class BattleMapView : UserControl
         _encounterCatalog = null;
         _roomAttachmentCatalog = null;
         _currentSnapshot = null;
+        _gameDirectory = gameDirectory;
+        _mapArtworkFingerprint = null;
+    }
+
+    private static void RecordEncounterDiagnostics(BattleMapSnapshot snapshot, BattleEncounterCatalogResult encounters,
+        CatalogDiagnosticBatch diagnosticBatch)
+    {
+        var directByType = encounters.DirectEncounters
+            .GroupBy(encounter => encounter.MashType)
+            .ToDictionary(group => group.Key, group => group.Count());
+        var bridgeByType = encounters.BridgeEncounters
+            .GroupBy(encounter => encounter.MashType)
+            .ToDictionary(group => group.Key, group => group.Count());
+        diagnosticBatch.Add(EditorText.Get("BattleMapView_Commands_032"), encounters.Issues);
+        CrashDiagnostics.RecordStatus(
+            EditorText.Format("BattleMapView_ProfileLifecycle_008", snapshot.DungeonId, snapshot.Difficulty) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_009", directByType.GetValueOrDefault(0)) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_010", directByType.GetValueOrDefault(1)) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_011", directByType.GetValueOrDefault(2)) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_012", bridgeByType.GetValueOrDefault(0)) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_010", bridgeByType.GetValueOrDefault(1)) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_011", bridgeByType.GetValueOrDefault(2)) +
+            EditorText.Get("BattleMapView_ProfileLifecycle_013"));
+    }
+
+    private static void RecordAttachmentDiagnostics(BattleMapSnapshot snapshot, BattleRoomAttachmentCatalogResult attachments,
+        CatalogDiagnosticBatch diagnosticBatch)
+    {
+        diagnosticBatch.Add(EditorText.Get("BattleMapView_ProfileLifecycle_015"), attachments.Issues);
+        CrashDiagnostics.RecordStatus(
+            EditorText.Format("BattleMapView_ProfileLifecycle_016", attachments.Curios.Count) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_017", attachments.Treasures.Count) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_018", attachments.HallCurios.Count) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_019", snapshot.DungeonId) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_020", attachments.GetCandidates(BattleRoomAttachmentKind.Trap, snapshot.DungeonId).Count) +
+            EditorText.Format("BattleMapView_ProfileLifecycle_021", attachments.GetCandidates(BattleRoomAttachmentKind.Obstacle, snapshot.DungeonId).Count) +
+            EditorText.Get("BattleMapView_ProfileLifecycle_022"));
+    }
+
+    public async Task<BattleMapSnapshot?> LoadProfileAsync(
+        SaveProfile profile,
+        DsonSaveCodec codec,
+        string? gameDirectory,
+        ActiveContentSnapshot? activeContent = null,
+        string? workshopDirectory = null,
+        string? localModDirectory = null,
+        CancellationToken cancellationToken = default,
+        CatalogDiagnosticBatch? diagnosticBatch = null,
+        CatalogBuild? build = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(codec);
+        var ownsDiagnosticBatch = diagnosticBatch is null;
+        diagnosticBatch ??= new CatalogDiagnosticBatch();
+        InitializeProfile(profile, codec, gameDirectory, activeContent, workshopDirectory, localModDirectory);
+        var profileDirectory = _profileDirectory!;
+        var generation = _profileGeneration;
         build ??= new CatalogBuild();
         ConfigureOriginalMapAssets(gameDirectory, activeContent, build: build);
         ShowUnavailableState("BattleMapView_ProfileLifecycle_006", "BattleMapView_ProfileLifecycle_007");
@@ -106,7 +151,7 @@ public partial class BattleMapView : UserControl
             var raidExists = File.Exists(location.RaidPath);
             if (mapExists && raidExists)
             {
-                snapshot = await LoadSnapshotWithRetryAsync(_snapshotReader, profileDirectory, cancellationToken);
+                snapshot = await LoadSnapshotWithRetryAsync(_snapshotReader!, profileDirectory, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (generation != _profileGeneration)
                 {
@@ -121,22 +166,7 @@ public partial class BattleMapView : UserControl
                             () => build.LoadEncounters(activeContent, snapshot),
                             cancellationToken);
                         cancellationToken.ThrowIfCancellationRequested();
-                        var directByType = _encounterCatalog.DirectEncounters
-                            .GroupBy(encounter => encounter.MashType)
-                            .ToDictionary(group => group.Key, group => group.Count());
-                        var bridgeByType = _encounterCatalog.BridgeEncounters
-                            .GroupBy(encounter => encounter.MashType)
-                            .ToDictionary(group => group.Key, group => group.Count());
-                        diagnosticBatch.Add(EditorText.Get("BattleMapView_Commands_032"), _encounterCatalog.Issues);
-                        CrashDiagnostics.RecordStatus(
-                            EditorText.Format("BattleMapView_ProfileLifecycle_008", snapshot.DungeonId, snapshot.Difficulty) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_009", directByType.GetValueOrDefault(0)) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_010", directByType.GetValueOrDefault(1)) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_011", directByType.GetValueOrDefault(2)) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_012", bridgeByType.GetValueOrDefault(0)) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_010", bridgeByType.GetValueOrDefault(1)) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_011", bridgeByType.GetValueOrDefault(2)) +
-                            EditorText.Get("BattleMapView_ProfileLifecycle_013"));
+                        RecordEncounterDiagnostics(snapshot, _encounterCatalog, diagnosticBatch);
                     }
                     catch (OperationCanceledException)
                     {
@@ -161,15 +191,7 @@ public partial class BattleMapView : UserControl
                             () => build.LoadRoomAttachments(activeContent, snapshot.DungeonId, snapshot.Difficulty),
                             cancellationToken);
                         cancellationToken.ThrowIfCancellationRequested();
-                        diagnosticBatch.Add(EditorText.Get("BattleMapView_ProfileLifecycle_015"), _roomAttachmentCatalog.Issues);
-                        CrashDiagnostics.RecordStatus(
-                            EditorText.Format("BattleMapView_ProfileLifecycle_016", _roomAttachmentCatalog.Curios.Count) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_017", _roomAttachmentCatalog.Treasures.Count) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_018", _roomAttachmentCatalog.HallCurios.Count) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_019", snapshot.DungeonId) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_020", _roomAttachmentCatalog.GetCandidates(BattleRoomAttachmentKind.Trap, snapshot.DungeonId).Count) +
-                            EditorText.Format("BattleMapView_ProfileLifecycle_021", _roomAttachmentCatalog.GetCandidates(BattleRoomAttachmentKind.Obstacle, snapshot.DungeonId).Count) +
-                            EditorText.Get("BattleMapView_ProfileLifecycle_022"));
+                        RecordAttachmentDiagnostics(snapshot, _roomAttachmentCatalog, diagnosticBatch);
                     }
                     catch (OperationCanceledException)
                     {

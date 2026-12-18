@@ -28,6 +28,7 @@ internal static partial class ContractSuite
         var appRoot = Path.Combine(repositoryRoot, "src", "DarkestDungeonSaveEditor.App");
         var app = File.ReadAllText(Path.Combine(appRoot, "App.xaml.cs"));
         var loading = File.ReadAllText(Path.Combine(appRoot, "MainWindow.CatalogLoading.cs"));
+        var sync = File.ReadAllText(Path.Combine(appRoot, "MainWindow.ProfileSync.cs"));
         var workflow = File.ReadAllText(Path.Combine(appRoot, "MainWindow.EditWorkflow.cs"));
         var maps = File.ReadAllText(Path.Combine(appRoot, "MainWindow.BattleMapIntegration.cs"));
         var state = File.ReadAllText(Path.Combine(appRoot, "MainWindow.State.cs"));
@@ -80,13 +81,14 @@ internal static partial class ContractSuite
                !app.Contains("app-{DateTime.Now:yyyyMMdd}.log", StringComparison.Ordinal) &&
                app.Contains("EditorText.Format(\"App_001\", CrashDiagnostics.LogFilePath)", StringComparison.Ordinal),
             "The application must create one lazy session writer, reuse it for all entries and identify the current file at startup rather than choosing a daily file per write.");
-        Assert(loading.Contains("diagnosticBatch: diagnosticBatch", StringComparison.Ordinal) &&
-               loading.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_008\")", StringComparison.Ordinal) &&
-               loading.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_009\")", StringComparison.Ordinal) &&
-               loading.Contains("quantityItemCatalogTask = diagnosticBatch.CaptureAsync(EditorText.Get(\"MainWindow_CatalogLoading_010\")", StringComparison.Ordinal) &&
+        Assert(loading.Contains("_loadingDiagnostics = diagnosticBatch", StringComparison.Ordinal) &&
+               sync.Contains("contentChanged, token, build, _loadingDiagnostics)", StringComparison.Ordinal) &&
+               sync.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_008\")", StringComparison.Ordinal) &&
+               sync.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_009\")", StringComparison.Ordinal) &&
+               sync.Contains("diagnosticBatch.CaptureAsync(EditorText.Get(\"MainWindow_CatalogLoading_010\")", StringComparison.Ordinal) &&
                loading.Replace("\r\n", "\n", StringComparison.Ordinal).Contains("finally\n        {\n            // Flush partial results", StringComparison.Ordinal) &&
-               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_Commands_032\"), _encounterCatalog.Issues)", StringComparison.Ordinal) &&
-               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_ProfileLifecycle_015\"), _roomAttachmentCatalog.Issues)", StringComparison.Ordinal) &&
+               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_Commands_032\"), encounters.Issues)", StringComparison.Ordinal) &&
+               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_ProfileLifecycle_015\"), attachments.Issues)", StringComparison.Ordinal) &&
                battleLoading.Contains("if (ownsDiagnosticBatch)", StringComparison.Ordinal) &&
                app.Contains("foreach (var entry in batch.Drain())", StringComparison.Ordinal) &&
                app.Contains("RecordException(\"Catalog diagnostics: flush\", ex)", StringComparison.Ordinal),

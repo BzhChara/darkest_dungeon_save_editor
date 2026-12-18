@@ -41,7 +41,7 @@ internal static partial class ContractSuite
         }
         Reject(() => BattleMapSaveEditor.DeleteContent(map, raid, tutorial, "rooB", "tile0"));
         Reject(() => BattleMapSaveEditor.MoveParty(map, raid, tutorial, "rooB", "tile0"));
-        Reject(() => QuestCompletionSaveEditor.Complete(map, raid, tutorial, new Dictionary<uint, System.Text.Json.JsonElement>(),
+        Reject(() => QuestCompletionSaveEditor.Complete(map, raid, tutorial, new Dictionary<uint, QuestCompletionSaveEditor.Goal>(),
             _ => throw new Exception("Tutorial completion must not initialize inventory.")));
 
         var locations = new SaveEditorLocations(root, Path.Combine(root, "work"), Path.Combine(root, "backups"));

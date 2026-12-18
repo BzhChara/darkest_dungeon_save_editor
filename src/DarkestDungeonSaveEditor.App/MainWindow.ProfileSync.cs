@@ -109,9 +109,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task StartProfileSyncAsync(ActiveContentSnapshot content, QuantityItemCatalogResult items,
+    private async Task StartProfileSyncAsync(ActiveContentSnapshot content, QuantityItemCatalogResult? items,
         DsonSaveCodec codec, string gameDirectory, string? workshopDirectory, string? localModDirectory,
-        string contentFingerprint, SaveEditorLocations? locations = null)
+        string? contentFingerprint, SaveEditorLocations? locations = null)
     {
         StopProfileSync(cancelCatalogLoad: false);
         var generation = _catalogGeneration;
@@ -124,12 +124,12 @@ public partial class MainWindow : Window
         _catalogContentFingerprint = contentFingerprint;
         _catalogSnapshotReader = new(content, items, codec, gameDirectory, workshopDirectory, localModDirectory,
             workspaceRoot: locations?.WorkspaceDirectory, initialContentFingerprint: contentFingerprint);
-        _battleMaintenance = null;
+        _battleMaintenance = new ManagedBattleEncounterBridgeService(codec, locations, _gameRunningProbe);
         _maintenanceGameDirectory = gameDirectory;
         _maintenanceLocalModDirectory = localModDirectory;
         _catalogSyncCancellation = new CancellationTokenSource();
         var token = _catalogSyncCancellation.Token;
-        RequestProfileSync(refreshContent: true); // Catch writes since the initial load.
+        RequestProfileSync(refreshContent: true);
         await DrainProfileSyncAsync();
         token.ThrowIfCancellationRequested();
         if (_catalogCloseRequested || generation != _catalogGeneration) throw new OperationCanceledException();
@@ -235,32 +235,33 @@ public partial class MainWindow : Window
                 operationGeneration = _catalogOperationGeneration;
                 refreshContent = _contentRefreshRequested;
                 _contentRefreshRequested = false;
-                if (_waitForStableProfile && _activeContentSnapshot is { } active)
+                if (_waitForStableProfile)
                 {
-                    await WaitForStableProfileAsync(active.Profile, token);
+                    await WaitForStableProfileAsync(reader.Profile, token);
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     if (ObserveGameProcess()) return;
                     if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
                     _waitForStableProfile = false;
                 }
+                using var read = await reader.BeginReadAsync(token);
                 var build = new CatalogBuild();
-                var snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent), token);
+                var state = await Task.Run(() => read.InspectAsync(build, refreshContent, token), token);
                 if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                 if (ObserveGameProcess()) return;
                 if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
                 // Retain resource-check intent until publication has also passed
                 // its guards, including checks triggered by configuration changes.
-                refreshContent |= HasCatalogContentChanges(snapshot);
+                refreshContent |= HasCatalogContentChanges(state);
                 if (IsProfileOperationBusy) { _syncRequested = true; return; }
                 if (operationGeneration != _catalogOperationGeneration) { _syncRequested = true; continue; }
-                var unchanged = IsPublishedSnapshot(snapshot);
-                var needsMaintenance = NeedsBattleMaintenance(snapshot);
+                var unchanged = IsPublishedSnapshot(state);
+                var needsMaintenance = NeedsBattleMaintenance(state);
                 if (unchanged)
                 {
                     if (!((_battleMaintenanceDeferred || _maintenanceRetryPending) &&
                           maintenance is { CanRetryDeferredMaintenance: true } && maintenanceGameDirectory is not null))
                     {
-                        CompleteUnchangedSync(snapshot);
+                        CompleteUnchangedSync(state);
                         continue;
                     }
                     // A later explicit check may retry failed maintenance. Inspect first,
@@ -269,7 +270,7 @@ public partial class MainWindow : Window
                     Exception? inspectionError = null;
                     try
                     {
-                        inspection = await Task.Run(() => maintenance.ReconcileAsync(snapshot.Content,
+                        inspection = await Task.Run(() => maintenance.ReconcileAsync(state.Content,
                             maintenanceGameDirectory, maintenanceLocalModDirectory, token, inspectOnly: true), token);
                     }
                     catch (Exception error) when (error is not OperationCanceledException) { inspectionError = error; }
@@ -286,7 +287,7 @@ public partial class MainWindow : Window
                     }
                     if (inspection is not { RequiresWrite: true })
                     {
-                        CompleteUnchangedSync(snapshot);
+                        CompleteUnchangedSync(state);
                         continue;
                     }
                 }
@@ -305,7 +306,7 @@ public partial class MainWindow : Window
                         EditorBattleMaintenanceResult? result = null;
                         try
                         {
-                            _bridgeMaintenanceTask = Task.Run(() => maintenance.ReconcileAsync(snapshot.Content,
+                            _bridgeMaintenanceTask = Task.Run(() => maintenance.ReconcileAsync(state.Content,
                                 maintenanceGameDirectory, maintenanceLocalModDirectory, token), token);
                             result = await _bridgeMaintenanceTask;
                         }
@@ -318,7 +319,7 @@ public partial class MainWindow : Window
                             // workflows. Map writes repeat maintenance before committing.
                             refreshContent = true;
                             build = new CatalogBuild();
-                            snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent: true), token);
+                            state = await Task.Run(() => read.InspectAsync(build, refreshContent: true, token), token);
                         }
                         finally { _bridgeMaintenanceTask = null; }
                         if (_catalogCloseRequested || generation != _catalogGeneration || token.IsCancellationRequested) return;
@@ -338,53 +339,57 @@ public partial class MainWindow : Window
                             BattleMapPanel.DismissProfileMenu();
                             refreshContent = true;
                             build = new CatalogBuild();
-                            snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent: true), token);
+                            state = await Task.Run(() => read.InspectAsync(build, refreshContent: true, token), token);
                         }
                         if (result is { Deferred: false }) _lastMaintenanceMessage = null;
                     }
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     if (ObserveGameProcess()) return;
                     if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
-                    if (IsPublishedSnapshot(snapshot))
+                    if (IsPublishedSnapshot(state))
                     {
-                        CompleteUnchangedSync(snapshot);
+                        CompleteUnchangedSync(state);
                         continue;
                     }
                     if (_busyDepth > 0) { _syncRequested = true; return; }
                     InvalidatePreparedEdit();
-                    // Artwork-only refresh experiment (disabled 2026-11-03):
-                    // var contentChanged = snapshot.ConfigurationKey != _catalogConfigurationKey ||
-                    //     (_catalogContentFingerprint is not null && _catalogContentFingerprint != snapshot.ContentFingerprint);
-                    var contentChanged = HasCatalogContentChanges(snapshot);
+                    var contentChanged = HasCatalogContentChanges(state);
+                    var firstLoad = _catalogContentFingerprint is null;
                     var changedFiles = _catalogFileHashes is null ? [] : ProfileCatalogSnapshotReader.WatchedFileNames
-                        .Where(name => snapshot.FileHashes[name] != _catalogFileHashes[name]).ToArray();
-                    var trinkets = contentChanged
-                        ? await Task.Run(() => build.LoadTrinkets(snapshot.Content), token) : null;
-                    var events = contentChanged
-                        ? await Task.Run(() => build.LoadTownEvents(snapshot.Content), token) : null;
-                    var heroes = contentChanged
-                        ? await Task.Run(() => build.LoadHeroes(snapshot.Content), token) : null;
+                        .Where(name => state.FileHashes[name] != _catalogFileHashes[name]).ToArray();
+
+                    // All jobs use one checked source order and one manifest batch.
+                    // Join even on failure before the reader releases its scratch slot.
+                    var diagnosticBatch = _loadingDiagnostics ?? new CatalogDiagnosticBatch();
+                    if (firstLoad) CrashDiagnostics.SetStage("LoadCatalog: building content catalogs");
+                    var quantityTask = diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
+                        () => read.LoadQuantityItemsAsync(token), catalog => catalog.Issues);
+                    var boardTask = read.LoadQuestBoardAsync(token);
+                    var trinketTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"),
+                        () => build.LoadTrinkets(state.Content), catalog => catalog.Issues), token) : null;
+                    var eventTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("TownEvent_Tab"),
+                        () => build.LoadTownEvents(state.Content), catalog => catalog.Issues), token) : null;
+                    var heroTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_009"),
+                        () => build.LoadHeroes(state.Content), catalog => catalog.Issues), token) : null;
+                    var mapTask = BattleMapPanel.PrepareProfileAsync(state, read.Scene, contentChanged, token, build, _loadingDiagnostics);
+                    await Task.WhenAll(quantityTask, boardTask, trinketTask ?? Task.CompletedTask,
+                        eventTask ?? Task.CompletedTask, heroTask ?? Task.CompletedTask, mapTask);
+                    if (generation != _catalogGeneration || token.IsCancellationRequested) return;
+                    if (ObserveGameProcess()) return;
+                    if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
+                    if (_busyDepth > 0) { _syncRequested = true; return; }
+                    var checkBoard = state.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint;
+                    var checkMap = state.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint;
+                    var map = await mapTask;
+                    var checkDefinitions = contentChanged || map?.RebuiltDefinitions == true;
+                    await Task.Run(() => read.Validate(token, checkDefinitions, checkBoard, checkMap), token);
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     if (ObserveGameProcess()) return;
                     if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
                     if (_busyDepth > 0) { _syncRequested = true; return; }
 
-                    await BattleMapPanel.SynchronizeProfileAsync(snapshot, contentChanged, token, build);
-                    if (generation != _catalogGeneration || token.IsCancellationRequested) return;
-                    var currentHashes = await Task.Run(() => ProfileCatalogSnapshotReader.CaptureHashes(
-                        snapshot.Content.Profile), token);
-                    if (!ProfileCatalogSnapshotReader.HashesEqual(snapshot.FileHashes, currentHashes))
-                        throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
-                    var checkBoard = snapshot.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint;
-                    var checkMap = snapshot.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint;
-                    if ((contentChanged || checkBoard || checkMap) && !await Task.Run(() =>
-                            snapshot.ResourcesMatch(contentChanged, checkBoard, checkMap, token), token))
-                        throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-                    if (generation != _catalogGeneration || token.IsCancellationRequested) return;
-                    if (ObserveGameProcess()) return;
-                    if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
-                    if (_busyDepth > 0) { _syncRequested = true; return; }
-
+                    var snapshot = read.Commit(token);
+                    map?.Publish();
                     var sceneChanged = _quantitySaveContext != snapshot.QuantityItems.SaveContext;
                     var itemsChanged = !ReferenceEquals(_allItems, snapshot.QuantityItems.Items);
                     _activeContentSnapshot = snapshot.Content;
@@ -404,26 +409,33 @@ public partial class MainWindow : Window
                             boardDiagnostics.Add(EditorText.Get("QuestBoard_WindowTitle"), questCatalog.Issues);
                         CrashDiagnostics.RecordCatalogDiagnostics(boardDiagnostics);
                     }
-                    if (trinkets is not null && heroes is not null)
+                    if (trinketTask is not null && heroTask is not null && eventTask is not null)
                     {
+                        var trinkets = await trinketTask;
+                        var heroes = await heroTask;
                         _allTrinkets = trinkets.Trinkets;
                         _trinketStorage = trinkets.Storage;
                         _allHeroes = heroes.HeroClasses;
-                        _allEvents = events!.Events;
+                        _allEvents = (await eventTask).Events;
                         _heroCatalog = heroes;
-                        var diagnostics = new CatalogDiagnosticBatch();
-                        diagnostics.Add(EditorText.Get("MainWindow_CatalogLoading_005"), snapshot.Content.Issues);
-                        diagnostics.Add(EditorText.Get("MainWindow_CatalogLoading_010"), snapshot.QuantityItems.Issues);
-                        diagnostics.Add(EditorText.Get("MainWindow_CatalogLoading_008"), trinkets.Issues);
-                        diagnostics.Add(EditorText.Get("MainWindow_CatalogLoading_009"), heroes.Issues);
-                        diagnostics.Add(EditorText.Get("TownEvent_Tab"), events!.Issues);
-                        CrashDiagnostics.RecordCatalogDiagnostics(diagnostics);
-                        AppendStatus(EditorText.Get("MainWindow_ProfileSync_008"));
+                        if (_loadingDiagnostics is null)
+                        {
+                            diagnosticBatch.Add(EditorText.Get("MainWindow_CatalogLoading_005"), snapshot.Content.Issues);
+                            CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch);
+                            AppendStatus(EditorText.Get("MainWindow_ProfileSync_008"));
+                        }
                     }
                     LocalizedUi.Set(ItemTab, HeaderedContentControl.HeaderProperty, () => _quantitySaveContext == QuantityItemSaveContext.Raid
                         ? EditorText.Get("MainWindow_CatalogLoading_011") : EditorText.Get("MainWindow_CatalogLoading_012"));
                     var hadSelectedItem = ItemTab.IsSelected && ItemGrid.SelectedItem is ItemRow;
-                    if (itemsChanged || contentChanged)
+                    if (firstLoad)
+                    {
+                        CrashDiagnostics.SetStage("LoadCatalog: populating visible rows");
+                        PopulateHeroLevels(_heroCatalog!);
+                        UpdateCatalogMode();
+                        ApplyFilter();
+                    }
+                    else if (itemsChanged || contentChanged)
                         RefreshCatalogRowsPreservingInput(sceneChanged, contentChanged);
                     _catalogFileHashes = snapshot.FileHashes;
                     _catalogConfigurationKey = snapshot.ConfigurationKey;
@@ -438,7 +450,7 @@ public partial class MainWindow : Window
                             EditorText.Format("MainWindow_ProfileSync_011", _allItems.Count(item => !item.IsHiddenByDefault), _allItems.Count(item => item.IsHiddenByDefault)) +
                             EditorText.Format("MainWindow_ProfileSync_012", snapshot.QuantityItems.RaidOccupiedSlots, contentChanged));
                     }
-                    if (sceneChanged)
+                    if (sceneChanged && !firstLoad)
                     {
                         var message = EditorText.Get(_quantitySaveContext == QuantityItemSaveContext.Raid
                             ? "MainWindow_ProfileSync_SwitchedToRaid" : "MainWindow_ProfileSync_SwitchedToTown");
@@ -489,24 +501,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool IsPublishedSnapshot(ProfileCatalogSnapshot snapshot) =>
+    private bool IsPublishedSnapshot(ProfileCatalogState snapshot) =>
         _catalogFileHashes is not null && _catalogContentFingerprint is not null &&
         _catalogQuestBoardArtworkFingerprint is not null && _catalogBattleMapArtworkFingerprint is not null &&
         !HasCatalogContentChanges(snapshot) &&
         ProfileCatalogSnapshotReader.HashesEqual(_catalogFileHashes, snapshot.FileHashes);
 
     // One policy for catalog rebuilding, retry intent and battle maintenance.
-    // Initial loading has already built the definition catalogs; an uninitialized
-    // artwork stamp requires publication, not a second full load.
-    private bool HasCatalogContentChanges(ProfileCatalogSnapshot snapshot) =>
+    private bool HasCatalogContentChanges(ProfileCatalogState snapshot) =>
         _catalogConfigurationKey != snapshot.ConfigurationKey ||
-        (_catalogContentFingerprint is not null && _catalogContentFingerprint != snapshot.ContentFingerprint) ||
+        _catalogContentFingerprint != snapshot.ContentFingerprint ||
         (_catalogQuestBoardArtworkFingerprint is not null && _catalogQuestBoardArtworkFingerprint != snapshot.QuestBoardArtworkFingerprint) ||
         (_catalogBattleMapArtworkFingerprint is not null && _catalogBattleMapArtworkFingerprint != snapshot.BattleMapArtworkFingerprint);
 
     // Artwork-only refresh experiment (disabled): maintenance excluded art stamps:
     // _catalogConfigurationKey != snapshot.ConfigurationKey || _catalogContentFingerprint != snapshot.ContentFingerprint
-    private bool NeedsBattleMaintenance(ProfileCatalogSnapshot snapshot) =>
+    private bool NeedsBattleMaintenance(ProfileCatalogState snapshot) =>
         _catalogFileHashes is null || _battleMaintenanceDeferred || _maintenanceRetryPending ||
         HasCatalogContentChanges(snapshot) ||
         new[] { "persist.game.json", "persist.map.json", "persist.raid.json", "raid_save", "retained_raids" }
@@ -521,7 +531,7 @@ public partial class MainWindow : Window
         _battleMaintenanceDeferred = !maintenance.CanRetryDeferredMaintenance;
     }
 
-    private void CompleteUnchangedSync(ProfileCatalogSnapshot snapshot)
+    private void CompleteUnchangedSync(ProfileCatalogState snapshot)
     {
         if (_lastSyncError is not null) AppendStatus(EditorText.Get("MainWindow_ProfileSync_014"));
         _lastSyncError = null;
