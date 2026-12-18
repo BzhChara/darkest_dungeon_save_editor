@@ -62,7 +62,7 @@ internal sealed partial class TownEventInitializer
         var baseHp = definition.Equipment?.Armour.SingleOrDefault(item => item.Rank == rank)?.Hp
             ?? definition.LevelProfiles.FirstOrDefault(item => item.ArmourRank == rank)?.ArmourHp
             ?? throw new InvalidDataException($"Cannot resolve revival armour HP for {id} / {rank}.");
-        if (Objects(hero["trinkets"]?["items"]).Any())
+        if (SavedObjects(hero["trinkets"]?["items"]).Any())
             throw new InvalidDataException(EditorText.Get("TownEvent_RevivalTrinkets"));
         var afflicted = JsonSupport.ReadRawString(hero, "affliction_type_id").Length > 0;
         float flat = 0, multiplier = 0;
@@ -81,7 +81,7 @@ internal sealed partial class TownEventInitializer
                 if (buff.Kind == HeroMaxHpModifierKind.Flat) flat += (float)buff.Amount; else multiplier += (float)buff.Amount;
             }
         }
-        foreach (var buff in Objects(hero["actor"]?["buff_group"]))
+        foreach (var buff in SavedObjects(hero["actor"]?["buff_group"]))
         {
             if (Hash(JsonSupport.ReadRawString(buff, "stat_sub_type")) != Hash("max_hp")) continue;
             if (JsonSupport.ReadInt(buff, "rule") != 0 || buff["is_false_rule"]?.GetValue<bool>() == true)

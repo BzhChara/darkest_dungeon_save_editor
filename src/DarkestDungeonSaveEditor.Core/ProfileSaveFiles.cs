@@ -65,8 +65,9 @@ internal static class ProfileSaveFiles
         string operation, object details, params (string TargetPath, string OriginalSha256)[] targets)
     {
         var prefix = operation == "force-town-save-edit" ? "force-town_" : string.Empty;
+        var suffix = EditorBattleHistory.RecordsPlacements(operation) ? string.Empty : ProfileBackupPaths.NonBattleSuffix;
         var directory = Path.Combine(ProfileBackupPaths.Root(locations, profile),
-            $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+            $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}{suffix}");
         Directory.CreateDirectory(directory);
         var files = new JsonArray();
         foreach (var source in Enumerate(profile.ProfileDirectory).Order(StringComparer.OrdinalIgnoreCase))

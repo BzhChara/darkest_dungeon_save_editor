@@ -391,6 +391,7 @@ public sealed record QuantityItemCatalogResult(
     public RaidInventoryStorageDefinition? RaidStorage { get; init; }
     public int RaidOccupiedSlots { get; init; }
     public IReadOnlyList<string> DefinitionReadFailures { get; init; } = [];
+    internal IReadOnlyList<string> ResourceIssues { get; init; } = [];
 }
 
 public sealed record QuantityItemMutationPreview(

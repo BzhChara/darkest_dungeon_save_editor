@@ -30,10 +30,13 @@ internal sealed class ProfileQuantityItems
                     ? QuantityItemCatalog.LoadRaid(files.Content, root, hash)
                     : QuantityItemCatalog.Load(files.Content, root, hash);
         }
-        return files.Scene == QuantityItemSaveContext.Town
+        return WithSceneNotice(files, items);
+    }
+
+    private static QuantityItemCatalogResult WithSceneNotice(ProfileCatalogFiles files, QuantityItemCatalogResult items) =>
+        files.Scene == QuantityItemSaveContext.Town
             ? QuantityItemCatalog.WithRaidResidueNotice(items, files.Hashes["persist.raid.json"] is not null)
             : items;
-    }
 
     internal static async Task<QuantityItemCatalogResult?> RefreshCommittedAsync(
         ProfileCatalogFiles files, QuantityItemCatalogResult quantities, ProfileCatalogCommit commit)
@@ -68,7 +71,7 @@ internal sealed class ProfileQuantityItems
         }
         if (commit.TrinketOnly)
             return quantities with { SourceSaveSha256 = finalHash };
-        return QuantityItemCatalog.RefreshSavedAmounts(files.Content, quantities,
-            await files.ReadAsync(quantityFile).ConfigureAwait(false), finalHash);
+        return WithSceneNotice(files, QuantityItemCatalog.RefreshSavedAmounts(files.Content, quantities,
+            await files.ReadAsync(quantityFile).ConfigureAwait(false), finalHash));
     }
 }

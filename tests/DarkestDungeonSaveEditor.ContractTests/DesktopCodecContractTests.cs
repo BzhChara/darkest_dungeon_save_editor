@@ -135,6 +135,17 @@ internal static partial class ContractSuite
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
 
             SelectRow(1, "TrinketGrid", "focus_ring");
+            var storage = typeof(MainWindow).GetField("_trinketStorage", flags)!;
+            var capacity = storage.GetValue(window);
+            storage.SetValue(window, null);
+            await (Task)Call("PreparePreviewAsync", CancellationToken.None)!;
+            var advisory = EditorText.Get("MainWindow_EditWorkflow_014");
+            Assert(Get("_preparedTrinketEdit") is null && !((Button)Get("ApplyButton")!).IsEnabled &&
+                Get("PreviewWarningTextBlock") is TextBlock { Visibility: Visibility.Visible } message && message.Text == advisory &&
+                File.ReadAllText(CrashDiagnostics.LogFilePath).Split("---" + Environment.NewLine).Any(entry =>
+                    entry.Contains("Level: Warning" + Environment.NewLine) && entry.Contains(EditorText.Format("MainWindow_EditWorkflow_015", advisory))),
+                "A missing capacity must block trinket preview and preserve the warning level in the session log.");
+            storage.SetValue(window, capacity);
             ((TextBox)Get("CopiesTextBox")!).Text = "2";
             await PreviewAsync();
             Assert(Get("_preparedTrinketEdit") is PreparedTrinketEdit { Preview: { TrinketId: "focus_ring", RequestedCopies: 2 } }
@@ -147,6 +158,12 @@ internal static partial class ContractSuite
             Assert(Get("_preparedHeroCandidatePreview") is StagecoachHeroCandidatePreview { HeroClass: "local_hero", ResolveLevel: 1 } hero
                 && hero.PositiveQuirks.SequenceEqual(["tough"]) && Get("_preparedHeroEdit") is PreparedStagecoachHeroEdit
                 && ((Button)Get("ApplyButton")!).IsEnabled, "The hero preview must retain the selected class, level and quirks: " + Log());
+
+            var heroEdit = (PreparedStagecoachHeroEdit)Get("_preparedHeroEdit")!;
+            var destination = EditorText.Get(heroEdit.Preview.TargetPool == StagecoachRecruitPool.Shard
+                ? "MainWindow_EditWorkflow_025" : "MainWindow_EditWorkflow_026");
+            Assert(((TextBlock)Get("PreviewSummaryTextBlock")!).Text.Contains(destination),
+                "The hero preview must name the destination pool selected by the edit.");
 
             SelectRow(0, "ItemGrid", "gold");
             ((TextBox)Get("CopiesTextBox")!).Text = "4320";
@@ -173,6 +190,12 @@ internal static partial class ContractSuite
             var backup = await ((Task<string?>)Call("CommitPreparedEditAsync", service, "native quantity test")!).WaitAsync(TimeSpan.FromSeconds(60));
             Assert(uiRespondedDuringCommit && backup is not null && File.Exists(Path.Combine(backup, "persist.estate.json")),
                 "The dispatcher must remain responsive during native commit and the complete backup must be retained.");
+            var logPath = CrashDiagnostics.LogFilePath;
+            var sessionLog = File.ReadAllText(logPath);
+            var started = sessionLog.IndexOf(EditorText.Format("MainWindow_EditWorkflow_060", "native quantity test"), StringComparison.Ordinal);
+            var succeeded = sessionLog.IndexOf(EditorText.Format("MainWindow_EditWorkflow_061", "native quantity test", backup), StringComparison.Ordinal);
+            Assert(Path.GetDirectoryName(logPath) == SaveEditorLocations.ResolveLogDirectory(AppContext.BaseDirectory) &&
+                started >= 0 && succeeded > started, "The session log must record the commit and backup path before UI refresh.");
             var readback = Path.Combine(f.RunRoot, "desktop-committed.json");
             await session.Codec.DecodeAsync(f.EstatePath, readback);
             Assert(QuantityItemSaveEditor.CountAmount(JsonNode.Parse(File.ReadAllText(readback))!.AsObject(), prepared.Item) == 4321,

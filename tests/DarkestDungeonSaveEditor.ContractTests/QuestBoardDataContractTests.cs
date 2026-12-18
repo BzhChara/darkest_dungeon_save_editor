@@ -257,7 +257,7 @@ internal static partial class ContractSuite
             var profile = SteamDiscovery.OpenProfile(f.ProfileRoot);
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, f.WorkshopRoot,
                 f.LocalModDirectory, f.Codec, f.RunRoot);
-            var quantities = await QuantityItemCatalog.LoadAsync(content, f.Codec);
+            var quantities = await LoadQuantityCatalogAsync(content, f.Codec);
             var reader = new ProfileCatalogSnapshotReader(content, quantities, f.Codec, f.GameRoot,
                 f.WorkshopRoot, f.LocalModDirectory, f.RunRoot);
             using (var pending = await reader.BeginReadAsync(default))

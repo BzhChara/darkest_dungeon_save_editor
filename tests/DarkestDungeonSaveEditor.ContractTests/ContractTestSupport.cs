@@ -1,5 +1,28 @@
 internal static class ContractTestSupport
 {
+    // Some fixtures have only the active inventory and game save. Exercise the
+    // same scene and catalog loaders as a full sync without requiring other pages.
+    internal static async Task<QuantityItemCatalogResult> LoadQuantityCatalogAsync(
+        ActiveContentSnapshot content, DsonSaveCodec codec, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var scene = ProfileGameState.Read(content);
+        var profile = scene.Location.Bind(content.Profile);
+        var hashes = ProfileCatalogSnapshotReader.CaptureHashes(profile);
+        var files = new ProfileCatalogFiles(content with { Profile = profile }, hashes, scene.Context, async name =>
+        {
+            var path = scene.Location.GetPath(name);
+            var decoded = Path.Combine(content.WorkspaceDirectory, "quantity_items", Guid.NewGuid().ToString("N"), name);
+            await codec.DecodeAsync(path, decoded, token);
+            Assert(ComputeSha256(path).Equals(hashes[name], StringComparison.OrdinalIgnoreCase),
+                "The fixture changed while its inventory was being decoded.");
+            return JsonSupport.ReadObject(decoded);
+        });
+        var result = await new ProfileQuantityItems().LoadAsync(files, contentChanged: true);
+        _ = ProfileGameState.Read(content);
+        return result;
+    }
+
     internal static TrinketStorageCatalogResult LoadStorageCapacityProbe(
         ActiveContentSnapshot baseline,
         string runRoot,

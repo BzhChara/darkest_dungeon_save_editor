@@ -46,7 +46,7 @@ internal sealed partial class TownEventInitializer
                 new ContentFileRule(directory, "*json")).Select(path => new ContentFileCandidate(source, path)));
         }
         var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Town event dependency", issues);
-        if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues));
+        if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues.Select(CatalogIssueCode.DiscoveryMessage)));
         return files.Select(file => ReadResource(file.Path));
     }
 
@@ -70,7 +70,16 @@ internal sealed partial class TownEventInitializer
         return JsonNode.Parse(element.GetRawText());
     }
 
-    private static IEnumerable<JsonObject> Objects(JsonNode? node) => node switch
+    // A missing optional list is empty. A malformed list cannot be used to roll an edit.
+    private static IEnumerable<JsonObject> DefinitionRows(JsonNode? parent, string field,
+        string errorKey = "TownEvent_InvalidDefinitionList") => parent?[field] switch
+    {
+        null => [],
+        JsonArray rows when rows.All(row => row is JsonObject) => rows.Cast<JsonObject>(),
+        _ => throw new InvalidDataException(EditorText.Format(errorKey, field))
+    };
+
+    private static IEnumerable<JsonObject> SavedObjects(JsonNode? node) => node switch
     {
         JsonArray array => array.OfType<JsonObject>(),
         JsonObject map => map.Select(pair => pair.Value).OfType<JsonObject>(),
@@ -87,7 +96,7 @@ internal sealed partial class TownEventInitializer
         var tree = JsonSupport.ReadRawString(upgrade, "upgrade_tree_id");
         if (tree.Length == 0) return true;
         var code = JsonSupport.ReadRawString(upgrade, "upgrade_requirement_code");
-        return Objects(TownEventSaveEditor.Root(saves, "upgrades")["purchases"]).Any(purchase =>
+        return SavedObjects(TownEventSaveEditor.Root(saves, "upgrades")["purchases"]).Any(purchase =>
             JsonSupport.ReadInt(purchase, "instance_number") == 0 &&
             JsonSupport.ReadInt(purchase, "tree_id") == unchecked((int)Hash(tree)) &&
             JsonSupport.ReadRawString(purchase, "requirement_code") == code &&

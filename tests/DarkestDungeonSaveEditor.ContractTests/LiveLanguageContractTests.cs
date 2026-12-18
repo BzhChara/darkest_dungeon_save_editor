@@ -81,6 +81,7 @@ internal static partial class ContractSuite
         var attachment = new BattleRoomAttachmentDefinition("fixture_curio", BattleRoomAttachmentKind.Curio, 1,
             sourceLabel.ToString(), "source", "props/curio.props.darkest", "hash", 1, attachmentGuard)
         { LocalizedSource = sourceLabel };
+        VerifyBattlePickerSelections(encounter, attachment);
         void SetMap(string name, object value) => typeof(BattleMapView).GetField(name, flags)!.SetValue(map, value);
         SetMap("_profile", prepared.Profile);
         SetMap("_activeContentSnapshot", new ActiveContentSnapshot(prepared.Profile, "base", sources, [], "", "", 0, "gameHash"));
@@ -143,5 +144,50 @@ internal static partial class ContractSuite
         EditorText.Initialize("zh-CN", system);
         ExecutionContext.Run(context, _ => Assert(EditorText.Get("Language_Label") == "语言" && EditorText.IsChinese,
             "Callbacks captured before switching must use the new language, not their old UI culture."), null);
+    }
+
+    private static void VerifyBattlePickerSelections(BattleEncounterDefinition encounter, BattleRoomAttachmentDefinition attachment)
+    {
+        var boss = encounter with { OriginDifficulty = 3, MonsterIds = ["fixture_boss"], Classification = BattleEncounterClassification.FixedBoss };
+        var picker = new BattleEncounterSelectionDialog([encounter, boss], 3, "Fixture");
+        var grid = (DataGrid)picker.FindName("EncounterGrid");
+        var search = (TextBox)picker.FindName("SearchTextBox");
+        var difficulty = (ComboBox)picker.FindName("DifficultyComboBox");
+        search.Text = "FIXTURE_BOSS";
+        Assert(grid.Items.Count == 1 && difficulty.SelectedIndex == 1,
+            "The picker starts at the current difficulty and searches monster IDs.");
+        grid.SelectedIndex = 0;
+        difficulty.SelectedIndex = 0;
+        Assert(grid.Items.Count == 0 && grid.SelectedItem is null && !((Button)picker.FindName("ConfirmButton")).IsEnabled,
+            "A difficulty change must not leave a hidden encounter selected.");
+        search.Text = "fixture_monster";
+        Assert(grid.Items.Count == 1 && ConfirmFirst(picker, grid) && ReferenceEquals(picker.SelectedEncounter, encounter),
+            "The encounter picker returns the exact selection from the new difficulty.");
+
+        var target = attachment with { LocalizedName = new("古书", "Old Tome") };
+        var props = new BattleRoomAttachmentSelectionDialog([attachment with { Id = "other" }, target], "Fixture");
+        var propGrid = (DataGrid)props.FindName("AttachmentGrid");
+        foreach (var text in new[] { "古书", "TOME", target.Id })
+        {
+            ((TextBox)props.FindName("SearchTextBox")).Text = text;
+            Assert(propGrid.Items.Count == 1, "Both languages and the prop ID must find the same attachment.");
+        }
+        Assert(ConfirmFirst(props, propGrid) && ReferenceEquals(props.SelectedAttachment, target),
+            "The attachment picker returns exactly the selected definition.");
+
+        static bool ConfirmFirst(Window dialog, DataGrid choices)
+        {
+            dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+            dialog.Left = dialog.Top = -20000;
+            dialog.ShowActivated = dialog.ShowInTaskbar = false;
+            dialog.Loaded += (_, _) =>
+            {
+                choices.SelectedIndex = 0;
+                var confirm = (Button)dialog.FindName("ConfirmButton");
+                if (confirm.IsEnabled) confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (dialog.IsVisible) dialog.Close();
+            };
+            return dialog.ShowDialog() == true;
+        }
     }
 }

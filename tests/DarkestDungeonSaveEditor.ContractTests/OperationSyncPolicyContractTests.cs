@@ -71,7 +71,7 @@ internal static partial class ContractSuite
             var profile = new SaveProfile("operation_sync", f.ProfileRoot, f.EstatePath, "contract", DateTime.UtcNow);
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, f.WorkshopRoot,
                 f.LocalModDirectory, f.Codec, f.RunRoot);
-            var items = await QuantityItemCatalog.LoadAsync(content, f.Codec);
+            var items = await LoadQuantityCatalogAsync(content, f.Codec);
             Set("_activeContentSnapshot", content);
             Set("_allItems", items.Items);
             Set("_quantitySaveContext", items.SaveContext);

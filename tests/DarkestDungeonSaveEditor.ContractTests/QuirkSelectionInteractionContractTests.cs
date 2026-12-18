@@ -128,8 +128,20 @@ internal static partial class ContractSuite
             Assert(!invalidDefinitions.Box("ui_missing").IsEnabled && !invalidDefinitions.Box("ui_unknown").IsEnabled,
                 "Compensation cannot make missing or unknown Buff definitions writable.");
         using (var exclusions = new QuirkDialogSession(catalog, hero, 0, ["tough"]))
+        {
             Assert(!exclusions.Box("fragile").IsEnabled && exclusions.Reason("fragile").Contains("互斥", StringComparison.Ordinal),
                 "Mutual exclusions remain visible and disabled.");
+            var grid = (DataGrid)exclusions.Window.FindName("QuirkGrid");
+            var search = (TextBox)exclusions.Window.FindName("SearchTextBox");
+            search.Text = "互斥";
+            Assert(grid.Items.Count == 0, "Selection-dependent warnings must not become search keys.");
+            search.Text = "FRAGILE";
+            Assert(grid.Items.Count == 1 && grid.IsReadOnly && !((System.ComponentModel.IEditableCollectionView)grid.Items).IsEditingItem,
+                "A disabled choice remains searchable by ID without entering an edit transaction.");
+            Assert(exclusions.HpSummary("ui_unknown") == EditorText.Get("InitialQuirkSelectionDialog_015") &&
+                exclusions.HpSummary("ui_positive_disease") == EditorText.Get("InitialQuirkSelectionDialog_016"),
+                "Unverified max_hp rules must not display as an absent modifier.");
+        }
         Console.WriteLine("PASS: WPF insufficient/conditional HP, missing definitions, unknown rules and true exclusions remain blocked.");
 
         var limited = catalog with { InitialQuirkLimits = new HeroInitialQuirkLimits(1, 1, 1) };
@@ -179,6 +191,7 @@ internal static partial class ContractSuite
         private object Row(string id) => ((IEnumerable)typeof(InitialQuirkSelectionDialog).GetField("_rows", Private)!.GetValue(Window)!)
             .Cast<object>().Single(row => (string)row.GetType().GetProperty("Id")!.GetValue(row)! == id);
         public string Reason(string id) => (string)Row(id).GetType().GetProperty("UnavailableReason")!.GetValue(Row(id))!;
+        public string HpSummary(string id) => (string)Row(id).GetType().GetProperty("MaxHpSummary")!.GetValue(Row(id))!;
         public string Describe(string id) => $"{id}: control={Box(id).IsEnabled}, row={Row(id).GetType().GetProperty("IsSelectable")!.GetValue(Row(id))}, reason={Reason(id)}";
         public string Validation => ((TextBlock)Window.FindName("ValidationTextBlock")).Text;
         public object? Call(string method, params object[] args) => typeof(InitialQuirkSelectionDialog).GetMethod(method, Private)!.Invoke(Window, args);

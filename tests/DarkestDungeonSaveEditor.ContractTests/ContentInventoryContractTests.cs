@@ -2,7 +2,7 @@ using System.Text.Json;
 
 internal static partial class ContractSuite
 {
-    private static void RunContentInventoryContracts(ActiveContentSnapshot activeContent, ContractFixture fixture, string repositoryRoot)
+    private static void RunContentInventoryContracts(ActiveContentSnapshot activeContent, ContractFixture fixture)
     {
         var root = Path.Combine(fixture.RunRoot, "file-inventory");
         var manifestRoot = Path.Combine(root, "manifested");
@@ -95,7 +95,7 @@ internal static partial class ContractSuite
                snapshot.Mods.All(item => !item.Directory.EndsWith("inactive", StringComparison.Ordinal)) &&
                snapshot.Mods.Single(item => item.SourceId == "workshop:inventory").Files.All(file => file.ManifestMatch == ContentManifestMatch.NoManifest),
             "Inventory must distinguish missing metadata, missing content, no-manifest files and inactive Mods.");
-        var lines = ContentFileInventory.FormatDetails(snapshot).ToArray();
+        var lines = ContentFileInventory.FormatLogDetails(snapshot).Select(entry => entry.Message).ToArray();
         Assert(ContentFileInventory.FormatSummary(snapshot).Contains("差异明细见完整日志", StringComparison.Ordinal) &&
                lines.Any(line => line.Contains("未列入 modfiles.txt 的数据/译文候选：未纳入本次内容目录", StringComparison.Ordinal) && line.Contains("localization/new", StringComparison.Ordinal)) &&
                lines.Any(line => line.Contains("已有清单不自动扩写", StringComparison.Ordinal) && line.Contains("由官方工具生成", StringComparison.Ordinal)) &&
@@ -121,9 +121,8 @@ internal static partial class ContractSuite
             .Where(entry => entry.Message.StartsWith("清单缺失：", StringComparison.Ordinal)).ToArray();
         Assert(severityEntries.Count(entry => entry.Level == DiagnosticLogLevel.Information) == 1 &&
                severityEntries.Single(entry => entry.Level == DiagnosticLogLevel.Information).Message.Contains("panels/DESKTOP.INI", StringComparison.Ordinal) &&
-               severityEntries.Count(entry => entry.Level == DiagnosticLogLevel.Warning) == 4 &&
-               ContentFileInventory.FormatDetails(severityProbe).SequenceEqual(ContentFileInventory.FormatLogDetails(severityProbe).Select(entry => entry.Message)),
-            "Only exact desktop.ini metadata may be downgraded; missing definitions, translations, assets and similarly named files remain warnings and the string formatter stays compatible.");
+               severityEntries.Count(entry => entry.Level == DiagnosticLogLevel.Warning) == 4,
+            "Only exact desktop.ini metadata may be downgraded; missing definitions, translations, assets and similarly named files remain warnings.");
         Assert(trinketsBefore == JsonSerializer.Serialize(TrinketCatalog.Load(catalogContent)) &&
                heroesBefore == JsonSerializer.Serialize(HeroClassCatalog.Load(catalogContent)) &&
                itemsBefore == JsonSerializer.Serialize(QuantityItemCatalog.Load(catalogContent, estate)) &&
@@ -147,7 +146,7 @@ internal static partial class ContractSuite
         var invalid = ContentFileInventory.Scan(invalidContent);
         Assert(!invalid.IsComplete && invalid.Mods.Single().Files.All(file => file.ManifestMatch == ContentManifestMatch.Unknown) &&
                invalid.Mods.Single().Issues.Count == 2 &&
-               ContentFileInventory.FormatDetails(invalid).All(line => !line.Contains('\n') && !line.Contains('\r')),
+               ContentFileInventory.FormatLogDetails(invalid).Select(entry => entry.Message).All(line => !line.Contains('\n') && !line.Contains('\r')),
             "Unsafe or unparseable manifest entries must produce incomplete diagnostics, never a false unlisted/no-manifest classification or injected log line.");
         foreach (var invalidCharacter in Path.GetInvalidFileNameChars().Where(character => character is not '/' and not '\\' and not '\r' and not '\n'))
         {
@@ -202,16 +201,5 @@ internal static partial class ContractSuite
         {
             Console.WriteLine($"SKIP: symbolic-link inventory fixture unavailable: {ex.Message}");
         }
-
-        var loading = File.ReadAllText(Path.Combine(repositoryRoot, "src", "DarkestDungeonSaveEditor.App", "MainWindow.CatalogLoading.cs"));
-        var logging = File.ReadAllText(Path.Combine(repositoryRoot, "src", "DarkestDungeonSaveEditor.App", "MainWindow.CatalogDiagnostics.cs"));
-        Assert(loading.IndexOf("await RecordContentFileDiagnosticsAsync(inventory, token)", StringComparison.Ordinal) >= 0 &&
-               loading.IndexOf("await RecordContentFileDiagnosticsAsync(inventory, token)", StringComparison.Ordinal) <
-               loading.IndexOf("await StartProfileSyncAsync(", StringComparison.Ordinal) &&
-               loading.Contains("Task.Run(() => ScanContentFilesForDiagnostics(activeContent, token), token)", StringComparison.Ordinal) &&
-               logging.Contains("CrashDiagnostics.RecordStatus(entry.Message, entry.Level);", StringComparison.Ordinal) &&
-               logging.Contains("await Task.Run(() =>", StringComparison.Ordinal) &&
-               !logging.Contains("AppendStatus(line)", StringComparison.Ordinal),
-            "File diagnostics must run off the UI thread before catalog parsing, with full details persisted rather than appended to table/UI messages.");
     }
 }

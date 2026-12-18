@@ -15,8 +15,9 @@ internal sealed partial class TownEventInitializer
     private BoardTypes? _boardTypes;
     private readonly HashSet<string> _validatedDungeons = new(StringComparer.Ordinal);
     private readonly List<JsonObject> _previewRewards = [];
+    private readonly HashSet<string> _questIssues = new(StringComparer.Ordinal);
 
-    private static string? ReadGoalId(JsonNode? node)
+    private static string? ReadQuestId(JsonNode? node)
     {
         // A JSON string can still fail to decode. Reject the individual ID,
         // including when it occurs inside a regional goal list.
@@ -28,6 +29,23 @@ internal sealed partial class TownEventInitializer
         catch (InvalidOperationException) { return null; }
     }
 
+    // Ignore a malformed discovery list without hiding unrelated templates.
+    private IEnumerable<JsonObject> QuestRows(JsonNode? node, string field)
+    {
+        if (node is JsonArray array) return array.OfType<JsonObject>();
+        if (node is not null) _questIssues.Add(EditorText.Format("QuestBoard_ExpectedArray", field));
+        return [];
+    }
+
+    private IEnumerable<JsonObject> IdentifiedQuestRows(JsonObject root, string field)
+    {
+        foreach (var row in QuestRows(root[field], field))
+        {
+            if (ReadQuestId(row["id"]) is not null) yield return row;
+            else _questIssues.Add(EditorText.Format("QuestBoard_InvalidId", field));
+        }
+    }
+
     private BoardTypes ReadBoardTypes()
     {
         if (_boardTypes is not null) return _boardTypes;
@@ -35,15 +53,14 @@ internal sealed partial class TownEventInitializer
         var goals = new HashSet<uint>();
         foreach (var root in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes))
         {
-            // Definition arrays are distinct from the numeric-keyed collections in saves.
             // A missing ID is checked when a template actually references that goal.
             foreach (var goal in (root["goals"] as JsonArray ?? []).OfType<JsonObject>())
-                if (ReadGoalId(goal["id"]) is { } name) goals.Add(Hash(name));
-            foreach (var type in Objects(root["types"]))
+                if (ReadQuestId(goal["id"]) is { } name) goals.Add(Hash(name));
+            foreach (var type in IdentifiedQuestRows(root, "types"))
             {
                 var id = Hash(Text(type, "id"));
                 if (types.ContainsKey(id)) continue;
-                types[id] = Objects(type["goal_lists"]).Select(list =>
+                types[id] = QuestRows(type["goal_lists"], "goal_lists").Select(list =>
                 {
                     string dungeon;
                     try { dungeon = Text(list, "dungeon"); }
@@ -56,7 +73,7 @@ internal sealed partial class TownEventInitializer
                         if (group is not JsonArray values) return new GoalList(dungeon, null);
                         foreach (var value in values)
                         {
-                            if (ReadGoalId(value) is not { } name) return new GoalList(dungeon, null);
+                            if (ReadQuestId(value) is not { } name) return new GoalList(dungeon, null);
                             ids.Add(name);
                         }
                     }
@@ -83,11 +100,12 @@ internal sealed partial class TownEventInitializer
             display["is_plot_quest"] = !entry.Generated;
             // Invalid definitions stay inspectable, but these display fallbacks
             // are never used by the initializer or written to a save.
-            display["type"] = Text(template, "type");
-            display["dungeon"] = Text(template, "dungeon");
+            display["type"] = ReadQuestId(template["type"]) ?? "";
+            display["dungeon"] = ReadQuestId(template["dungeon"]) ?? "";
             display["difficulty"] = JsonSupport.ReadInt(template, "difficulty") ?? 0;
             display["length"] = JsonSupport.ReadInt(template, "length") ?? 0;
-            display["goal_ids"] = StringArray(template["goal_ids"]);
+            display["goal_ids"] = new JsonArray((template["goal_ids"] as JsonArray ?? [])
+                .Select(ReadQuestId).OfType<string>().Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
             // Rewards are rolled only in a guarded preview, never while browsing.
             display["completion_reward"] = new JsonObject();
             board[entry.Key] = display;
@@ -96,7 +114,8 @@ internal sealed partial class TownEventInitializer
         var snapshot = resources is null ? QuestBoardSnapshotReader.Read(content, document, "") :
             QuestBoardSnapshotReader.ReadData(content, document, "", null, resources);
         return new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
-            errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray(), snapshot.ImagePaths, snapshot.Issues)
+            errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray(), snapshot.ImagePaths,
+            snapshot.Issues.Concat(_questIssues).ToArray())
         { Regions = snapshot.Regions };
     }
 
@@ -112,13 +131,13 @@ internal sealed partial class TownEventInitializer
         {
             // Native uses generated_N. Keep existing IDs stable and allocate the
             // first unused identity, including native-hash aliases.
-            var identities = Objects(board).Select(item => Hash(Text(item, "id"))).ToHashSet();
+            var identities = SavedObjects(board).Select(item => Hash(Text(item, "id"))).ToHashSet();
             var index = 0;
             while (identities.Contains(Hash("generated_" + index.ToString(CultureInfo.InvariantCulture)))) index = checked(index + 1);
             definition["id"] = "generated_" + index.ToString(CultureInfo.InvariantCulture);
         }
         var id = Text(definition, "id");
-        if (Objects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
+        if (SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
             throw new InvalidOperationException(EditorText.Format("QuestBoard_Duplicate", id));
         var slot = NextKey(board);
         AddPlotQuest(saves, definition, [], [], entry.Generated ? QuestSource.BoardGenerated : QuestSource.BoardPlot);
@@ -139,21 +158,31 @@ internal sealed partial class TownEventInitializer
         foreach (var file in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestGeneration))
         {
             if (file["generation"] is not JsonObject root) continue;
-            foreach (var level in Objects(root["difficulty"]?["generated_resolve_level_difficulties"]))
-                levels.Add(TownEventSaveEditor.RequiredInt(level, "difficulty"));
-            foreach (var region in Objects(root["type"]?["available_quests_table"]))
-            foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
-            foreach (var row in Objects(table))
+            foreach (var level in QuestRows((root["difficulty"] as JsonObject)?["generated_resolve_level_difficulties"],
+                         "generated_resolve_level_difficulties"))
             {
-                rows.Add(new(Text(region, "dungeon"), Text(row, "type"), JsonSupport.ReadInt(row, "difficulty_override") ?? 0,
-                    JsonSupport.ReadInt(row, "length"), Text(row, "torch_setting"), Text(row, "raid_rules_override")));
+                if (JsonSupport.ReadInt(level, "difficulty") is { } difficulty) levels.Add(difficulty);
+                else _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", "generated_resolve_level_difficulties"));
+            }
+            foreach (var region in QuestRows((root["type"] as JsonObject)?["available_quests_table"], "available_quests_table"))
+            foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
+            foreach (var row in QuestRows(table, "generated_quest_table"))
+            {
+                // Retain the ordinal of a row with an invalid type. Validation rejects it in both the picker and preview.
+                try
+                {
+                    rows.Add(new(Text(region, "dungeon"), ReadQuestId(row["type"]) ?? "",
+                        JsonSupport.ReadInt(row, "difficulty_override") ?? 0, JsonSupport.ReadInt(row, "length"),
+                        Text(row, "torch_setting"), Text(row, "raid_rules_override")));
+                }
+                catch (InvalidOperationException) { _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", "generated_quest_table")); }
             }
             // Only the write preview needs the reward tables. Detach that section
             // so its Parent cannot keep the whole resource alive.
-            if (prepareRewards && root["rewards"] is JsonObject rewards)
+            if (prepareRewards && root["rewards"] is { } rewards)
             {
                 root.Remove("rewards");
-                _previewRewards.Add(rewards);
+                _previewRewards.Add(rewards as JsonObject ?? throw InvalidRewardField("rewards"));
             }
         }
         var difficulties = levels.Distinct().ToArray();
@@ -199,7 +228,7 @@ internal sealed partial class TownEventInitializer
     {
         var template = definition["quest"] as JsonObject
             ?? throw new InvalidDataException($"Missing quest template: {Text(definition, "id")}.");
-        var type = Text(template, "type");
+        var type = ReadQuestId(template["type"]) ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidType"));
         var dungeon = Text(template, "dungeon");
         var types = ReadBoardTypes();
         if (!types.Types.ContainsKey(Hash(type)))
@@ -222,10 +251,11 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", goal));
             if (!goals.Contains(Hash(goal))) throw new InvalidDataException(EditorText.Format("QuestBoard_MissingGoal", goal));
         }
+        _ = AdditionalTrinketRewards(definition);
         var completionReward = template["completion_reward"];
         if (completionReward is not (null or JsonObject))
             throw new InvalidDataException($"Invalid completion reward for quest: {Text(definition, "id")}.");
-        foreach (var reward in RewardRows(template["threshold_rewards"], "threshold_rewards").Select(pair => pair.Value)
+        foreach (var reward in RewardSlots(template["threshold_rewards"], "threshold_rewards").Select(pair => pair.Value)
                      .Prepend(completionReward?.AsObject() ?? new JsonObject()))
         {
             foreach (var item in RewardItems(reward).Where(item => TownEventSaveEditor.RequiredInt(item, "amount") > 0))
@@ -242,22 +272,40 @@ internal sealed partial class TownEventInitializer
         var length = TownEventSaveEditor.RequiredInt(quest, "length");
         var dungeon = Hash(Text(quest, "dungeon"));
         var rewards = _previewRewards;
-        // Native loader appends array rows in file-query order. It does not
-        // replace the entire generation table with the last resource file.
-        var itemRows = rewards.SelectMany(root => root["item_table"] as JsonArray ?? []).ToArray();
-        var xpRows = rewards.SelectMany(root => root["resolve_xp_table"] as JsonArray ?? []).ToArray();
+        IEnumerable<JsonObject> GenerationRows(string field) =>
+            rewards.SelectMany(root => DefinitionRows(root, field, "QuestBoard_InvalidRewardField"));
+
+        // Append rows in query order, then read only the selected difficulty and length.
+        // Omitted tables and unfilled cells are allowed. A wrong shape must not lose a reward.
+        JsonNode? Cell(IEnumerable<JsonObject> sources, string field)
+        {
+            var rows = sources.SelectMany(source => RewardArray(source[field], field)).ToArray();
+            if (difficulty >= rows.Length) return null;
+            var row = RewardArray(rows[difficulty], field);
+            return length < row.Count ? row[length] : null;
+        }
+
+        T Number<T>(IEnumerable<JsonObject> sources, string field) where T : struct => Cell(sources, field) switch
+        {
+            null => default,
+            JsonValue value when value.TryGetValue<T>(out var number) => number,
+            _ => throw InvalidRewardField(field)
+        };
+
         var items = new JsonObject();
-        if (Cell(itemRows, difficulty, length) is JsonArray itemList)
-            foreach (var item in Objects(itemList)) items[NextKey(items)] = item.DeepClone();
-        var heirlooms = rewards.SelectMany(root => Objects(root["heirloom_type_map"]))
-            .Where(row => Hash(Text(row, "dungeon")) == dungeon).SelectMany(row => Strings(row["types"])).ToArray();
+        foreach (var item in RewardArray(Cell(rewards, "item_table"), "item_table"))
+        {
+            if (item is not JsonObject entry) throw InvalidRewardField("item_table");
+            items[NextKey(items)] = entry.DeepClone();
+        }
+        var heirlooms = GenerationRows("heirloom_type_map")
+            .Where(row => Hash(Text(row, "dungeon")) == dungeon)
+            .SelectMany(row => Strings(RewardArray(row["types"], "types"))).ToArray();
         if (heirlooms.Length > 0)
         {
             var id = heirlooms[_random.Next(heirlooms.Length)];
-            var rows = rewards.SelectMany(root => Objects(root["heirloom_amount_table"]))
-                .Where(row => Hash(Text(row, "type")) == Hash(id))
-                .SelectMany(row => row["amounts"] as JsonArray ?? []).ToArray();
-            var amount = Cell(rows, difficulty, length)?.GetValue<int>() ?? 0;
+            var rows = GenerationRows("heirloom_amount_table").Where(row => Hash(Text(row, "type")) == Hash(id));
+            var amount = Number<int>(rows, "amounts");
             if (amount > 0) items[NextKey(items)] = new JsonObject { ["type"] = "heirloom", ["id"] = id, ["amount"] = amount };
         }
         var owned = CountOwnedTrinkets(saves);
@@ -267,14 +315,13 @@ internal sealed partial class TownEventInitializer
             try { return Text(item, "award_category"); }
             catch (InvalidOperationException) { return null; }
         }
-        var rarities = ReadMatchingResources("trinkets", "\\.rarities.trinkets.json")
-            .SelectMany(root => Objects(root["rarities"])).DistinctBy(item => Hash(Text(item, "id")))
+        var rarities = ReadTrinketRarities().DistinctBy(item => Hash(Text(item, "id")))
             .Select(item => (Id: Hash(Text(item, "id")), Category: AwardCategory(item))).ToArray();
         string Category(int index) => rarities[index].Category ?? throw new InvalidDataException("Invalid trinket award category.");
-        foreach (var row in rewards.SelectMany(root => Objects(root["trinket_chance_table"])))
+        foreach (var row in GenerationRows("trinket_chance_table"))
         {
             if (Hash(Text(row, "dungeon")) is var restriction && restriction != 0 && restriction != dungeon) continue;
-            var chance = (float)(Cell((row["chances"] as JsonArray ?? []).ToArray(), difficulty, length)?.GetValue<double>() ?? 0);
+            var chance = (float)Number<double>([row], "chances");
             if (!float.IsFinite(chance)) throw new InvalidDataException("Invalid quest trinket chance.");
             if (chance <= 0) continue;
             var rarityIndex = Array.FindIndex(rarities, item => item.Id == Hash(Text(row, "rarity")));
@@ -303,9 +350,13 @@ internal sealed partial class TownEventInitializer
             items[NextKey(items)] = new JsonObject { ["type"] = "trinket", ["id"] = chosen.Id, ["amount"] = 1 };
         }
         return new JsonObject { ["items_definition"] = new JsonObject { ["items"] = items },
-            ["resolve_xp"] = Cell(xpRows, difficulty, length)?.GetValue<int>() ?? 0 };
+            ["resolve_xp"] = Number<int>(rewards, "resolve_xp_table") };
     }
 
-    private static JsonNode? Cell(JsonNode?[] rows, int row, int column) => row >= 0 && row < rows.Length &&
-        rows[row] is JsonArray cells && column >= 0 && column < cells.Count ? cells[column] : null;
+    private static JsonArray RewardArray(JsonNode? node, string field) => node switch
+    {
+        null => [],
+        JsonArray array => array,
+        _ => throw InvalidRewardField(field)
+    };
 }

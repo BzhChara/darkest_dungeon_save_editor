@@ -16,7 +16,7 @@ internal static partial class ContractSuite
         await SeedSyncFixtureAsync(f);
         var content = await ActiveContentResolver.ResolveAsync(SteamDiscovery.OpenProfile(f.ProfileRoot),
             f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, f.Codec, f.RunRoot);
-        var gold = (await QuantityItemCatalog.LoadAsync(content, f.Codec)).Items.Single(item => item.DisplayId == "gold");
+        var gold = (await LoadQuantityCatalogAsync(content, f.Codec)).Items.Single(item => item.DisplayId == "gold");
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "load-work"),
             Path.Combine(f.RunRoot, "load-backups"));
         await VerifyReloadWaitsForPreviousSyncCleanupAsync(locations);
@@ -39,6 +39,9 @@ internal static partial class ContractSuite
             var tabs = (TabControl)Get("CatalogTabs")!;
             var syncStatus = (TextBlock)Get("ProfileSyncStatusTextBlock")!;
             var log = (TextBox)Get("StatusTextBox")!;
+            var logPath = CrashDiagnostics.LogFilePath;
+            var start = File.Exists(logPath) ? File.ReadAllText(logPath).Length : 0;
+            string NewEntries() => File.ReadAllText(logPath)[start..];
             ((TextBox)Get("GameDirectoryTextBox")!).Text = f.GameRoot;
             ((TextBox)Get("WorkshopDirectoryTextBox")!).Text = f.WorkshopRoot;
             ((TextBox)Get("LocalModDirectoryTextBox")!).Text = f.LocalModDirectory;
@@ -79,6 +82,23 @@ internal static partial class ContractSuite
 
                 if (scenario == "success")
                 {
+                    // The sync gate is still held. All file diagnostics must already be on disk.
+                    var inventory = ContentFileInventory.Scan(content);
+                    var entries = NewEntries().Split("---" + Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+                    var details = ContentFileInventory.FormatLogDetails(inventory).Skip(1).ToArray(); // skip timestamp
+                    Assert(entries.Any(entry => entry.Contains(f.ProfileRoot) &&
+                               entry.Contains("persist.game.json SHA-256=" + content.SourceGameSha256, StringComparison.OrdinalIgnoreCase)),
+                        "The session must identify the selected profile and game save before the first read.");
+                    Assert(log.Text.Contains(ContentFileInventory.FormatSummary(inventory)) &&
+                        details.Any(detail => detail.Level == DiagnosticLogLevel.Warning),
+                        "The fixture must exercise an inventory warning and display the summary.");
+                    foreach (var detail in details)
+                        Assert(!log.Text.Contains(detail.Message) && entries.Any(entry =>
+                                entry.Contains("Level: " + detail.Level + Environment.NewLine) &&
+                                entry.Contains("Details: " + detail.Message + Environment.NewLine) &&
+                                entry.Split(Environment.NewLine).Any(line => line.StartsWith("ManagedThreadId: ", StringComparison.Ordinal) &&
+                                    int.TryParse(line["ManagedThreadId: ".Length..], out var id) && id != Environment.CurrentManagedThreadId)),
+                            "Expected a background log entry with the original severity before first sync: " + detail.Message);
                     // A save written between scanning and first sync must be in
                     // the snapshot users receive when loading reports success.
                     var decoded = Path.Combine(f.RunRoot, "load-estate.decoded.json");
@@ -96,6 +116,19 @@ internal static partial class ContractSuite
                         ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold").CurrentAmount == 4567 &&
                         log.Text.Contains("当前存档载入完成，首次同步已完成。"),
                         "Successful loading must include the fresh initial snapshot before enabling the screen.");
+                    var persisted = NewEntries();
+                    var all = (IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!;
+                    var hidden = all.Count(item => item.IsHiddenByDefault);
+                    var counts = EditorText.Format("MainWindow_CatalogLoading_020", EditorText.Get("MainWindow_Presentation_022"), all.Count - hidden) +
+                        EditorText.Format("MainWindow_CatalogLoading_021", hidden);
+                    var heroes = (HeroClassCatalogResult)Get("_heroCatalog")!;
+                    Assert(persisted.Contains(f.EstatePath) && persisted.Contains("SHA-256=" + ComputeSha256(f.EstatePath), StringComparison.OrdinalIgnoreCase) &&
+                        persisted.Contains(counts) && log.Text.Contains(counts) &&
+                        persisted.Contains(EditorText.Format("MainWindow_CatalogLoading_024", heroes.HeroClasses.Count, heroes.InitialQuirks.Count)) &&
+                        persisted.Contains(EditorText.Format("MainWindow_CatalogLoading_025", heroes.HeroNames.Count)) &&
+                        persisted.Contains(EditorText.Format("MainWindow_CatalogLoading_027", heroes.HeroClasses.Count(hero => hero.RecruitEvents.Count > 0))) &&
+                        persisted.Contains(EditorText.Format("MainWindow_CatalogLoading_028", heroes.HeroClasses.Count(hero => hero.RuntimeQuirkSignals.Count > 0))),
+                        "The session must log the published save hash and the counts of the catalogs actually loaded.");
                     Console.WriteLine("PASS: WPF catalog loading includes initial synchronization and intervening save changes without enabling controls early.");
                 }
                 else if (scenario == "game-exit")
@@ -121,6 +154,11 @@ internal static partial class ContractSuite
                     {
                         heldGate!.Release(); heldGate = null;
                         await load.WaitAsync(TimeSpan.FromSeconds(60));
+                        var errors = NewEntries().Split("---" + Environment.NewLine)
+                            .Where(entry => entry.Contains("Level: Error" + Environment.NewLine)).ToArray();
+                        Assert(errors.Any(entry => entry.Contains("Exception:") && entry.Contains(f.EstatePath)) &&
+                            errors.Any(entry => entry.Contains("Details: ") && entry.Contains(f.EstatePath)),
+                            "A failed load must retain both the exception and its user-facing error in this session.");
                         Assert(!Flag("_syncRequested"), "Failed loading must not schedule background retries.");
                         Assert(!Flag("_catalogLoading") && !Flag("_syncReady") && paths.IsEnabled &&
                             !((Control)Get("BattleMapPanel")!).IsEnabled && !((Button)Get("ApplyButton")!).IsEnabled &&

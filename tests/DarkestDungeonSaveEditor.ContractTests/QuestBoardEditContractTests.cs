@@ -43,13 +43,15 @@ internal static partial class ContractSuite
         {"plot_quests":[{"id":"locked_board_plot","is_enabled":false,"is_repeatable":false,"plot_quest_dependency":"uncompleted",
           "is_started_by_event":true,"highest_hero_resolve_level_dependency":6,"dungeon_level":7,
           "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":5,"length":3,"goal_ids":["kill_event"],
-            "completion_reward":{"resolve_xp":16,"items_definition":{"items":[{"id":"","type":"gold","amount":15000},
-              {"id":"quest_prize","type":"trinket_unlock","amount":3}]}}}},
+            "completion_reward":{"resolve_xp":16,"items_definition":{"items":{"0":{"id":"","type":"gold","amount":15000},
+              "1":{"id":"quest_prize","type":"trinket_unlock","amount":3}}}},
+            "threshold_rewards":{"2":{"items_definition":{"items":{"0":{"id":"","type":"gold","amount":400}}},
+              "additional_threshold_trinket_rewards":{"1":{"chance_of_loot":1.0,"rarity_table":{"3":{"rarity":"common","chance":0.5}}}}}}}},
          {"id":"recover_board_plot","trinket_retention_count":8,"trinket_retention_minimum_rarity":"event_rarity",
           "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":3,"length":1,"goal_ids":["kill_event"]}},
          {"id":"invalid_board_plot","quest":{"is_plot_quest":true,"type":"missing_type","dungeon":"weald","difficulty":1,"length":1,"goal_ids":[]}},
          {"id":"missing_reward_plot","quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":1,"length":1,"goal_ids":["kill_event"],
-           "completion_reward":{"items_definition":{"items":[{"type":"trinket","id":"missing_reward","amount":1}]}}}}]}
+           "completion_reward":{"items_definition":{"items":{"0":{"type":"trinket","id":"missing_reward","amount":1}}}}}}]}
         """);
         var document = fixture.Saves["persist.quest.json"];
         document["base_root"]!["quests"] = new JsonObject
@@ -73,6 +75,7 @@ internal static partial class ContractSuite
         var ordinary = catalog.Templates.Single(item => !item.Quest.IsPlotQuest && item.Quest.Length == 1);
         Assert(ordinary.Quest.Difficulty == 1 && ordinary.Quest.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
             "Use levels across files and concatenate all and regional goals from the first matching type.");
+        await VerifyQuestDefinitionIsolationAsync(fixture.Content, fixture.Service, catalog, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
         Assert(ProfileFilesHash(profile.ProfileDirectory).OrderBy(pair => pair.Key).SequenceEqual(original.OrderBy(pair => pair.Key)), "Preparing a deletion never changes the profile.");
         var proposal = JsonSupport.ReadObject(deleted.File.ProposedDecodedPath);
@@ -80,7 +83,7 @@ internal static partial class ContractSuite
             JsonNode.DeepEquals(proposal["base_root"]!["quests"]!["2"], document["base_root"]!["quests"]!["2"]) &&
             proposal["base_root"]!["plot_quest_total"]!.GetValue<int>() == 77,
             "Deletion preserves other entries, slot identities and plot definition bookkeeping.");
-        var items = await QuantityItemCatalog.LoadAsync(fixture.Content, codec);
+        var items = await LoadQuantityCatalogAsync(fixture.Content, codec);
         var reader = new ProfileCatalogSnapshotReader(fixture.Content, items, codec, game, null, null, root);
         var initial = await reader.ReadAsync();
         var result = await fixture.Service.CommitAsync(deleted);
@@ -103,9 +106,14 @@ internal static partial class ContractSuite
         var locked = catalog.Templates.Single(item => item.Quest.Id == "locked_board_plot");
         var replacement = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Replace, created.File.OriginalSha256, "0", locked.Key), fixture.Content);
+        var proposedBoard = JsonSupport.ReadObject(replacement.File.ProposedDecodedPath)["base_root"]!["quests"]!.AsObject();
+        var threshold = proposedBoard["0"]!["threshold_rewards"]!["2"]!;
+        Assert(threshold["items_definition"]!["items"]!["0"]!["amount"]!.GetValue<int>() == 400 &&
+            threshold["additional_threshold_trinket_rewards"]!["1"]!["rarity_table"]!["3"]!["rarity"]!.GetValue<string>() == "common",
+            "A plot reward keeps its numbered thresholds and nested rarity slots through the binary preview.");
         Assert(replacement.Preview.Result?.Id == "locked_board_plot" &&
             replacement.Preview.Result.Rewards.Any(item => item.Type == "trinket_unlock" && item.Id == "quest_prize" && item.Amount == 3) &&
-            JsonSupport.ReadObject(replacement.File.ProposedDecodedPath)["base_root"]!["quests"]!.AsObject().Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }),
+            proposedBoard.Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }),
             "Manual replacement bypasses natural eligibility and preserves board position.");
         var initializer = new TownEventInitializer(fixture.Content, 13);
         var copies = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
@@ -167,6 +175,109 @@ internal static partial class ContractSuite
         });
         Console.WriteLine("PASS: Quest board catalog, native-shaped generation, manual eligibility, deletion/replacement, DSON, backup and guarded recovery.");
         Console.WriteLine("Artifacts: " + root);
+    }
+
+    private static async Task VerifyQuestDefinitionIsolationAsync(ActiveContentSnapshot content, SaveEditService service,
+        QuestBoardEditCatalog baseline, string questHash)
+    {
+        var directory = Path.Combine(content.Sources[0].Directory, "campaign", "quest");
+        var generationPath = Path.Combine(directory, "board.quest.generation.json");
+        var typesPath = Path.Combine(directory, "board.quest.types.json");
+        var plotPath = Path.Combine(directory, "board.quest.plot_quests.json");
+        var levelsPath = Path.Combine(directory, "z_levels.quest.generation.json");
+        var original = new[] { generationPath, typesPath, plotPath, levelsPath }.ToDictionary(path => path, File.ReadAllText);
+        var shortKey = baseline.Templates.Single(t => !t.Quest.IsPlotQuest && t.Quest.Length == 1).Key;
+        var longKey = baseline.Templates.Single(t => !t.Quest.IsPlotQuest && t.Quest.Length == 2).Key;
+        Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
+            new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        var types = JsonSupport.ReadObject(typesPath);
+        types["types"]!.AsArray().Insert(0, new JsonObject { ["id"] = 23 });
+        JsonSupport.WriteObject(typesPath, types);
+        File.WriteAllText(plotPath, original[plotPath].Insert(original[plotPath].IndexOf('[') + 1, """{"id":"\ud800"},"""));
+        var mixed = QuestBoardEditCatalog.Load(content);
+        Assert(mixed.Templates.Select(t => (t.Key, t.UnavailableReason))
+                .SequenceEqual(baseline.Templates.Select(t => (t.Key, t.UnavailableReason))) &&
+            mixed.Issues.Contains(EditorText.Format("QuestBoard_InvalidId", "types")) &&
+            mixed.Issues.Contains(EditorText.Format("QuestBoard_InvalidId", "plot_quests")) &&
+            (await Preview(longKey)).Preview.Result?.Length == 2,
+            "A broken type ID must not hide other definitions in the same file.");
+
+        var generation = JsonSupport.ReadObject(generationPath);
+        var region = generation["generation"]!["type"]!["available_quests_table"]![0]!;
+        region["generated_quest_table"]![0]![0]!["type"] = 23;
+        JsonSupport.WriteObject(generationPath, generation);
+        var plots = JsonNode.Parse(original[plotPath])!.AsObject();
+        plots["plot_quests"]![0]!["quest"]!["type"] = 23;
+        JsonSupport.WriteObject(plotPath, plots);
+        var damaged = QuestBoardEditCatalog.Load(content);
+        var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
+        Assert(damaged.Templates.Select(t => t.Key).SequenceEqual(baseline.Templates.Select(t => t.Key)) &&
+            damaged.Templates.Single(t => t.Key == longKey).UnavailableReason.Length == 0 &&
+            (await Preview(longKey)).Preview.Result is { Length: 2, Type: "explore" },
+            "Invalid generated and plot types cannot change the ordinal or preview of another template.");
+        foreach (var key in new[] { shortKey, badPlotKey })
+            Assert(damaged.Templates.Single(t => t.Key == key).UnavailableReason == EditorText.Get("QuestBoard_InvalidType") &&
+                await CaptureSaveFailureAsync(() => Preview(key)) is InvalidDataException,
+                "Invalid types must remain unavailable even when previewed by key.");
+
+        foreach (var (file, text) in original) File.WriteAllText(file, text);
+        foreach (var (file, field) in new[] { (typesPath, "types"), (typesPath, "goal_lists"), (plotPath, "plot_quests"),
+                     (generationPath, "available_quests_table"), (levelsPath, "generated_resolve_level_difficulties") })
+        {
+            var root = JsonSupport.ReadObject(file);
+            var parent = field switch
+            {
+                "goal_lists" => root["types"]![0]!,
+                "available_quests_table" => root["generation"]!["type"]!,
+                "generated_resolve_level_difficulties" => root["generation"]!["difficulty"]!,
+                _ => root
+            };
+            parent[field] = new JsonObject { ["0"] = parent[field]![0]!.DeepClone() };
+            JsonSupport.WriteObject(file, root);
+            var result = QuestBoardEditCatalog.Load(content);
+            Assert(result.Issues.Contains(EditorText.Format("QuestBoard_ExpectedArray", field)) &&
+                (field == "plot_quests" ? result.Templates.All(t => t.Key != badPlotKey) :
+                    !result.Templates.Any(t => t.Key == shortKey && t.UnavailableReason.Length == 0)),
+                $"A numeric-key object must not supply a quest definition array for {field}.");
+            File.WriteAllText(file, original[file]);
+        }
+        var rarityPath = Path.Combine(content.Sources[0].Directory, "trinkets", "board.rarities.trinkets.json");
+        var rarityText = File.ReadAllText(rarityPath);
+        File.WriteAllText(rarityPath, """{"rarities":{"0":{"id":"common","award_category":"universal"}}}""");
+        var rarityError = await CaptureSaveFailureAsync(() => Preview(shortKey));
+        Assert(rarityError is InvalidDataException && rarityError.Message == EditorText.Format("TownEvent_InvalidDefinitionList", "rarities"),
+            "An object must not qualify as a rarity list when rolling quest trinkets.");
+        File.WriteAllText(rarityPath, rarityText);
+
+        async Task InvalidTable(string field, Action<JsonObject> damage)
+        {
+            var generation = JsonNode.Parse(original[generationPath])!.AsObject();
+            damage(generation["generation"]!["rewards"]!.AsObject());
+            JsonSupport.WriteObject(generationPath, generation);
+            var error = await CaptureSaveFailureAsync(() => Preview(shortKey));
+            Assert(error is InvalidDataException && error.Message == EditorText.Format("QuestBoard_InvalidRewardField", field),
+                $"Invalid {field} cannot be used to generate a partial reward: {error?.Message}");
+        }
+
+        await InvalidTable("item_table", tables => tables["item_table"]![1]![1] =
+            JsonNode.Parse("""{"0":{"type":"gold","id":"","amount":3000}}"""));
+        Assert((await Preview(longKey)).Preview.Result!.Rewards.Any(item => item.Type == "gold" && item.Amount == 4500),
+            "An invalid reward cell must not affect another length's reward.");
+        await InvalidTable("item_table", tables => tables["item_table"]![1]![1]!.AsArray().Add(42));
+        await InvalidTable("item_table", tables => tables["item_table"]![1] = new JsonObject());
+        foreach (var field in new[] { "item_table", "resolve_xp_table", "heirloom_type_map", "heirloom_amount_table", "trinket_chance_table" })
+            await InvalidTable(field, tables => tables[field] = new JsonObject { ["0"] = tables[field]![0]!.DeepClone() });
+        await InvalidTable("types", tables => tables["heirloom_type_map"]![0]!["types"] = new JsonObject());
+        await InvalidTable("amounts", tables => tables["heirloom_amount_table"]![0]!["amounts"] = new JsonObject());
+        await InvalidTable("chances", tables => tables["trinket_chance_table"]![0]!["chances"] = new JsonObject());
+        await InvalidTable("resolve_xp_table", tables => tables["resolve_xp_table"]![1]![1] = new JsonObject());
+
+        var sparse = JsonNode.Parse(original[generationPath])!.AsObject();
+        sparse["generation"]!["rewards"] = JsonNode.Parse("""{"item_table":[[],[]],"resolve_xp_table":[]}""");
+        JsonSupport.WriteObject(generationPath, sparse);
+        Assert((await Preview(shortKey)).Preview.Result!.Rewards.Count == 0,
+            "Optional empty tables and absent cells still represent no rewards.");
+        File.WriteAllText(generationPath, original[generationPath]);
     }
 
     private static async Task VerifyBoardBackupChecksAsync(string root, DsonSaveCodec codec,

@@ -144,10 +144,14 @@ public sealed partial class ProfileCatalogSnapshotReader
         var key = ProfileContentConfiguration.GetCapturedKey(configuration);
         var gameState = ProfileGameState.FromGame(_profile.ProfileDirectory, game);
         var profile = gameState.Location.Bind(_profile);
-        var routedHashes = CaptureHashes(profile);
-        if (routedHashes["persist.game.json"] != before["persist.game.json"])
+        // Only a different raid_save changes which files the first pass captured.
+        // Recheck the routing document here and the full snapshot before publication.
+        var routedHashes = before["raid_save"] == profile.RaidSaveRelativeDirectory ? null : CaptureHashes(profile);
+        var gameHash = routedHashes is null
+            ? ReadHash(gameState.Location.GetPath("persist.game.json")) : routedHashes["persist.game.json"];
+        if (gameHash != before["persist.game.json"])
             throw new IOException(EditorText.Get("ProfileCatalogSnapshotReader_001"));
-        before = routedHashes;
+        before = routedHashes ?? before;
         var content = _content with
         {
             Profile = profile,
@@ -229,6 +233,13 @@ public sealed partial class ProfileCatalogSnapshotReader
         return new Inspection(state, scene, checkContent, contentChanged, board);
     }
 
+    private static string? ReadHash(string path)
+    {
+        if (!File.Exists(path)) return null;
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
     public static IReadOnlyDictionary<string, string?> CaptureHashes(SaveProfile profile) =>
         CaptureHashes(profile.ProfileDirectory, profile.RaidSaveRelativeDirectory);
 
@@ -238,16 +249,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         var location = new RaidSaveLocation(profileDirectory, raidSaveRelativeDirectory);
         result["raid_save"] = RaidSaveLocation.NormalizeRelative(raidSaveRelativeDirectory);
         foreach (var name in WatchedFileNames)
-        {
-            var path = location.GetPath(name);
-            if (!File.Exists(path))
-            {
-                result[name] = null;
-                continue;
-            }
-            using var stream = File.OpenRead(path);
-            result[name] = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-        }
+            result[name] = ReadHash(location.GetPath(name));
         // Changes to an inactive expedition must also invalidate an unchanged town snapshot.
         var retained = new List<string>();
         foreach (var other in ProfileSaveFiles.PersistentMaps(profileDirectory))

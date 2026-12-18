@@ -114,7 +114,13 @@ internal static partial class ContractSuite
         await codec.EncodeAsync(raidSeed, raidBinary, null);
         var mapHash = ComputeSha256(mapBinary);
         var raidHash = ComputeSha256(raidBinary);
-        var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(mapProfile);
+        var reader = new BattleMapSnapshotReader(codec);
+        Assert(await CaptureSaveFailureAsync(() => reader.LoadAsync(mapProfile)) is FileNotFoundException,
+            "A map and raid pair alone cannot establish the active expedition directory.");
+        var gameSeed = Path.Combine(root, "game-seed.json");
+        File.WriteAllText(gameSeed, """{"base_root":{"inraid":true,"raiddungeon":"cove"}}""");
+        await codec.EncodeAsync(gameSeed, Path.Combine(mapProfile, "persist.game.json"), null);
+        var snapshot = await reader.LoadAsync(mapProfile);
         Assert(snapshot.Areas.Select(area => area.AreaId).ToHashSet(StringComparer.Ordinal).SetEquals(areaIds) &&
             snapshot.PartyAreaId == "co[\\" && snapshot.EntranceAreaId == "roo\\" && snapshot.Issues.Count == 0,
             "The map reader must join special static/dynamic keys and resolve party/entrance IDs without renaming them.");

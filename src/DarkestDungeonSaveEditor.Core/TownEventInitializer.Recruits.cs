@@ -89,8 +89,8 @@ internal sealed partial class TownEventInitializer
         // stagecoach. Event-owned offers do not enter either query; counting
         // them here would add a singleton restriction absent from the game.
         var used = RosterHeroes(saves)
-            .Concat(Objects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store"))
-                .SelectMany(pool => Objects(pool["generated"]))).ToArray();
+            .Concat(SavedObjects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store"))
+                .SelectMany(pool => SavedObjects(pool["generated"]))).ToArray();
         foreach (var positive in new[] { true, false })
         {
             var min = positive ? generation.PositiveQuirksMin : generation.NegativeQuirksMin;
@@ -162,11 +162,16 @@ internal sealed partial class TownEventInitializer
         }
     }
 
-    private JsonObject StagecoachStoreDefinition() => Objects(OpenResource("campaign/town/buildings/stage_coach/stage_coach.building.json")["data"]?["stores"])
-        .Single(store => Hash(JsonSupport.ReadRawString(store, "id")) == Hash("hero_recruit"))["data"]!.AsObject();
+    private IEnumerable<JsonObject> StagecoachUpgrades()
+    {
+        var building = OpenResource("campaign/town/buildings/stage_coach/stage_coach.building.json");
+        var store = DefinitionRows(building["data"], "stores")
+            .Single(store => Hash(JsonSupport.ReadRawString(store, "id")) == Hash("hero_recruit"));
+        return DefinitionRows(store["data"]!.AsObject(), "upgraded_recruits_upgrades");
+    }
 
     private int HighestStagecoachLevel(IReadOnlyDictionary<string, JsonObject> saves) =>
-        Objects(StagecoachStoreDefinition()["upgraded_recruits_upgrades"]).Where(upgrade => Purchased(saves, upgrade))
+        StagecoachUpgrades().Where(upgrade => Purchased(saves, upgrade))
             .Select(upgrade => TownEventSaveEditor.RequiredInt(upgrade, "level")).DefaultIfEmpty(0).Max();
 
     private static void CopyContents(JsonObject target, JsonObject source)

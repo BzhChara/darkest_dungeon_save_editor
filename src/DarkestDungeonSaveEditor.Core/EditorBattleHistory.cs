@@ -13,6 +13,10 @@ internal sealed class EditorBattleHistory
 {
     internal const string CleanupOperation = "ReconcileEditorBattles";
 
+    internal static bool RecordsPlacements(string operation) => operation is
+        nameof(BattleMapEditKind.PlaceBattle) or nameof(BattleMapEditKind.DeleteContent) or
+        nameof(BattleMapEditKind.PlaceContent) or CleanupOperation;
+
     // beta.1 shipped single-map maintenance journals. Version 3 adds per-map survivors.
     internal static int MaintenanceVersion(JsonObject manifest, string backup)
     {
@@ -59,12 +63,14 @@ internal sealed class EditorBattleHistory
         foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // Unmarked backups include released versions. Always classify them from the manifest.
+            if (backup.EndsWith(ProfileBackupPaths.NonBattleSuffix, StringComparison.Ordinal)) continue;
             var marker = new FileInfo(Path.Combine(backup, "commit-result.json"));
             var manifestPath = new FileInfo(Path.Combine(backup, "backup-manifest.json"));
             if (!marker.Exists || !manifestPath.Exists) continue;
             var manifest = JsonSupport.ReadObject(manifestPath.FullName);
             var operation = JsonSupport.ReadString(manifest, "operation");
-            if (operation is not ("PlaceBattle" or "DeleteContent" or "PlaceContent" or CleanupOperation)) continue;
+            if (!RecordsPlacements(operation)) continue;
             if (!ProfileBackupPaths.Matches(manifest, profile)) continue;
             if (operation == CleanupOperation && File.Exists(Path.Combine(backup, "maintenance-recovered.json"))) continue;
 

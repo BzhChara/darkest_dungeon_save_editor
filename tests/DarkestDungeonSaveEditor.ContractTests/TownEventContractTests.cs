@@ -224,6 +224,7 @@ internal static partial class ContractSuite
         await VerifyTownEventTriggerRulesAsync(Path.Combine(root, "trigger-rules"));
         await VerifyEventBoundariesAsync(Path.Combine(root, "boundaries"));
         await VerifyEventQuestDependenciesAsync(Path.Combine(root, "quest-dependencies"));
+        await VerifyEventDefinitionListsAsync(Path.Combine(root, "definition-lists"));
         await VerifyEventQuestReasonsAsync(Path.Combine(root, "quest-reasons"));
         await VerifyManualEventQuestTransactionsAsync(Path.Combine(root, "manual-quest-transactions"));
         await VerifyEventQuestGenerationScopeAsync(Path.Combine(root, "quest-generation-scope"));

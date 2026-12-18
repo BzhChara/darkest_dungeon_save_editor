@@ -23,7 +23,8 @@ public static partial class BattleEncounterCatalog
             foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
                 parts.Add($"{Path.GetFullPath(path)}|{(File.Exists(path) ? ComputeSha256(path) : "missing")}");
         }
-        parts.AddRange(issues.Order(StringComparer.Ordinal)); // Missing listed files are observable changes.
+        // Missing files affect the fingerprint, internal diagnostic codes do not.
+        parts.AddRange(issues.Select(CatalogIssueCode.DiscoveryMessage).Order(StringComparer.Ordinal));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts))));
     }
 
@@ -75,7 +76,7 @@ public static partial class BattleEncounterCatalog
     {
         // A missing file is evidence of removal. Access failures or invalid paths
         // are not evidence that every monster in that source was removed.
-        var failure = issues.FirstOrDefault(issue => !issue.Contains(" is missing:", StringComparison.Ordinal));
+        var failure = issues.FirstOrDefault(issue => CatalogIssueCode.Code(issue) != CatalogIssueCode.MissingContent);
         if (failure is not null)
             throw new IOException(EditorText.Format("BattleEncounterCatalog_Maintenance_005", failure));
     }

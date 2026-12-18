@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -9,52 +8,6 @@ public static partial class QuantityItemCatalog
         new(StringComparer.Ordinal) { "gold", "heirloom", "shard" };
     private static readonly HashSet<string> EstateInventoryTypes =
         new(StringComparer.Ordinal) { "estate", "estate_currency" };
-
-    public static async Task<QuantityItemCatalogResult> LoadAsync(
-        ActiveContentSnapshot activeContent,
-        DsonSaveCodec codec,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(activeContent);
-        ArgumentNullException.ThrowIfNull(codec);
-        codec.ValidateAvailability();
-
-        var scene = ProfileGameState.Read(activeContent);
-        var raid = scene.InRaid;
-        var name = ProfileQuantityItems.FileName(scene.Context);
-        var path = raid ? scene.Location.RaidPath : Path.GetFullPath(activeContent.Profile.EstateSavePath);
-        if (!File.Exists(path))
-        {
-            if (raid) throw new InvalidOperationException(
-                "The expedition ended while the quantity-item catalog was being prepared; reload the profile.");
-            throw new FileNotFoundException("persist.estate.json was not found in the selected profile.", path);
-        }
-
-        var workspace = Path.Combine(activeContent.WorkspaceDirectory, "quantity_items");
-        var sourceDirectory = Path.Combine(workspace, "source");
-        var decodedDirectory = Path.Combine(workspace, "decoded");
-        Directory.CreateDirectory(sourceDirectory);
-        Directory.CreateDirectory(decodedDirectory);
-        var sourceCopy = Path.Combine(sourceDirectory, name);
-        var decodedPath = Path.Combine(decodedDirectory, name);
-        var originalSha256 = ComputeSha256(path);
-        File.Copy(path, sourceCopy, overwrite: false);
-        if (!File.Exists(path) ||
-            !ComputeSha256(sourceCopy).Equals(originalSha256, StringComparison.OrdinalIgnoreCase) ||
-            !ComputeSha256(path).Equals(originalSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"{name} changed while the quantity-item catalog was being prepared.");
-
-        await codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
-        var catalog = Build(activeContent, scene.Context, JsonSupport.ReadObject(decodedPath), originalSha256);
-        _ = ProfileGameState.Read(activeContent);
-        return raid ? catalog : WithRaidResidueNotice(catalog, scene.HasRaidResidue);
-    }
-
-    private static string ComputeSha256(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-    }
 
     internal static QuantityItemCatalogResult WithRaidResidueNotice(QuantityItemCatalogResult catalog, bool hasResidue)
     {
@@ -98,8 +51,9 @@ public static partial class QuantityItemCatalog
         var walletVariants = scene == QuantityItemSaveContext.Town ? new List<QuantityItemDefinition>() : null;
         var definitions = LoadDefinitions(content, scene, issues, failures, walletVariants);
         var references = QuantityItemReferenceAnalyzer.Analyze(content, walletVariants ?? definitions, scene, issues);
+        var saveIssues = new List<string>();
         var items = MergeSavedItems(content, root, scene, definitions, failures.Count > 0,
-            issues, out var occupiedSlots, references);
+            issues, saveIssues, out var occupiedSlots, references);
         RaidInventoryStorageDefinition? storage = null;
         if (scene == QuantityItemSaveContext.Raid)
         {
@@ -107,8 +61,10 @@ public static partial class QuantityItemCatalog
             storage = raid.Storage;
             issues.AddRange(raid.Issues);
         }
-        return new QuantityItemCatalogResult(items, issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), hash)
+        var resources = issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return new QuantityItemCatalogResult(items, CombineIssues(resources, saveIssues), hash)
         {
+            ResourceIssues = resources,
             SaveContext = scene,
             RaidStorage = storage,
             RaidOccupiedSlots = occupiedSlots,

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -10,7 +9,7 @@ internal sealed partial class TownEventInitializer
     private enum QuestSource { TownEvent, BoardPlot, BoardGenerated }
 
     private IEnumerable<JsonObject> ReadPlotQuestDefinitions() => ReadResources("campaign/quest", NativeReferenceJsonKind.PlotQuests)
-        .SelectMany(root => Objects(root["plot_quests"]))
+        .SelectMany(root => IdentifiedQuestRows(root, "plot_quests"))
         .DistinctBy(item => Hash(Text(item, "id")));
 
     private void AddPlotQuests(IReadOnlyDictionary<string, JsonObject> saves, IReadOnlyList<TownEventEffect> effects,
@@ -33,8 +32,8 @@ internal sealed partial class TownEventInitializer
     {
         // Preserve the board and report when manual generation bypasses the
         // native recovery slot limit. An ordinary trinket reward is not a recovery.
-        foreach (var quest in Objects(Root(saves, "quest")["quests"]))
-            if (Objects(quest["completion_reward"]?["trinket_retention_ids"]?["items"])
+        foreach (var quest in SavedObjects(Root(saves, "quest")["quests"]))
+            if (SavedObjects(quest["completion_reward"]?["trinket_retention_ids"]?["items"])
                 .Any(item => JsonSupport.ReadInt(item, "amount") > 0))
                 _generatedRetentionDungeons.Add(Hash(Text(quest, "dungeon")));
     }
@@ -44,7 +43,7 @@ internal sealed partial class TownEventInitializer
     {
         var id = Text(definition, "id");
         var board = JsonSupport.RequireObject(Root(saves, "quest"), "quests");
-        if (Objects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
+        if (SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
         {
             var warning = EditorText.Format("TownEvent_QuestAlreadyPresent", id);
             changes.Add(warning);
@@ -86,7 +85,7 @@ internal sealed partial class TownEventInitializer
             ? BoardGeneratedReward(saves, template) : template["completion_reward"]?.AsObject() ?? new JsonObject();
         var reward = BuildQuestReward(rewardTemplate, owned);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
-        foreach (var additional in Objects(definition["additional_trinket_completion_rewards"]))
+        foreach (var additional in AdditionalTrinketRewards(definition))
         {
             var rarity = Hash(Text(additional, "rarity"));
             var dungeon = Hash(Text(template, "dungeon"));
@@ -118,7 +117,7 @@ internal sealed partial class TownEventInitializer
         }
         quest["completion_reward"] = reward;
         var thresholds = new JsonObject();
-        foreach (var pair in RewardRows(template["threshold_rewards"], "threshold_rewards"))
+        foreach (var pair in RewardSlots(template["threshold_rewards"], "threshold_rewards"))
             thresholds[pair.Key] = BuildQuestReward(pair.Value, owned);
         quest["threshold_rewards"] = thresholds;
         var requestedModifiers = Strings(definition["potential_quest_modifiers"]).ToArray();
@@ -126,7 +125,7 @@ internal sealed partial class TownEventInitializer
         {
             var modifiers = new Dictionary<uint, string>();
             foreach (var root in ReadMatchingResources("campaign/quest", "quest.modifiers.json"))
-            foreach (var item in Objects(root["modifiers"]))
+            foreach (var item in DefinitionRows(root, "modifiers"))
             {
                 var modifier = Text(item, "id");
                 modifiers[Hash(modifier)] = modifier;
@@ -149,7 +148,7 @@ internal sealed partial class TownEventInitializer
         if (Flag(definition, "is_progression", false) && _generatedProgressionDungeons.Contains(dungeonHash))
             return EditorText.Format("TownEvent_QuestProgressionReserved", dungeon);
         var progression = Root(saves, "progression");
-        var completed = Objects(progression["completed_plot_quests_data"])
+        var completed = SavedObjects(progression["completed_plot_quests_data"])
             .Select(item => unchecked((uint)TownEventSaveEditor.RequiredInt(item, "plot_quest_id"))).ToHashSet();
         var id = Hash(Text(definition, "id"));
         if (completed.Contains(id) && (!Flag(definition, "is_repeatable", false) || Flag(definition, "is_progression", false)))
@@ -199,7 +198,7 @@ internal sealed partial class TownEventInitializer
         var infestationDependency = Hash(infestationDependencyId);
         if (infestationDependency != 0)
         {
-            var sequence = Objects(OpenResource("campaign/progression/infestation.progression.json")["infestation"]?["sequence_elements"])
+            var sequence = DefinitionRows(OpenResource("campaign/progression/infestation.progression.json")["infestation"], "sequence_elements")
                 .Select(item => Hash(Text(item, "id"))).ToArray();
             var current = unchecked((uint)(JsonSupport.ReadInt(progression["infestation"] as JsonObject ?? new JsonObject(), "sequence_element_id") ?? 0));
             var dependencyIndex = Array.LastIndexOf(sequence, infestationDependency);
@@ -209,13 +208,14 @@ internal sealed partial class TownEventInitializer
         }
         if (definition["estate_inventory_dependency"] is JsonObject inventory && !Flag(inventory, "consume_on_attempt", false))
         {
-            var required = InventoryAmounts(inventory["items_definition"]?["items"]);
-            var available = InventoryAmounts(Root(saves, "estate")["estate_items"]?["items"]);
+            var requirements = RewardItems(inventory).ToArray();
+            var required = InventoryAmounts(requirements);
+            var available = InventoryAmounts(SavedObjects(Root(saves, "estate")["estate_items"]?["items"]));
             foreach (var pair in required)
             {
                 var amount = available.GetValueOrDefault(pair.Key);
                 if (amount >= pair.Value) continue;
-                var item = Objects(inventory["items_definition"]?["items"]).First(item =>
+                var item = requirements.First(item =>
                     JsonSupport.ReadInt(item, "amount") > 0 &&
                     NativeInventoryIdentity.HashSavedField(Text(item, "type")) == pair.Key.Type &&
                     NativeInventoryIdentity.HashSavedField(Text(item, "id")) == pair.Key.Id);
@@ -227,7 +227,7 @@ internal sealed partial class TownEventInitializer
         return string.Empty;
     }
 
-    private static Dictionary<(uint Type, uint Id), long> InventoryAmounts(JsonNode? items) => Objects(items)
+    private static Dictionary<(uint Type, uint Id), long> InventoryAmounts(IEnumerable<JsonObject> items) => items
         .Where(item => JsonSupport.ReadInt(item, "amount") > 0)
         .GroupBy(item => (NativeInventoryIdentity.HashSavedField(Text(item, "type")), NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
         .ToDictionary(group => group.Key, group => group.Sum(item => (long)TownEventSaveEditor.RequiredInt(item, "amount")));
@@ -296,11 +296,11 @@ internal sealed partial class TownEventInitializer
             ["max_times_dungeon_xp_awarded"] = JsonSupport.ReadInt(template, "max_times_dungeon_xp_awarded") ?? 0
         };
         var additional = new JsonObject();
-        foreach (var pair in RewardRows(template["additional_threshold_trinket_rewards"], "additional_threshold_trinket_rewards"))
+        foreach (var pair in RewardSlots(template["additional_threshold_trinket_rewards"], "additional_threshold_trinket_rewards"))
         {
             var row = pair.Value;
             var rarities = new JsonObject();
-            foreach (var rarity in RewardRows(row["rarity_table"], "rarity_table"))
+            foreach (var rarity in RewardSlots(row["rarity_table"], "rarity_table"))
                 rarities[rarity.Key] = new JsonObject { ["chance"] = RewardChance(rarity.Value, "chance"),
                     ["rarity"] = Text(rarity.Value, "rarity") };
             additional[pair.Key] = new JsonObject { ["chance_of_loot"] = RewardChance(row, "chance_of_loot"),
@@ -314,26 +314,28 @@ internal sealed partial class TownEventInitializer
     private static bool Flag(JsonObject node, string key, bool fallback) => node[key]?.GetValue<bool>() ?? fallback;
     private static string Text(JsonObject node, string key) => NativeJsonReader.CString(JsonSupport.ReadRawString(node, key));
     private static IEnumerable<string> Strings(JsonNode? node) => node is JsonArray array
-        ? array.Select(value => NativeJsonReader.CString(value!.GetValue<string>())) : [];
+        ? array.Select(value => NativeJsonReader.CString(value?.GetValue<string>() ?? throw new InvalidDataException("Invalid quest string."))) : [];
     private static JsonArray StringArray(JsonNode? node) => new(Strings(node).Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+    private static IEnumerable<JsonObject> AdditionalTrinketRewards(JsonObject definition) =>
+        DefinitionRows(definition, "additional_trinket_completion_rewards", "QuestBoard_InvalidRewardField");
+
     private static IEnumerable<JsonObject> RewardItems(JsonObject reward) => reward["items_definition"] switch
     {
         null => [],
-        JsonObject definition => RewardRows(definition["items"], "items_definition.items").Select(pair => pair.Value),
+        JsonObject definition => RewardSlots(definition["items"], "items_definition.items").Select(pair => pair.Value),
         _ => throw InvalidRewardField("items_definition")
     };
 
-    private static IEnumerable<KeyValuePair<string, JsonObject>> RewardRows(JsonNode? node, string field)
+    private static IEnumerable<KeyValuePair<string, JsonObject>> RewardSlots(JsonNode? node, string field)
     {
-        KeyValuePair<string, JsonObject> Entry(string key, JsonNode? value) =>
-            new(key, value as JsonObject ?? throw InvalidRewardField($"{field}[{key}]"));
-        return node switch
+        if (node is null) yield break;
+        if (node is not JsonObject slots) throw InvalidRewardField(field);
+        foreach (var (key, value) in slots)
         {
-            null => [],
-            JsonArray array => array.Select((value, index) => Entry(index.ToString(CultureInfo.InvariantCulture), value)),
-            JsonObject map => map.Select(pair => Entry(pair.Key, pair.Value)),
-            _ => throw InvalidRewardField(field)
-        };
+            if (!NativeJsonReader.IsSlotKey(key) || value is not JsonObject row)
+                throw InvalidRewardField($"{field}[{key}]");
+            yield return new(key, row);
+        }
     }
 
     private static InvalidDataException InvalidRewardField(string field) =>

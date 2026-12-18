@@ -7,6 +7,36 @@ internal static partial class ContractSuite
         Console.WriteLine($"Artifacts: {fixture.RunRoot}");
     }
 
+    private static void VerifyMaintenanceDiscovery(string root, ActiveContentSnapshot content)
+    {
+        var directory = Path.Combine(root, "scan-source");
+        var source = new ActiveContentSource("probe", "Probe", "base", directory, 0);
+        var missing = content with { Sources = [source] };
+        var expected = $"probe|base|0|{Path.GetFullPath(directory)}|{source.VirtualPathPrefix}\n" +
+            $"Actor discovery content source is missing: {directory}\nEncounter content source is missing: {directory}";
+        Assert(BattleEncounterCatalog.CaptureContentFingerprint([source]) ==
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(expected))),
+            "Internal discovery codes must not change the encounter fingerprint.");
+        Assert(BattleEncounterCatalog.ReadMaintenanceMonsterSizes(missing.Sources).Count == 0,
+            "An absent monster source is evidence of removal.");
+        var error = CaptureSaveFailure(() => BattleEncounterCatalog.ReadMaintenanceTable(missing, "cove", 2, 0));
+        Assert(error is InvalidOperationException && error.Message.Contains(directory) && !error.Message.Contains("[DDSE:"),
+            "An absent encounter source blocks table validation without exposing diagnostic codes.");
+
+        CreateBattleMonsterDefinitions(directory, ["native"]);
+        var definition = Directory.EnumerateFiles(directory, "*.info.darkest", SearchOption.AllDirectories).Single();
+        using (File.Open(definition, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ReadMaintenanceMonsterSizes([source])) is IOException,
+                "Unreadable monster definitions cannot prove removal.");
+        var diagnostics = new List<string>();
+        var absent = Path.Combine(directory, "removed.info.darkest");
+        ContentFileDiscovery.ReportMissing(absent, "Definition", diagnostics);
+        var issue = diagnostics.Single();
+        Assert(CatalogIssueCode.Code(issue) == CatalogIssueCode.MissingContent &&
+            !CatalogLogDiagnostics.Summarize([("test", diagnostics)]).Single().Message.Contains("[DDSE:"),
+            "Missing-file classification is independent of the displayed text.");
+    }
+
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)
     {
         foreach (var scenario in new[] { "town-only", "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-root", "shared-rollback", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "mixed", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
@@ -57,6 +87,7 @@ internal static partial class ContractSuite
             var snapshotReader = new BattleMapSnapshotReader(codec);
             var snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
             var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+            if (!nested && scenario == "cleanup") VerifyMaintenanceDiscovery(root, content);
             var running = false;
             var bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => running);
             ManagedBattleEncounterBridgeResult? installed = null;
@@ -547,6 +578,35 @@ internal static partial class ContractSuite
                                 ComputeSha256(mapPath) == mapHash && ComputeSha256(installed.MashFilePath) == packageHash,
                                 "Unknown maintenance journals must never restore files as a supported version.");
                         }
+                    }
+                    var changedMap = File.ReadAllBytes(mapPath);
+                    var savedMap = Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, mapPath));
+                    foreach (var version in new[] { 2, 3 })
+                    foreach (var defect in new[] { "null-entry", "missing-hash" })
+                    {
+                        var damaged = JsonNode.Parse(supported)!.AsObject();
+                        damaged["version"] = version;
+                        if (version == 2) damaged.Remove("Maps");
+                        var files = damaged["Files"]!.AsArray();
+                        if (defect == "null-entry") files.Add((JsonNode?)null);
+                        else
+                        {
+                            // This target was never replaced. Other targets still need recovery.
+                            File.Copy(savedMap, mapPath, overwrite: true);
+                            files.OfType<JsonObject>().Single(f => JsonSupport.ReadString(f, "TargetPath") == mapPath).Remove("FinalSha256");
+                        }
+                        var currentMap = ComputeSha256(mapPath);
+                        File.WriteAllText(pendingPath, damaged.ToJsonString());
+                        foreach (var inspectOnly in new[] { true, false })
+                        {
+                            var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods, inspectOnly: inspectOnly));
+                            Assert(failure is InvalidDataException &&
+                                failure.Message == EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", cleaned.BackupDirectory!) &&
+                                !File.Exists(Path.Combine(cleaned.BackupDirectory!, "maintenance-recovered.json")) &&
+                                ComputeSha256(mapPath) == currentMap && ComputeSha256(installed.MashFilePath) == packageHash,
+                                $"An invalid v{version} recovery entry ({defect}) must block the entire plan and leave it pending.");
+                        }
+                        if (defect == "missing-hash") File.WriteAllBytes(mapPath, changedMap);
                     }
                     File.WriteAllText(pendingPath, supported);
                     var stale = content with { SourceGameSha256 = new string('0', 64) };

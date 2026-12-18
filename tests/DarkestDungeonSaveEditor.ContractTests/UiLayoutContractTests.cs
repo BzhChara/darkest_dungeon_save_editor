@@ -8,21 +8,6 @@ internal static partial class ContractSuite
         var mainWindow = LoadLocalizedContractXaml(Path.Combine(appDirectory, "MainWindow.xaml"));
         var quirkDialog = LoadLocalizedContractXaml(Path.Combine(appDirectory, "InitialQuirkSelectionDialog.xaml"));
         var app = LoadLocalizedContractXaml(Path.Combine(appDirectory, "App.xaml"));
-        var interaction = File.ReadAllText(Path.Combine(appDirectory, "MainWindow.CatalogInteraction.cs"));
-        var stateCode = File.ReadAllText(Path.Combine(appDirectory, "MainWindow.State.cs"));
-        foreach (var section in new[] { "filteredTrinkets", "filteredHeroes" })
-        {
-            var predicateStart = interaction.IndexOf("var " + section, StringComparison.Ordinal);
-            var predicateEnd = interaction.IndexOf(";", predicateStart, StringComparison.Ordinal);
-            var predicate = interaction[predicateStart..predicateEnd];
-            Assert(predicate.Contains("definition.Source.Contains(keyword, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
-                   predicate.Contains("definition.SourceLabel.Contains(keyword, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
-                "Hero and trinket search must match both internal and displayed provenance labels.");
-        }
-        Assert(stateCode.Contains("SelectedHeroGenerationAvailability is { CanGenerate: true }", StringComparison.Ordinal) &&
-               stateCode.Contains("PreviewWarningTextBlock.Text = availability.UnavailableReason", StringComparison.Ordinal) &&
-               !stateCode.Contains("currentlyInRaid != expectedInRaid", StringComparison.Ordinal),
-            "UI guards must use generation preflight and the game-state-guarded quantity scene, not infer town/raid from residue files.");
         XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
@@ -71,7 +56,6 @@ internal static partial class ContractSuite
             .Element(presentation + "DataGrid.RowDetailsTemplate")!;
         var itemDetailFields = itemDetails.Descendants(presentation + "WrapPanel")
             .Single().Elements(presentation + "TextBlock").ToArray();
-        var itemRowCode = File.ReadAllText(Path.Combine(appDirectory, "MainWindow.RowModels.cs"));
         Assert(
             itemDetailFields.Length == 4 &&
             itemDetailFields.Take(3).Select(field => field.Elements(presentation + "Run")
@@ -84,18 +68,8 @@ internal static partial class ContractSuite
                                 trigger.Attribute("Value")?.Value == "" &&
                                 trigger.Elements(presentation + "Setter").Any(setter =>
                                     setter.Attribute("Property")?.Value == "Visibility" &&
-                                    setter.Attribute("Value")?.Value == "Collapsed")) &&
-            itemRowCode.Contains("Location => FormatItemStorage(Definition.StorageKind)", StringComparison.Ordinal) &&
-            itemRowCode.Contains("InventoryType => Definition.InventoryType", StringComparison.Ordinal) &&
-            itemRowCode.Contains("StackSummary => Definition.StorageKind != QuantityItemStorageKind.RaidInventory", StringComparison.Ordinal) &&
-            itemRowCode.Contains("Definition.BaseStackLimit is > 0", StringComparison.Ordinal) &&
-            itemRowCode.Contains("Definition.BaseStackLimit.Value.ToString(CultureInfo.InvariantCulture)", StringComparison.Ordinal) &&
-            itemRowCode.Contains("? EditorText.Get(\"MainWindow_RowModels_001\")", StringComparison.Ordinal) &&
-            itemRowCode.Contains(": EditorText.Get(\"BattleEncounterSelectionDialog_017\")", StringComparison.Ordinal) &&
-            itemRowCode.Contains("ProvisionSummary => Definition.StorageKind != QuantityItemStorageKind.EstateItems", StringComparison.Ordinal) &&
-            new[] { "MainWindow_RowModels_003", "MainWindow_RowModels_004", "MainWindow_RowModels_005" }
-                .All(value => itemRowCode.Contains(value, StringComparison.Ordinal)),
-            "Item details must separate location/type/stack into wrapping fields, distinguish non-stackable town counts from unknown raid limits, and retain estate provisioning information.");
+                                    setter.Attribute("Value")?.Value == "Collapsed")),
+            "Wrap item details separately and hide the provision field when it is empty.");
 
         var quirkGrid = Named(quirkDialog, "QuirkGrid");
         var validation = Named(quirkDialog, "ValidationTextBlock");

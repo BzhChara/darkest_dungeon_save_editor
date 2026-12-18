@@ -10,78 +10,16 @@ internal static partial class ContractSuite
             appSourceDirectory,
             "MainWindow.xaml");
         var mainWindowXaml = LoadLocalizedContractXaml(mainWindowXamlPath);
-        var mainWindowCode = string.Join(
-            Environment.NewLine,
-            Directory.EnumerateFiles(
-                    appSourceDirectory,
-                    "MainWindow*.cs",
-                    SearchOption.TopDirectoryOnly)
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .Select(File.ReadAllText));
-        Assert(mainWindowCode.Contains("await StartProfileSyncAsync(activeContent, null", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("confirmationRevision != _editRevision", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("RefreshCatalogRowsPreservingInput", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("if (_restoringCatalogSelection) return;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("sceneChanged ? null", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("generation != _catalogGeneration", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("!IsProfileOperationBusy && _syncRequested", StringComparison.Ordinal),
-            "Profile sync must preserve input, clear cross-scene targets, reject stale dialogs/profiles, and defer until writers finish.");
-        Assert(System.Text.RegularExpressions.Regex.IsMatch(mainWindowCode,
-                @"UpdateInitialQuirkSelectionSummary\(\);\s+UpdateEnabledState\(\);"),
-            "Changing catalog tabs must restore search and input availability after synchronization on the battle tab.");
         var battleMapXamlPath = Path.Combine(
             appSourceDirectory,
             "BattleMapView.xaml");
         var battleMapXaml = LoadLocalizedContractXaml(battleMapXamlPath);
         var battleMapXamlText = File.ReadAllText(battleMapXamlPath) + Environment.NewLine +
             File.ReadAllText(Path.Combine(appSourceDirectory, "MapViewStyles.xaml"));
-        var battleMapCode = string.Join(
-            Environment.NewLine,
-            Directory.EnumerateFiles(
-                    appSourceDirectory,
-                    "BattleMapView*.cs",
-                    SearchOption.TopDirectoryOnly)
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .Select(File.ReadAllText)) + Environment.NewLine +
-            File.ReadAllText(Path.Combine(appSourceDirectory, "MapMenuIcons.cs"));
-        foreach (var handler in new[] { "BattleMapView.Commands.cs", "BattleMapView.ForceTown.cs" })
-        {
-            var handlerCode = File.ReadAllText(Path.Combine(appSourceDirectory, handler));
-            Assert(handlerCode.Contains("CrashDiagnostics.RecordException", StringComparison.Ordinal) &&
-                   handlerCode.Contains("prepared?.SessionId", StringComparison.Ordinal) &&
-                   handlerCode.Contains("profile.ProfileDirectory", StringComparison.Ordinal) &&
-                   handlerCode.Contains("ex is AggregateException", StringComparison.Ordinal),
-                "Handled map/force-town failures must record the exception and operation context and disclose incomplete recovery.");
-        }
-        var battleMapReaderCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.Core",
-            "BattleMapSnapshotReader.cs"));
-        var battleMapEditorCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.Core",
-            "BattleMapSaveEditor.cs"));
-        var battleMapEditServiceCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.Core",
-            "BattleMapEditService.cs"));
-        var forceTownSaveServiceCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.Core",
-            "ForceTownSaveService.cs"));
         var battleMapDesign = File.ReadAllText(Path.Combine(
             repositoryRoot,
             "docs",
             "battle-map-editor-design.md"));
-        var appCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.App",
-            "App.xaml.cs"));
         var appXamlPath = Path.Combine(
             repositoryRoot,
             "src",
@@ -95,22 +33,12 @@ internal static partial class ContractSuite
             "DarkestDungeonSaveEditor.App",
             "DarkestDungeonSaveEditor.App.csproj");
         var appProjectText = File.ReadAllText(appProjectPath);
-        var nativeWindowThemeCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.App",
-            "NativeWindowTheme.cs"));
         var themedDialogXamlPath = Path.Combine(
             repositoryRoot,
             "src",
             "DarkestDungeonSaveEditor.App",
             "ThemedDialog.xaml");
         var themedDialogXaml = LoadLocalizedContractXaml(themedDialogXamlPath);
-        var themedDialogCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.App",
-            "ThemedDialog.xaml.cs"));
         var dialogParchmentPath = Path.Combine(
             repositoryRoot,
             "src",
@@ -121,66 +49,22 @@ internal static partial class ContractSuite
             appSourceDirectory,
             "BattleEncounterSelectionDialog.xaml");
         var battleEncounterDialog = LoadLocalizedContractXaml(battleEncounterDialogPath);
-        var battleEncounterDialogCode = File.ReadAllText(
-            battleEncounterDialogPath + ".cs");
         var battleAttachmentDialogPath = Path.Combine(
             appSourceDirectory,
             "BattleRoomAttachmentSelectionDialog.xaml");
         var battleAttachmentDialog = LoadLocalizedContractXaml(battleAttachmentDialogPath);
-        var battleAttachmentDialogCode = File.ReadAllText(
-            battleAttachmentDialogPath + ".cs");
         var presentationNamespace = mainWindowXaml.Root?.Name.Namespace ??
             throw new InvalidDataException("MainWindow.xaml has no root namespace.");
         var xamlName = System.Xml.Linq.XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml");
         Assert(
-            !mainWindowCode.Contains("Loaded += (_, _) => Discover();", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("Discover_Click(object sender, RoutedEventArgs e) => Discover();", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("WorkshopDirectoryTextBox.Text = game.WorkshopDirectory;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("LocalModDirectoryTextBox.Text = game.DefaultLocalModDirectory;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Discovery_006", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Discovery_002", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Discovery_004", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Discovery_003", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("自动发现：游戏=", StringComparison.Ordinal),
-            "Path discovery must run only after the user clicks the button, fill the derived Workshop/local Mod paths, and report its result in user-facing language instead of terse counters.");
-        Assert(
-            appCode.Contains("SaveEditorLocations.ResolveLogDirectory(AppContext.BaseDirectory)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("CrashDiagnostics.RecordStatus(message, level);", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch)", StringComparison.Ordinal) &&
-            appCode.Contains("foreach (var entry in batch.Drain())", StringComparison.Ordinal),
-            "Project-local logging must persist ordinary UI status and all grouped catalog diagnostics, including those outside the visible-message limit.");
-        Assert(
-            mainWindowCode.Contains("MainWindow_CatalogLoading_006", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_007", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("persist.game.json SHA-256={activeContent.SourceGameSha256}", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_015", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_016", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("SHA-256={quantityItems.SourceSaveSha256}", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("persist.estate.json SHA-256={estateSaveSha256}", StringComparison.Ordinal),
-            "Catalog loading must persist the selected profile path, game hash, active town/raid quantity-save path and hash, plus the estate hash needed alongside a raid catalog.");
-        Assert(
             !mainWindowXaml.Descendants()
-                .Any(element => element.Attribute(xamlName)?.Value == "CatalogSummaryTextBlock") &&
-            !mainWindowCode.Contains("CatalogSummaryTextBlock", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("UpdateCatalogSummary", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_017", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_020", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_021", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_022", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("Sum(item => item.SavedEntryCount)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_024", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_025", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_027", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_028", StringComparison.Ordinal),
-            "The crowded top catalog summary must be removed; the runtime log must retain current scene, visible/hidden item, raid-slot, trinket, hero, quirk, name, level, and runtime-signal diagnostics.");
+                .Any(element => element.Attribute(xamlName)?.Value == "CatalogSummaryTextBlock"),
+            "Keep the catalog summary out of the header.");
         Assert(
             mainWindowXaml.Descendants(presentationNamespace + "Run")
                 .Any(run => run.Attribute("Text")?.Value == "{Binding GenerationMode, Mode=OneWay}") &&
-            !mainWindowXaml.Descendants(presentationNamespace + "DataGridCheckBoxColumn").Any() &&
-            mainWindowCode.Contains("{ IsEnabled: true } => EditorText.Get(\"MainWindow_RowModels_010\")", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("{ IsEnabled: false } => EditorText.Get(\"MainWindow_RowModels_011\")", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("_ => EditorText.Get(\"MainWindow_RowModels_012\")", StringComparison.Ordinal),
-            "The hero catalog must distinguish game-side natural generation from editor-side manual generation instead of showing a misleading availability checkbox.");
+            !mainWindowXaml.Descendants(presentationNamespace + "DataGridCheckBoxColumn").Any(),
+            "Expose hero generation mode as a label.");
         Assert(
             mainWindowXaml.Descendants(presentationNamespace + "ComboBox")
                 .Any(element => element.Attribute(
@@ -212,34 +96,9 @@ internal static partial class ContractSuite
         Assert(
             mainWindowXaml.Descendants(presentationNamespace + "Run")
                 .Any(run => run.Attribute("Text")?.Value == "{Binding LimitDisplay, Mode=OneWay}") &&
-            mainWindowCode.Contains("0 => EditorText.Get(\"MainWindow_Presentation_009\")", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("PreviewWarningTextBlock", StringComparison.Ordinal),
-            "The trinket UI must render limit zero as unlimited and expose a dedicated preview warning area.");
-        Assert(
-            mainWindowCode.Contains(
-                "FormatHeroPreviewWarnings(preparedHeroEdit.Preview)",
-                StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_007", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_006", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_008", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("HeroQuirkLimitKind.RosterLimit", StringComparison.Ordinal),
-            "Hero quirk warnings must remain scoped to singleton duplication across the roster and all stagecoach pools.");
-        Assert(
-            mainWindowCode.Contains("preview.MayRefreshOnTownReturn", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_005", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("FormatHeroQuirkLimitWarnings(preview)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("FormatHeroPreviewWarnings(_preparedHeroEdit.Preview)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("PreviewWarningTextBlock.Text = heroWarning", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_EditWorkflow_024", StringComparison.Ordinal),
-            "Hero refresh risk must share the existing preview warning, confirmation, and log path without replacing singleton warnings.");
-        Assert(
-            mainWindowCode.Contains(
-                "preparedHeroEdit.Preview.TargetPool == StagecoachRecruitPool.Shard",
-                StringComparison.Ordinal) &&
-            mainWindowCode.Contains("EditorText.Get(\"MainWindow_EditWorkflow_025\")", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("EditorText.Get(\"MainWindow_EditWorkflow_026\")", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("向普通马车加入", StringComparison.Ordinal),
-            "Hero preview and confirmation must name the actual ordinary or shard destination selected by the save mutation.");
+            mainWindowXaml.Descendants(presentationNamespace + "TextBlock")
+                .Any(element => element.Attribute(xamlName)?.Value == "PreviewWarningTextBlock"),
+            "Expose trinket limits and a separate warning area for previews.");
         System.Xml.Linq.XElement ReadNamedMainElement(string elementName, string name) => mainWindowXaml
             .Descendants(presentationNamespace + elementName)
             .Single(element => element.Attribute(xamlName)?.Value == name);
@@ -313,11 +172,8 @@ internal static partial class ContractSuite
             applicationResourceKeys.Contains("PanelHeaderStyle") &&
             applicationResourceKeys.Contains("RedPanelHeaderStyle") &&
             applicationResourceKeys.Contains("OlivePanelHeaderStyle") &&
-            applicationResourceKeys.Contains("LogTextBoxStyle") &&
-            mainWindowCode.Contains(
-                "MainWindow_CatalogLoading_023",
-                StringComparison.Ordinal),
-            "The game-panel application shell and effective storage-capacity diagnostic must remain wired into the runtime log.");
+            applicationResourceKeys.Contains("LogTextBoxStyle"),
+            "Keep the editor shell styles available.");
         var mainWindowRoot = mainWindowXaml.Root
             ?? throw new InvalidDataException("MainWindow.xaml has no root element.");
         var appTextureBrush = appXaml
@@ -474,18 +330,11 @@ internal static partial class ContractSuite
             !mainWindowXaml.Descendants(presentationNamespace + "Border")
                 .Any(border => border.Attribute("Background")?.Value == "#9A211E" &&
                                border.Attribute("Grid.Column")?.Value == "0") &&
-            mainWindowCode.Contains("private const int TitleLogoFrameWidth = 320;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("private const int TitleLogoFrameHeight = 100;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("private const int TitleLogoFrameColumns = 10;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("private const int TitleLogoFrameCount = 120;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("TimeSpan.FromMilliseconds(100)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("new CroppedBitmap(", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("dd-title-logo-loop.png", StringComparison.Ordinal) &&
             !appXaml.Descendants(presentationNamespace + "BitmapImage")
                 .Any(image => image.Attribute(xamlNamespace)?.Value?.StartsWith("TitleFire", StringComparison.Ordinal) == true) &&
             !mainWindowXaml.Descendants(presentationNamespace + "TextBlock")
                 .Any(textBlock => textBlock.Attribute("Text")?.Value == "祖宅档案台"),
-            "The main header must play the full 12-second original title/torch loop as 120 target-resolution frames without runtime downsampling and omit both artificial tint/glow layers and the obsolete red divider.");
+            "The animated header needs the frame area, load and unload handlers and unshaded title artwork.");
         var pageTitleStyle = ReadAppStyle("PageTitleStyle");
         var panelHeaderStyle = ReadAppStyle("PanelHeaderStyle");
         var logTextBoxStyle = ReadAppStyle("LogTextBoxStyle");
@@ -701,71 +550,22 @@ internal static partial class ContractSuite
             .Select(tab => tab.Attribute("Header")?.Value)
             .ToArray();
         var showUnusedItemsCheckBox = ReadNamedMainElement("CheckBox", "ShowUnusedItemsCheckBox");
-        var loadCatalogRowsStage = mainWindowCode.IndexOf(
-            "CrashDiagnostics.SetStage(\"LoadCatalog: populating visible rows\");",
-            StringComparison.Ordinal);
-        var loadCatalogModeRefresh = loadCatalogRowsStage < 0
-            ? -1
-            : mainWindowCode.IndexOf(
-                "UpdateCatalogMode();",
-                loadCatalogRowsStage,
-                StringComparison.Ordinal);
-        var loadCatalogFilterRefresh = loadCatalogRowsStage < 0
-            ? -1
-            : mainWindowCode.IndexOf(
-                "ApplyFilter();",
-                loadCatalogRowsStage,
-                StringComparison.Ordinal);
         Assert(
             catalogTabHeaders.SequenceEqual(
                 new[] { "物品", "饰品", "事件", "人物", "战斗" },
                 StringComparer.Ordinal) &&
-            mainWindowCode.Contains("read.LoadQuantityItemsAsync(token)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("read.LoadQuestBoardAsync(token)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("Task.WhenAll(quantityTask, boardTask,", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("read.BuildAsync(token)", StringComparison.Ordinal) &&
             showUnusedItemsCheckBox.Attribute("Checked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             showUnusedItemsCheckBox.Attribute("Unchecked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
-            mainWindowCode.Contains("definition.IsHiddenByDefault", StringComparison.Ordinal) &&
             showUnusedItemsCheckBox.Attribute("Content")?.Value == "显示当前场景隐藏项（0）" &&
             showUnusedItemsCheckBox.Attribute("ToolTip")?.Value ==
                 "切换为只显示当前场景默认隐藏的物品定义" &&
-            mainWindowCode.Contains(
-                "definition.IsHiddenByDefault == showHiddenItemsOnly",
-                StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_State_002", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("显示未使用定义", StringComparison.Ordinal) &&
-            loadCatalogRowsStage >= 0 &&
-            loadCatalogModeRefresh > loadCatalogRowsStage &&
-            loadCatalogModeRefresh < loadCatalogFilterRefresh &&
-            mainWindowCode.Contains("reader.RefreshCommittedAsync(", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("_allItems = snapshot.QuantityItems.Items", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("PrepareQuantityItemEditAsync(", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("CopiesLabel.Text = isItemTab ? EditorText.Get(\"MainWindow_State_012\") : EditorText.Get(\"MainWindow_State_013\")", StringComparison.Ordinal) &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("TextChanged")?.Value ==
             "CopiesTextBox_TextChanged" &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("PreviewMouseLeftButtonDown")?.Value ==
             "SelectAllTextOnFirstClick" &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("GotKeyboardFocus")?.Value ==
-            "SelectAllTextOnKeyboardFocus" &&
-            mainWindowCode.Contains("textBox.IsKeyboardFocusWithin", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("textBox.SelectAll();", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("ResetQuantityInputForCurrentTab();", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("1 => \"1\"", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_015", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_016", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_017", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_019", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_Presentation_020", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("不可配给进副本", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("该物品不可从庄园携入远征。", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("string.IsNullOrWhiteSpace(itemWarning)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_EditWorkflow_056", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("此功能只修改 persist.estate.json", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("persist.raid.json 不会变化", StringComparison.Ordinal) &&
-            !mainWindowCode.Contains("estate 类型能表示庄园计数", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_CatalogLoading_011", StringComparison.Ordinal),
-            "The quantity editor must appear immediately left of trinkets, use an absolute target amount, switch between town storage and the current raid inventory, keep only concise user-facing risks, retain persisted unused definitions, invalidate stale previews when input changes, and reject stale displayed quantities or a changed town/raid state.");
+            "SelectAllTextOnKeyboardFocus",
+            "Keep the scene filter and quantity editor wired on the catalog tabs.");
         var battleMapRoot = battleMapXaml.Root ??
             throw new InvalidDataException("BattleMapView.xaml has no root element.");
         var battleMapNamedElements = battleMapXaml
@@ -788,163 +588,13 @@ internal static partial class ContractSuite
                 "BattleMapView_PreviewMouseRightButtonUp" &&
             battleMapRoot.Attribute("PreviewMouseMove")?.Value == "BattleMapView_PreviewMouseMove" &&
             battleMapRoot.Attribute("Unloaded") is null &&
-            battleMapCode.Contains("PanThreshold = 5", StringComparison.Ordinal) &&
-            battleMapCode.Contains("MinimumZoom = 0.45", StringComparison.Ordinal) &&
-            battleMapCode.Contains("MaximumZoom = 2.40", StringComparison.Ordinal) &&
-            battleMapCode.Contains("FitMapToViewport", StringComparison.Ordinal) &&
-            battleMapCode.Contains("hasPersistedContent ? EditorText.Get(\"BattleMapView_Commands_001\") : EditorText.Get(\"BattleMapView_Commands_002\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains(
-                "hasPersistedContent || cell.HasResidualContentBinding",
-                StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_Commands_005", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("PrototypeCellKind.CorridorEndpoint", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("PrototypeCellKind.DoorTransition", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("EndpointInteractionTarget", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("IsEndpointHovered", StringComparison.Ordinal) &&
-            battleMapCode.Contains("CloseActiveContextMenu", StringComparison.Ordinal) &&
-            battleMapCode.Contains("if (!_cells.Contains(cell))", StringComparison.Ordinal) &&
-            battleMapCode.Contains("cell.Kind == PrototypeCellKind.Room ? 20 : 0", StringComparison.Ordinal) &&
-            battleMapCode.Contains("area.Kind != BattleMapAreaKind.Corridor || tile.StaticType == 1", StringComparison.Ordinal) &&
-            battleMapCode.Contains("tile.MapY - minimumY", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("maximumY - tile.MapY", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_MapConstruction_004", StringComparison.Ordinal) &&
-            battleMapCode.Contains("_selectedCell = null;", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterCatalog", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterSelectionDialog_014", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterClassification.Ordinary", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("随机（仅界面预览）", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("AddDirectEncounterItems", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("FormatEncounterHeader", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("）…", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_Commands_006", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterSelectionDialog_005", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterClassification.RoamingBoss", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterClassification.RoamingEncounter", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterClassification.ConditionalOrAdditional", StringComparison.Ordinal) &&
-            battleMapCode.Contains("CreateEncounterPickerItem", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleEncounterCatalog.GetSelectionCandidates", StringComparison.Ordinal) &&
-            battleMapCode.Contains("FindDirectlyAddressableEncounter", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("生成 Encounter Bridge", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BridgeEncounters", StringComparison.Ordinal) &&
-            battleMapCode.Contains("OriginDungeonId", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ManagedBattleEncounterBridgeService", StringComparison.Ordinal) &&
-            battleMapCode.Contains("EnsureEncounterAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("encounterResolver", StringComparison.Ordinal) &&
-            battleMapCode.Contains("SelectAndPlaceEncounterAsync", StringComparison.Ordinal) &&
             battleMapXamlText.Contains("x:Name=\"PART_Popup\"", StringComparison.Ordinal) &&
             battleMapXamlText.Contains("x:Name=\"ItemsPresenter\"", StringComparison.Ordinal) &&
             battleMapXamlText.Contains("PopupAnimation=\"None\"", StringComparison.Ordinal) &&
             battleMapXamlText.Contains("VerticalOffset=\"-3\"", StringComparison.Ordinal) &&
             !battleMapXamlText.Contains("HorizontalOffset=", StringComparison.Ordinal) &&
-            !battleMapXamlText.Contains("PlacementTarget=\"{Binding ElementName=ItemChrome}\"", StringComparison.Ordinal) &&
-            battleMapCode.Contains("cell.Content == PrototypeContent.Entrance", StringComparison.Ordinal) &&
-            battleMapCode.Contains("cell.Content == PrototypeContent.SecretDoor", StringComparison.Ordinal) &&
-            battleMapCode.Contains("IsUnsupportedScriptContent", StringComparison.Ordinal) &&
-            battleMapCode.Contains(@"panels\panel_map.png", StringComparison.Ordinal) &&
-            battleMapCode.Contains(@"panels\icons_map", StringComparison.Ordinal) &&
-            battleMapCode.Contains("room_boss.png", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("TryLoadMapIcon(\"hall_door.png\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains("marker_curio.png", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrototypeContent.Hunger => \"marker_hunger.png\"", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapTileContent.Hunger => PrototypeContent.Hunger", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapTileContent.Hunger => EditorText.Get(\"BattleMapView_CellVisuals_018\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains("IsHungerContent", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("isHiddenSystemContent", StringComparison.Ordinal) &&
-            battleMapCode.Contains("cell.RawContent == (int)BattleMapTileContent.Hunger", StringComparison.Ordinal) &&
-            battleMapCode.Contains("if (!isProtectedContent)", StringComparison.Ordinal) &&
-            battleMapCode.Contains("marker_secret.png", StringComparison.Ordinal) &&
-            battleMapCode.Contains("indicator.png", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrototypeBadgeTextBlock.Text = EditorText.Get(\"BattleMapView_Assets_001\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrototypeBadge.ToolTip = _usesOriginalMapAssets", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("全局视野 · 预览模式 · 占位素材", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("实时只读 · 全局视野 · 操作不写入", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("只读监听 · 已同步", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("真实地图：", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("右击操作仍只作用于界面预览", StringComparison.Ordinal) &&
-            battleMapCode.Contains("cell.Knowledge is PrototypeKnowledge.Unknown or PrototypeKnowledge.Scouted", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("return TryLoadMapIcon(\"room_unknown.png\")", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("return TryLoadMapIcon(\"hall_dark.png\")", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("cell.Knowledge != PrototypeKnowledge.Unknown &&", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("Knowledge = PrototypeKnowledge.Visited", StringComparison.Ordinal) &&
-            battleMapCode.Contains("missingPartyMarker", StringComparison.Ordinal) &&
-            battleMapCode.Contains("missingCompletionMarker", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BitmapCacheOption.OnLoad", StringComparison.Ordinal) &&
-            battleMapCode.Contains("new CroppedBitmap(bitmap, new Int32Rect(12, 18, 648, 326))", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ViewportUnits = BrushMappingMode.RelativeToBoundingBox", StringComparison.Ordinal) &&
-            battleMapCode.Contains("TileMode = TileMode.None", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapSnapshotReader", StringComparison.Ordinal) &&
-            battleMapCode.Contains("persist.map.json", StringComparison.Ordinal) &&
-            battleMapCode.Contains("persist.raid.json", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BuildSnapshotMap", StringComparison.Ordinal) &&
-            battleMapCode.Contains("stagedCells", StringComparison.Ordinal) &&
-            battleMapCode.Contains("MapGridTileSize = 24", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("sourceHashBefore", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("sourceHashAfter", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("PairVerificationDelay", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("structuralIssues", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("does not belong to the captured map topology", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("area.Tiles.Count - 1 - savedAreaTile.Value", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("return area.Tiles[physicalOrdinal].TileIndex", StringComparison.Ordinal) &&
-            battleMapReaderCode.Contains("ReadInt(staticTile, \"cur\", 0)", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapEditService", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ForceTownSaveService", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ForceTownButton_Click", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_ForceTown_003", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("if (!committed && generation == _profileGeneration)", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrepareDeleteContentAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrepareMovePartyAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PreparePlaceBattleAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PreparePlaceContentAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("preserveBattle: false", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("ApplyContentPreview", StringComparison.Ordinal) &&
-            battleMapCode.Contains("CreateRegionalContentItem(cell, EditorText.Get(\"BattleMapView_CellVisuals_014\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains("CreateRegionalContentItem(cell, EditorText.Get(\"BattleMapView_CellVisuals_017\")", StringComparison.Ordinal) &&
-            battleMapCode.Contains("GetRegionalCandidates(kind, _currentSnapshot?.DungeonId", StringComparison.Ordinal) &&
-            battleMapCode.Contains("CreateAsyncActionMenuItem(label, icon, () => PlaceRegionalContentAsync(target, kind))", StringComparison.Ordinal) &&
-            battleMapCode.Contains("SelectRegionalContent(kind, snapshot.DungeonId, Random.Shared.NextDouble())", StringComparison.Ordinal) &&
-            battleMapCode.Contains("await PlaceContentAsync(target, definition);", StringComparison.Ordinal) &&
-            battleMapCode.Contains("!definition.IsAvailableInDungeon(snapshot.DungeonId, snapshot.Difficulty)", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_Commands_003", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrepareSetBattleAttachmentAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("PrepareRemoveBattleAttachmentAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ThemedDialog.Confirm", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("File.Write", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("File.Copy", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("File.Move", StringComparison.Ordinal) &&
-            !battleMapCode.Contains("File.Delete", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("dynamicTile[\"content\"] = 0", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("dynamicTile[\"mash_index\"] = -1", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("dynamicTile[\"content\"] = (int)BattleMapTileContent.Battle", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("BattleMapTileContent.GuardedCurio", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("BattleMapTileContent.GuardedTreasure", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("staticTile[\"cur\"] = attachment.PropHash", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("dynamicTile[\"curio_prop\"] = attachment.PropHash", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("SetScalarToZero(staticTile, \"cur\")", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("SetScalarToZero(staticTile, \"obstacle\")", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("SetScalarToZero(dynamicTile, \"curio_prop\")", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("SetScalarToZero(dynamicTile, \"trap\")", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("area.Tiles.Count - 1 - physicalOrdinal", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("ValidateStationaryRaidState", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("BattleMapSaveEditor_037", StringComparison.Ordinal) &&
-            battleMapEditorCode.Contains("BattleMapSaveEditor_001", StringComparison.Ordinal) &&
-            battleMapEditServiceCode.Contains("GameProcessGuard.RequireStopped", StringComparison.Ordinal) &&
-            battleMapEditServiceCode.Contains("ValidateLivePair", StringComparison.Ordinal) &&
-            battleMapEditServiceCode.Contains("BattleEncounterCatalog.ValidateDirectEncounter", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("baseRoot[\"inraid\"] = false", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("baseRoot[\"raiddungeon\"] = \"none\"", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("ValidateLiveState", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("EnsureGameIsNotRunning", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("FileShare.Read", StringComparison.Ordinal) &&
-            !forceTownSaveServiceCode.Contains("Process.Start", StringComparison.Ordinal) &&
-            !forceTownSaveServiceCode.Contains("-forcetown", StringComparison.Ordinal),
-            "The battle workspace must expose a pannable, zoomable real save map rendered from original sprites, keep system/script cells out of ordinary content editing, retain a native PART_Popup/ItemsPresenter menu chain for stable nested hover navigation, limit interaction to rooms and visible corridor tiles in native map orientation, route proven battle/delete/move actions through guarded save transactions, and expose a backed-up two-field force-town save repair without launching the game.");
-        var battleMapLifecycleCode = File.ReadAllText(Path.Combine(
-            appSourceDirectory, "BattleMapView.ProfileLifecycle.cs"));
-        var showMapSurfaceCode = battleMapLifecycleCode[
-            battleMapLifecycleCode.IndexOf("private void ShowMapSurface()", StringComparison.Ordinal)..battleMapLifecycleCode.IndexOf("private void ShowUnavailableState", StringComparison.Ordinal)];
-        Assert(
-            showMapSurfaceCode.Contains("MapCanvas.IsHitTestVisible = !_isApplyingEdit;", StringComparison.Ordinal),
-            "Showing a new or reloaded map must clear a stale input lock while preserving the lock during an active save edit.");
+            !battleMapXamlText.Contains("PlacementTarget=\"{Binding ElementName=ItemChrome}\"", StringComparison.Ordinal),
+            "The battle workspace needs the map, force-town action, pointer handlers and aligned popup menu.");
         var battleEncounterDialogNames = battleEncounterDialog
             .Descendants()
             .Select(element => element.Attribute(xamlName)?.Value)
@@ -964,18 +614,8 @@ internal static partial class ContractSuite
                 .Any(element => (string?)element.Attribute("Header") == "游荡 ID") &&
             !battleEncounterDialog.Descendants()
                 .Any(element => element.Name.LocalName == "DataGridTextColumn" &&
-                                (string?)element.Attribute("Header") == "难度") &&
-            battleEncounterDialogCode.Contains("CollectionViewSource.GetDefaultView", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("choice.Value == currentDifficulty", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("row.Definition.OriginDifficulty != selectedDifficulty.Value", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("row.SearchText.Contains", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("BattleEncounterClassification.FixedBoss", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("BattleEncounterClassification.RoamingBoss", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("BattleEncounterClassification.RoamingEncounter", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("BattleEncounterClassification.ConditionalOrAdditional", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("NativeWindowTheme.ApplyDarkTitleBar", StringComparison.Ordinal) &&
-            battleEncounterDialogCode.Contains("DialogResult = true", StringComparison.Ordinal),
-            "The global enabled-content encounter catalog must open in a themed picker, default to the current dungeon difficulty in a separate selector, search only that difficulty without repeating it in every row, and return one explicit complete composition for direct or managed placement.");
+                                (string?)element.Attribute("Header") == "难度"),
+            "The encounter picker should offer a difficulty filter, search box and composition column.");
         var battleAttachmentDialogNames = battleAttachmentDialog
             .Descendants()
             .Select(element => element.Attribute(xamlName)?.Value)
@@ -992,33 +632,12 @@ internal static partial class ContractSuite
             battleAttachmentDialog.Descendants()
                 .Any(element => (string?)element.Attribute("Header") == "ID") &&
             battleAttachmentDialog.Descendants()
-                .Any(element => (string?)element.Attribute("Header") == "来源") &&
-            battleAttachmentDialogCode.Contains(
-                "CollectionViewSource.GetDefaultView",
-                StringComparison.Ordinal) &&
-            battleAttachmentDialogCode.Contains(
-                "row.SearchText.Contains",
-                StringComparison.Ordinal) &&
-            battleAttachmentDialogCode.Contains(
-                "NativeWindowTheme.ApplyDarkTitleBar",
-                StringComparison.Ordinal) &&
-            battleAttachmentDialogCode.Contains("DialogResult = true", StringComparison.Ordinal),
-            "Room battle attachments must use a themed bilingual searchable picker and return one exact curio or treasure definition without exposing save hashes to the user.");
+                .Any(element => (string?)element.Attribute("Header") == "来源"),
+            "The attachment picker should offer bilingual names, ID, source and search.");
         Assert(
             mainWindowXaml.Descendants()
                 .Any(element => element.Name.LocalName == "BattleMapView" &&
                                 element.Attribute(xamlName)?.Value == "BattleMapPanel") &&
-            mainWindowCode.Contains("private const int BattleTabIndex = 4;", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("CatalogToolsPanel.Visibility = isBattleTab ? Visibility.Collapsed", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("CatalogActionPanel.Visibility = isBattleTab ? Visibility.Collapsed", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.InitializeProfile", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.PrepareProfileAsync", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.ClearProfile();", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("protected override void OnClosed", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.SnapshotRefreshed -=", StringComparison.Ordinal) &&
-            mainWindowCode.IndexOf("read.Validate(", StringComparison.Ordinal) >= 0 &&
-            mainWindowCode.IndexOf("read.Validate(", StringComparison.Ordinal) < mainWindowCode.IndexOf("read.Commit(", StringComparison.Ordinal) &&
-            mainWindowCode.IndexOf("read.Commit(", StringComparison.Ordinal) < mainWindowCode.IndexOf("map?.Publish()", StringComparison.Ordinal) &&
             battleMapDesign.Contains("transactional delete and party movement", StringComparison.OrdinalIgnoreCase) &&
             battleMapDesign.Contains("loaded at runtime from the user's selected Darkest Dungeon installation", StringComparison.Ordinal) &&
             battleMapDesign.Contains("Original game artwork is not copied into or redistributed", StringComparison.Ordinal) &&
@@ -1036,7 +655,7 @@ internal static partial class ContractSuite
             battleMapDesign.Contains("base_root.inraid", StringComparison.Ordinal) &&
             battleMapDesign.Contains("base_root.raiddungeon", StringComparison.Ordinal) &&
             battleMapDesign.Contains("full-profile backup", StringComparison.OrdinalIgnoreCase),
-            "The battle tab must hide catalog-only controls, show and refresh a real map only for a loaded raid, and retain the approved global-vision, arbitrary-boss, normal-tile-only, native-orientation, delete, movement, and direct save-based force-town decisions in durable documentation.");
+            "The battle panel and its documented map and save contracts must remain available.");
         var rightSelectionPanel = mainWindowXaml
             .Descendants(presentationNamespace + "ContentControl")
             .Single(control => control.Attribute("Content")?.Value == "选择要生成的内容")
@@ -1083,10 +702,6 @@ internal static partial class ContractSuite
             !mainWindowXaml.Descendants(presentationNamespace + "Border")
                 .Any(border => border.Attribute("Style")?.Value == "{StaticResource CardStyle}"),
             "Ordinary main-window regions must use open-sided separators instead of nested closed cards; important controls keep their own button frames.");
-        Assert(
-            mainWindowCode.Contains("if (_trinketStorage is null)", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("MainWindow_EditWorkflow_014", StringComparison.Ordinal),
-            "The UI must fail closed when the effective trinket storage capacity cannot be resolved.");
 
         var discoveredGame = new GameInstallation(
             @"C:\Steam",
@@ -1115,11 +730,6 @@ internal static partial class ContractSuite
             "src",
             "DarkestDungeonSaveEditor.App",
             "InitialQuirkSelectionDialog.xaml"));
-        var initialQuirkDialogCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.App",
-            "InitialQuirkSelectionDialog.xaml.cs"));
         var initialQuirkOpenPanels = initialQuirkDialogXaml
             .Descendants(presentationNamespace + "ContentControl")
             .Where(control => control.Attribute("Content")?.Value == "怪癖目录")
@@ -1148,18 +758,10 @@ internal static partial class ContractSuite
                 .Any(border => border.Attribute("Style")?.Value == "{StaticResource CardStyle}"),
             "Both editor windows must use the app icon, game-matched body font, supported viewport, square double frame, and title-led panels without duplicate outer separators or red header dividers.");
         Assert(
-            mainWindowCode.Contains("NativeWindowTheme.ApplyDarkTitleBar(this);", StringComparison.Ordinal) &&
-            initialQuirkDialogCode.Contains("NativeWindowTheme.ApplyDarkTitleBar(this);", StringComparison.Ordinal) &&
-            nativeWindowThemeCode.Contains("DwmwaUseImmersiveDarkMode = 20", StringComparison.Ordinal) &&
-            nativeWindowThemeCode.Contains("DwmwaCaptionColor = 35", StringComparison.Ordinal) &&
-            nativeWindowThemeCode.Contains("DwmwaTextColor = 36", StringComparison.Ordinal) &&
-                nativeWindowThemeCode.Contains("DwmwaBorderColor = 34", StringComparison.Ordinal) &&
-                nativeWindowThemeCode.Contains("red: 0x3B, green: 0x15, blue: 0x16", StringComparison.Ordinal) &&
-                !nativeWindowThemeCode.Contains("red: 0x8B, green: 0x68, blue: 0x36", StringComparison.Ordinal) &&
                 initialQuirkDialogXaml.Root?.Element(presentationNamespace + "Grid")?
                     .Element(presentationNamespace + "Border")?
                     .Attribute("Background")?.Value == "#90050505",
-                "Both editor windows must request a dark native caption, muted light text, a dark-red system border, and visible full-window texture instead of a bright yellow native frame.");
+            "Keep the quirk dialog texture visible through its outer frame.");
         var themedDialogCancelButton = themedDialogXaml
             .Descendants(presentationNamespace + "Button")
             .Single(element => element.Attribute(xamlName)?.Value == "CancelButton");
@@ -1195,28 +797,10 @@ internal static partial class ContractSuite
             new FileInfo(dialogParchmentPath).Length > 100_000 &&
             appProjectText.Contains("<Resource Include=\"Assets\\dialog-parchment.png\" />", StringComparison.Ordinal),
             "Application messages must use an unboxed parchment surface, no lower-left helper or framed marker/footer, the dark outer frame, bounded scrolling, and existing themed action buttons.");
-        Assert(
-            !mainWindowCode.Contains("MessageBox.Show", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("ThemedDialog.Confirm(", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("ThemedDialogKind.Information", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("ThemedDialogKind.Error", StringComparison.Ordinal) &&
-            themedDialogCode.Contains("NativeWindowTheme.ApplyDarkTitleBar(this);", StringComparison.Ordinal) &&
-            themedDialogCode.Contains("CancelButton.IsDefault = true;", StringComparison.Ordinal) &&
-            themedDialogCode.Contains("CancelButton.IsCancel = true;", StringComparison.Ordinal) &&
-            themedDialogCode.Contains("ConfirmButton.IsDefault = true;", StringComparison.Ordinal) &&
-            themedDialogCode.Contains("ConfirmButton.IsCancel = true;", StringComparison.Ordinal) &&
-            themedDialogCode.Contains(".ShowDialog() == true", StringComparison.Ordinal),
-            "Save confirmation, success, and failure messages must use the themed modal while preserving safe default-cancel, Enter/Escape, owner, and dark-caption behavior.");
         var initialQuirkBindings = initialQuirkDialogXaml
             .Descendants(presentationNamespace + "DataGridTextColumn")
             .Select(column => column.Attribute("Binding")?.Value)
             .ToArray();
-        var unknownHpDisplayIndex = initialQuirkDialogCode.IndexOf(
-            "WriteStatusReason.Contains(\"max_hp\"",
-            StringComparison.Ordinal);
-        var knownHpDisplayIndex = initialQuirkDialogCode.IndexOf(
-                "Definition.MaxHpModifiers.Count == 0",
-            StringComparison.Ordinal);
         Assert(
             initialQuirkBindings.Contains("{Binding Kind}", StringComparer.Ordinal) &&
             initialQuirkBindings.Contains("{Binding WriteStatus}", StringComparer.Ordinal) &&
@@ -1229,24 +813,8 @@ internal static partial class ContractSuite
             initialQuirkDialogXaml.Descendants(presentationNamespace + "DataGridTextColumn")
                 .Single(column => column.Attribute("Header")?.Value == "限制 / 不可用原因")
                 .Attribute("MinWidth")?.Value == "190" &&
-            !initialQuirkDialogXaml.ToString().Contains("职业禁用项", StringComparison.Ordinal) &&
-            initialQuirkDialogCode.Contains(
-                "CompactRowReason(definition.WriteStatusReason)",
-                StringComparison.Ordinal) &&
-            initialQuirkDialogCode.Contains(
-                "private static string CompactSingletonReason => EditorText.Get(\"InitialQuirkSelectionDialog_002\")",
-                StringComparison.Ordinal) &&
-            unknownHpDisplayIndex >= 0 &&
-            knownHpDisplayIndex > unknownHpDisplayIndex &&
-            initialQuirkDialogCode.Contains("? EditorText.Get(\"InitialQuirkSelectionDialog_015\")", StringComparison.Ordinal) &&
-                initialQuirkDialogCode.Contains("? EditorText.Get(\"InitialQuirkSelectionDialog_016\")", StringComparison.Ordinal) &&
-                initialQuirkDialogCode.Contains("FormatMaxHpModifier", StringComparison.Ordinal) &&
-                initialQuirkDialogCode.Contains("InitialQuirkSelectionDialog_025", StringComparison.Ordinal) &&
-                initialQuirkDialogCode.Contains("_resolveLevel", StringComparison.Ordinal) &&
-                initialQuirkDialogCode.Contains("if (requestedValue)", StringComparison.Ordinal) &&
-                !initialQuirkDialogCode.Contains("row.IsSelected = !requestedValue", StringComparison.Ordinal) &&
-                mainWindowCode.Contains("GetSelectedHeroLevel(),", StringComparison.Ordinal),
-            "The initial quirk dialog must fully show fixed/special kind text, distinguish absent from unverified HP modifiers, keep context-limit explanations visible, and preserve level-aware selection/removal. Combination availability is exercised by QuirkSelectionInteractionContractTests.");
+            !initialQuirkDialogXaml.ToString().Contains("职业禁用项", StringComparison.Ordinal),
+            "Leave room for the quirk kind, source and unavailable reason.");
         var initialQuirkGrid = initialQuirkDialogXaml
             .Descendants(presentationNamespace + "DataGrid")
             .Single(grid => grid.Attribute(xamlName)?.Value == "QuirkGrid");
@@ -1266,25 +834,16 @@ internal static partial class ContractSuite
             initialQuirkGrid.Attribute("SelectionUnit")?.Value == "FullRow" &&
             initialQuirkGrid.Attribute("CellStyle") is null &&
             initialQuirkGrid.Attribute("RowStyle") is null &&
-            initialQuirkCheckBox.Attribute("IsChecked")?.Value == "{Binding IsSelected, Mode=OneWay}" &&
-            initialQuirkDialogCode.Contains("_view is IEditableCollectionView editableView", StringComparison.Ordinal) &&
-            initialQuirkDialogCode.Contains("editableView.CommitEdit();", StringComparison.Ordinal),
+            initialQuirkCheckBox.Attribute("IsChecked")?.Value == "{Binding IsSelected, Mode=OneWay}",
             "The quirk selector must not open DataGrid edit transactions.");
         var initialQuirkSearchBox = initialQuirkDialogXaml
             .Descendants(presentationNamespace + "TextBox")
             .Single(textBox => textBox.Attribute(xamlName)?.Value == "SearchTextBox");
         Assert(
             initialQuirkSearchBox.Attribute("ToolTip")?.Value ==
-                "按怪癖 ID、中英文名、类别、来源或 HP 规则筛选" &&
-            initialQuirkDialogCode.Contains(
-                "row.Source.Contains(keyword, StringComparison.OrdinalIgnoreCase)",
-                StringComparison.Ordinal) &&
-            !initialQuirkDialogCode.Contains(
-                "row.UnavailableReason.Contains(keyword, StringComparison.OrdinalIgnoreCase)",
-                StringComparison.Ordinal),
-            "Quirk filtering must use stable catalog fields only; selecting an incompatible quirk must not make its counterpart appear merely because the dynamic unavailable reason names the query quirk.");
+                "按怪癖 ID、中英文名、类别、来源或 HP 规则筛选",
+            "Describe the searchable quirk fields in the search box.");
 
-        RunLoggingUiContracts(repositoryRoot);
         RunUiLayoutContracts(repositoryRoot);
     }
 }

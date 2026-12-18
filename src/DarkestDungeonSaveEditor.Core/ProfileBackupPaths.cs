@@ -6,6 +6,9 @@ namespace DarkestDungeonSaveEditor.Core;
 // lookup-only and must also match the recorded profile directory.
 internal static class ProfileBackupPaths
 {
+    // Only the placement history can skip these directories. Recovery still scans every journal.
+    internal const string NonBattleSuffix = "_nonbattle";
+
     private static IEnumerable<(string User, string Slot)> Identities(SaveProfile profile)
     {
         yield return (profile.SteamUserId, profile.ProfileId);

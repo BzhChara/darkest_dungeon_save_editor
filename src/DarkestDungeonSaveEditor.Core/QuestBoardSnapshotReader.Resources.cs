@@ -11,7 +11,7 @@ public static partial class QuestBoardSnapshotReader
         var issues = new List<string>();
         var goals = new QuestBoardResources(content, issues).ReadGoals(QuestCompletionSaveEditor.Goal.Read);
         if (issues.Count > 0)
-            throw new InvalidDataException(EditorText.Format("QuestCompletion_Definitions", string.Join(Environment.NewLine, issues)));
+            throw new InvalidDataException(EditorText.Format("QuestCompletion_Definitions", string.Join(Environment.NewLine, issues.Select(CatalogIssueCode.DiscoveryMessage))));
         return goals;
     }
 
@@ -165,6 +165,12 @@ public static partial class QuestBoardSnapshotReader
                 NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read);
         }
 
+        private static string DefinitionId(JsonElement row)
+        {
+            try { return Text(row, "id"); }
+            catch (InvalidOperationException) { return string.Empty; }
+        }
+
         // File failures go to issues. Ignored entries are display warnings only:
         // completion validates the IDs selected by the current expedition.
         internal Dictionary<uint, T> ReadGoals<T>(Func<JsonElement, T> read, Action<string>? warn = null)
@@ -180,9 +186,7 @@ public static partial class QuestBoardSnapshotReader
                 }
                 foreach (var goal in goals.EnumerateArray())
                 {
-                    string id;
-                    try { id = Text(goal, "id"); }
-                    catch (InvalidOperationException) { id = string.Empty; }
+                    var id = DefinitionId(goal);
                     if (id.Length == 0)
                     {
                         warn?.Invoke("Ignored quest goal without a valid string id.");
@@ -222,7 +226,7 @@ public static partial class QuestBoardSnapshotReader
             {
                 foreach (var plot in NativeJsonReader.Array(root, "plot_quests"))
                 {
-                    var id = Text(plot, "id");
+                    var id = DefinitionId(plot);
                     if (id.Length == 0) continue;
                     var hash = NativeResourceIdentity.HashCString(id);
                     // The quest constructor uses the first dungeon. Runtime provisions use the last plot.
@@ -230,8 +234,7 @@ public static partial class QuestBoardSnapshotReader
                     var disabled = NativeJsonReader.Array(plot, "disabled_provisions")
                         .Any(entry => IsFirewood(entry, "item_type", "item_id"));
                     var items = Child(Child(plot, "additional_provisions"), "items");
-                    var extra = items.ValueKind == JsonValueKind.Object
-                        ? ExtraFirewood(items.EnumerateObject().Select(pair => pair.Value)) : 0;
+                    var extra = ExtraFirewood(NativeJsonReader.Slots(items));
                     result[hash] = new(dungeon, disabled, extra);
                 }
             });

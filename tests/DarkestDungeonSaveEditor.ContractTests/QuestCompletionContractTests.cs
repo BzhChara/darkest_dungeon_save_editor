@@ -188,7 +188,26 @@ internal static partial class ContractSuite
             ProfileFilesHash(profileRoot).OrderBy(p => p.Key).SequenceEqual(originals.OrderBy(p => p.Key)),
             "Receipt publication failure after both nested writes must roll back both files and record recovery.");
 
-        var reader = new ProfileCatalogSnapshotReader(content, await QuantityItemCatalog.LoadAsync(content, codec),
+        var pendingLocations = locations with { BackupDirectory = Path.Combine(root, "status-failure") };
+        var pendingWriter = new SaveEditService(codec, pendingLocations, () => false);
+        string PendingBackup() => ProfileBackupPaths.Directories(pendingLocations, profile).Single();
+        FileStream? heldState = null;
+        pendingWriter.AfterTargetReplace = path =>
+        {
+            if (path == profile.RaidSavePath)
+                heldState = File.OpenRead(Path.Combine(PendingBackup(), "transaction-state.json"));
+        };
+        Exception statusError;
+        try { statusError = await CaptureSaveFailureAsync(() => pendingWriter.CommitAsync(prepared)); }
+        finally { heldState?.Dispose(); }
+        Assert(statusError is InvalidOperationException &&
+            statusError.Message == EditorText.Format("SaveTransaction_RestoredPending", "complete-quest-objectives", PendingBackup()) &&
+            ProfileFilesHash(profileRoot).OrderBy(p => p.Key).SequenceEqual(originals.OrderBy(p => p.Key)) &&
+            !File.Exists(Path.Combine(PendingBackup(), "commit-result.json")) &&
+            CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedSave(pendingLocations, profile)) is InvalidOperationException,
+            "A failed recovery journal update must report restored files and a pending transaction that still blocks edits.");
+
+        var reader = new ProfileCatalogSnapshotReader(content, await LoadQuantityCatalogAsync(content, codec),
             codec, gameDirectory, null, null, root);
         var before = await reader.ReadAsync();
         var result = await service.CommitAsync(prepared);

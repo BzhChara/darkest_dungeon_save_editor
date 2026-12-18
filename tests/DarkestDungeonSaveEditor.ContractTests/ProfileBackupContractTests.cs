@@ -122,8 +122,45 @@ internal static partial class ContractSuite
         Assert(CaptureSaveFailure(Check) is InvalidOperationException, "A matching manifest does not excuse damaged backup bytes.");
         File.Delete(savedCopy);
         Assert(CaptureSaveFailure(Check) is InvalidOperationException, "A manifest cannot replace a missing backup file.");
+        VerifyHistoryFilter(locations with { BackupDirectory = Path.Combine(root, "history-filter") }, original);
         VerifyAtomicJournal(locations, original);
         Console.WriteLine("PASS: original profile IDs, directory-matched historical journals and exact backup targets.");
+    }
+
+    private static void VerifyHistoryFilter(SaveEditorLocations locations, SaveProfile profile)
+    {
+        var target = profile.EstateSavePath;
+        var hash = ComputeSha256(target).ToLowerInvariant();
+        var item = ProfileSaveFiles.CreateBackup(locations, profile, "inventory", "set-quantity-item",
+            new { itemId = "gold" }, (target, hash));
+        var state = Path.Combine(item.Directory, "transaction-state.json");
+        SaveCommitMarker.WriteAtomic(state, new { operation = item.Operation, status = "backup_complete" });
+        Assert(CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, profile))
+            .Message.Contains(item.Directory), "Unrelated backup names must never bypass transaction checks.");
+        SaveCommitMarker.WriteAtomic(state, new { status = "committed" }, update: true);
+        SaveCommitMarker.Publish(item, new SaveCommitResult(profile.ProfileDirectory, target,
+            item.Directory, hash, hash, DateTime.UtcNow));
+        var legacy = Path.Combine(ProfileBackupPaths.Root(locations, profile), "20231111_121314_000_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(legacy);
+        var manifest = Path.Combine(legacy, "backup-manifest.json");
+        SaveCommitMarker.WriteAtomic(manifest, new
+        {
+            profile.ProfileDirectory, profile.ProfileId, profile.SteamUserId, operation = "PlaceBattle"
+        });
+        SaveCommitMarker.WriteAtomic(Path.Combine(legacy, "commit-result.json"), new SaveCommitResult(
+            profile.ProfileDirectory, profile.MapSavePath, legacy, hash, hash, DateTime.UtcNow));
+
+        EditorBattleHistory Read() => new(locations, profile, default);
+        using (File.Open(Path.Combine(item.Directory, "backup-manifest.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var history = Read();
+            Assert(history.HasRecords && history.Stamp.Contains(legacy) && !history.Stamp.Contains(item.Directory),
+                "Battle history must read unmarked releases without opening unrelated new manifests.");
+        }
+        using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert(CaptureSaveFailure(() => Read()) is IOException,
+                "An unreadable unmarked manifest cannot be treated as an unrelated edit.");
+        Console.WriteLine("PASS: new unrelated backups bypass only battle history, unmarked journals still checked.");
     }
 
     private static void VerifyAtomicJournal(SaveEditorLocations locations, SaveProfile profile)

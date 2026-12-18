@@ -163,7 +163,8 @@ internal static partial class ContractSuite
         // binary preview/commit path; they are not claimed installed Mod cases.
         foreach (var scenario in new[] { "completed", "prerequisite", "invalid-reward", "malformed-reward", "scalar-items",
                      "no-item-type", "unknown-item-type", "unknown-item-id", "invalid-threshold-item", "missing-unlock",
-                     "scalar-thresholds", "invalid-extra-reward", "invalid-rarity", "missing-goal" })
+                     "scalar-thresholds", "invalid-extra-reward", "invalid-rarity", "missing-goal",
+                     "array-items", "array-thresholds", "named-slot", "object-trinkets" })
         {
             var run = Path.Combine(root, scenario);
             var f = await BuildTownEventFixtureAsync(run);
@@ -192,19 +193,27 @@ internal static partial class ContractSuite
                 definition["quest"]!["completion_reward"]!["items_definition"]!["items"]!["0"]!["id"] = "missing_variant";
             if (scenario == "invalid-threshold-item")
                 definition["quest"]!["threshold_rewards"] = JsonNode.Parse("""
-                    [{"items_definition":{"items":[{"type":"heirloom","id":"missing_crest","amount":2}]}}]
+                    {"0":{"items_definition":{"items":{"0":{"type":"heirloom","id":"missing_crest","amount":2}}}}}
                     """);
             if (scenario == "malformed-reward")
                 definition["quest"]!["completion_reward"] = "malformed";
+            if (scenario == "array-items")
+                definition["quest"]!["completion_reward"]!["items_definition"]!["items"] = JsonNode.Parse("""[{"type":"gold","amount":7}]""");
+            if (scenario == "array-thresholds")
+                definition["quest"]!["threshold_rewards"] = new JsonArray(new JsonObject());
+            if (scenario == "named-slot")
+                definition["quest"]!["threshold_rewards"] = new JsonObject { ["bonus"] = new JsonObject() };
+            if (scenario == "object-trinkets")
+                definition["additional_trinket_completion_rewards"] = JsonNode.Parse("""{"0":{"rarity":"event_rarity","amount":1}}""");
             if (scenario == "scalar-items")
                 definition["quest"]!["completion_reward"]!["items_definition"]!["items"] = "not-an-item-list";
             if (scenario == "scalar-thresholds")
                 definition["quest"]!["threshold_rewards"] = 42;
             if (scenario == "invalid-extra-reward")
-                definition["quest"]!["completion_reward"]!["additional_threshold_trinket_rewards"] = new JsonArray(true);
+                definition["quest"]!["completion_reward"]!["additional_threshold_trinket_rewards"] = new JsonObject { ["0"] = true };
             if (scenario == "invalid-rarity")
                 definition["quest"]!["completion_reward"]!["additional_threshold_trinket_rewards"] =
-                    new JsonArray(new JsonObject { ["chance_of_loot"] = 1.0, ["rarity_table"] = new JsonArray(false) });
+                    JsonNode.Parse("""{"0":{"chance_of_loot":1.0,"rarity_table":{"0":false}}}""");
             if (scenario == "missing-goal")
                 definition["quest"]!["goal_ids"] = new JsonArray("absent_goal");
             File.WriteAllText(plotPath, document.ToJsonString());
@@ -223,8 +232,10 @@ internal static partial class ContractSuite
                     "unknown-item-id" => EditorText.Format("QuestBoard_MissingItem", "gold", "missing_variant"),
                     "invalid-threshold-item" => EditorText.Format("QuestBoard_MissingItem", "heirloom", "missing_crest"),
                     "missing-goal" => EditorText.Format("QuestBoard_MissingGoal", "absent_goal"),
-                    "scalar-items" => EditorText.Format("QuestBoard_InvalidRewardField", "items_definition.items"),
-                    "scalar-thresholds" => EditorText.Format("QuestBoard_InvalidRewardField", "threshold_rewards"),
+                    "named-slot" => EditorText.Format("QuestBoard_InvalidRewardField", "threshold_rewards[bonus]"),
+                    "object-trinkets" => EditorText.Format("QuestBoard_InvalidRewardField", "additional_trinket_completion_rewards"),
+                    "array-items" or "scalar-items" => EditorText.Format("QuestBoard_InvalidRewardField", "items_definition.items"),
+                    "array-thresholds" or "scalar-thresholds" => EditorText.Format("QuestBoard_InvalidRewardField", "threshold_rewards"),
                     "invalid-extra-reward" => EditorText.Format("QuestBoard_InvalidRewardField", "additional_threshold_trinket_rewards[0]"),
                     "invalid-rarity" => EditorText.Format("QuestBoard_InvalidRewardField", "rarity_table[0]"),
                     _ => "Invalid completion reward for quest: event_plot."

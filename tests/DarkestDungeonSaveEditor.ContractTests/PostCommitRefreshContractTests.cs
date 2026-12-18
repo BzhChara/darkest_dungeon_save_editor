@@ -12,7 +12,8 @@ internal static partial class ContractSuite
         board["base_root"]!["quests"] = new JsonObject();
         await codec.EncodeAsync(WriteMultiMash(root, "empty-board.json", board.ToJsonString()),
             Path.Combine(profile.ProfileDirectory, "persist.quest.json"), null);
-        var quantities = await QuantityItemCatalog.LoadAsync(f.Content, codec);
+        File.WriteAllText(profile.RaidSavePath, "{}"); // Town profiles may retain an inactive expedition.
+        var quantities = await LoadQuantityCatalogAsync(f.Content, codec);
         var reader = new ProfileCatalogSnapshotReader(f.Content, quantities, codec, game, null, null, root);
         var original = await reader.ReadAsync();
         var snapshot = original;
@@ -53,8 +54,9 @@ internal static partial class ContractSuite
         }
         await ApplyEvent("test_bonus_currency");
         Assert(snapshot.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 125 &&
+            snapshot.QuantityItems.Issues.Count(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.TownRaidResidue) == 1 &&
             ReferenceEquals(snapshot.QuestBoard, original.QuestBoard),
-            "The event grant must reach the wallet without reloading the board.");
+            "The event grant must reach the wallet without reloading the board or losing the town raid notice.");
         var wallet = snapshot.QuantityItems;
         await ApplyEvent("test_plot_quest");
         Assert(snapshot.QuestBoard!.Quests.Any(q => q.Id == "event_plot") && ReferenceEquals(wallet, snapshot.QuantityItems),

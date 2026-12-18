@@ -65,7 +65,7 @@ internal static partial class ContractSuite
         var cancellation = await CaptureSaveFailureAsync(async () =>
         {
             using var scope = build.EnterRead();
-            await QuantityItemCatalog.LoadAsync(content, fixture.Codec, cancelled.Token);
+            await LoadQuantityCatalogAsync(content, fixture.Codec, cancelled.Token);
         });
         File.WriteAllText(manifest, "inventory/retry.json 1\n");
         Assert(cancellation is OperationCanceledException && CatalogBuild.Current is null &&

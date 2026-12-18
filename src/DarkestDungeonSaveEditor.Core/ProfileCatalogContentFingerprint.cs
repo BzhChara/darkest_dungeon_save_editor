@@ -80,7 +80,8 @@ public static class ProfileCatalogContentFingerprint
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var line in part.Lines) Add(line);
         }
-        foreach (var issue in parts.SelectMany(part => part.Issues).Distinct().Order(StringComparer.Ordinal)) Add(issue);
+        foreach (var issue in parts.SelectMany(part => part.Issues)
+                     .Select(CatalogIssueCode.DiscoveryMessage).Distinct().Order(StringComparer.Ordinal)) Add(issue);
         cancellationToken.ThrowIfCancellationRequested();
         return Convert.ToHexString(hash.GetHashAndReset());
     }

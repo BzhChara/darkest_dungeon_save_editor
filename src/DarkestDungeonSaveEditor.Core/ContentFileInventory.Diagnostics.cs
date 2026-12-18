@@ -17,9 +17,6 @@ public static partial class ContentFileInventory
                EditorText.Format("ContentFileInventory_Diagnostics_008", snapshot.Mods.Count(mod => !mod.IsComplete));
     }
 
-    public static IEnumerable<string> FormatDetails(ContentFileInventorySnapshot snapshot) =>
-        FormatLogDetails(snapshot).Select(entry => entry.Message);
-
     public static IEnumerable<DiagnosticLogEntry> FormatLogDetails(ContentFileInventorySnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

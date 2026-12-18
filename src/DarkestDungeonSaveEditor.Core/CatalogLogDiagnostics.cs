@@ -8,7 +8,7 @@ public static partial class CatalogLogDiagnostics
     public static IReadOnlyList<DiagnosticLogEntry> Summarize(
         IEnumerable<(string Module, IReadOnlyList<string> Issues)> inputs)
     {
-        var batches = inputs.Select(input => (input.Module, Issues: input.Issues.ToArray())).ToArray();
+        var batches = inputs.Select(input => (input.Module, Issues: input.Issues.Select(CatalogIssueCode.DiscoveryMessage).ToArray())).ToArray();
         var missingPaths = batches.SelectMany(input => input.Issues).Select(ReadMissingFilePath)
             .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var groups = new Dictionary<string, LogGroup>(StringComparer.Ordinal);

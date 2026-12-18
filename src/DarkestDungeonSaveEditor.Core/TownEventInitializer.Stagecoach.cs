@@ -9,7 +9,7 @@ internal sealed partial class TownEventInitializer
     {
         // Existing candidates and the previous raid's guaranteed replacements
         // have already been delivered. Only roll the newly added event slots.
-        var choices = Objects(StagecoachStoreDefinition()["upgraded_recruits_upgrades"])
+        var choices = StagecoachUpgrades()
             .Where(upgrade => Purchased(saves, upgrade)).ToArray();
         var weights = choices.Select(choice => choice["chance"]?.GetValue<double>() ?? 0).ToArray();
         if (weights.Any(weight => !double.IsFinite(weight) || weight < 0))

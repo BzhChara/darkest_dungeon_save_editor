@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -62,6 +63,22 @@ internal static class NativeJsonReader
     internal static double? ReadFloat(JsonElement node, string name) =>
         TryGetProperty(node, name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)
             ? (double)(float)number : null;
+
+    // Plot quest rewards embed inventories with the same numeric slots as saves.
+    internal static bool IsSlotKey(string key) =>
+        int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var slot) &&
+        slot >= 0 && key == slot.ToString(CultureInfo.InvariantCulture);
+
+    // Serialized inventory entries are numeric slots, not arbitrary child objects.
+    // Use lookup for each distinct slot so a repeated JSON member is first-match.
+    internal static IEnumerable<JsonElement> Slots(JsonElement node)
+    {
+        if (node.ValueKind != JsonValueKind.Object) yield break;
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var member in node.EnumerateObject())
+            if (IsSlotKey(member.Name) && keys.Add(member.Name))
+                yield return member.Value;
+    }
 
     internal static IEnumerable<JsonElement> Array(JsonElement node, string name) =>
         TryGetProperty(node, name, out var value) && value.ValueKind == JsonValueKind.Array

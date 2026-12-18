@@ -88,7 +88,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(content.Sources);
         var externalSources = content.Sources.Where(source => !Path.GetFullPath(source.Directory)
             .Equals(package, StringComparison.OrdinalIgnoreCase)).ToArray();
-        var externalFingerprint = BattleEncounterCatalog.CaptureContentFingerprint(externalSources);
+        var bridgeEnabled = externalSources.Length != content.Sources.Count;
+        var externalFingerprint = bridgeEnabled
+            ? BattleEncounterCatalog.CaptureContentFingerprint(externalSources) : fingerprint;
         var locations = MaintenanceMaps(profile, ProfileGameState.Read(content).InRaid).ToArray();
         var history = locations.Length == 0 ? null : new EditorBattleHistory(_locations, profile, token);
         var packageHash = File.Exists(manifestPath) ? ComputeSha256(manifestPath) : string.Empty;
@@ -132,8 +134,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 ValidateExistingTable(table, liveMash, sourceFingerprint, requireCurrentContentFingerprint: false);
                 // Use the installed carrier's authored ordinals to verify ownership,
                 // even when a missing/oversized unit has no usable runtime index.
-                var verificationSources = content.Sources.Any(source => Path.GetFullPath(source.Directory)
-                    .Equals(package, StringComparison.OrdinalIgnoreCase)) ? content.Sources :
+                var verificationSources = bridgeEnabled ? content.Sources :
                     content.Sources.Append(new ActiveContentSource($"local:{title}", title, "local", package, -1)).ToArray();
                 foreach (var type in table.Entries.Select(entry => entry.MashType).Distinct())
                 {

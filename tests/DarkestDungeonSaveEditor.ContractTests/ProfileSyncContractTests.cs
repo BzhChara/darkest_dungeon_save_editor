@@ -19,7 +19,7 @@ internal static partial class ContractSuite
             "contract", DateTime.UtcNow);
         var content = await ActiveContentResolver.ResolveAsync(profile, fixture.GameRoot, fixture.WorkshopRoot,
             fixture.LocalModDirectory, fixture.Codec, root);
-        var initial = await QuantityItemCatalog.LoadAsync(content, fixture.Codec);
+        var initial = await LoadQuantityCatalogAsync(content, fixture.Codec);
         var reader = new ProfileCatalogSnapshotReader(content, initial, fixture.Codec,
             fixture.GameRoot, fixture.WorkshopRoot, fixture.LocalModDirectory, root);
         var build = new CatalogBuild();

@@ -109,7 +109,7 @@ internal static partial class ContractSuite
         File.WriteAllText(quantityDecodedRaidSeedPath, quantityRaidRoot.ToJsonString(), new UTF8Encoding(false));
         await codec.EncodeAsync(quantityDecodedRaidSeedPath, quantityRaidPath, originalBinaryPath: null);
         SetRevision(quantityRaidPath, [0x00, 0x00, 0x4A, 0x70]);
-        var townWithRaidResidue = await QuantityItemCatalog.LoadAsync(quantityActiveContent with
+        var townWithRaidResidue = await LoadQuantityCatalogAsync(quantityActiveContent with
         {
             WorkspaceDirectory = Path.Combine(runRoot, "quantity-town-residue-catalog")
         }, codec);
@@ -136,7 +136,7 @@ internal static partial class ContractSuite
             SourceGameSha256 = ComputeSha256(quantityGamePath)
         };
         var quantityEstateBytesBeforeRaidEdit = File.ReadAllBytes(quantityEstatePath);
-        var autoRaidCatalog = await QuantityItemCatalog.LoadAsync(
+        var autoRaidCatalog = await LoadQuantityCatalogAsync(
             quantityActiveContent with
             {
                 WorkspaceDirectory = Path.Combine(runRoot, "quantity-raid-catalog-workspace")
@@ -298,7 +298,7 @@ internal static partial class ContractSuite
             var invalidSceneBlocked = false;
             try
             {
-                _ = await QuantityItemCatalog.LoadAsync(quantityActiveContent, codec);
+                _ = await LoadQuantityCatalogAsync(quantityActiveContent, codec);
             }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
             {

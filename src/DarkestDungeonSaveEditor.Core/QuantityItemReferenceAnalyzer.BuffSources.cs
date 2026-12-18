@@ -70,7 +70,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (pendingIssues is not null) { pendingIssues.Add(reason); return; }
             failures++;
-            issues.Add("Effect loot sources could not be verified: " + reason);
+            issues.Add("Effect loot sources could not be verified: " + CatalogIssueCode.DiscoveryMessage(reason));
         }
 
         private IEnumerable<JsonElement> Documents(string directory,

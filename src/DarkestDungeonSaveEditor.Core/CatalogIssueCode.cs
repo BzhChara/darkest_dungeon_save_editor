@@ -28,6 +28,16 @@ internal static class CatalogIssueCode
     internal static bool IsUnresolvedMod(string code) => code is MissingLocal or AmbiguousLocal
         or MissingWorkshop or NoLocalRoot or NoWorkshopRoot or UnsupportedMod or InvalidModRecord;
 
+    internal const string MissingContent = "[DDSE:MissingContent]";
+    internal const string EncounterSourceFailure = "[DDSE:EncounterSourceFailure]";
+
+    internal static string DiscoveryMessage(string issue) => Code(issue) switch
+    {
+        MissingContent => issue[MissingContent.Length..],
+        EncounterSourceFailure => issue[EncounterSourceFailure.Length..],
+        _ => issue
+    };
+
     internal const string EncounterSlots = "[DDSE:EncounterSlots]";
     internal const string Record = ";record=";
     internal const string PartialLocalization = "[DDSE:PartialLocalization]'";

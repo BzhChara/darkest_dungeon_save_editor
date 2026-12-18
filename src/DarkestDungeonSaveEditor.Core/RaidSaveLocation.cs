@@ -39,11 +39,9 @@ public sealed record RaidSaveLocation(string ProfileDirectory, string RelativeDi
     }
 
     public static async Task<RaidSaveLocation> ReadAsync(string profileDirectory, DsonSaveCodec codec,
-        CancellationToken cancellationToken = default, bool allowMissingGame = false)
+        CancellationToken cancellationToken = default)
     {
         var gamePath = ResolvePath(profileDirectory, "persist.game.json");
-        if (allowMissingGame && !File.Exists(gamePath))
-            return new(Path.GetFullPath(profileDirectory), string.Empty);
         var workspace = Path.Combine(Path.GetTempPath(), "DarkestDungeonSaveEditor", "raid-location", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workspace);
         try

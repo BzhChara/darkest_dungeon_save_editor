@@ -270,7 +270,7 @@ internal static partial class ContractSuite
         // Resolver/catalogs only read installed game and Mod content. The desktop
         // manifest-generation service is deliberately not invoked on real content.
         var content = await ActiveContentResolver.ResolveAsync(profile, gameDirectory, workshopDirectory, null, codec, work);
-        var catalog = await QuantityItemCatalog.LoadAsync(content, codec);
+        var catalog = await LoadQuantityCatalogAsync(content, codec);
         var item = catalog.Items.Where(item => item.CurrentAmount > 0 && !item.HasProviderConflict && string.IsNullOrEmpty(item.SaveIdentityIssue))
             .OrderBy(item => item.DisplayId == "gold" ? 0 : 1).First();
         var amount = item.CurrentAmount - 1; // Fits both town and occupied raid stacks.
@@ -288,7 +288,7 @@ internal static partial class ContractSuite
         await codec.DecodeAsync(commit.TargetPath, decoded);
         Assert(JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(prepared.ProposedDecodedPath)), JsonNode.Parse(File.ReadAllText(decoded))),
             "Committed save must equal the desktop preview, including untouched data.");
-        var refreshed = await QuantityItemCatalog.LoadAsync(content with { WorkspaceDirectory = Path.Combine(work, "refresh") }, codec);
+        var refreshed = await LoadQuantityCatalogAsync(content with { WorkspaceDirectory = Path.Combine(work, "refresh") }, codec);
         Assert(refreshed.Items.Single(i => i.CatalogKey == item.CatalogKey).CurrentAmount == amount, "Catalog refresh lost the saved quantity.");
         return new { profile = target, scene = catalog.SaveContext.ToString(), item = item.DisplayId,
             before = item.CurrentAmount, after = amount, commit.BackupDirectory, commit.FinalSha256,

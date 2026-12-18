@@ -52,7 +52,7 @@ internal static partial class ContractSuite
         async Task<ActiveContentSnapshot> Content() => await ActiveContentResolver.ResolveAsync(basicProfile,
             fixture.GameRoot, null, codec, locations.WorkspaceDirectory);
         var content = await Content();
-        var quantities = await QuantityItemCatalog.LoadAsync(content, codec);
+        var quantities = await LoadQuantityCatalogAsync(content, codec);
         Assert(content.Profile.RaidSavePath == profile.RaidSavePath && quantities.SaveContext == QuantityItemSaveContext.Raid &&
             quantities.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 25,
             "DSON raid_save must select the nested expedition despite same-name root leftovers.");
@@ -105,7 +105,7 @@ internal static partial class ContractSuite
             WorkspaceDirectory = Path.Combine(root, "route-during-load"),
             Sources = new PreviewSources(content.Sources, () => File.WriteAllText(gamePath, game.ToJsonString()))
         };
-        var staleLoad = await CaptureSaveFailureAsync(() => QuantityItemCatalog.LoadAsync(switching, codec));
+        var staleLoad = await CaptureSaveFailureAsync(() => LoadQuantityCatalogAsync(switching, codec));
         Assert(staleLoad is InvalidOperationException && staleLoad.Message == EditorText.Get("ProfileGameState_001"),
             "A route change during item discovery must be detected before returning the previous expedition's bag.");
         var switched = await sync.ReadAsync();
@@ -212,7 +212,7 @@ internal static partial class ContractSuite
         game["base_root"]!["raid_save"] = "missing/";
         File.WriteAllText(gamePath, game.ToJsonString());
         var missingContent = await Content();
-        _ = await CaptureSaveFailureAsync(() => QuantityItemCatalog.LoadAsync(missingContent, codec));
+        _ = await CaptureSaveFailureAsync(() => LoadQuantityCatalogAsync(missingContent, codec));
         _ = await CaptureSaveFailureAsync(() => reader.LoadAsync(profile.ProfileDirectory));
         game["base_root"]!["raid_save"] = "linked/";
         var link = Path.Combine(profile.ProfileDirectory, "linked");

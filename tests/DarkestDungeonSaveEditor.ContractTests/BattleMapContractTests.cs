@@ -121,6 +121,11 @@ internal static partial class ContractSuite
     }
     """,
             new UTF8Encoding(false));
+        var battleGameFixturePath = Path.Combine(battleMapProfileRoot, "persist.game.json");
+        File.WriteAllText(
+            battleGameFixturePath,
+            "{\"base_root\":{\"inraid\":true,\"raiddungeon\":\"cove\",\"game_mode\":\"base\",\"applied_ugcs_1_0\":{}}}",
+            new UTF8Encoding(false));
         var battleSnapshot = await new BattleMapSnapshotReader(codec).LoadAsync(battleMapProfileRoot);
         var battleCorridor = battleSnapshot.Areas.Single(area => area.AreaId == "coAB");
         Assert(
@@ -147,11 +152,6 @@ internal static partial class ContractSuite
 
         var battleEstateFixturePath = Path.Combine(battleMapProfileRoot, "persist.estate.json");
         File.WriteAllText(battleEstateFixturePath, "{}", new UTF8Encoding(false));
-        var battleGameFixturePath = Path.Combine(battleMapProfileRoot, "persist.game.json");
-        File.WriteAllText(
-            battleGameFixturePath,
-            "{\"base_root\":{\"inraid\":true,\"raiddungeon\":\"cove\",\"game_mode\":\"base\",\"applied_ugcs_1_0\":{}}}",
-            new UTF8Encoding(false));
         var battleEditLocations = new SaveEditorLocations(
             Path.Combine(runRoot, "battle-map-appdata"),
             Path.Combine(runRoot, "battle-map-appdata", "workspaces"),

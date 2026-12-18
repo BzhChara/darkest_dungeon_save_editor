@@ -54,7 +54,7 @@ internal static class ContentFileDiscovery
 
     internal static void ReportMissing(string path, string label, List<string> issues)
     {
-        if (!File.Exists(path)) issues.Add($"{label} listed by Mod is missing: {path}");
+        if (!File.Exists(path)) issues.Add(CatalogIssueCode.MissingContent + $"{label} listed by Mod is missing: {path}");
     }
 
     internal static IReadOnlyList<string> EnumerateDefinitions(ActiveContentSource source,
@@ -90,7 +90,7 @@ internal static class ContentFileDiscovery
     {
         if (!Directory.Exists(source.Directory))
         {
-            issues.Add($"{label} content source is missing: {source.Directory}");
+            issues.Add(CatalogIssueCode.MissingContent + $"{label} content source is missing: {source.Directory}");
             return [];
         }
         var isMod = source.Kind is "workshop" or "local";

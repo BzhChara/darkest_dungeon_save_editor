@@ -9,11 +9,7 @@ internal static partial class ContractSuite
     {
         var root = Path.Combine(repositoryRoot, "artifacts", "battle-map-viewport-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        await RunWpfContractsAsync(() =>
-        {
-            VerifyBattleMapViewport(root);
-            return Task.CompletedTask;
-        });
+        await RunWpfContractsAsync(() => VerifyBattleMapViewportAsync(root));
         Console.WriteLine("PASS: Fitted 100%, zoom/pan reset, resize, refreshed topology, reload, language and unavailable states.");
         Console.WriteLine("Artifacts: " + root);
     }
@@ -48,7 +44,7 @@ internal static partial class ContractSuite
             { RaidIdentity = identity };
     }
 
-    private static void VerifyBattleMapViewport(string root)
+    private static async Task VerifyBattleMapViewportAsync(string root)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var view = new BattleMapView();
@@ -100,6 +96,19 @@ internal static partial class ContractSuite
             Layout();
             Assert(!reset.IsEnabled && percent.Text == "100%" && view.FindName("FitMapButton") is null,
                 "The empty map must disable the single reset control and have no duplicate Fit button.");
+            canvas.IsHitTestVisible = false;
+            Render(longMap, fit: true);
+            Assert(canvas.IsHitTestVisible, "A newly loaded map must clear a stale input lock.");
+            view.ProfileEditRunner = edit => edit();
+            var renderedDuringEdit = false;
+            await view.RunMapEditAsync(() =>
+            {
+                Render(shortMap, fit: true);
+                renderedDuringEdit = true;
+                Assert(!canvas.IsHitTestVisible, "A refresh must not unlock the map during an edit.");
+                return Task.CompletedTask;
+            });
+            Assert(renderedDuringEdit && canvas.IsHitTestVisible, "Ending the edit must restore map input.");
             foreach (var language in new[] { "en", "zh-CN" })
             {
                 EditorText.Initialize(language, EditorText.SystemCulture);

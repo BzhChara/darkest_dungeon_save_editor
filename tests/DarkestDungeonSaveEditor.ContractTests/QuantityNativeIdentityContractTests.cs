@@ -20,6 +20,8 @@ internal static partial class ContractSuite
                 await VerifyQuantitySavedIdentityAsync(Path.Combine(root, scene, form), scene, form, codec);
             await VerifyQuantitySaveOnlyIdentityAsync(Path.Combine(root, scene, "save-only"), scene, codec);
         }
+        foreach (var scene in new[] { "estate", "raid" })
+            await VerifyQuantityRefreshIssuesAsync(Path.Combine(root, scene, "warnings"), scene, codec);
         await VerifyNativeWalletCapAsync(Path.Combine(root, "wallet-cap"), codec);
         await VerifySharedWalletAliasBalanceAsync(Path.Combine(root, "wallet-alias-definitions"), codec);
         await VerifyQuantityProvenanceAsync(Path.Combine(root, "provenance"), codec);
@@ -82,6 +84,39 @@ internal static partial class ContractSuite
     private static QuantityItemCatalogResult LoadQuantityNative(QuantityNativeFixture f, string scene) =>
         scene == "raid" ? QuantityItemCatalog.LoadRaid(f.Content, f.Save) : QuantityItemCatalog.Load(f.Content, f.Save);
 
+    private static async Task VerifyQuantityRefreshIssuesAsync(string root, string scene, DsonSaveCodec codec)
+    {
+        var save = QuantityNativeSave(scene);
+        var f = await BuildQuantityNativeFixtureAsync(root, scene, "", save, codec);
+        var mod = Path.Combine(root, "missing-item");
+        WriteMultiMash(mod, "modfiles.txt", "inventory/missing.inventory.items.darkest\n" +
+            "effects/missing.effects.darkest\nprops/cove/trap_definitions.json\n");
+        var content = f.Content with { Sources = f.Content.Sources.Append(
+            new ActiveContentSource("missing", "Missing", "local", mod, -1000)).ToArray() };
+        QuantityItemCatalogResult Load() => scene == "raid"
+            ? QuantityItemCatalog.LoadRaid(content, save) : QuantityItemCatalog.Load(content, save);
+        var initial = Load();
+        Assert(initial.DefinitionReadFailures.Count > 0 && initial.Issues.Count > 0,
+            "The fixture must have a missing item definition.");
+        if (scene == "raid")
+        {
+            var log = CatalogLogDiagnostics.Summarize([("raid", initial.Issues)]);
+            Assert(log.Any(entry => entry.Message.Contains("trap_definitions.json")) &&
+                log.All(entry => !entry.Message.Contains(CatalogIssueCode.MissingContent)),
+                "Nested effect-loot errors must retain the missing filename without displaying internal codes.");
+        }
+        var entries = QuantityNativeItems(save, scene);
+        entries["0"] = QuantityNativeItem(scene, QuantityNativeType(scene), "invalid", -1);
+        var bad = QuantityItemCatalog.RefreshSavedAmounts(content, initial, save, "bad");
+        Assert(bad.Issues.Count > initial.Issues.Count && bad.Issues.SequenceEqual(Load().Issues),
+            "Save warnings must be added to the same definition warnings as a full load.");
+        entries.Remove("0");
+        var fixedSave = QuantityItemCatalog.RefreshSavedAmounts(content, bad, save, "fixed");
+        Assert(fixedSave.Issues.SequenceEqual(initial.Issues) &&
+            fixedSave.DefinitionReadFailures.SequenceEqual(initial.DefinitionReadFailures),
+            "Correcting the save clears saved-entry warnings but retains definition diagnostics exactly once.");
+    }
+
     private static async Task VerifyQuantitySavedIdentityAsync(
         string root, string scene, string form, DsonSaveCodec codec)
     {
@@ -102,7 +137,7 @@ internal static partial class ContractSuite
         var unrelated = items["1"]!.DeepClone();
         var f = await BuildQuantityNativeFixtureAsync(root, scene,
             $"inventory_item: .type {type} .id {id} .base_stack_limit 10\n", save, codec);
-        var catalog = await QuantityItemCatalog.LoadAsync(f.Content, codec);
+        var catalog = await LoadQuantityCatalogAsync(f.Content, codec);
         var selected = catalog.Items.Single(item => !item.IsSaveOnly);
         Assert(selected.CurrentAmount == 3 && selected.SavedEntryCount == 1 && selected.IsPresentInSave &&
                catalog.Items.Count == 2 && catalog.Items.Single(item => item.IsSaveOnly).ItemId is "az" or "",

@@ -88,10 +88,11 @@ public sealed partial class SaveEditService
             SaveCommitMarker.WriteAtomic(Path.Combine(backup.Directory, "transaction-state.json"), record, update: true);
         }
 
-        void TryState(string status, Exception error)
+        bool TryState(string status, Exception error)
         {
-            try { State(status, error.Message); }
-            catch (Exception) { /* A journal failure must never interrupt rollback. */ }
+            // A journal failure must never interrupt rollback.
+            try { State(status, error.Message); return true; }
+            catch (Exception) { return false; }
         }
 
         State("backup_complete");
@@ -135,8 +136,8 @@ public sealed partial class SaveEditService
                 throw new AggregateException(EditorText.Format("SaveTransaction_RecoveryFailed", operation, backup.Directory),
                     new[] { error }.Concat(failures));
             }
-            TryState("restored", error);
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Restored", operation, backup.Directory), error);
+            var message = TryState("restored", error) ? "SaveTransaction_Restored" : "SaveTransaction_RestoredPending";
+            throw new InvalidOperationException(EditorText.Format(message, operation, backup.Directory), error);
         }
         finally
         {

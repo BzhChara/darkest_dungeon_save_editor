@@ -22,8 +22,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
         profileDirectory = Path.GetFullPath(profileDirectory);
-        var location = await RaidSaveLocation.ReadAsync(profileDirectory, codec, cancellationToken,
-            allowMissingGame: relativeDirectory is null).ConfigureAwait(false);
+        var location = await RaidSaveLocation.ReadAsync(profileDirectory, codec, cancellationToken).ConfigureAwait(false);
         if (relativeDirectory is not null)
             location = location with { RelativeDirectory = RaidSaveLocation.NormalizeRelative(relativeDirectory) };
         var mapPath = location.MapPath;

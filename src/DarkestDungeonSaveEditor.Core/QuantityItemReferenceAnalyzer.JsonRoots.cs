@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -26,18 +25,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             foreach (var cost in List(node, "currency_cost"))
                 MarkResolved(index.ResolveCurrencyHash(String(cost, "type")), evidence, path);
         }
-        // Serialized inventory entries are numeric slots, not arbitrary child objects.
-        // Use lookup for each distinct slot so a repeated JSON member is first-match.
-        static IEnumerable<JsonElement> Slots(JsonElement node)
-        {
-            if (node.ValueKind != JsonValueKind.Object) yield break;
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var member in node.EnumerateObject())
-                if (int.TryParse(member.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var slot) &&
-                    slot >= 0 && member.Name == slot.ToString(CultureInfo.InvariantCulture) && keys.Add(member.Name))
-                    yield return member.Value;
-        }
-        void Inventory(JsonElement node) => Items(Slots(Child(node, "items")));
+        void Inventory(JsonElement node) => Items(NativeJsonReader.Slots(Child(node, "items")));
         void Reward(JsonElement node)
         {
             Inventory(Child(node, "items_definition"));
@@ -147,7 +135,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                         Inventory(Child(Child(plot, "estate_inventory_dependency"), "items_definition"));
                         var quest = Child(plot, "quest");
                         Reward(Child(quest, "completion_reward"));
-                        foreach (var reward in Slots(Child(quest, "threshold_rewards"))) Reward(reward);
+                        foreach (var reward in NativeJsonReader.Slots(Child(quest, "threshold_rewards"))) Reward(reward);
                     }
                 }
                 break;

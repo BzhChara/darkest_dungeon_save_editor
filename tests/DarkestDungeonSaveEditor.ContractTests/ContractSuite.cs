@@ -149,6 +149,12 @@ internal static partial class ContractSuite
             await VerifyMissingModLoadUiAsync(modLoadFixture);
             await VerifyEditorLocalizationUiAsync(repositoryRoot, runRoot);
             await VerifySelectionAndMenuAsync(runRoot);
+            if (UseNativeCodec)
+            {
+                var desktop = BuildContractFixture(repositoryRoot);
+                await SeedSyncFixtureAsync(desktop);
+                await VerifyDesktopNativeWorkflowAsync(desktop);
+            }
             await VerifyQuirkSelectionInteractionAsync(repositoryRoot);
             await VerifyProfileSyncInteractionAsync(syncFixture);
         });
@@ -157,7 +163,7 @@ internal static partial class ContractSuite
         RunLocalizationPolicyContracts(activeContent, fixture);
         RunLegacyLocalizationContracts(activeContent, fixture);
         RunLocalizationEntryIsolationContracts(activeContent, fixture);
-        RunContentInventoryContracts(activeContent, fixture, repositoryRoot);
+        RunContentInventoryContracts(activeContent, fixture);
         RunLoggingContracts(activeContent, runRoot);
         var quantityState = await RunQuantityItemCatalogContractsAsync(
             activeContent,

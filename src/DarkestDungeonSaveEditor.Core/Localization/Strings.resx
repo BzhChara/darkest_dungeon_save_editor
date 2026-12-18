@@ -995,10 +995,6 @@ Right-click to open the action menu</value>
     <value>Game directory</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_002">
-    <value>Local Mod directory</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_003">
     <value>Reading enabled DLC, Workshop, and local Mods for this profile, then scanning countable items, trinkets, and hero definitions…</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
@@ -1037,14 +1033,6 @@ Right-click to open the action menu</value>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_012">
     <value>ESTATE ITEMS</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_013">
-    <value>profile={0}; directory={1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_014">
-    <value>The battle map cannot be read yet. Other catalogs loaded successfully: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_015">
@@ -1988,14 +1976,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_019">
     <value>The selected encounter's index, composition, or source differs from the effective table. Reload the content catalog.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_020">
-    <value>The selected encounter is not a bridgeable conditional or additional encounter.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_021">
-    <value>The selected special encounter changed, disappeared, or became ambiguous. Reload the content catalog.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_022">
@@ -2974,20 +2954,8 @@ Backup directory:
     <value>The verified return-to-town result changed or disappeared. Run the operation again.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
-  <data xml:space="preserve" name="ForceTownSaveService_008">
-    <value>Cannot determine the save target directory: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
   <data xml:space="preserve" name="ForceTownSaveService_009">
     <value>The game, map, or raid save changed before writing. No change was applied. Reload the catalog and retry.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_010">
-    <value>Another process replaced persist.game.json during final writing. The newer version could not be restored automatically.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_011">
-    <value>That version is preserved at: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_014">
@@ -3008,22 +2976,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_022">
     <value>Darkest Dungeon is still running. Exit the game completely before forcing a return to town.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_023">
-    <value>The persist.game.json backup is missing or differs from the original save.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_024">
-    <value>Restored persist.game.json does not match the original save hash.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_025">
-    <value>The persist.game.json version needed for recovery is missing or changed.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_026">
-    <value>Restored persist.game.json does not match the changed version's hash.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="GuardedSaveReplacement_001">
@@ -3383,7 +3335,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
-    <value>Interrupted cleanup contains an invalid dependency record: {0}</value>
+    <value>Interrupted cleanup contains an invalid file record: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_007">
@@ -4803,12 +4755,6 @@ Backup directory:
   <data name="QuestBoard_Rewards" xml:space="preserve">
     <value>Rewards</value>
   </data>
-  <data name="QuestBoard_SampleRewards" xml:space="preserve">
-    <value>2 Resolve XP</value>
-  </data>
-  <data name="QuestBoard_InteractionHint" xml:space="preserve">
-    <value>Click to inspect · Right-click to edit · Wheel to zoom · Right-drag to pan</value>
-  </data>
   <data name="QuestBoard_MissingArt" xml:space="preserve">
     <value>Choose the Darkest Dungeon game directory to display the original map and quest icons.</value>
   </data>
@@ -4888,8 +4834,6 @@ Backup directory:
     <value>Select a quest to place on the preview board.</value>
   </data>
   <data name="QuestBoard_Length_4" xml:space="preserve"><value>Exhausting</value></data>
-  <data name="QuestBoard_ReadOnlyLabel" xml:space="preserve"><value>Current quests: {0} · Read only</value></data>
-  <data name="QuestBoard_ReadOnly" xml:space="preserve"><value>The current quest board is read only.</value></data>
   <data name="QuestBoard_NoBoard" xml:space="preserve"><value>This profile has no quest board to display.</value></data>
   <data name="QuestBoard_Unpositioned" xml:space="preserve"><value>Quests with no available map position</value></data>
   <data name="QuestBoard_DifficultyOther" xml:space="preserve"><value>Difficulty {0}</value></data>
@@ -4902,6 +4846,21 @@ Backup directory:
   </data>
   <data name="QuestBoard_Duplicate" xml:space="preserve">
     <value>Quest '{0}' is already on the board. Replace or delete its existing entry first.</value>
+  </data>
+  <data name="TownEvent_InvalidDefinitionList" xml:space="preserve">
+    <value>Definition field “{0}” must be an array of objects.</value>
+  </data>
+  <data name="QuestBoard_ExpectedArray" xml:space="preserve">
+    <value>Ignored quest field {0} because it must be an array.</value>
+  </data>
+  <data name="QuestBoard_InvalidId" xml:space="preserve">
+    <value>Skipped a quest definition in {0} without a valid string ID.</value>
+  </data>
+  <data name="QuestBoard_InvalidRow" xml:space="preserve">
+    <value>Skipped an invalid quest generation entry in {0}.</value>
+  </data>
+  <data name="QuestBoard_InvalidType" xml:space="preserve">
+    <value>The quest type must be a nonempty string.</value>
   </data>
   <data name="QuestBoard_MissingType" xml:space="preserve">
     <value>Quest type cannot be resolved: {0}.</value>
@@ -4929,6 +4888,9 @@ Backup directory:
   </data>
   <data name="SaveTransaction_Restored" xml:space="preserve">
     <value>Operation {0} failed. All replaced files were restored. The backup is at {1}.</value>
+  </data>
+  <data name="SaveTransaction_RestoredPending" xml:space="preserve">
+    <value>Operation {0} failed. All replaced files were restored, but the transaction record could not be updated. Further edits are blocked until the pending transaction is resolved. Check the backup at {1}.</value>
   </data>
   <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
     <value>Could not fully restore {0}. The displaced file is at {1}.</value>
@@ -5026,12 +4988,6 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   </data>
   <data name="QuestCompletion_Storage" xml:space="preserve">
     <value>The current expedition inventory capacity could not be determined.</value>
-  </data>
-  <data name="QuestCompletion_RoomConflict" xml:space="preserve">
-    <value>The objectives require different current rooms and cannot all be completed together.</value>
-  </data>
-  <data name="QuestCompletion_Room" xml:space="preserve">
-    <value>The required room &#x27;{0}&#x27; could not be located on this map.</value>
   </data>
   <data name="QuestCompletion_Changed" xml:space="preserve">
     <value>The save or active expedition changed. Reload the profile and try again.</value>

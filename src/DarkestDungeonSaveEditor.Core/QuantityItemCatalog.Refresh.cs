@@ -11,26 +11,33 @@ public static partial class QuantityItemCatalog
         JsonObject saveRoot,
         string sourceSha256)
     {
-        var issues = new List<string>();
+        // Keep diagnostics for reused definitions and translations. Recompute saved-entry warnings.
+        var newResourceIssues = new List<string>();
+        var saveIssues = new List<string>();
         var items = MergeSavedItems(content, saveRoot, cached.SaveContext, cached.Items,
-            cached.DefinitionReadFailures.Count > 0, issues, out var occupiedSlots);
+            cached.DefinitionReadFailures.Count > 0, newResourceIssues, saveIssues, out var occupiedSlots);
+        var resources = CombineIssues(cached.ResourceIssues, newResourceIssues);
         return cached with
         {
             Items = items,
             SourceSaveSha256 = sourceSha256,
-            Issues = issues,
+            ResourceIssues = resources,
+            Issues = CombineIssues(resources, saveIssues),
             RaidOccupiedSlots = occupiedSlots
         };
     }
 
+    private static IReadOnlyList<string> CombineIssues(IReadOnlyList<string> existing, List<string> added) =>
+        added.Count == 0 ? existing : existing.Union(added, StringComparer.OrdinalIgnoreCase).ToArray();
+
     private static QuantityItemDefinition[] MergeSavedItems(ActiveContentSnapshot content, JsonObject root,
         QuantityItemSaveContext scene, IReadOnlyList<QuantityItemDefinition> definitions, bool incomplete,
-        List<string> issues, out int occupiedSlots,
+        List<string> resourceIssues, List<string> saveIssues, out int occupiedSlots,
         IReadOnlyDictionary<string, QuantityItemReferenceAnalysis>? references = null)
     {
         var raid = scene == QuantityItemSaveContext.Raid;
         occupiedSlots = 0;
-        var entries = raid ? ReadSavedRaidEntries(root, issues, out occupiedSlots) : ReadSavedEntries(root, issues);
+        var entries = raid ? ReadSavedRaidEntries(root, saveIssues, out occupiedSlots) : ReadSavedEntries(root, saveIssues);
         var saved = entries.GroupBy(entry => entry.NativeIdentity).ToDictionary(group => group.Key,
             group => (Entry: group.First(), Count: group.Count(),
                 Amount: SumAmounts(group.Select(entry => entry.Amount), group.Key)));
@@ -77,7 +84,7 @@ public static partial class QuantityItemCatalog
         {
             var keys = merged.Skip(firstUntranslated).SelectMany(GetLocalizationKeys).Distinct(StringComparer.Ordinal);
             var localization = ContentLocalizationCatalog.Load(content, keys);
-            issues.AddRange(localization.Issues);
+            resourceIssues.AddRange(localization.Issues);
             for (var index = firstUntranslated; index < merged.Count; index++)
             {
                 var item = merged[index];

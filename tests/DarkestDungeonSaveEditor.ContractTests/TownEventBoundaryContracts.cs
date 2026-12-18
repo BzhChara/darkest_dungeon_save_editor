@@ -161,6 +161,47 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: repeated replacement, pending effects, saved identities, revival HP, town-only operations and stale save/resource guards.");
     }
 
+    private static async Task VerifyEventDefinitionListsAsync(string root)
+    {
+        var f = await BuildTownEventFixtureAsync(root);
+        var game = f.Content.Resolution!.GameDirectory;
+        var events = TownEventCatalog.Load(f.Content).Events;
+        var plot = events.Single(item => item.Id == "test_plot_quest");
+        var recruits = events.Single(item => item.Id == "test_stage_coach_bonus_recruits");
+        var before = ProfileFilesHash(f.Content.Profile.ProfileDirectory);
+
+        async Task Reject(TownEventDefinition selected, string relative, string field, string json)
+        {
+            WriteMultiMash(game, relative, json);
+            var error = await CaptureSaveFailureAsync(() => f.Service.PrepareTownEventEditAsync(f.Content.Profile, selected, f.Content));
+            Assert(error is InvalidDataException && error.Message == EditorText.Format("TownEvent_InvalidDefinitionList", field),
+                $"An object in {relative} must not supply {field} for an event preview: {error?.Message}");
+        }
+
+        var definitionPath = Path.Combine(game, "campaign/quest/event.quest.plot_quests.json");
+        var templates = JsonSupport.ReadObject(definitionPath);
+        var definition = templates["plot_quests"]![0]!.AsObject();
+        definition["infestation_sequence_element_dependency"] = "origin";
+        JsonSupport.WriteObject(definitionPath, templates);
+        await Reject(plot, "campaign/progression/infestation.progression.json", "sequence_elements",
+            """{"infestation":{"sequence_elements":{"0":{"id":"origin"}}}}""");
+        definition.Remove("infestation_sequence_element_dependency");
+        definition["potential_quest_modifiers"] = new JsonArray("bonus");
+        JsonSupport.WriteObject(definitionPath, templates);
+        await Reject(plot, "campaign/quest/test.quest.modifiers.json", "modifiers",
+            """{"modifiers":{"0":{"id":"bonus"}}}""");
+        definition.Remove("potential_quest_modifiers");
+        JsonSupport.WriteObject(definitionPath, templates);
+        await Reject(plot, "campaign/town/buildings/nomad_wagon/nomad_wagon.building.json", "stores",
+            """{"data":{"stores":{"0":{"id":"trinket_supply"}}}}""");
+        const string coach = "campaign/town/buildings/stage_coach/stage_coach.building.json";
+        await Reject(recruits, coach, "stores", """{"data":{"stores":{"0":{"id":"hero_recruit","data":{}}}}}""");
+        await Reject(recruits, coach, "upgraded_recruits_upgrades",
+            """{"data":{"stores":[{"id":"hero_recruit","data":{"upgraded_recruits_upgrades":{"0":{"level":1}}}}]}}""");
+        Assert(before.OrderBy(pair => pair.Key).SequenceEqual(ProfileFilesHash(f.Content.Profile.ProfileDirectory).OrderBy(pair => pair.Key)),
+            "Invalid event resources must leave the entire profile unchanged.");
+    }
+
     private static async Task VerifyEventQuestDependenciesAsync(string root)
     {
         var f = await BuildTownEventFixtureAsync(root);

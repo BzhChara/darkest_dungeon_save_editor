@@ -68,7 +68,7 @@ internal static partial class ContractSuite
         var profile = new SaveProfile("sync_ui", f.ProfileRoot, f.EstatePath, "contract", DateTime.UtcNow);
         var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, f.WorkshopRoot,
             f.LocalModDirectory, f.Codec, f.RunRoot);
-        var items = await QuantityItemCatalog.LoadAsync(content, f.Codec);
+        var items = await LoadQuantityCatalogAsync(content, f.Codec);
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources);
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "ui-work"), Path.Combine(f.RunRoot, "ui-backups"));
         Set("_activeContentSnapshot", content);
@@ -393,7 +393,7 @@ internal static partial class ContractSuite
             gate = ReaderGate(); await gate.WaitAsync();
             Call("RequestProfileSync", false);
             var latest = (ActiveContentSnapshot)Get("_activeContentSnapshot")!;
-            var latestItems = await QuantityItemCatalog.LoadAsync(latest, f.Codec);
+            var latestItems = await LoadQuantityCatalogAsync(latest, f.Codec);
             Call("StopProfileSync");
             var restart = (Task)Call("StartProfileSyncAsync", latest, latestItems, f.Codec, f.GameRoot, f.WorkshopRoot,
                 f.LocalModDirectory, ProfileCatalogContentFingerprint.Capture(latest.Sources), locations)!;
@@ -441,7 +441,7 @@ internal static partial class ContractSuite
         File.WriteAllText(profile.RaidSavePath, raid.ToJsonString());
         var originalMapHash = ComputeSha256(profile.MapSavePath);
         var originalRaidHash = ComputeSha256(profile.RaidSavePath);
-        var items = await QuantityItemCatalog.LoadAsync(content, f.Codec);
+        var items = await LoadQuantityCatalogAsync(content, f.Codec);
         var window = new MainWindow();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);

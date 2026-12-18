@@ -36,6 +36,20 @@ internal static partial class ContractSuite
             var heroes = new[] { "first", "second" }.Select(id => new HeroClassDefinition(
                 id, "base", "fixture", true, 4, null, 20, [new HeroLevelProfile(0, 0, 0, 0, 20)],
                 [], "", 1, [], [], [], [], [], [], [], [], false, ["base"])).ToArray();
+            items[0] = items[0] with { Source = "mod:42", SourceLabel = "Garden pack", CurrentAmount = 8 };
+            items[1] = items[1] with { BaseStackLimit = null };
+            trinkets[0] = trinkets[0] with { Source = "mod:42", SourceLabel = "Garden pack", Limit = 0 };
+            heroes[0] = heroes[0] with
+            {
+                Source = "mod:42", SourceLabel = "Garden pack",
+                Generation = new(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""),
+                GenerationAvailability = [new(0, ""), new(1, "Fixture level unavailable")]
+            };
+            heroes[1] = heroes[1] with
+            {
+                Generation = heroes[0].Generation! with { IsEnabled = false },
+                GenerationAvailability = [new(0, "")]
+            };
             Set("_allItems", items);
             Set("_allTrinkets", trinkets);
             Set("_allHeroes", heroes);
@@ -44,6 +58,7 @@ internal static partial class ContractSuite
             typeof(MainWindow).GetMethod("ApplyFilter", flags)!.Invoke(window, [false]);
             var grids = new[] { "ItemGrid", "TrinketGrid", "EventGrid", "HeroGrid" }
                 .Select(name => (DataGrid)window.FindName(name)).ToArray();
+            VerifyCatalogFilters(window, grids, items);
             foreach (var grid in grids) grid.SelectedIndex = 0;
             for (var cycle = 0; cycle < 3; cycle++)
             {
@@ -73,6 +88,20 @@ internal static partial class ContractSuite
             Set("_catalogProfileDirectory", root);
             Set("_syncReady", true);
             var tabs = (TabControl)window.FindName("CatalogTabs");
+            var tools = (FrameworkElement)window.FindName("CatalogToolsPanel");
+            var actions = (FrameworkElement)window.FindName("CatalogActionPanel");
+            var search = (TextBox)window.FindName("SearchTextBox");
+            var copies = (TextBox)window.FindName("CopiesTextBox");
+            tabs.SelectedIndex = 4;
+            Assert(tools.Visibility == Visibility.Collapsed && actions.Visibility == Visibility.Collapsed &&
+                !search.IsEnabled && !copies.IsEnabled, "Battle mode hides and disables the catalog actions.");
+            tabs.SelectedIndex = 0;
+            grids[0].SelectedIndex = 0;
+            Assert(tools.Visibility == Visibility.Visible && actions.Visibility == Visibility.Visible &&
+                search.IsEnabled && copies.IsEnabled && copies.Text == "8",
+                "Returning from the map restores the item controls with the selected absolute quantity.");
+            tabs.SelectedIndex = 1;
+            Assert(copies.Text == "1", "Switching to trinkets resets the number of copies.");
             tabs.SelectedIndex = 2;
             var preview = (Button)window.FindName("PreviewButton");
             foreach (var scene in new[] { QuantityItemSaveContext.Town, QuantityItemSaveContext.Raid, QuantityItemSaveContext.Town })
@@ -94,6 +123,16 @@ internal static partial class ContractSuite
             typeof(MainWindow).GetMethod("UpdateInitialQuirkSelectionSummary", flags)!.Invoke(window, null);
             Assert(((Button)window.FindName("InitialQuirksButton")).IsEnabled,
                 "Refreshing hero quirks after inserting Events must use the new Heroes tab index.");
+            var levelCatalog = new HeroClassCatalogResult("base", [0, 2], heroes, [], [], [], []);
+            typeof(MainWindow).GetMethod("PopulateHeroLevels", flags)!.Invoke(window, [levelCatalog]);
+            grids[3].SelectedIndex = 0;
+            var levels = (ComboBox)window.FindName("HeroLevelComboBox");
+            levels.SelectedIndex = 1;
+            var warning = (TextBlock)window.FindName("PreviewWarningTextBlock");
+            Assert(!preview.IsEnabled && warning.Visibility == Visibility.Visible && warning.Text == "Fixture level unavailable",
+                "A blocked level must disable hero generation and explain the reason.");
+            levels.SelectedIndex = 0;
+            Assert(preview.IsEnabled, "An available level re-enables hero generation.");
             var choiceType = typeof(MainWindow).GetNestedType("HeroLevelChoice", BindingFlags.NonPublic)!;
             var first = Activator.CreateInstance(choiceType, [0, 0])!;
             var second = Activator.CreateInstance(choiceType, [1, 2])!;
@@ -157,5 +196,56 @@ internal static partial class ContractSuite
             Console.WriteLine("PASS: repeated right-click/action browsing avoids full checks, immediate browse rejection blocks actions, and final map writes retain the full guard.");
         }
         finally { map.DismissProfileMenu(); host.Close(); }
+    }
+
+    private static void VerifyCatalogFilters(MainWindow window, DataGrid[] grids, QuantityItemDefinition[] items)
+    {
+        var search = (TextBox)window.FindName("SearchTextBox");
+        var hidden = (CheckBox)window.FindName("ShowUnusedItemsCheckBox");
+        // Read the public properties used by the grid bindings, independent of the row implementation.
+        static string Field(object row, string name) =>
+            (string)System.ComponentModel.TypeDescriptor.GetProperties(row)[name]!.GetValue(row)!;
+        foreach (var keyword in new[] { "MOD:42", " garden PACK " })
+        {
+            search.Text = keyword;
+            foreach (var grid in new[] { grids[0], grids[1], grids[3] })
+                Assert(grid.Items.Count == 1 && Field(grid.Items[0], "Id") == "first" &&
+                    Field(grid.Items[0], "Source") == "Garden pack",
+                    "The source ID and displayed source must find the same item, trinket and hero.");
+        }
+        search.Clear();
+        Assert(Field(grids[1].Items[0], "LimitDisplay") == EditorText.Get("MainWindow_Presentation_009") &&
+            Field(grids[1].Items[1], "LimitDisplay") == EditorText.Get("BattleEncounterSelectionDialog_017"),
+            "A zero trinket limit means unlimited and differs from a missing limit.");
+        Assert(Field(grids[3].Items[0], "GenerationMode") == EditorText.Get("MainWindow_RowModels_010") &&
+            Field(grids[3].Items[1], "GenerationMode") == EditorText.Get("MainWindow_RowModels_011"),
+            "Manual and natural hero generation must have different labels.");
+        var gridItems = grids[0].Items;
+        Assert(Field(gridItems[0], "Location") == EditorText.Get("MainWindow_Presentation_012") &&
+            Field(gridItems[0], "InventoryType") == "supply" &&
+            Field(gridItems[0], "StackSummary") == EditorText.Get("MainWindow_RowModels_002") + "2" &&
+            Field(gridItems[1], "StackSummary") == EditorText.Get("BattleEncounterSelectionDialog_017") &&
+            Field(gridItems[0], "ProvisionSummary") == "", "Raid rows distinguish known stacks from unknown limits.");
+
+        var estate = new bool?[] { true, false, null }.Select((provision, index) => items[0] with
+        {
+            InventoryType = "estate", ItemId = "estate_" + index, StorageKind = QuantityItemStorageKind.EstateItems,
+            EstateCanBeProvision = provision, CurrentAmount = 0, ReferenceStatus = QuantityItemReferenceStatus.SuspectedUnused
+        });
+        var field = typeof(MainWindow).GetField("_allItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        field.SetValue(window, items.Concat(estate).ToArray());
+        hidden.IsChecked = true;
+        Assert(gridItems.Count == 3 && gridItems.Cast<object>().All(row =>
+                Field(row, "StackSummary") == EditorText.Get("MainWindow_RowModels_001") &&
+                Field(row, "Location") == EditorText.Get("MainWindow_Presentation_011")) &&
+            gridItems.Cast<object>().Select(row => Field(row, "ProvisionSummary")).SequenceEqual(new[]
+            {
+                EditorText.Get("MainWindow_RowModels_003"), EditorText.Get("MainWindow_RowModels_004"),
+                EditorText.Get("MainWindow_RowModels_005")
+            }), "The hidden-only filter must show the three distinct estate provision states and no raid rows.");
+        hidden.IsChecked = false;
+        Assert(gridItems.Count == 2 && gridItems.Cast<object>().All(row => Field(row, "InventoryType") == "supply"),
+            "Clearing the hidden-only filter must return to the visible rows.");
+        field.SetValue(window, items);
     }
 }

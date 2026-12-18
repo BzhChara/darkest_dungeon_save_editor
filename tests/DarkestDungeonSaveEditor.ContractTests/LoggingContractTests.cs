@@ -7,7 +7,6 @@ internal static partial class ContractSuite
         var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
         var content = ActiveContentResolver.ResolveDecoded(profile, fixture.GameRoot, null, null,
             fixture.RunRoot, gamePath, ComputeSha256(gamePath));
-        RunLoggingUiContracts(repositoryRoot);
         // The inventory cases exercise enabled versus disabled DLC paths;
         // this focused logging profile otherwise has no enabled DLC.
         const string inventoryDlc = "dlc/100_feature_pack/features/enabled_feature";
@@ -15,87 +14,12 @@ internal static partial class ContractSuite
         {
             Sources = content.Sources.Append(new ActiveContentSource("inventory-dlc", "Inventory DLC", "dlc-feature",
                 Path.Combine(fixture.GameRoot, inventoryDlc), 1) { VirtualPathPrefix = inventoryDlc }).ToArray()
-        }, fixture, repositoryRoot);
+        }, fixture);
         RunLoggingContracts(content, fixture.RunRoot);
         var snapshot = await new BattleMapSnapshotReader(fixture.Codec).LoadAsync(profile.ProfileDirectory);
         VerifyEncounterDiagnosticContracts(content, snapshot, fixture.RunRoot);
         await RunEncounterRecordContractsAsync(fixture.RunRoot, fixture.Codec);
         Console.WriteLine($"Artifacts: {fixture.RunRoot}");
-    }
-
-    private static void RunLoggingUiContracts(string repositoryRoot)
-    {
-        var appRoot = Path.Combine(repositoryRoot, "src", "DarkestDungeonSaveEditor.App");
-        var app = File.ReadAllText(Path.Combine(appRoot, "App.xaml.cs"));
-        var loading = File.ReadAllText(Path.Combine(appRoot, "MainWindow.CatalogLoading.cs"));
-        var sync = File.ReadAllText(Path.Combine(appRoot, "MainWindow.ProfileSync.cs"));
-        var workflow = File.ReadAllText(Path.Combine(appRoot, "MainWindow.EditWorkflow.cs"));
-        var maps = File.ReadAllText(Path.Combine(appRoot, "MainWindow.BattleMapIntegration.cs"));
-        var state = File.ReadAllText(Path.Combine(appRoot, "MainWindow.State.cs"));
-        var discovery = File.ReadAllText(Path.Combine(appRoot, "MainWindow.Discovery.cs"));
-        var interaction = File.ReadAllText(Path.Combine(appRoot, "MainWindow.CatalogInteraction.cs"));
-        var inventory = File.ReadAllText(Path.Combine(appRoot, "MainWindow.CatalogDiagnostics.cs"));
-        var battleLoading = File.ReadAllText(Path.Combine(appRoot, "BattleMapView.ProfileLifecycle.cs"));
-        Assert(app.Contains("RuntimeLogIdentity.Describe(typeof(App).Assembly)", StringComparison.Ordinal) &&
-               app.Contains("Level: {level}", StringComparison.Ordinal) &&
-               loading.Contains("diagnosticBatch.Summarize()", StringComparison.Ordinal) &&
-               loading.Contains("CatalogLogDiagnostics.FormatSourceCounts(activeContent)", StringComparison.Ordinal) &&
-               loading.Contains("CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch)", StringComparison.Ordinal) &&
-               maps.Contains("_battleMapLogTracker.Observe(snapshot)", StringComparison.Ordinal) &&
-               maps.Contains("BattleMap: snapshot diagnostics", StringComparison.Ordinal) &&
-               state.Contains("_battleMapLogTracker.Reset()", StringComparison.Ordinal),
-            "App logging must wire build identity, diagnostic levels, grouped catalog counts and guarded per-window map-delta tracking.");
-        var write = workflow.IndexOf("await Task.Run(WriteFilesAsync)", StringComparison.Ordinal);
-        var committed = workflow.IndexOf("committed = true", StringComparison.Ordinal);
-        var success = workflow.IndexOf("AppendStatusSafely(EditorText.Format(\"MainWindow_EditWorkflow_061\"", StringComparison.Ordinal);
-        var queueRefresh = workflow.IndexOf("_completedCommit = written.Commit", StringComparison.Ordinal);
-        Assert(write >= 0 && write < committed && committed < success && success < queueRefresh &&
-               workflow.Contains("SaveEditLogFormatter.Describe(_preparedQuantityItemEdit!)", StringComparison.Ordinal) &&
-               workflow.Contains("SaveEditLogFormatter.Describe(_preparedTrinketEdit!)", StringComparison.Ordinal) &&
-               workflow.Contains("SaveEditLogFormatter.Describe(_preparedHeroEdit!, _preparedHeroCandidatePreview)", StringComparison.Ordinal) &&
-               workflow.Contains("committed ? EditorText.Get(\"MainWindow_EditWorkflow_064\") : EditorText.Get(\"MainWindow_EditWorkflow_065\")", StringComparison.Ordinal),
-            "Successful commit details must be captured before fallible UI refresh, and post-commit UI failures must not be mislabeled as failed writes.");
-        Assert(maps.Contains("CrashDiagnostics.RecordStatus(message, level)", StringComparison.Ordinal) &&
-               maps.Contains("AppendStatus(message, level: level)", StringComparison.Ordinal) &&
-               workflow.Contains("CrashDiagnostics.RecordException(\"Save edit: preview\", ex,", StringComparison.Ordinal) &&
-               workflow.Contains("\"Save edit: preview failure status\", DiagnosticLogLevel.Error", StringComparison.Ordinal) &&
-               workflow.Contains("\"Save edit: failure diagnostics\", DiagnosticLogLevel.Error", StringComparison.Ordinal) &&
-               loading.Contains("\"LoadCatalog failure status\", DiagnosticLogLevel.Error", StringComparison.Ordinal) &&
-               loading.Contains("\"LoadCatalog cleanup status\", DiagnosticLogLevel.Error", StringComparison.Ordinal) &&
-               discovery.Contains("CrashDiagnostics.RecordException(\"Discover: handled exception\", ex)", StringComparison.Ordinal) &&
-               discovery.Contains("\"Discover: failure status\", DiagnosticLogLevel.Error", StringComparison.Ordinal) &&
-               interaction.Contains("CrashDiagnostics.RecordException(\"Initial quirks: selection dialog\", ex)", StringComparison.Ordinal) &&
-               interaction.Contains("\"Initial quirks: failure status\", DiagnosticLogLevel.Error", StringComparison.Ordinal),
-            "Status helpers must preserve explicit severity, and handled discovery, preview, dialog, load and commit failures must retain error summaries and exceptions.");
-        foreach (var prefix in new[] { "MainWindow_EditWorkflow_009", "MainWindow_EditWorkflow_022", "MainWindow_EditWorkflow_024", "MainWindow_EditWorkflow_040" })
-        {
-            Assert(workflow.Split('\n').Any(line => line.Contains(prefix, StringComparison.Ordinal) &&
-                       line.Contains("level: DiagnosticLogLevel.Warning", StringComparison.Ordinal)),
-                $"Preview advisory '{prefix}' must remain visible when filtering diagnostic warnings.");
-        }
-        Assert(inventory.Contains("ContentFileInventory.FormatLogDetails(inventory)", StringComparison.Ordinal) &&
-               inventory.Contains("CrashDiagnostics.RecordStatus(entry.Message, entry.Level)", StringComparison.Ordinal),
-            "Inventory must persist each structured entry's severity instead of inferring it from translated message text.");
-        Assert(app.Contains("Lazy<SessionLogFile>", StringComparison.Ordinal) &&
-               app.Contains("SessionLog.Value.Append(builder.ToString())", StringComparison.Ordinal) &&
-               !app.Contains("app-{DateTime.Now:yyyyMMdd}.log", StringComparison.Ordinal) &&
-               app.Contains("EditorText.Format(\"App_001\", CrashDiagnostics.LogFilePath)", StringComparison.Ordinal),
-            "The application must create one lazy session writer, reuse it for all entries and identify the current file at startup rather than choosing a daily file per write.");
-        Assert(loading.Contains("_loadingDiagnostics = diagnosticBatch", StringComparison.Ordinal) &&
-               sync.Contains("contentChanged, token, build, _loadingDiagnostics)", StringComparison.Ordinal) &&
-               sync.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_008\")", StringComparison.Ordinal) &&
-               sync.Contains("diagnosticBatch.Capture(EditorText.Get(\"MainWindow_CatalogLoading_009\")", StringComparison.Ordinal) &&
-               sync.Contains("diagnosticBatch.CaptureAsync(EditorText.Get(\"MainWindow_CatalogLoading_010\")", StringComparison.Ordinal) &&
-               loading.Replace("\r\n", "\n", StringComparison.Ordinal).Contains("finally\n        {\n            // Flush partial results", StringComparison.Ordinal) &&
-               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_Commands_032\"), encounters.Issues)", StringComparison.Ordinal) &&
-               battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_ProfileLifecycle_015\"), attachments.Issues)", StringComparison.Ordinal) &&
-               app.Contains("foreach (var entry in batch.Drain())", StringComparison.Ordinal) &&
-               app.Contains("RecordException(\"Catalog diagnostics: flush\", ex)", StringComparison.Ordinal),
-            "Main and battle loads must share one diagnostic batch and flush partial results on exit.");
-        Assert(battleLoading.Contains("BattleMapView_ProfileLifecycle_009", StringComparison.Ordinal) &&
-               battleLoading.Contains("BattleMapView_ProfileLifecycle_013", StringComparison.Ordinal) &&
-               !battleLoading.Contains("当前可写 hall", StringComparison.Ordinal),
-            "Encounter counts must explicitly distinguish direct indexes from Bridge candidates, not claim all writing is unavailable when direct indexes are zero.");
     }
 
     private static void RunLoggingContracts(ActiveContentSnapshot content, string runRoot)

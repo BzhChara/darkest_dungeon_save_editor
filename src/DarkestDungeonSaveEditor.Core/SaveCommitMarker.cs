@@ -45,6 +45,8 @@ internal static class SaveCommitMarker
         }
     }
 
+    internal static bool IsSha256(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
+
     internal static bool IsComplete(string path, string profileDirectory) =>
         ReadComplete(path, profileDirectory) is not null;
 
@@ -57,12 +59,11 @@ internal static class SaveCommitMarker
             var profile = JsonSupport.ReadString(root, "ProfileDirectory");
             var target = JsonSupport.ReadString(root, "TargetPath");
             var backup = JsonSupport.ReadString(root, "BackupDirectory");
-            static bool Hash(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
             return !string.IsNullOrWhiteSpace(profile) && !string.IsNullOrWhiteSpace(target) && !string.IsNullOrWhiteSpace(backup) &&
                 ProfileBackupPaths.SameDirectory(profile, profileDirectory) &&
                 IsProfileTarget(profileDirectory, target) &&
                 ProfileBackupPaths.SameDirectory(backup, Path.GetDirectoryName(SteamDiscovery.NormalizePath(path))!) &&
-                Hash(JsonSupport.ReadString(root, "OriginalSha256")) && Hash(JsonSupport.ReadString(root, "FinalSha256")) &&
+                IsSha256(JsonSupport.ReadString(root, "OriginalSha256")) && IsSha256(JsonSupport.ReadString(root, "FinalSha256")) &&
                 DateTime.TryParse(JsonSupport.ReadString(root, "CommittedAtUtc"), CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out var time) && time != default ? root : null;
         }

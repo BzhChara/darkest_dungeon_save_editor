@@ -179,7 +179,7 @@ internal static partial class ContractSuite
             ((TextBox)Get("GameDirectoryTextBox")!).Text = f.GameRoot;
             ((TextBox)Get("LocalModDirectoryTextBox")!).Text = f.LocalModDirectory;
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, null, f.LocalModDirectory, codec, locations.WorkspaceDirectory);
-            var items = await QuantityItemCatalog.LoadAsync(content, codec);
+            var items = await LoadQuantityCatalogAsync(content, codec);
             Set("_activeContentSnapshot", content);
             Set("_allItems", items.Items);
             Set("_quantitySaveContext", items.SaveContext);

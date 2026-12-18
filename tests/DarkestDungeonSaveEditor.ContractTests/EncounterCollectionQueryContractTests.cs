@@ -21,6 +21,21 @@ internal static partial class ContractSuite
         new(content.Profile.ProfileDirectory, "", "", "", "", dungeon, 2, 1,
             null, null, null, null, null, null, null, null, null, false, [], [], [], DateTime.UtcNow);
 
+    // Conditional/additional rows include type 2. The bridge accepts only 0 and 1.
+    private static void AssertSpecialEncounter(BattleEncounterDefinition row)
+    {
+        Assert(row.MonsterIds.Count > 0 && !row.CanPlaceDirectly && row.MashIndex is null &&
+            row.SourceKind is BattleEncounterSourceKind.Conditional or BattleEncounterSourceKind.Additional,
+            "Special encounters must remain separate from indexed standard rows.");
+        BattleEncounterCatalog.ValidateGuard(row.TableGuard);
+        Assert(BattleEncounterCatalog.ParseGuardedFiles(row.TableGuard)
+            .Any(candidate => BattleEncounterCatalog.SameEncounterIdentity(row, candidate)),
+            "The special encounter must still exist in its guarded table.");
+        if (row.MashType == 2)
+            Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ValidateBridgeEncounter(row)) is InvalidOperationException,
+                "A readable type 2 special encounter cannot be added to the bridge.");
+    }
+
     private static async Task VerifyEncounterCollectionQueriesAsync(string runRoot)
     {
         (string Name, BattleEncounterSourceKind? Kind)[] cases =
@@ -73,7 +88,7 @@ internal static partial class ContractSuite
                     Assert(test.Kind is null ? rows.Length == 0 : rows.Length == 1 && rows[0].SourceKind == test.Kind,
                         $"{kind}/{type}/{test.Name}: collection membership must follow the case-sensitive native suffix query.");
                     if (test.Kind is BattleEncounterSourceKind.Conditional or BattleEncounterSourceKind.Additional)
-                        BattleEncounterCatalog.ValidateSpecialEncounter(rows.Single());
+                        AssertSpecialEncounter(rows.Single());
                 }
             }
             foreach (var row in catalog.BridgeEncounters) BattleEncounterCatalog.ValidateBridgeEncounter(row);
@@ -104,7 +119,7 @@ internal static partial class ContractSuite
         var alias = BattleEncounterCatalog.Load(aliasContent, EncounterQueryMap(aliasContent));
         foreach (var row in alias.SpecialEncounters.Where(row => row.MashType is 0 or 1))
         {
-            BattleEncounterCatalog.ValidateSpecialEncounter(row);
+            AssertSpecialEncounter(row);
             BattleEncounterCatalog.ValidateBridgeEncounter(row);
         }
         Assert(alias.SpecialEncounters.Count == 3, "A special query uses the requested region even when the physical directory is a Windows alias.");
@@ -138,7 +153,7 @@ internal static partial class ContractSuite
                 "Each source record occurs twice: three standard types and two types in each special collection.");
             foreach (var row in foreign) BattleEncounterCatalog.ValidateBridgeEncounter(row);
             var local = BattleEncounterCatalog.Load(content, EncounterQueryMap(content, "ruins"));
-            foreach (var row in local.SpecialEncounters) BattleEncounterCatalog.ValidateSpecialEncounter(row);
+            foreach (var row in local.SpecialEncounters) AssertSpecialEncounter(row);
             foreach (var type in new[] { 0, 1, 2 })
             {
                 var rows = local.DirectEncounters.Where(row => row.MashType == type).ToArray();

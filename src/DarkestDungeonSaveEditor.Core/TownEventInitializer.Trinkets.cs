@@ -7,12 +7,12 @@ internal sealed partial class TownEventInitializer
     private void RetainTrinkets(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect, List<string> changes)
     {
         var quest = Root(saves, "quest");
-        var protectedIds = Objects(quest["quests"])
-            .SelectMany(item => Objects(item["completion_reward"]?["items_definition"]?["items"]))
+        var protectedIds = SavedObjects(quest["quests"])
+            .SelectMany(item => SavedObjects(item["completion_reward"]?["items_definition"]?["items"]))
             .Where(item => NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"))
             .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToHashSet();
         var storage = JsonSupport.RequireObject(Root(saves, "estate"), "trinkets", "items");
-        var candidates = Objects(storage).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
+        var candidates = SavedObjects(storage).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
                 NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket") &&
                 !protectedIds.Contains(NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
             .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToList();

@@ -160,7 +160,12 @@ internal static partial class ContractSuite
                 {
                     window.Show();
                     FlushLanguageBindings();
-                    ((Image)window.FindName("TitleLogoImage")).RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                    var logo = (Image)window.FindName("TitleLogoImage");
+                    logo.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                    Assert(logo.Source is BitmapSource { PixelWidth: 320, PixelHeight: 100 } &&
+                        new[] { "GameDirectoryTextBox", "ProfileDirectoryTextBox", "WorkshopDirectoryTextBox", "LocalModDirectoryTextBox" }
+                            .All(name => ((TextBox)window.FindName(name)).Text == ""),
+                        "Showing the window must load the title frame without discovering or changing any paths.");
                     var expectedTitle = (language == "en" ? "Darkest Dungeon Save Editor" : "Darkest Dungeon 存档修改器") +
                         (DesktopCodecSession.IsNativeTestBuild ? " — " + EditorText.Get("Codec_NativeTestTitle") : string.Empty);
                     Assert(window.Title == expectedTitle &&
@@ -253,7 +258,8 @@ internal static partial class ContractSuite
                             ThemedDialogKind.Warning, true], null)!;
                     try
                     {
-                        Assert(((Button)confirmation.FindName("CancelButton")).IsDefault && !((Button)confirmation.FindName("ConfirmButton")).IsDefault,
+                        Assert(confirmation.FindName("CancelButton") is Button { IsDefault: true, IsCancel: true, Visibility: Visibility.Visible } &&
+                            confirmation.FindName("ConfirmButton") is Button { IsDefault: false, IsCancel: false },
                             "Localized save confirmation must retain the safe default action.");
                         RenderContractWindow(confirmation, new Size(680, 420), Path.Combine(runRoot, $"confirmation-{language}.png"));
                     }

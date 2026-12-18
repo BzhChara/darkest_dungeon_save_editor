@@ -62,7 +62,7 @@ public static partial class BattleEncounterCatalog
     {
         if (!Directory.Exists(source.Directory))
         {
-            issues.Add($"Encounter content source is missing: {source.Directory}");
+            issues.Add(CatalogIssueCode.EncounterSourceFailure + $"Encounter content source is missing: {source.Directory}");
             return [];
         }
 
@@ -85,7 +85,7 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add(
+            issues.Add(CatalogIssueCode.EncounterSourceFailure +
                 $"Encounter content source could not be scanned: {source.Directory} ({ex.Message})");
             return [];
         }
@@ -109,7 +109,8 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Encounter Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
+            issues.Add(CatalogIssueCode.EncounterSourceFailure +
+                $"Encounter Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
             return [];
         }
     }

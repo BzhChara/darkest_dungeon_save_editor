@@ -995,10 +995,6 @@
     <value>游戏目录</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_002">
-    <value>本地 Mod 目录</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_003">
     <value>正在读取当前档案启用的 DLC、Workshop 与本地 Mod，再扫描可计数物品、饰品和人物定义……</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
@@ -1037,14 +1033,6 @@
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_012">
     <value>小镇物品</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_013">
-    <value>档案={0}；目录={1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_CatalogLoading_014">
-    <value>战斗地图暂时无法读取，其他目录仍已正常加载：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_015">
@@ -1988,14 +1976,6 @@
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_019">
     <value>所选遭遇的索引、组成或来源与当前有效表不一致，请重新加载内容目录。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_020">
-    <value>所选遭遇不是可桥接的条件或额外遭遇。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_021">
-    <value>所选特殊遭遇已变化、消失或存在歧义，请重新加载内容目录。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_022">
@@ -2974,20 +2954,8 @@
     <value>已验证的强制回城结果已经变化或丢失，请重新执行操作。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
-  <data xml:space="preserve" name="ForceTownSaveService_008">
-    <value>无法确定存档目标目录：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
   <data xml:space="preserve" name="ForceTownSaveService_009">
     <value>游戏、地图或副本存档在写入前发生了变化，本次修改未应用。请重新加载内容目录后重试。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_010">
-    <value>persist.game.json 在最终写入瞬间被其他进程替换，程序无法自动恢复较新的版本。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_011">
-    <value>该版本保留在：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_014">
@@ -3008,22 +2976,6 @@
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_022">
     <value>检测到《暗黑地牢》仍在运行。请完全退出游戏后再强制返回城镇。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_023">
-    <value>persist.game.json 的备份丢失或与原始存档不一致。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_024">
-    <value>恢复后的 persist.game.json 与原始存档哈希不一致。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_025">
-    <value>需要恢复的 persist.game.json 版本丢失或已经变化。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_026">
-    <value>恢复后的 persist.game.json 与变化后的版本哈希不一致。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="GuardedSaveReplacement_001">
@@ -3383,7 +3335,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
-    <value>中断清理包含无效的依赖记录：{0}</value>
+    <value>中断清理包含无效的文件记录：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_007">
@@ -4803,12 +4755,6 @@
   <data name="QuestBoard_Rewards" xml:space="preserve">
     <value>奖励</value>
   </data>
-  <data name="QuestBoard_SampleRewards" xml:space="preserve">
-    <value>2 决心经验</value>
-  </data>
-  <data name="QuestBoard_InteractionHint" xml:space="preserve">
-    <value>单击查看 · 右键编辑 · 滚轮缩放 · 右键拖动地图</value>
-  </data>
   <data name="QuestBoard_MissingArt" xml:space="preserve">
     <value>请选择暗黑地牢游戏目录，以显示游戏地图和任务图标。</value>
   </data>
@@ -4888,8 +4834,6 @@
     <value>选择要放入预览任务板的任务。</value>
   </data>
   <data name="QuestBoard_Length_4" xml:space="preserve"><value>精疲力竭</value></data>
-  <data name="QuestBoard_ReadOnlyLabel" xml:space="preserve"><value>当前任务：{0} · 只读</value></data>
-  <data name="QuestBoard_ReadOnly" xml:space="preserve"><value>当前任务板仅供查看。</value></data>
   <data name="QuestBoard_NoBoard" xml:space="preserve"><value>当前存档没有可显示的任务板。</value></data>
   <data name="QuestBoard_Unpositioned" xml:space="preserve"><value>没有可用地图位置的任务</value></data>
   <data name="QuestBoard_DifficultyOther" xml:space="preserve"><value>难度 {0}</value></data>
@@ -4902,6 +4846,21 @@
   </data>
   <data name="QuestBoard_Duplicate" xml:space="preserve">
     <value>任务“{0}”已在任务板上，请替换或删除已有任务。</value>
+  </data>
+  <data name="TownEvent_InvalidDefinitionList" xml:space="preserve">
+    <value>定义字段“{0}”应为由对象组成的数组。</value>
+  </data>
+  <data name="QuestBoard_ExpectedArray" xml:space="preserve">
+    <value>任务字段 {0} 应为数组，已忽略该字段。</value>
+  </data>
+  <data name="QuestBoard_InvalidId" xml:space="preserve">
+    <value>已跳过 {0} 中缺少有效字符串标识的任务定义。</value>
+  </data>
+  <data name="QuestBoard_InvalidRow" xml:space="preserve">
+    <value>已跳过 {0} 中无效的任务生成条目。</value>
+  </data>
+  <data name="QuestBoard_InvalidType" xml:space="preserve">
+    <value>任务类型必须是非空字符串。</value>
   </data>
   <data name="QuestBoard_MissingType" xml:space="preserve">
     <value>无法解析任务类型：{0}。</value>
@@ -4929,6 +4888,9 @@
   </data>
   <data name="SaveTransaction_Restored" xml:space="preserve">
     <value>操作 {0} 失败，已恢复所有被替换的文件。备份位于 {1}。</value>
+  </data>
+  <data name="SaveTransaction_RestoredPending" xml:space="preserve">
+    <value>操作 {0} 失败，已恢复所有被替换的文件，但未能更新事务记录。未完成的事务仍会阻止后续编辑，请核对备份目录 {1}。</value>
   </data>
   <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
     <value>未能完整恢复 {0}。替换时移出的文件位于 {1}。</value>
@@ -5026,12 +4988,6 @@
   </data>
   <data name="QuestCompletion_Storage" xml:space="preserve">
     <value>无法确定当前副本背包容量。</value>
-  </data>
-  <data name="QuestCompletion_RoomConflict" xml:space="preserve">
-    <value>任务目标要求队伍位于不同房间，无法同时完成。</value>
-  </data>
-  <data name="QuestCompletion_Room" xml:space="preserve">
-    <value>当前地图中无法定位目标房间“{0}”。</value>
   </data>
   <data name="QuestCompletion_Changed" xml:space="preserve">
     <value>存档或当前副本已变化，请重新载入档案后再试。</value>

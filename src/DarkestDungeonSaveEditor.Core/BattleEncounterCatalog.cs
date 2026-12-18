@@ -392,30 +392,6 @@ public static partial class BattleEncounterCatalog
         ValidateMonsterDefinitions(encounter);
     }
 
-    public static void ValidateSpecialEncounter(BattleEncounterDefinition encounter)
-    {
-        ArgumentNullException.ThrowIfNull(encounter);
-        if (encounter.MonsterIds.Count == 0 || encounter.CanPlaceDirectly ||
-            encounter.MashIndex is not null ||
-            encounter.SourceKind is not (
-                BattleEncounterSourceKind.Conditional or BattleEncounterSourceKind.Additional))
-        {
-            throw new InvalidOperationException(EditorText.Get("BattleEncounterCatalog_020"));
-        }
-
-        ValidateGuard(encounter.TableGuard);
-        var matches = ParseGuardedFiles(encounter.TableGuard)
-            .Any(candidate =>
-                candidate.SourceKind is
-                    BattleEncounterSourceKind.Conditional or BattleEncounterSourceKind.Additional &&
-                SameEncounterIdentity(encounter, candidate));
-        if (!matches)
-        {
-            throw new InvalidOperationException(
-                EditorText.Get("BattleEncounterCatalog_021"));
-        }
-    }
-
     public static void ValidateBridgeEncounter(BattleEncounterDefinition encounter)
     {
         ArgumentNullException.ThrowIfNull(encounter);
@@ -506,17 +482,16 @@ public static partial class BattleEncounterCatalog
                 }
             }
 
-            issues.AddRange(discoveryIssues.Where(issue =>
-                issue.StartsWith("Encounter content source is missing:", StringComparison.Ordinal) ||
-                issue.StartsWith("Encounter content source could not be scanned:", StringComparison.Ordinal) ||
-                issue.StartsWith("Encounter Mod manifest could not be read:", StringComparison.Ordinal)));
+            // Only source failures affect every table. Individual entries are resolved for the requested dungeon below.
+            issues.AddRange(discoveryIssues.Where(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.EncounterSourceFailure)
+                .Select(CatalogIssueCode.DiscoveryMessage));
         }
 
         return Enum.GetValues<BattleEncounterSourceKind>().SelectMany(kind =>
             ResolveMashQuery(candidates, sources, new MashQuery(dungeonId, difficulty, kind), issues)).ToArray();
     }
 
-    private static IReadOnlyList<BattleEncounterDefinition> ParseGuardedFiles(
+    internal static IReadOnlyList<BattleEncounterDefinition> ParseGuardedFiles(
         BattleEncounterTableGuard guard,
         BattleEncounterSourceKind? sourceKind = null,
         int? mashType = null)
@@ -541,7 +516,7 @@ public static partial class BattleEncounterCatalog
         return parsed;
     }
 
-    private static bool SameEncounterIdentity(
+    internal static bool SameEncounterIdentity(
         BattleEncounterDefinition left,
         BattleEncounterDefinition right) =>
         left.MashType == right.MashType &&
