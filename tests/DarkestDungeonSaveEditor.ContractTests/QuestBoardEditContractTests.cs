@@ -83,6 +83,14 @@ internal static partial class ContractSuite
         await VerifyQuestRewardInventoryAsync(fixture, ordinary.Key, locked.Key, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
         Assert(deleted.Preview is { Previous.Id: "generated_1", Result: null }, "Deletion previews only the previous quest.");
+        foreach (var directory in new[] { "source", "decoded" })
+            Assert(Directory.GetFiles(Path.Combine(deleted.WorkspaceDirectory, directory)).Select(Path.GetFileName)
+                .Order(StringComparer.Ordinal).SequenceEqual(["persist.game.json", "persist.quest.json"]),
+                "A deletion only needs the game and quest documents.");
+        var staleTown = new Dictionary<string, string?>(deleted.SourceHashes) { ["persist.town.json"] = new string('0', 64) };
+        var staleDependency = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(deleted with { SourceHashes = staleTown }));
+        Assert(deleted.SourceHashes.Count == 5 && staleDependency.Message == EditorText.Get("QuestBoard_SaveChanged"),
+            "Skipped ownership documents are still guarded at commit.");
         var staleHashes = new Dictionary<string, string?>(deleted.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
         var staleBoard = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(deleted with { SourceHashes = staleHashes }));
         Assert(staleBoard is InvalidOperationException && staleBoard.Message == EditorText.Get("QuestBoard_SaveChanged"),
@@ -262,6 +270,8 @@ internal static partial class ContractSuite
             <entry id="town_quest_name_locked_board_plot">Replacement</entry>
             </language></root>
             """);
+        const string plotIcon = "campaign/town/quest_select/quest_select_locked_board_plot.png";
+        WriteMultiMash(mod.Directory, plotIcon, "plot icon");
         WriteFixtureManifest(mod.Directory);
         var content = fixture.Content with { Sources = [.. fixture.Content.Sources, mod], Resolution = null };
         var manifest = Path.Combine(mod.Directory, "modfiles.txt");
@@ -278,7 +288,10 @@ internal static partial class ContractSuite
                 new(QuestBoardEditKind.Replace, "", "0", templateKey), saves, build);
             Assert(preview.Previous?.LocalizedName.English == "Previous" && preview.Result?.LocalizedName.English == "Replacement"
                 && CatalogBuild.Current is null, "Both views and generation must reuse the preview batch, then release it.");
+            Assert(preview.Result!.IconPath != plotIcon, "Text confirmation skips dedicated artwork lookup.");
         }
+        Assert(QuestBoardSnapshotReader.Read(content, saves["persist.quest.json"], "").Quests.Single(q => q.SaveKey == "0").IconPath == plotIcon,
+            "A displayed board still resolves the dedicated plot icon.");
 
         // A creation must still validate existing quests, even without a separate before view.
         saves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
@@ -288,18 +301,9 @@ internal static partial class ContractSuite
         Assert(error is InvalidDataException && error.Message.Contains("difficulty") && CatalogBuild.Current is null,
             "A malformed existing quest must block creation and release the preview batch.");
 
-        // Change only the test Mod's manifest at the game check after the roundtrip.
-        var checks = 0;
-        var service = new SaveEditService(DsonSaveCodec.CreateNative(),
-            new(fixture.Root, Path.Combine(fixture.Root, "guard-work"), Path.Combine(fixture.Root, "backups")), () =>
-            {
-                if (++checks == 2) File.AppendAllText(manifest, "\n");
-                return false;
-            });
-        var stale = await CaptureSaveFailureAsync(() => service.PrepareQuestBoardEditAsync(content.Profile,
-            new(QuestBoardEditKind.Delete, questHash, "0"), content));
-        Assert(stale is InvalidOperationException && stale.Message == EditorText.Get("QuestBoard_DefinitionChanged"),
-            "The closing guard must reopen manifests independently of the preview.");
+        await VerifyClosingManifestCheckAsync(fixture.Root, content, (service, snapshot) =>
+            service.PrepareQuestBoardEditAsync(snapshot.Profile, new(QuestBoardEditKind.Delete, questHash, "0"), snapshot),
+            EditorText.Get("QuestBoard_DefinitionChanged"));
     }
 
     private static void VerifyQuestFilePriority(ActiveContentSnapshot content, QuestBoardEditCatalog baseline)
@@ -533,6 +537,56 @@ internal static partial class ContractSuite
                 "Invalid types must remain unavailable even when previewed by key.");
 
         foreach (var (file, text) in original) File.WriteAllText(file, text);
+        foreach (var value in new[] { "\"1\"", "null", "true", "1.5", "2147483648" })
+        {
+            var data = JsonNode.Parse(original[generationPath])!.AsObject();
+            var rows = data["generation"]!["type"]!["available_quests_table"]![0]!["generated_quest_table"]![0]!;
+            rows[0]!["difficulty_override"] = JsonNode.Parse(value);
+            JsonSupport.WriteObject(generationPath, data);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Issues.Contains(EditorText.Format("QuestBoard_InvalidRow", "difficulty_override")) &&
+                !picker.Templates.Any(t => t.Key == shortKey || (!t.Quest.IsPlotQuest && t.Quest.Length == 1)) &&
+                picker.Templates.Single(t => t.Key == longKey).Quest.Length == 2 &&
+                await CaptureSaveFailureAsync(() => Preview(shortKey)) is InvalidOperationException,
+                $"A malformed override {value} must neither expand to all levels nor select the following quest.");
+        }
+        foreach (var invalidFirst in new[] { false, true })
+        {
+            var data = JsonNode.Parse(original[generationPath])!.AsObject();
+            var rows = data["generation"]!["type"]!["available_quests_table"]![0]!["generated_quest_table"]![0]!.AsArray();
+            var duplicate = rows[0]!.DeepClone();
+            duplicate["difficulty_override"] = "1";
+            rows.Insert(invalidFirst ? 0 : 1, duplicate);
+            JsonSupport.WriteObject(generationPath, data);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Templates.Select(t => t.Key).SequenceEqual(baseline.Templates.Select(t => t.Key)) &&
+                (await Preview(shortKey)).Preview.Result?.Length == 1 && (await Preview(longKey)).Preview.Result?.Length == 2,
+                "An invalid duplicate must not suppress a valid template or move the next key.");
+        }
+        var generated = JsonNode.Parse(original[generationPath])!.AsObject();
+        var regions = generated["generation"]!["type"]!["available_quests_table"]!.AsArray();
+        var groups = regions[0]!["generated_quest_table"]!.AsArray();
+        groups[0]![0]!["difficulty_override"] = 3;
+        groups[0]!.AsArray().Add(false);
+        regions.Add(42);
+        JsonSupport.WriteObject(generationPath, generated);
+        var validRows = QuestBoardEditCatalog.Load(content);
+        Assert(validRows.Issues.Contains(EditorText.Format("QuestBoard_InvalidRow", "available_quests_table")) &&
+            validRows.Issues.Contains(EditorText.Format("QuestBoard_InvalidRow", "generated_quest_table")) &&
+            validRows.Templates.Single(t => t.Key == shortKey).Quest.Difficulty == 3 &&
+            validRows.Templates.Single(t => t.Key == longKey).Quest.Difficulty == 1,
+            "Reject non-object rows while retaining both explicit and omitted difficulty overrides.");
+        foreach (var value in new[] { "{}", "null", "[{}]", "[null]" })
+        {
+            var data = JsonNode.Parse(original[generationPath])!.AsObject();
+            data["generation"]!["type"]!["available_quests_table"]![0]!["generated_quest_table"] = JsonNode.Parse(value);
+            JsonSupport.WriteObject(generationPath, data);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Issues.Contains(EditorText.Format("QuestBoard_ExpectedArray", "generated_quest_table")) &&
+                picker.Templates.All(t => t.Quest.IsPlotQuest) && picker.Templates.Any(t => t.Key == badPlotKey),
+                $"Malformed generated quest groups {value} must be reported without losing independent plots.");
+        }
+        File.WriteAllText(generationPath, original[generationPath]);
         foreach (var (file, field) in new[] { (typesPath, "types"), (typesPath, "goal_lists"), (plotPath, "plot_quests"),
                      (generationPath, "available_quests_table"), (levelsPath, "generated_resolve_level_difficulties") })
         {

@@ -80,12 +80,6 @@ public static class StagecoachHeroSaveEditor
         ValidateNextGuidInvariant(nextGuid, heroes, store);
 
         var candidateKey = nextGuid.ToString(CultureInfo.InvariantCulture);
-        if (heroes.ContainsKey(candidateKey) || ContainsGeneratedGuid(store, candidateKey))
-        {
-            throw new InvalidDataException(
-                $"Roster nextGuid '{candidateKey}' already exists in the roster or a stagecoach pool.");
-        }
-
         var existingCandidates = generated.Count;
         generated[candidateKey] = candidate.DeepClone();
         rosterBase["nextGuid"] = nextGuid + 1;
@@ -212,9 +206,8 @@ public static class StagecoachHeroSaveEditor
         IReadOnlyList<HeroUpgradePurchase> requestedPurchases)
     {
         var purchases = JsonSupport.RequireObject(upgradesRoot, "base_root", "purchases");
-        if (purchases.Any(pair =>
-                pair.Value is JsonObject existing &&
-                JsonSupport.ReadInt(existing, "instance_number") == candidateGuid))
+        if (JsonSupport.SavedObjects(purchases).Any(existing =>
+            JsonSupport.ReadInt(existing, "instance_number") == candidateGuid))
         {
             throw new InvalidDataException(
                 $"Upgrade purchases already exist for unused roster nextGuid '{candidateGuid}'.");
@@ -335,14 +328,6 @@ public static class StagecoachHeroSaveEditor
             throw new InvalidDataException(
                 $"Roster nextGuid '{nextGuid}' is not greater than the highest existing hero GUID '{highestUsedGuid}'.");
         }
-    }
-
-    private static bool ContainsGeneratedGuid(JsonObject store, string candidateKey)
-    {
-        return store.Any(pair =>
-            pair.Value is JsonObject recruitPool &&
-            recruitPool["generated"] is JsonObject generated &&
-            generated.ContainsKey(candidateKey));
     }
 
     private static int FindHighestNumericKey(JsonObject values)

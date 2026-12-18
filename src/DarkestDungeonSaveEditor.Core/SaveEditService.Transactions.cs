@@ -1,9 +1,20 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
+    // The UI schedules the worker. Use the same task completion rules as an
+    // async method, including the original cancellation exception and token.
+    internal static Task<TResult> CommitAsTask<TResult>(Func<TResult> commit)
+    {
+        var completion = AsyncTaskMethodBuilder<TResult>.Create();
+        try { completion.SetResult(commit()); }
+        catch (Exception error) { completion.SetException(error); }
+        return completion.Task;
+    }
+
     internal static SaveCommitResult CommitSingle(SaveBackup backup, GuardedSaveReplacement replacement,
         Action validateAfter)
     {

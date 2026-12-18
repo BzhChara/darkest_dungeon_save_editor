@@ -20,16 +20,15 @@ internal static class TownEventSaveEditor
         var unavailable = TownEventAvailability.UnavailableReason(next);
         if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
 
-        var candidates = JsonSupport.RequireObject(state, "bonus_hero_entries");
+        var candidates = JsonSupport.RequireObjectCollection(JsonSupport.RequireObject(state, "bonus_hero_entries"));
         var dead = state["dead_hero_entries"] as JsonArray
             ?? throw new InvalidDataException("Missing town event revival offers.");
         var removedCandidates = candidates.Count;
         var removedDead = dead.Count;
         var interaction = state["has_unclaimed_interaction"]?.GetValue<bool>() == true;
         var discount = state["nomad_wagon_trinket_discount_available"]?.GetValue<bool>() == true;
-        var freeUpgrades = (state["free_upgrade_tags"] as JsonObject)?
-            .Select(pair => pair.Value).OfType<JsonObject>()
-            .Sum(tag => (long)Math.Max(0, JsonSupport.ReadInt(tag, "amount") ?? 0)) ?? 0;
+        var freeUpgrades = JsonSupport.SavedObjects(state["free_upgrade_tags"])
+            .Sum(tag => (long)Math.Max(0, JsonSupport.ReadInt(tag, "amount") ?? 0));
         var week = TownEventHistory.SetCurrent(state, log, oldId, next.NativeId);
 
         // The native load recreates rules/callbacks for current_result_event_id,

@@ -41,7 +41,7 @@ public sealed class CatalogBuild
     public BattleRoomAttachmentCatalogResult LoadRoomAttachments(ActiveContentSnapshot content, string? dungeonId, int? difficulty) =>
         Read(() => BattleRoomAttachmentCatalog.Load(content, dungeonId, difficulty));
 
-    private T Read<T>(Func<T> load)
+    internal T Read<T>(Func<T> load)
     {
         using var scope = new Scope(this);
         return load();

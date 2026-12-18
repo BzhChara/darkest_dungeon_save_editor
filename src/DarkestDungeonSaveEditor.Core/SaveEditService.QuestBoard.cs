@@ -32,6 +32,9 @@ public sealed partial class SaveEditService
         foreach (var name in QuestBoardSaveNames)
         {
             if (hashes[name] is null) throw new FileNotFoundException($"Required quest board save is missing: {name}.");
+            // Deletion keeps all five source guards but never computes trinket ownership.
+            if (request.Kind == QuestBoardEditKind.Delete && name is not ("persist.game.json" or "persist.quest.json"))
+                continue;
             var sourcePath = Path.Combine(workspace, "source", name);
             var decodedPath = Path.Combine(workspace, "decoded", name);
             File.Copy(GetProfileSavePath(profile, name), sourcePath);
@@ -70,12 +73,17 @@ public sealed partial class SaveEditService
         var document = saves["persist.quest.json"];
         var root = JsonSupport.RequireObject(document, "base_root");
         var board = JsonSupport.RequireObject(root, "quests");
+        // The confirmation dialog uses text only. A replacement reads two versions
+        // of this board against one set of definitions and never publishes the cache.
+        var resources = request.Kind == QuestBoardEditKind.Replace ? new QuestBoardSnapshotReader.ResourceCache() : null;
+        QuestBoardSnapshot ReadBoard(string hash) =>
+            QuestBoardSnapshotReader.ReadData(content, document, hash, null, resources);
         // Creation validates the entire board after appending. Deletion validates it before removal.
         QuestBoardQuest? previous = null;
         string[]? originalOrder = null;
         if (request.SaveKey is not null)
         {
-            var before = QuestBoardSnapshotReader.Read(content, document, request.SourceSha256);
+            var before = ReadBoard(request.SourceSha256);
             previous = before.Quests.SingleOrDefault(item => item.SaveKey == request.SaveKey)
                 ?? throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
             if (request.Kind == QuestBoardEditKind.Replace) originalOrder = board.Select(pair => pair.Key).ToArray();
@@ -95,13 +103,14 @@ public sealed partial class SaveEditService
                 ordered[key] = (key == request.SaveKey ? created : board[key])?.DeepClone();
             root["quests"] = ordered;
         }
-        var after = QuestBoardSnapshotReader.Read(content, document, "");
+        var after = ReadBoard("");
         var result = request.Kind == QuestBoardEditKind.Replace
             ? after.Quests.Single(item => item.SaveKey == request.SaveKey) : after.Quests.Last();
         return new(request.Kind, previous, result, warnings);
     }
 
-    public async Task<SaveCommitResult> CommitAsync(PreparedQuestBoardEdit prepared, CancellationToken cancellationToken = default)
+    public Task<SaveCommitResult> CommitAsync(PreparedQuestBoardEdit prepared,
+        CancellationToken cancellationToken = default) => CommitAsTask(() =>
     {
         ValidateProfile(prepared.Profile);
         var file = prepared.File;
@@ -117,10 +126,9 @@ public sealed partial class SaveEditService
         ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: false);
         using var replacement = CreateReplacement(file.TargetPath, file.EncodedPath,
             file.OriginalSha256, file.EncodedSha256);
-        await Task.CompletedTask.ConfigureAwait(false);
         return CommitSingle(backup, replacement,
             () => ValidateQuestBoardGuard(prepared, true, cancellationToken, checkContent: true));
-    }
+    });
 
     private void ValidateQuestBoardGuard(PreparedQuestBoardEdit prepared, bool replaced, CancellationToken token,
         bool checkContent)

@@ -138,9 +138,9 @@ public sealed class ForceTownSaveService
         return prepared;
     }
 
-    public async Task<SaveCommitResult> CommitAsync(
+    public Task<SaveCommitResult> CommitAsync(
         PreparedForceTownEdit prepared,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => SaveEditService.CommitAsTask(() =>
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
@@ -179,14 +179,13 @@ public sealed class ForceTownSaveService
         using var replacement = new GuardedSaveReplacement(paths.GamePath, prepared.GameFile.EncodedPath,
             prepared.GameFile.OriginalSha256, prepared.GameFile.EncodedSha256, _beforeTargetReplace,
             requireGameStopped: EnsureGameIsNotRunning) { AtomicReplaceOverride = AtomicReplaceOverride };
-        await Task.CompletedTask.ConfigureAwait(false);
         return SaveEditService.CommitSingle(backup, replacement, () =>
         {
             if (!ComputeSha256(mapLock).Equals(prepared.MapOriginalSha256, StringComparison.OrdinalIgnoreCase) ||
                 !ComputeSha256(raidLock).Equals(prepared.RaidOriginalSha256, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(EditorText.Get("ForceTownSaveService_014"));
         });
-    }
+    });
 
     private ForceTownProfilePaths ValidateProfile(
         SaveProfile profile,

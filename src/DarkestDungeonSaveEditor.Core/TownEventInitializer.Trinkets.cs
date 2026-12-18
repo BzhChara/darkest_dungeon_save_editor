@@ -7,16 +7,16 @@ internal sealed partial class TownEventInitializer
     private void RetainTrinkets(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect, List<string> changes)
     {
         var quest = Root(saves, "quest");
-        var protectedIds = SavedObjects(quest["quests"])
-            .SelectMany(item => SavedObjects(item["completion_reward"]?["items_definition"]?["items"]))
+        var protectedIds = JsonSupport.SavedObjects(quest["quests"])
+            .SelectMany(item => JsonSupport.SavedObjects(item["completion_reward"]?["items_definition"]?["items"]))
             .Where(item => NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"))
             .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToHashSet();
         var storage = JsonSupport.RequireObject(Root(saves, "estate"), "trinkets", "items");
-        var candidates = SavedObjects(storage).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
+        var candidates = JsonSupport.SavedObjects(storage).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
                 NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket") &&
                 !protectedIds.Contains(NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
             .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToList();
-        var retained = RetainedTrinketItems(saves);
+        var retained = JsonSupport.RequireObjectCollection(RetainedTrinketItems(saves));
         var count = Math.Min(Integer(effect.NumberData), candidates.Count);
         if (count < 0) throw new InvalidDataException("Negative trinket retention count.");
         for (var index = 0; index < count; index++)

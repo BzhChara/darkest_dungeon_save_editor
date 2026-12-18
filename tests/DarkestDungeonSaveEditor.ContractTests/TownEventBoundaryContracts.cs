@@ -161,6 +161,44 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: repeated replacement, pending effects, saved identities, revival HP, town-only operations and stale save/resource guards.");
     }
 
+    private static async Task VerifyEventSaveCollectionsAsync(TownEventFixture f, TownEventCatalogResult catalog)
+    {
+        void Reject(string effect, string save, Action<JsonNode> damage)
+        {
+            var copies = f.Saves.ToDictionary(p => p.Key, p => p.Value.DeepClone().AsObject());
+            damage(copies["persist." + save + ".json"]["base_root"]!);
+            var selected = catalog.Events.Single(item => item.Id == "test_" + effect);
+            var failure = CaptureSaveFailure(() => TownEventSaveEditor.ReplaceCurrent(copies, selected,
+                new TownEventInitializer(f.Content, 7).Initialize));
+            Assert(failure is InvalidDataException && failure.Message.Contains("base_root", StringComparison.Ordinal),
+                $"A malformed {save} collection must block {effect} and identify its path: {failure.Message}");
+        }
+
+        Reject("free_activity", "town_event", root => root["bonus_hero_entries"]!["90"] = 5);
+        Reject("free_activity", "town_event", root => root["free_upgrade_tags"] = new JsonArray());
+        Reject("free_activity", "town_event", root => root["free_upgrade_tags"]!["0"] = false);
+        Reject("plot_quest", "town", root => root["buildings"]!["nomad_wagon"]!["store"] = new JsonArray());
+        Reject("plot_quest", "town", root => root["buildings"]!["nomad_wagon"]!["store"]!["other"] = null);
+        Reject("trinket_retention_add_from_storage", "quest", root => root["quests"] = new JsonArray());
+        Reject("plot_quest", "progression", root => root["completed_plot_quests_data"] = new JsonArray());
+        Reject("trinket_retention_add_from_storage", "quest", root =>
+            root["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"] = new JsonArray());
+        Reject("trinket_retention_add_from_storage", "estate", root => root["trinkets"]!["items"]!["2"] = null);
+        Reject("trinket_retention_add_from_storage", "quest", root => root["trinket_retention_ids"]!["items"]!["0"] = 7);
+        Reject("bonus_recruit", "town", root =>
+            root["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["generated"] = new JsonArray());
+        // Check both the matching upgrade lookup and recruits that only append purchases.
+        foreach (var effect in new[] { "bonus_recruit_stage_coach_level", "bonus_recruit", "specific_recruit" })
+            Reject(effect, "upgrades", root => root["purchases"]!["1"] = false);
+        Reject("dead_recruit", "roster", root =>
+            root["heroes"]!["2"]!["hero_file_data"]!["raw_data"]!["base_root"]!["actor"]!["buff_group"] = new JsonArray());
+
+        var legacy = new JsonObject { ["base_root"] = new JsonObject { ["trinket_retention_ids"] = new JsonArray(7, 9) } };
+        var restored = await RoundtripDirectoryQueryAsync(f.Root, "retention-ids", legacy, DsonSaveCodec.CreateNative());
+        Assert(JsonNode.DeepEquals(legacy, restored), "The historical integer vector is distinct from an items collection.");
+        Console.WriteLine("PASS: Event save collections require object entries and preserve native retention ID vectors.");
+    }
+
     private static async Task VerifyEventDefinitionListsAsync(string root)
     {
         var f = await BuildTownEventFixtureAsync(root);

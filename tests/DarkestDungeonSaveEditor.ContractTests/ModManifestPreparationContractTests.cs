@@ -8,6 +8,29 @@ internal static partial class ContractSuite
             .Select(path => $"{Path.GetRelativePath(directory, path).Replace('\\', '/')} {new FileInfo(path).Length}"), new UTF8Encoding(false));
     }
 
+    private static async Task VerifyClosingManifestCheckAsync(string root, ActiveContentSnapshot content,
+        Func<SaveEditService, ActiveContentSnapshot, Task> preview, string expectedError)
+    {
+        var mod = new ActiveContentSource("preview", "Preview", "local", Path.Combine(root, "preview-mod"), 1100);
+        WriteMultiMash(mod.Directory, "localization/preview.string_table.xml",
+            """<root><language id="english"><entry id="preview_test">Preview</entry></language></root>""");
+        WriteFixtureManifest(mod.Directory);
+        var manifest = Path.Combine(mod.Directory, "modfiles.txt");
+        content = content with { Sources = [.. content.Sources, mod], Resolution = null };
+        var checks = 0;
+        var service = new SaveEditService(DsonSaveCodec.CreateNative(),
+            new(root, Path.Combine(root, "guard-work"), Path.Combine(root, "backups")), () =>
+            {
+                // Only the manifest changes, after the preview documents have been encoded and read back.
+                Assert(CatalogBuild.Current is null, "Preview reads must not escape into the save guards.");
+                if (++checks == 2) File.AppendAllText(manifest, "\n");
+                return false;
+            });
+        var stale = await CaptureSaveFailureAsync(() => preview(service, content));
+        Assert(checks == 2 && stale is InvalidOperationException && stale.Message == expectedError &&
+            CatalogBuild.Current is null, "The closing guard must check fresh manifests. Actual: " + stale);
+    }
+
     public static async Task RunManifestsOnlyAsync(string repositoryRoot)
     {
         var root = Path.Combine(repositoryRoot, "artifacts", "manifest_contracts", Guid.NewGuid().ToString("N"));

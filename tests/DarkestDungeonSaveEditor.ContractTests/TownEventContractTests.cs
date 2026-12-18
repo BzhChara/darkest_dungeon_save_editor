@@ -161,6 +161,11 @@ internal static partial class ContractSuite
         var fixture = await BuildTownEventFixtureAsync(Path.Combine(root, "matrix"));
         var catalog = TownEventCatalog.Load(fixture.Content);
         Assert(catalog.Events.Count == EventCases.Length && catalog.Events.All(row => !row.HasProviderConflict), "All native effect types must be discoverable.");
+        await VerifyEventSaveCollectionsAsync(fixture, catalog);
+        var plot = catalog.Events.Single(item => item.Id == "test_plot_quest");
+        await VerifyClosingManifestCheckAsync(fixture.Root, fixture.Content, (service, snapshot) =>
+            service.PrepareTownEventEditAsync(snapshot.Profile, plot, snapshot),
+            "Active event resources changed; reload the catalog and preview again.");
         var codec = DsonSaveCodec.CreateNative();
         foreach (var test in EventCases)
         {
@@ -310,6 +315,15 @@ internal static partial class ContractSuite
             "A matching content snapshot cannot override an event guard's main save hash.");
         Assert(before.All(pair => ComputeSha256(Path.Combine(fixture.Content.Profile.ProfileDirectory, pair.Key)) == pair.Value), "Preview must not alter any profile file.");
         Assert(prepared.Files.Count >= 4 && prepared.Files[^1].FileName == "persist.town_event.json", "Publish event identity after its dependent files.");
+        var token = new CancellationToken(canceled: true);
+        var cancelled = fixture.Service.CommitAsync(prepared, token);
+        Assert(cancelled.IsCanceled && await CaptureSaveFailureAsync(() => cancelled) is OperationCanceledException cancellation &&
+            cancellation.GetType() == typeof(OperationCanceledException) && cancellation.CancellationToken == token,
+            "The returned task must preserve the original cancellation exception type and token.");
+        var invalid = fixture.Service.CommitAsync(prepared with { Files = [] });
+        Assert(invalid.IsFaulted && await CaptureSaveFailureAsync(() => invalid) is InvalidDataException &&
+            before.All(pair => ComputeSha256(Path.Combine(fixture.Content.Profile.ProfileDirectory, pair.Key)) == pair.Value),
+            "Validation errors must reach the returned task before replacing any saves.");
         foreach (var failureIndex in Enumerable.Range(1, prepared.Files.Count))
         {
             var writes = 0;

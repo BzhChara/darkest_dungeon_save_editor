@@ -131,16 +131,10 @@ public static partial class QuestBoardSnapshotReader
     private static IEnumerable<(JsonObject Item, bool Recovery)> RewardItems(JsonObject quest)
     {
         var reward = quest["completion_reward"] as JsonObject;
-        foreach (var item in SavedObjects(reward?["items_definition"]?["items"])) yield return (item, false);
-        foreach (var item in SavedObjects(reward?["trinket_retention_ids"]?["items"])) yield return (item, true);
+        foreach (var item in JsonSupport.SavedObjects(reward?["items_definition"]?["items"])) yield return (item, false);
+        foreach (var item in JsonSupport.SavedObjects(reward?["trinket_retention_ids"]?["items"])) yield return (item, true);
     }
 
-    private static IEnumerable<JsonObject> SavedObjects(JsonNode? node) => node switch
-    {
-        JsonObject map => map.Select(pair => pair.Value as JsonObject ?? throw new InvalidDataException("Invalid quest reward entry.")),
-        null => [],
-        _ => throw new InvalidDataException("Invalid quest reward inventory.")
-    };
     private static string RequiredText(JsonObject node, string name) => node[name]?.GetValue<string>()
         ?? throw new InvalidDataException($"Quest field '{name}' is missing.");
     private static int RequiredInt(JsonObject node, string name) => JsonSupport.ReadInt(node, name)

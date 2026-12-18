@@ -368,14 +368,14 @@ internal static partial class ContractSuite
 
         var activeHeroUpgradePath = Path.Combine(localHeroUpgradeRoot, "local_hero.upgrades.json");
         var activeHeroUpgradeBytes = File.ReadAllBytes(activeHeroUpgradePath);
+        var changedUpgradeTemplate = File.ReadAllText(activeHeroUpgradePath)
+            .Replace(
+                "\"code\": \"c\", \"prerequisite_resolve_level\": 5",
+                "\"code\": \"c\", \"prerequisite_resolve_level\": 4",
+                StringComparison.Ordinal);
         var staleHeroTemplateCommitBlocked = false;
         try
         {
-            var changedUpgradeTemplate = File.ReadAllText(activeHeroUpgradePath)
-                .Replace(
-                    "\"code\": \"c\", \"prerequisite_resolve_level\": 5",
-                    "\"code\": \"c\", \"prerequisite_resolve_level\": 4",
-                    StringComparison.Ordinal);
             Assert(
                 !changedUpgradeTemplate.Equals(
                     Encoding.UTF8.GetString(activeHeroUpgradeBytes),
@@ -465,6 +465,30 @@ internal static partial class ContractSuite
                     "A final town-file conflict must still recover earlier GUID/upgrade writes without replacing the external town version.");
             }
         });
+        var publishedFiles = new List<string>();
+        stagecoachService.AfterTargetReplace = path =>
+        {
+            publishedFiles.Add(Path.GetFileName(path));
+            if (publishedFiles.Count == 1)
+                File.WriteAllText(activeHeroUpgradePath, changedUpgradeTemplate, new UTF8Encoding(false));
+        };
+        try
+        {
+            var failure = await CaptureSaveFailureAsync(() => stagecoachService.CommitAsync(preparedStagecoach));
+            Assert(publishedFiles.SequenceEqual(["persist.upgrades.json", "persist.roster.json", "persist.town.json"]) &&
+                failure.GetBaseException().Message.Contains("templates changed after the hero preview", StringComparison.Ordinal),
+                "Only the closing catalog check should observe a definition change after the first replacement.");
+            foreach (var file in new[] { preparedStagecoach.UpgradesFile, preparedStagecoach.RosterFile, preparedStagecoach.TownFile })
+                Assert(File.ReadAllBytes(file.TargetPath).SequenceEqual(File.ReadAllBytes(file.SourceCopyPath)),
+                    "Failed closing hero check must restore " + file.FileName + " byte for byte.");
+            SaveEditService.RequireNoUnfinishedTransaction(stagecoachLocations, profile);
+        }
+        finally
+        {
+            stagecoachService.AfterTargetReplace = null;
+            File.WriteAllBytes(activeHeroUpgradePath, activeHeroUpgradeBytes);
+        }
+
         var stagecoachCommit = await stagecoachService.CommitAsync(preparedStagecoach);
         VerifySaveJournal(stagecoachCommit.BackupDirectory, "add-stagecoach-hero",
             "persist.upgrades.json", "persist.roster.json", "persist.town.json");

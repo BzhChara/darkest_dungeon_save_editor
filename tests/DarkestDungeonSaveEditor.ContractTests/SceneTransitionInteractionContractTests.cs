@@ -307,6 +307,18 @@ internal static partial class ContractSuite
                 "Returning to town must ignore retained expedition files without deleting them.");
             Console.WriteLine("PASS: WPF game start/exit town-to-raid and natural raid-to-town clear selection/preview/target, switch wallet/backpack quantities and hide stale maps.");
 
+            var townItems = Get("_allItems");
+            var townBoard = (QuestBoardPreview)Get("QuestBoardPanel")!;
+            var background = ((Image)townBoard.FindName("MapBackdrop")).Source;
+            await WriteBoard(1);
+            await ExitGameInto(false);
+            Assert(Flag("_syncReady") && ReusedCatalogs() && ReferenceEquals(townItems, Get("_allItems")) &&
+                Snapshot().QuestBoardArtworkFingerprint == initial.QuestBoardArtworkFingerprint &&
+                townBoard.Entries.Single().Quest.Difficulty == 1 && background is not null &&
+                ReferenceEquals(background, ((Image)townBoard.FindName("MapBackdrop")).Source),
+                "A different town quest icon must reach the panel without replacing the background or the four other catalogs.");
+            Console.WriteLine("PASS: WPF town-to-town quest changes refresh the board and reuse items, trinkets, events and heroes.");
+
             // Stay on the item tab with its selection already empty.
             await ExitGameInto(true);
             CheckScene(QuantityItemSaveContext.Raid, 25, expectItemPrompt: false);

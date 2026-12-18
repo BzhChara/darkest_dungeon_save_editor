@@ -119,9 +119,9 @@ public sealed class BattleMapEditService
             attachment: null,
             cancellationToken);
 
-    public async Task<SaveCommitResult> CommitAsync(
+    public Task<SaveCommitResult> CommitAsync(
         PreparedBattleMapEdit prepared,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => SaveEditService.CommitAsTask(() =>
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
@@ -198,14 +198,13 @@ public sealed class BattleMapEditService
         // Validate resources once at the actual write boundary, after backup and
         // save locking.
         ValidateContentGuards(prepared);
-        await Task.CompletedTask.ConfigureAwait(false);
         return SaveEditService.CommitSingle(backup, replacement, () =>
         {
             if (!ComputeSha256(guardLock).Equals(expectedGuardHash, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(EditorText.Get("BattleMapEditService_005"));
             ValidateContentGuards(prepared);
         });
-    }
+    });
 
     private async Task<PreparedBattleMapEdit> PrepareAsync(
         SaveProfile profile,

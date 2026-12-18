@@ -150,14 +150,13 @@ public sealed partial class SaveEditService
         return prepared;
     }
 
-    public async Task<SaveCommitResult> CommitAsync(
+    public Task<SaveCommitResult> CommitAsync(
         PreparedTrinketEdit prepared,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => CommitAsTask(() =>
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
         var guard = prepared.ContentGuard;
-        await Task.CompletedTask.ConfigureAwait(false);
         return CommitInventory(prepared.Profile, prepared.SessionId, "add-trinket", new
         {
             prepared.Trinket.Id,
@@ -165,7 +164,7 @@ public sealed partial class SaveEditService
         }, prepared.Profile.EstateSavePath, prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
             [guard.StorageSourcePath, guard.TrinketSourcePath], () => ValidateTrinketContentGuard(prepared));
-    }
+    });
 
     private static void ValidateTrinketContentGuard(PreparedTrinketEdit prepared)
     {

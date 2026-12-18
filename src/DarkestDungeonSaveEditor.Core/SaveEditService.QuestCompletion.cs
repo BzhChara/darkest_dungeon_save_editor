@@ -13,7 +13,8 @@ public sealed partial class SaveEditService
         _codec.ValidateAvailability();
         ValidateProfile(profile);
         ValidateActiveContentSnapshot(profile, content);
-        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
+        var build = new CatalogBuild();
+        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, build.StartCheck());
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
         var workspace = Path.Combine(_locations.WorkspaceDirectory, session);
         using var guard = await BattleMapWriteGuard.LoadAsync(profile, snapshot, _codec, workspace, cancellationToken).ConfigureAwait(false);
@@ -27,8 +28,8 @@ public sealed partial class SaveEditService
             ["persist.map.json"] = guard.Snapshot.MapSha256,
             ["persist.raid.json"] = guard.Snapshot.RaidSha256
         };
-        var changed = QuestCompletionSaveEditor.Complete(guard.MapDocument, guard.RaidDocument, guard.Snapshot,
-            QuestBoardSnapshotReader.ReadGoalDefinitions(content), raid => QuantityItemCatalog.LoadRaid(content, raid));
+        var changed = build.Read(() => QuestCompletionSaveEditor.Complete(guard.MapDocument, guard.RaidDocument,
+            guard.Snapshot, QuestBoardSnapshotReader.ReadGoalDefinitions(content), raid => QuantityItemCatalog.LoadRaid(content, raid)));
         var documents = new[]
         {
             (Name: "persist.map.json", Before: guard.MapDocument, After: changed.Map),

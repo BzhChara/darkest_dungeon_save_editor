@@ -148,7 +148,8 @@ internal static partial class ContractSuite
         var newReward = "panels/icons_equip/gem/inv_gem+art_fixture.png";
         WriteBoardTestImage(Path.Combine(f.GameRoot, newReward), 24, 24, 40);
         var rewards = questSave["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
-        rewards.Add("99", new JsonObject { ["type"] = "gem", ["id"] = "art_fixture", ["amount"] = 1 });
+        var gem = new JsonObject { ["type"] = "gem", ["id"] = "art_fixture", ["amount"] = 1 };
+        rewards.Add("99", gem);
         File.WriteAllText(artSave, questSave.ToJsonString());
         await f.Codec.EncodeAsync(artSave, questPath, null);
         WriteBoardTestImage(Path.Combine(f.GameRoot, plotIcon), 48, 48, 96);
@@ -211,6 +212,28 @@ internal static partial class ContractSuite
                progressionOnly.QuestBoardCatalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == BoardArtRoot + "quest_select_explore_1.png" &&
                progressionOnly.QuestBoardCatalog.Templates.Single(entry => entry.Quest.Id == "art_picker_only").Quest.IconPath == BoardArtRoot + "quest_select_art_picker_only.png",
             "Progression-only refreshes must route restored/removed artwork through the common catalog rebuild too.");
+
+        // The game can change the reward list between two town reads, without a local commit.
+        rewards.Add("99", gem);
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        var extra = await reader.ReadAsync(refreshContent: true);
+        Assert(extra.CatalogRevision == progressionOnly.CatalogRevision &&
+            ReferenceEquals(extra.QuantityItems, progressionOnly.QuantityItems) &&
+            extra.QuestBoardArtworkFingerprint != progressionOnly.QuestBoardArtworkFingerprint &&
+            extra.QuestBoard!.Quests[0].Rewards.Any(item => item.IconPath == newReward) &&
+            extra.QuestBoard.ImagePaths.ContainsKey(newReward) && extra.QuestBoardCatalog!.ImagePaths.ContainsKey(newReward),
+            "An extra reward must update both views without invalidating unrelated catalogs.");
+        rewards.Remove("99");
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        var fewer = await reader.ReadAsync();
+        Assert(fewer.CatalogRevision == extra.CatalogRevision && ReferenceEquals(fewer.QuantityItems, extra.QuantityItems) &&
+            fewer.QuestBoardArtworkFingerprint == progressionOnly.QuestBoardArtworkFingerprint &&
+            !fewer.QuestBoard!.ImagePaths.ContainsKey(newReward) && !fewer.QuestBoardCatalog!.ImagePaths.ContainsKey(newReward) &&
+            ReferenceEquals(fewer.QuestBoard, (await reader.ReadAsync(refreshContent: true)).QuestBoard),
+            "Dropping the last reward request must publish a stable image set without rebuilding other catalogs.");
+        Console.WriteLine("PASS: Town reward icon additions and removals update both board views and reuse other catalogs.");
 
         var layoutPath = WriteMultiMash(f.GameRoot, BoardArtRoot + "art.quest_select.layout.darkest",
             "quest_select_dungeon_layout_crypts: .quest_map_pos 940 220 .quest_number_of_quests_in_row 4 .has_visible_progression 1\n" +
@@ -408,7 +431,11 @@ internal static partial class ContractSuite
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using (var stream = File.Create(typePath)) encoder.Save(stream);
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "art-ui-work"), Path.Combine(f.RunRoot, "art-ui-backups"));
-        var window = new MainWindow(Path.Combine(f.RunRoot, "art-refresh-settings.json"), saveLocations: locations, gameRunningProbe: () => false)
+        var prize = initial.QuestBoard!.Quests[0].Rewards.Single(item => item.Id == "new_prize").IconPath;
+        var prizeFile = Path.Combine(f.GameRoot, prize);
+        WriteBoardTestImage(prizeFile, 30, 30, 37);
+        Func<bool> running = () => false;
+        var window = new MainWindow(Path.Combine(f.RunRoot, "art-refresh-settings.json"), saveLocations: locations, gameRunningProbe: () => running())
         { Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
@@ -513,6 +540,38 @@ internal static partial class ContractSuite
                 ReferenceEquals(atConfirmation, Get("_catalogSyncTask")) && (bool)Get("_syncReady")! &&
                 source.Equals(ComputeSha256(Path.Combine(f.ProfileRoot, "persist.quest.json")), StringComparison.OrdinalIgnoreCase),
                 "Declining a deletion must preserve the preflight, skip the post-write read and leave the board untouched.");
+
+            // Start the game as soon as the reader accepts the deletion, before the panel sees it.
+            var reader = (ProfileCatalogSnapshotReader)Get("_catalogSnapshotReader")!;
+            var shown = reader.CurrentSnapshot!;
+            var images = (QuestBoardPreviewAssets)typeof(QuestBoardPreview).GetField("_assets", flags)!.GetValue(board)!;
+            Assert(images.Image(prize) is BitmapSource { PixelWidth: 30 }, "Expected the original reward icon.");
+            var file = Path.Combine(f.ProfileRoot, "persist.quest.json");
+            var original = File.ReadAllBytes(file);
+            var input = Path.Combine(f.RunRoot, "interrupted-board.json");
+            await f.Codec.DecodeAsync(file, input);
+            var deleted = JsonSupport.ReadObject(input);
+            deleted["base_root"]!["quests"]!.AsObject().Remove("0");
+            File.WriteAllText(input, deleted.ToJsonString());
+            await f.Codec.EncodeAsync(input, file, null);
+            var commit = new ProfileCatalogCommit(f.ProfileRoot,
+                [new SaveFileCommitResult("persist.quest.json", file, source, ComputeSha256(file))]);
+            running = () => !ReferenceEquals(reader.CurrentSnapshot, shown);
+            Assert(!await (Task<bool>)Call("TryRefreshCommitAsync", commit)! && (bool)Get("_gameRunning")! &&
+                !reader.CurrentSnapshot!.QuestBoard!.ImagePaths.ContainsKey(prize) &&
+                images.Image(prize) is BitmapSource { PixelWidth: 30 },
+                "Only the reader should have dropped the reward when the game interrupts publication.");
+
+            File.WriteAllBytes(file, original);
+            WriteBoardTestImage(prizeFile, 46, 46, 99);
+            running = () => false;
+            Call("CheckGameProcess");
+            await (Task)Get("_catalogSyncTask")!;
+            Assert((bool)Get("_syncReady")! && reader.CurrentSnapshot!.CatalogRevision == shown.CatalogRevision &&
+                reader.CurrentSnapshot.QuestBoardArtworkFingerprint != shown.QuestBoardArtworkFingerprint &&
+                images.Image(prize) is BitmapSource { PixelWidth: 46 },
+                "A panel that missed a deletion must reload restored reward pixels without rebuilding other catalogs.");
+            Console.WriteLine("PASS: Game exit refreshes a restored reward icon after an interrupted board publication.");
         }
         finally { Call("StopProfileSync"); window.Close(); }
     }

@@ -80,13 +80,6 @@ internal sealed partial class TownEventInitializer
         _ => throw new InvalidDataException(EditorText.Format(errorKey, field))
     };
 
-    private static IEnumerable<JsonObject> SavedObjects(JsonNode? node) => node switch
-    {
-        JsonArray array => array.OfType<JsonObject>(),
-        JsonObject map => map.Select(pair => pair.Value).OfType<JsonObject>(),
-        _ => []
-    };
-
     private static IEnumerable<JsonObject> RosterHeroes(IReadOnlyDictionary<string, JsonObject> saves) =>
         JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "roster"), "heroes").Select(pair =>
             pair.Value?["hero_file_data"]?["raw_data"]?["base_root"] as JsonObject
@@ -97,7 +90,7 @@ internal sealed partial class TownEventInitializer
         var tree = JsonSupport.ReadRawString(upgrade, "upgrade_tree_id");
         if (tree.Length == 0) return true;
         var code = JsonSupport.ReadRawString(upgrade, "upgrade_requirement_code");
-        return SavedObjects(TownEventSaveEditor.Root(saves, "upgrades")["purchases"]).Any(purchase =>
+        return JsonSupport.SavedObjects(TownEventSaveEditor.Root(saves, "upgrades")["purchases"]).Any(purchase =>
             JsonSupport.ReadInt(purchase, "instance_number") == 0 &&
             JsonSupport.ReadInt(purchase, "tree_id") == unchecked((int)Hash(tree)) &&
             JsonSupport.ReadRawString(purchase, "requirement_code") == code &&

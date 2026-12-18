@@ -28,7 +28,7 @@ internal sealed partial class TownEventInitializer
         JsonSupport.RequireObject(Root(saves, "quest"), "trinket_retention_ids", "items");
 
     private static IEnumerable<JsonObject> RetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves) =>
-        SavedObjects(RetainedTrinketItems(saves)).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
+        JsonSupport.SavedObjects(RetainedTrinketItems(saves)).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
             NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"));
 
     private IEnumerable<JsonObject> OrderedRetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves) =>
@@ -77,7 +77,7 @@ internal sealed partial class TownEventInitializer
         var counts = new Dictionary<uint, int>();
         void Inventory(JsonNode? items)
         {
-            foreach (var item in SavedObjects(items).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
+            foreach (var item in JsonSupport.SavedObjects(items).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
                          NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket")))
             {
                 var id = NativeInventoryIdentity.HashSavedField(Text(item, "id"));
@@ -88,11 +88,12 @@ internal sealed partial class TownEventInitializer
         foreach (var hero in RosterHeroes(saves).Where(hero => JsonSupport.ReadInt(hero, "roster.status") != 3))
             Inventory(hero["trinkets"]?["items"]);
         Inventory(RetainedTrinketItems(saves));
-        foreach (var quest in SavedObjects(Root(saves, "quest")["quests"]))
+        foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
             Inventory(quest["completion_reward"]?["items_definition"]?["items"]);
         // Native includes the ordinary Nomad Wagon stock, not shard stock.
-        if (Root(saves, "town")["buildings"]?["nomad_wagon"]?["store"] is JsonObject stores)
+        if (Root(saves, "town")["buildings"]?["nomad_wagon"]?["store"] is { } storeNode)
         {
+            var stores = JsonSupport.RequireObjectCollection(storeNode);
             var definition = DefinitionRows(OpenResource("campaign/town/buildings/nomad_wagon/nomad_wagon.building.json")["data"], "stores")
                 .FirstOrDefault() ?? throw new InvalidDataException("Missing ordinary Nomad Wagon store definition.");
             var id = Hash(Text(definition, "id"));

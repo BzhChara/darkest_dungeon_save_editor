@@ -46,6 +46,21 @@ internal static class JsonSupport
         return current;
     }
 
+    // Check every member before a lookup can stop at its first match or a
+    // writer can append to the collection.
+    internal static JsonObject RequireObjectCollection(JsonNode node)
+    {
+        if (node is not JsonObject map)
+            throw new InvalidDataException(EditorText.Format("Save_InvalidObjectCollection", node.GetPath()));
+        foreach (var (key, value) in map)
+            if (value is not JsonObject)
+                throw new InvalidDataException(EditorText.Format("Save_InvalidObjectCollection", map.GetPath() + "." + key));
+        return map;
+    }
+
+    internal static IEnumerable<JsonObject> SavedObjects(JsonNode? node) =>
+        node is null ? [] : RequireObjectCollection(node).Select(pair => pair.Value!.AsObject());
+
     internal static string ReadString(JsonObject value, string name)
     {
         return ReadRawString(value, name).Trim();

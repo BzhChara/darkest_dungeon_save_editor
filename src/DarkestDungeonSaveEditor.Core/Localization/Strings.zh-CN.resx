@@ -4862,6 +4862,9 @@
   <data name="QuestBoard_Duplicate" xml:space="preserve">
     <value>任务“{0}”已在任务板上，请替换或删除已有任务。</value>
   </data>
+  <data name="Save_InvalidObjectCollection" xml:space="preserve">
+    <value>存档中 {0} 的格式错误。集合及其中的每个条目都应为对象。</value>
+  </data>
   <data name="TownEvent_InvalidDefinitionList" xml:space="preserve">
     <value>定义字段“{0}”应为由对象组成的数组。</value>
   </data>

@@ -5,8 +5,8 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal sealed partial class TownEventInitializer
 {
-    private void AddRecruits(IReadOnlyDictionary<string, JsonObject> saves, TownEventDefinition definition,
-        TownEventEffect effect, string type, List<string> changes)
+    private void AddRecruits(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect,
+        string type, List<string> changes)
     {
         var ordinary = type == "stage_coach_bonus_recruits";
         var count = type is "quirked_recruit" or "specific_recruit" ? 1 : ordinary ? Math.Max(0, Integer(effect.NumberData)) : Count(effect.NumberData);
@@ -95,8 +95,8 @@ internal sealed partial class TownEventInitializer
         // stagecoach. Event-owned offers do not enter either query; counting
         // them here would add a singleton restriction absent from the game.
         var used = RosterHeroes(saves)
-            .Concat(SavedObjects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store"))
-                .SelectMany(pool => SavedObjects(pool["generated"]))).ToArray();
+            .Concat(JsonSupport.SavedObjects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store"))
+                .SelectMany(pool => JsonSupport.SavedObjects(pool["generated"]))).ToArray();
         foreach (var positive in new[] { true, false })
         {
             var min = positive ? generation.PositiveQuirksMin : generation.NegativeQuirksMin;

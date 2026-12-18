@@ -358,6 +358,10 @@ public partial class MainWindow : Window
                         eventTask ?? Task.CompletedTask, heroTask ?? Task.CompletedTask, mapTask);
                     if (!CanContinue()) continue;
                     var checkBoard = state.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint;
+                    // Game launch can interrupt a local edit after the reader advanced but
+                    // before the panel dropped its old icons. Its cache then has a different baseline.
+                    var reloadBoardImages = contentChanged || (checkBoard &&
+                        reader.CurrentSnapshot?.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint);
                     var checkMap = state.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint;
                     var map = await mapTask;
                     var checkDefinitions = contentChanged || map?.RebuiltDefinitions == true;
@@ -373,7 +377,7 @@ public partial class MainWindow : Window
                     _quantitySaveContext = snapshot.QuantityItems.SaveContext;
                     _allItems = snapshot.QuantityItems.Items;
                     _raidInventoryStorage = snapshot.QuantityItems.RaidStorage;
-                    QuestBoardPanel.SynchronizeProfile(snapshot.QuestBoard, snapshot.QuestBoardCatalog, contentChanged);
+                    QuestBoardPanel.SynchronizeProfile(snapshot.QuestBoard, snapshot.QuestBoardCatalog, reloadBoardImages);
                     if (snapshot.QuestBoard is { } board && (contentChanged || sceneChanged ||
                         changedFiles.Contains("persist.quest.json") || changedFiles.Contains("persist.progression.json")))
                     {

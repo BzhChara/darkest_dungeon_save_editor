@@ -52,10 +52,6 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
                     var currency = definition.Currencies![key].PersistedType;
                     costs[key] = (currency, checked(costs.GetValueOrDefault(key).Amount + Integer(effect.NumberData)));
                     break;
-                case "roster_stress_heal":
-                case "roster_disease_heal":
-                    state["has_unclaimed_interaction"] = true;
-                    break;
                 case "heirloom_gain_multiplier":
                     state["heirloom_gain_multiplier"] = TownEventSaveEditor.Float(effect.NumberData);
                     break;
@@ -67,7 +63,7 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
                 case "bonus_recruit_stage_coach_level":
                 case "quirked_recruit":
                 case "specific_recruit":
-                    AddRecruits(saves, definition, effect, type, changes);
+                    AddRecruits(saves, effect, type, changes);
                     break;
                 case "dead_recruit":
                     AddRevivalOffers(saves, effect, changes);
@@ -116,7 +112,7 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
         if (definition.Effects.Any(effect => EffectType(effect) == "remove_vampire"))
             RemoveVampire(saves, changes);
         foreach (var effect in definition.Effects.Where(effect => EffectType(effect) == "stage_coach_bonus_recruits"))
-            AddRecruits(saves, definition, effect, "stage_coach_bonus_recruits", changes);
+            AddRecruits(saves, effect, "stage_coach_bonus_recruits", changes);
         // Event editing only creates explicitly requested plots. The separate
         // weekly recovery-quest scan is not part of starting or replacing an event.
         AddPlotQuests(saves, definition.Effects.Where(effect => EffectType(effect) == "plot_quest").ToArray(), changes, warnings);

@@ -47,11 +47,11 @@ internal sealed class ProfileQuestBoard
         QuestBoardEditCatalog? catalog = QuestBoardEditCatalog.Load(files.Content, resources);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
-        // A returning board can request different icons. Only bindings present on both
-        // boards can demonstrate a provider or file change across the expedition.
-        var artworkChanged = prior?.QuantityItems.SaveContext == QuantityItemSaveContext.Raid
-            ? artwork.Images.Any(pair => _townArtwork.Images.TryGetValue(pair.Key, out var old) && old != pair.Value)
-            : artwork.Fingerprint != _townArtwork.Fingerprint;
+        // Restoring a missing quest file in town still requires a full refresh.
+        // For two visible boards, compare only the images requested by both.
+        var restored = prior is { QuantityItems.SaveContext: QuantityItemSaveContext.Town, QuestBoard: null };
+        var artworkChanged = restored || artwork.Images.Any(pair =>
+            _townArtwork.Images.TryGetValue(pair.Key, out var old) && old != pair.Value);
         return new(board, catalog, resources, artwork, Refreshed: true, ReadDefinitions: true,
             ArtworkChanged: artworkChanged);
     }

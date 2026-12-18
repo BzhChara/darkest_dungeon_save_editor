@@ -179,14 +179,13 @@ public sealed partial class SaveEditService
         return prepared;
     }
 
-    public async Task<SaveCommitResult> CommitAsync(
+    public Task<SaveCommitResult> CommitAsync(
         PreparedQuantityItemEdit prepared,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => CommitAsTask(() =>
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
         var guard = prepared.ContentGuard;
-        await Task.CompletedTask.ConfigureAwait(false);
         return CommitInventory(prepared.Profile, prepared.SessionId, "set-quantity-item", new
         {
             itemId = prepared.Item.DisplayId,
@@ -196,7 +195,7 @@ public sealed partial class SaveEditService
         }, GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
             [guard.ItemSourcePath, guard.RaidStorageSourcePath], () => ValidateQuantityItemContentGuard(prepared));
-    }
+    });
 
     private static string GetQuantityItemTargetPath(
         SaveProfile profile,

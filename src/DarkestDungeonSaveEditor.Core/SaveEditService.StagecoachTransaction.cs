@@ -2,9 +2,9 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
-    public async Task<MultiFileSaveCommitResult> CommitAsync(
+    public Task<MultiFileSaveCommitResult> CommitAsync(
         PreparedStagecoachHeroEdit prepared,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => CommitAsTask(() =>
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
@@ -17,7 +17,6 @@ public sealed partial class SaveEditService
         // Publish the candidate in town last, after the upgrades and the roster GUID.
         var files = new[] { prepared.UpgradesFile, prepared.RosterFile, prepared.TownFile };
         var pool = prepared.Preview.TargetPool.ToString();
-        await Task.CompletedTask.ConfigureAwait(false);
         return CommitFiles(prepared.Profile, prepared.SessionId, "add-stagecoach-hero", files, new
         {
             prepared.Preview.CandidateGuid,
@@ -30,7 +29,7 @@ public sealed partial class SaveEditService
         }, (replaced, checkContent) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateStagecoachContentGuard(prepared.Profile, prepared.ContentGuard);
+            ValidateStagecoachContentGuard(prepared.Profile, prepared.ContentGuard, checkContent);
             if (replaced.Count != 0) return;
             foreach (var file in files)
             {
@@ -41,5 +40,5 @@ public sealed partial class SaveEditService
             }
         }, stateDetails: new { prepared.Preview.CandidateGuid, targetPool = pool },
            resultOrder: [prepared.TownFile, prepared.RosterFile, prepared.UpgradesFile]);
-    }
+    });
 }

@@ -172,6 +172,8 @@ internal static partial class ContractSuite
         File.WriteAllText(Path.Combine(profileRoot, "persist.raid.json"), "stale root raid");
         var originals = ProfileFilesHash(profileRoot);
         var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(profileRoot);
+        await VerifyClosingManifestCheckAsync(root, content, (writer, active) =>
+            writer.PrepareQuestCompletionAsync(profile, snapshot, active), EditorText.Get("QuestBoard_DefinitionChanged"));
         var prepared = await service.PrepareQuestCompletionAsync(profile, snapshot, content);
         var staleHashes = new Dictionary<string, string>(prepared.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
         var staleGame = await CaptureSaveFailureAsync(() => service.CommitAsync(prepared with { SourceHashes = staleHashes }));

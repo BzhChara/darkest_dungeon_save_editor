@@ -9,7 +9,7 @@ internal sealed partial class TownEventInitializer
     private enum QuestSource { TownEvent, BoardPlot, BoardGenerated }
 
     private IEnumerable<JsonObject> ReadPlotQuestDefinitions() => ReadResources("campaign/quest", NativeReferenceJsonKind.PlotQuests)
-        .SelectMany(root => IdentifiedQuestRows(root["plot_quests"], "plot_quests"))
+        .SelectMany(root => IdentifiedQuestRows(QuestField(root, "plot_quests"), "plot_quests"))
         .DistinctBy(item => Hash(Text(item, "id")));
 
     private void AddPlotQuests(IReadOnlyDictionary<string, JsonObject> saves, IReadOnlyList<TownEventEffect> effects,
@@ -34,8 +34,8 @@ internal sealed partial class TownEventInitializer
     {
         // Preserve the board and report when manual generation bypasses the
         // native recovery slot limit. An ordinary trinket reward is not a recovery.
-        foreach (var quest in SavedObjects(Root(saves, "quest")["quests"]))
-            if (SavedObjects(quest["completion_reward"]?["trinket_retention_ids"]?["items"])
+        foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
+            if (JsonSupport.SavedObjects(quest["completion_reward"]?["trinket_retention_ids"]?["items"])
                 .Any(item => JsonSupport.ReadInt(item, "amount") > 0))
                 _generatedRetentionDungeons.Add(Hash(Text(quest, "dungeon")));
     }
@@ -45,7 +45,7 @@ internal sealed partial class TownEventInitializer
     {
         var id = Text(definition, "id");
         var board = JsonSupport.RequireObject(Root(saves, "quest"), "quests");
-        if (SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
+        if (JsonSupport.SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
         {
             var warning = EditorText.Format("TownEvent_QuestAlreadyPresent", id);
             changes.Add(warning);
@@ -153,7 +153,7 @@ internal sealed partial class TownEventInitializer
         if (Flag(definition, "is_progression", false) && _generatedProgressionDungeons.Contains(dungeonHash))
             return EditorText.Format("TownEvent_QuestProgressionReserved", dungeon);
         var progression = Root(saves, "progression");
-        var completed = SavedObjects(progression["completed_plot_quests_data"])
+        var completed = JsonSupport.SavedObjects(progression["completed_plot_quests_data"])
             .Select(item => unchecked((uint)TownEventSaveEditor.RequiredInt(item, "plot_quest_id"))).ToHashSet();
         var id = Hash(Text(definition, "id"));
         if (completed.Contains(id) && (!Flag(definition, "is_repeatable", false) || Flag(definition, "is_progression", false)))
@@ -215,7 +215,7 @@ internal sealed partial class TownEventInitializer
         {
             var requirements = RewardItems(inventory).ToArray();
             var required = InventoryAmounts(requirements);
-            var available = InventoryAmounts(SavedObjects(Root(saves, "estate")["estate_items"]?["items"]));
+            var available = InventoryAmounts(JsonSupport.SavedObjects(Root(saves, "estate")["estate_items"]?["items"]));
             foreach (var pair in required)
             {
                 var amount = available.GetValueOrDefault(pair.Key);
@@ -294,7 +294,7 @@ internal sealed partial class TownEventInitializer
         var remaining = TownEventSaveEditor.RequiredInt(item, "amount");
         // The per-unit unlock flag travels with the first unit transferred (0x1405E14A7).
         var unlocked = item["unlocked"]?.GetValue<bool>() == true;
-        foreach (var slot in SavedObjects(items).Where(identity.Matches))
+        foreach (var slot in JsonSupport.SavedObjects(items).Where(identity.Matches))
         {
             var amount = TownEventSaveEditor.RequiredInt(slot, "amount");
             if (amount >= limit) continue;

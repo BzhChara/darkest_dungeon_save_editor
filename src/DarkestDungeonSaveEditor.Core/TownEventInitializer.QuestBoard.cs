@@ -10,7 +10,7 @@ internal sealed partial class TownEventInitializer
     private sealed record BoardTemplate(string Key, JsonObject Definition, bool Generated);
     private sealed record GoalList(string? Dungeon, string[]? Goals);
     private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, Dictionary<uint, QuestBoardSnapshotReader.BoardGoal> Goals);
-    private sealed record GeneratedRow(string Dungeon, string Type, int Override, int? Length,
+    private sealed record GeneratedRow(string Dungeon, string Type, int? Override, int? Length,
         string Torch, string Rules);
     private BoardTypes? _boardTypes;
     private readonly HashSet<string> _validatedDungeons = new(StringComparer.Ordinal);
@@ -33,14 +33,21 @@ internal sealed partial class TownEventInitializer
     private IEnumerable<JsonNode?> QuestEntries(JsonNode? node, string field)
     {
         if (node is JsonArray array) return array;
-        if (node is not null) _questIssues.Add(EditorText.Format("QuestBoard_ExpectedArray", field));
+        _questIssues.Add(EditorText.Format("QuestBoard_ExpectedArray", field));
         return [];
     }
 
-    private IEnumerable<JsonObject> QuestRows(JsonNode? node, string field) =>
-        QuestEntries(node, field).OfType<JsonObject>();
+    private IEnumerable<JsonNode?> QuestField(JsonObject? parent, string field) =>
+        parent is not null && parent.TryGetPropertyValue(field, out var value) ? QuestEntries(value, field) : [];
 
-    private IEnumerable<JsonObject> IdentifiedQuestRows(JsonNode? rows, string field)
+    private IEnumerable<JsonObject> QuestRows(IEnumerable<JsonNode?> entries, string field)
+    {
+        foreach (var entry in entries)
+            if (entry is JsonObject row) yield return row;
+            else _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", field));
+    }
+
+    private IEnumerable<JsonObject> IdentifiedQuestRows(IEnumerable<JsonNode?> rows, string field)
     {
         foreach (var row in QuestRows(rows, field))
         {
@@ -62,11 +69,11 @@ internal sealed partial class TownEventInitializer
                 throw new InvalidDataException($"Invalid resource: {file.Path}.");
             QuestBoardSnapshotReader.AddBoardGoals(root, goals);
             if (!NativeJsonReader.TryGetProperty(root, "types", out var rows)) continue;
-            foreach (var type in IdentifiedQuestRows(FirstMembers(rows), "types"))
+            foreach (var type in IdentifiedQuestRows(QuestEntries(FirstMembers(rows), "types"), "types"))
             {
                 var id = Hash(Text(type, "id"));
                 if (types.ContainsKey(id)) continue;
-                types[id] = QuestEntries(type["goal_lists"], "goal_lists").Select(list =>
+                types[id] = QuestField(type, "goal_lists").Select(list =>
                 {
                     // Without a region we cannot rule out this list for any roll of this type.
                     if (list is not JsonObject) return new GoalList(null, null);
@@ -142,13 +149,13 @@ internal sealed partial class TownEventInitializer
         {
             // Native uses generated_N. Keep existing IDs stable and allocate the
             // first unused identity, including native-hash aliases.
-            var identities = SavedObjects(board).Select(item => Hash(Text(item, "id"))).ToHashSet();
+            var identities = JsonSupport.SavedObjects(board).Select(item => Hash(Text(item, "id"))).ToHashSet();
             var index = 0;
             while (identities.Contains(Hash("generated_" + index.ToString(CultureInfo.InvariantCulture)))) index = checked(index + 1);
             definition["id"] = "generated_" + index.ToString(CultureInfo.InvariantCulture);
         }
         var id = Text(definition, "id");
-        if (SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
+        if (JsonSupport.SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
             throw new InvalidOperationException(EditorText.Format("QuestBoard_Duplicate", id));
         var slot = NextKey(board);
         AddPlotQuest(saves, definition, [], warnings, entry.Generated ? QuestSource.BoardGenerated : QuestSource.BoardPlot);
@@ -169,21 +176,25 @@ internal sealed partial class TownEventInitializer
         foreach (var file in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestGeneration))
         {
             if (file["generation"] is not JsonObject root) continue;
-            foreach (var level in QuestRows((root["difficulty"] as JsonObject)?["generated_resolve_level_difficulties"],
-                         "generated_resolve_level_difficulties"))
+            const string levelsField = "generated_resolve_level_difficulties";
+            foreach (var level in QuestRows(QuestField(root["difficulty"] as JsonObject, levelsField), levelsField))
             {
                 if (JsonSupport.ReadInt(level, "difficulty") is { } difficulty) levels.Add(difficulty);
                 else _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", "generated_resolve_level_difficulties"));
             }
-            foreach (var region in QuestRows((root["type"] as JsonObject)?["available_quests_table"], "available_quests_table"))
-            foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
-            foreach (var row in QuestRows(table, "generated_quest_table"))
+            const string regionsField = "available_quests_table";
+            const string tableField = "generated_quest_table";
+            foreach (var region in QuestRows(QuestField(root["type"] as JsonObject, regionsField), regionsField))
+            foreach (var table in QuestField(region, tableField))
+            foreach (var row in QuestRows(QuestEntries(table, tableField), tableField))
             {
                 // Keep the slot for an unreadable region or type so its key cannot select the next quest.
                 try
                 {
+                    var level = row.ContainsKey("difficulty_override") ? JsonSupport.ReadInt(row, "difficulty_override") : 0;
+                    if (level is null) _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", "difficulty_override"));
                     rows.Add(new(ReadQuestId(region["dungeon"]) ?? "", ReadQuestId(row["type"]) ?? "",
-                        JsonSupport.ReadInt(row, "difficulty_override") ?? 0, JsonSupport.ReadInt(row, "length"),
+                        level, JsonSupport.ReadInt(row, "length"),
                         Text(row, "torch_setting"), Text(row, "raid_rules_override")));
                 }
                 catch (InvalidOperationException) { _questIssues.Add(EditorText.Format("QuestBoard_InvalidRow", "generated_quest_table")); }
@@ -198,39 +209,40 @@ internal sealed partial class TownEventInitializer
         }
         var difficulties = levels.Distinct().ToArray();
         var types = ReadBoardTypes().Types;
+        // Native 0x140574A25 applies only a nonzero override. Number distinct
+        // choices before omitting invalid rows so a duplicate cannot shift later keys.
+        var choices =
+            from row in rows
+            from level in row.Override is int value && value != 0 ? new[] { value } : difficulties
+            group row by (row.Dungeon, row.Type, Difficulty: level, row.Length, row.Torch, row.Rules);
         var ordinal = 0;
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in rows)
+        foreach (var choice in choices)
         {
+            var key = "generated:" + ordinal++.ToString(CultureInfo.InvariantCulture);
+            if (!choice.Any(item => item.Override.HasValue)) continue;
+            var row = choice.Key;
             var type = row.Type;
             var dungeon = row.Dungeon;
-            // Native 0x140574A25 applies only a nonzero override.
-            var overrideLevel = row.Override;
-            foreach (var difficulty in overrideLevel != 0 ? new[] { overrideLevel } : difficulties)
+            var template = new JsonObject
             {
-                var template = new JsonObject
-                {
-                    ["is_plot_quest"] = false, ["type"] = type, ["dungeon"] = dungeon,
-                    ["difficulty"] = difficulty, ["length"] = row.Length,
-                    ["torch_setting"] = row.Torch, ["raid_rules_override"] = row.Rules,
-                    ["goal_ids"] = new JsonArray()
-                };
-                // GetGoalIds (0x140456900) concatenates every all-region list
-                // and every matching region list; it does not randomly choose one.
-                if (types.TryGetValue(Hash(type), out var typeDefinition))
-                {
-                    var lists = typeDefinition
-                        .Where(list => list.Dungeon is null or "all" || Hash(list.Dungeon) == Hash(dungeon))
-                        .OrderBy(list => list.Dungeon == "all" ? 0 : 1).ToArray();
-                    // Never turn a malformed list into a partially generated quest.
-                    // The normal no-goals check disables just this template.
-                    if (lists.All(list => list.Goals is not null))
-                        template["goal_ids"] = StringArray(lists.SelectMany(list => list.Goals!));
-                }
-                if (!seen.Add(template.ToJsonString())) continue;
-                var key = "generated:" + ordinal++.ToString(CultureInfo.InvariantCulture);
-                yield return new(key, new JsonObject { ["id"] = key, ["quest"] = template }, true);
+                ["is_plot_quest"] = false, ["type"] = type, ["dungeon"] = dungeon,
+                ["difficulty"] = row.Difficulty, ["length"] = row.Length,
+                ["torch_setting"] = row.Torch, ["raid_rules_override"] = row.Rules,
+                ["goal_ids"] = new JsonArray()
+            };
+            // GetGoalIds (0x140456900) concatenates every all-region list
+            // and every matching region list; it does not randomly choose one.
+            if (types.TryGetValue(Hash(type), out var typeDefinition))
+            {
+                var lists = typeDefinition
+                    .Where(list => list.Dungeon is null or "all" || Hash(list.Dungeon) == Hash(dungeon))
+                    .OrderBy(list => list.Dungeon == "all" ? 0 : 1).ToArray();
+                // Never turn a malformed list into a partially generated quest.
+                // The normal no-goals check disables just this template.
+                if (lists.All(list => list.Goals is not null))
+                    template["goal_ids"] = StringArray(lists.SelectMany(list => list.Goals!));
             }
+            yield return new(key, new JsonObject { ["id"] = key, ["quest"] = template }, true);
         }
     }
 

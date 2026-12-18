@@ -19,8 +19,9 @@ public sealed partial class SaveEditService
         _codec.ValidateAvailability();
         ValidateProfile(profile);
         var gameHash = ValidateTownSnapshot(profile, content);
-        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
-        var current = TownEventCatalog.Load(content).Events.SingleOrDefault(item => item.NativeId == selectedEvent.NativeId);
+        var build = new CatalogBuild();
+        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, build.StartCheck());
+        var current = build.LoadTownEvents(content).Events.SingleOrDefault(item => item.NativeId == selectedEvent.NativeId);
         if (current is null || selectedEvent.HasProviderConflict || current.Id != selectedEvent.Id ||
             !current.Effects.SequenceEqual(selectedEvent.Effects))
             throw new InvalidOperationException(EditorText.Get("TownEvent_Unresolved"));
@@ -45,8 +46,8 @@ public sealed partial class SaveEditService
         foreach (var name in new[] { "persist.game.json", "persist.town_event.json", "persist.campaign_log.json" })
             if (!saves.ContainsKey(name)) throw new FileNotFoundException($"Required event save is missing: {name}.");
         var originals = saves.ToDictionary(pair => pair.Key, pair => (JsonObject)pair.Value.DeepClone());
-        var preview = TownEventSaveEditor.ReplaceCurrent(saves, current,
-            new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue)).Initialize);
+        var preview = build.Read(() => TownEventSaveEditor.ReplaceCurrent(saves, current,
+            new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue)).Initialize));
         var files = new List<PreparedSaveFile>();
         // Publish the current event after all of its owned data and dependencies.
         foreach (var name in TownEventSaveNames.Where(name => saves.ContainsKey(name))
@@ -78,8 +79,8 @@ public sealed partial class SaveEditService
         return prepared;
     }
 
-    public async Task<MultiFileSaveCommitResult> CommitAsync(PreparedTownEventEdit prepared,
-        CancellationToken cancellationToken = default)
+    public Task<MultiFileSaveCommitResult> CommitAsync(PreparedTownEventEdit prepared,
+        CancellationToken cancellationToken = default) => CommitAsTask(() =>
     {
         ValidateProfile(prepared.Profile);
         if (prepared.Files.Count == 0 || prepared.Files.Select(file => file.FileName).Distinct().Count() != prepared.Files.Count ||
@@ -95,11 +96,10 @@ public sealed partial class SaveEditService
             if (ComputeSha256(file.EncodedPath) != file.EncodedSha256)
                 throw new InvalidDataException($"Prepared event file changed: {file.FileName}.");
         }
-        await Task.CompletedTask.ConfigureAwait(false);
         return CommitFiles(prepared.Profile, prepared.SessionId, "replace-town-event", prepared.Files,
             new { prepared.Preview }, (replaced, checkContent) =>
                 ValidateTownEventGuard(prepared, replaced, cancellationToken, checkContent));
-    }
+    });
 
     private void ValidateTownEventGuard(PreparedTownEventEdit prepared, IReadOnlyList<PreparedSaveFile> replaced,
         CancellationToken token, bool checkContent)

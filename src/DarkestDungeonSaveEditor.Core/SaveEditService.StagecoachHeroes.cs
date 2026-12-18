@@ -164,7 +164,7 @@ public sealed partial class SaveEditService
                 "An encoded stagecoach save did not preserve its original DSON revision bytes.");
         }
 
-        ValidateStagecoachContentGuard(profile, contentGuard);
+        ValidateStagecoachContentGuard(profile, contentGuard, checkContent: true);
 
         var prepared = new PreparedStagecoachHeroEdit(
             sessionId,
@@ -243,7 +243,8 @@ public sealed partial class SaveEditService
 
     private static void ValidateStagecoachContentGuard(
         SaveProfile profile,
-        PreparedStagecoachContentGuard contentGuard)
+        PreparedStagecoachContentGuard contentGuard,
+        bool checkContent)
     {
         ActiveContentResolver.ValidateSourceBindings(contentGuard.Resolution, contentGuard.Sources);
         var gameSavePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
@@ -256,6 +257,9 @@ public sealed partial class SaveEditService
                 "The active Mod/DLC configuration changed after the hero preview; prepare a new preview.");
         }
 
+        // Keep source bindings and the game save current between replacements.
+        // A failed closing catalog check still rolls back all three files.
+        if (!checkContent) return;
         ValidateManifestFingerprints(
             contentGuard.ManifestFingerprints,
             "after the hero preview; prepare a new preview");
