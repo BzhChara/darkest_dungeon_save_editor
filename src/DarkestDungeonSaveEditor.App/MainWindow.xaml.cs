@@ -73,7 +73,6 @@ public partial class MainWindow : Window
         CrashDiagnostics.RecordStatus($"Window DSON codec: {_codecSession.Identity}");
         InitializeLanguageSelection();
         foreach (var grid in new[] { ItemGrid, TrinketGrid, EventGrid, HeroGrid }) EditorNameColumns.Apply(grid);
-        BattleMapPanel.UsesSharedProfileMonitor = true;
         BattleMapPanel.SaveLocations = _saveLocations;
         BattleMapPanel.GameRunningProbe = _gameRunningProbe;
         ItemGrid.ItemsSource = _visibleItems;
@@ -90,7 +89,6 @@ public partial class MainWindow : Window
         BattleMapPanel.ProfileBrowseChecking += BattleMapPanel_ProfileBrowseChecking;
         BattleMapPanel.ProfileEditChecking += BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking += BattleMapPanel_ProfileBrowseChecking;
-        QuestBoardPanel.PreviewActionApplied += QuestBoardPanel_PreviewActionApplied;
         QuestBoardPanel.SaveEditRequested += QuestBoardPanel_SaveEditRequested;
         UpdateCatalogMode();
         StartGameProcessMonitoring();
@@ -159,7 +157,6 @@ public partial class MainWindow : Window
         BattleMapPanel.ProfileBrowseChecking -= BattleMapPanel_ProfileBrowseChecking;
         BattleMapPanel.ProfileEditChecking -= BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking -= BattleMapPanel_ProfileBrowseChecking;
-        QuestBoardPanel.PreviewActionApplied -= QuestBoardPanel_PreviewActionApplied;
         QuestBoardPanel.SaveEditRequested -= QuestBoardPanel_SaveEditRequested;
         BattleMapPanel.ClearProfile();
         QuestBoardPanel.DismissTransientUi();

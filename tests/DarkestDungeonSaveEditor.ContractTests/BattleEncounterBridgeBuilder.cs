@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-public sealed record BattleEncounterBridgePackage(
+internal sealed record BattleEncounterBridgePackage(
     string PackageDirectory,
     string ProjectTitle,
     string MashFilePath,
@@ -23,9 +23,10 @@ public sealed record BattleEncounterBridgePackage(
     public BattleEncounterSourceKind SourceKind { get; init; }
 }
 
-public static class BattleEncounterBridgeBuilder
+internal static class BattleEncounterBridgeBuilder
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
+    internal const string AlreadyEnabledMessage = "The profile already enables a generated Encounter Bridge.";
     private const string BridgeTitlePrefix = "DDSE Encounter Bridge - ";
 
     public static BattleEncounterBridgePackage Build(
@@ -39,13 +40,11 @@ public static class BattleEncounterBridgeBuilder
                 catalog.TableGuard.Fingerprint,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(EditorText.Get("BattleEncounterBridgeProbeBuilder_001"));
+            throw new InvalidOperationException("The encounter does not belong to this catalog.");
         }
         if (catalog.TableGuard.ActiveSources.Any(IsGeneratedBridgeSource))
         {
-            throw new InvalidOperationException(
-                EditorText.Get("BattleEncounterBridgeProbeBuilder_002") +
-                EditorText.Get("BattleEncounterBridgeProbeBuilder_003"));
+            throw new InvalidOperationException(AlreadyEnabledMessage);
         }
 
         BattleEncounterCatalog.ValidateBridgeEncounter(encounter);
@@ -66,7 +65,7 @@ public static class BattleEncounterBridgeBuilder
         var packageDirectory = Path.Combine(outputRoot, sessionId, packageName);
         if (Directory.Exists(packageDirectory))
         {
-            throw new IOException(EditorText.Format("BattleEncounterBridgeProbeBuilder_004", packageDirectory));
+            throw new IOException($"Bridge output directory already exists at {packageDirectory}.");
         }
 
         var relativeMashPath = target.RelativeMashPath;
@@ -201,13 +200,4 @@ public static class BattleEncounterBridgeBuilder
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
-}
-
-public static class BattleEncounterBridgeProbeBuilder
-{
-    public static BattleEncounterBridgePackage Build(
-        BattleEncounterCatalogResult catalog,
-        BattleEncounterDefinition encounter,
-        string? outputRoot = null) =>
-        BattleEncounterBridgeBuilder.Build(catalog, encounter, outputRoot);
 }

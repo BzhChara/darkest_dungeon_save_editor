@@ -56,7 +56,7 @@ internal static partial class ContractSuite
 
         await RunWpfContractsAsync(async () =>
         {
-            var view = new BattleMapView { UsesSharedProfileMonitor = true };
+            var view = new BattleMapView();
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             T Named<T>(string name) => (T)view.FindName(name);
             object? Field(string name) => typeof(BattleMapView).GetField(name, flags)!.GetValue(view);
@@ -76,7 +76,7 @@ internal static partial class ContractSuite
             }
             try
             {
-                await view.LoadProfileAsync(profile, codec, gameDirectory: null);
+                await LoadMapFixtureAsync(view, profile, codec);
                 AssertTutorialUi();
                 foreach (var language in new[] { "en", "zh-CN" })
                 {
@@ -90,7 +90,7 @@ internal static partial class ContractSuite
                 instance["goal_ids"] = new JsonArray("explore_all_rooms");
                 game["base_root"]!["raiddungeon"] = "crypts";
                 Save();
-                await view.LoadProfileAsync(profile, codec, gameDirectory: null);
+                await LoadMapFixtureAsync(view, profile, codec);
                 Assert(view.CurrentSnapshot is { IsTutorialRaid: false } && Named<Canvas>("MapCanvas").Visibility == Visibility.Visible &&
                        Named<Button>("ForceTownButton").IsEnabled && Named<Button>("ResetZoomButton").IsEnabled,
                     "The first Ruins mission must retain the ordinary map and recovery action.");
@@ -111,7 +111,8 @@ internal static partial class ContractSuite
                 AssertTutorialUi();
                 await view.SynchronizeProfileAsync(sync, contentChanged: false, CancellationToken.None);
                 AssertTutorialUi();
-                await (Task)typeof(BattleMapView).GetMethod("NotifySaveEditBusyAsync", flags)!.Invoke(view, [false])!;
+                view.ProfileEditRunner = edit => edit();
+                await view.RunMapEditAsync(() => Task.CompletedTask);
                 AssertTutorialUi();
                 view.ClearProfile();
                 FlushLanguageBindings();

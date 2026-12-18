@@ -128,81 +128,56 @@ internal static partial class ContractSuite
             "A partial UTF-8 native slot cannot be silently dropped to number later rows.");
         Assert(await CaptureSaveFailureAsync(() => { BattleEncounterCatalog.ResolveAppendTarget(uncertain, 0); return Task.CompletedTask; }) is InvalidOperationException,
             "Bridge append must reject unresolved slot bytes as well as direct placement.");
-        await VerifyObsoleteBridgeRecordsAsync(runRoot, codec);
+        await VerifyMismatchedBridgeRecordsAsync(runRoot, codec);
         Console.WriteLine("PASS: logical encounter records, raw slots, roaming classification, Bridge and map persistence.");
     }
 
-    private static async Task VerifyObsoleteBridgeRecordsAsync(string runRoot, DsonSaveCodec codec)
+    private static async Task VerifyMismatchedBridgeRecordsAsync(string runRoot, DsonSaveCodec codec)
     {
-        foreach (var scenario in new[] { "owned", "altered", "unowned" })
-        {
-            var root = Path.Combine(runRoot, "obsolete-bridge-records", scenario);
-            var game = Path.Combine(root, "game");
-            var mods = Path.Combine(game, "mods");
-            Directory.CreateDirectory(mods);
-            var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
-            var mapPath = Path.Combine(profile.ProfileDirectory, "persist.map.json");
-            var mapDocument = JsonNode.Parse(File.ReadAllText(mapPath))!;
-            mapDocument["base_root"]!["map"]!["final_room_id"] = 250;
-            var nativeArea = mapDocument["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooC"]!.DeepClone();
-            File.WriteAllText(mapPath, mapDocument.ToJsonString());
-            var raidPath = Path.Combine(profile.ProfileDirectory, "persist.raid.json");
-            var raid = JsonNode.Parse(File.ReadAllText(raidPath))!;
-            raid["base_root"]!["start_elapsed_time"] = 100;
-            raid["base_root"]!["raid_instance"]!["id"] = "obsolete-bridge-fixture";
-            File.WriteAllText(raidPath, raid.ToJsonString());
-            WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\nroom: .chance 1 .types native\n");
-            WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types foreign\n");
-            CreateBattleMonsterDefinitions(game, ["native", "foreign"]);
-            var locations = new SaveEditorLocations(root, Path.Combine(root, "workspace"), Path.Combine(root, "backups"));
-            var reader = new BattleMapSnapshotReader(codec);
-            var snapshot = await reader.LoadAsync(profile.ProfileDirectory);
-            var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
-            var catalog = BattleEncounterCatalog.Load(content, snapshot);
-            var bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
-            var added = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog,
-                catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins"), game, null, mods);
-            var maps = new BattleMapEditService(codec, locations);
-            await maps.CommitAsync(await maps.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0",
-                added.Catalog.DirectEncounters.Single(row => row.MashType == 1)));
-            snapshot = await reader.LoadAsync(profile.ProfileDirectory);
-            var commit = await maps.CommitAsync(await maps.PreparePlaceBattleAsync(profile, snapshot, "coAB", "tile1", added.DirectEncounter));
-            if (scenario == "unowned") File.Delete(Path.Combine(commit.BackupDirectory, "commit-result.json"));
+        var root = Path.Combine(runRoot, "mismatched-bridge-records");
+        var game = Path.Combine(root, "game");
+        var mods = Path.Combine(game, "mods");
+        Directory.CreateDirectory(mods);
+        var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
+        var mapPath = Path.Combine(profile.ProfileDirectory, "persist.map.json");
+        var mapDocument = JsonNode.Parse(File.ReadAllText(mapPath))!;
+        mapDocument["base_root"]!["map"]!["final_room_id"] = 250;
+        File.WriteAllText(mapPath, mapDocument.ToJsonString());
+        var raidPath = Path.Combine(profile.ProfileDirectory, "persist.raid.json");
+        var raid = JsonNode.Parse(File.ReadAllText(raidPath))!;
+        raid["base_root"]!["start_elapsed_time"] = 100;
+        raid["base_root"]!["raid_instance"]!["id"] = "obsolete-bridge-fixture";
+        File.WriteAllText(raidPath, raid.ToJsonString());
+        WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\nroom: .chance 1 .types native\n");
+        WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types foreign\n");
+        CreateBattleMonsterDefinitions(game, ["native", "foreign"]);
+        var locations = new SaveEditorLocations(root, Path.Combine(root, "workspace"), Path.Combine(root, "backups"));
+        var reader = new BattleMapSnapshotReader(codec);
+        var snapshot = await reader.LoadAsync(profile.ProfileDirectory);
+        var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+        var catalog = BattleEncounterCatalog.Load(content, snapshot);
+        var bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+        var added = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog,
+            catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins"), game, null, mods);
+        var maps = new BattleMapEditService(codec, locations);
+        await maps.CommitAsync(await maps.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0",
+            added.Catalog.DirectEncounters.Single(row => row.MashType == 1)));
+        snapshot = await reader.LoadAsync(profile.ProfileDirectory);
+        await maps.CommitAsync(await maps.PreparePlaceBattleAsync(profile, snapshot, "coAB", "tile1", added.DirectEncounter));
 
-            // Represent a package produced by the previous released generator.
-            // An altered package also matches its supplied SHA, so cleanup must
-            // require the exact generated text, not trust a manifest hash alone.
-            File.WriteAllText(added.MashFilePath, "hall: .chance 0 .types foreign .limit 1 .can_be_ambush false" +
-                Environment.NewLine + (scenario == "altered" ? "// external change\n" : ""), new System.Text.UTF8Encoding(false));
-            var manifestPath = Path.Combine(added.PackageDirectory, ManagedBattleEncounterBridgeService.ManifestFileName);
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["Tables"]![0]!["GeneratedMashSha256"] = ComputeSha256(added.MashFilePath);
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
-            var beforeMap = ComputeSha256(mapPath);
-            var beforeMash = ComputeSha256(added.MashFilePath);
-            if (scenario != "owned")
-            {
-                var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(added.ActiveContent, game, mods));
-                Assert(failure is InvalidDataException or InvalidOperationException &&
-                       ComputeSha256(mapPath) == beforeMap && ComputeSha256(added.MashFilePath) == beforeMash,
-                    "Obsolete syntax must not bypass package-text or current-map ownership checks.");
-                continue;
-            }
-            var result = await bridge.ReconcileAsync(added.ActiveContent, game, mods);
-            Assert(result.Changed && result.RemovedCombinations == 1 && result.ClearedBattles == 1 && result.ReindexedBattles == 0,
-                "Retiring an obsolete Bridge formation must leave the usable direct placement intact.");
-            var after = JsonNode.Parse(File.ReadAllText(mapPath))!;
-            Assert(after["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooB"]!["tiles"]!["tile0"]!["mash_index"]!.GetValue<int>() == 0,
-                "The direct placement keeps its original index.");
-            Assert(JsonNode.DeepEquals(nativeArea, after["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooC"]),
-                "Cleaning obsolete editor records must leave the natural map area unchanged.");
-            snapshot = await reader.LoadAsync(profile.ProfileDirectory);
-            content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
-            catalog = BattleEncounterCatalog.Load(content, snapshot);
-            var replacement = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog,
-                catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins"), game, null, mods);
-            Assert(replacement.MashIndex == 1 && replacement.DirectEncounter.MonsterIds.SequenceEqual(["foreign"]),
-                "After cleanup a new canonical Bridge must be usable at the recalculated index.");
-        }
+        File.WriteAllText(added.MashFilePath, "hall: .chance 0 .types foreign .limit 1 .can_be_ambush false" +
+            Environment.NewLine, new System.Text.UTF8Encoding(false));
+        var manifestPath = Path.Combine(added.PackageDirectory, ManagedBattleEncounterBridgeService.ManifestFileName);
+        var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        manifest["Tables"]![0]!["GeneratedMashSha256"] = ComputeSha256(added.MashFilePath);
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+        var beforeMap = ComputeSha256(mapPath);
+        var beforeMash = ComputeSha256(added.MashFilePath);
+        var beforeManifest = ComputeSha256(manifestPath);
+        var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(added.ActiveContent, game, mods));
+        Assert(failure is InvalidDataException &&
+            ComputeSha256(mapPath) == beforeMap && ComputeSha256(added.MashFilePath) == beforeMash &&
+            ComputeSha256(manifestPath) == beforeManifest,
+            "A mismatched actor list must stop maintenance even when the file hash agrees with the manifest.");
     }
 }

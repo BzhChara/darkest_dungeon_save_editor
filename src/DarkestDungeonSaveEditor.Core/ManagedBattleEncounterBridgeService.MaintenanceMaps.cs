@@ -15,17 +15,16 @@ public sealed partial class ManagedBattleEncounterBridgeService
         Dictionary<string, string> originalFiles, List<string> reasons, CancellationToken token)
     {
         var reader = new BattleMapSnapshotReader(_codec);
-        _battleHistory ??= new EditorBattleHistory(_codec, _locations);
         var plans = new List<MapMaintenance>();
         var tables = new Dictionary<(string, int, int), IReadOnlyList<BattleEncounterDefinition>>();
         var foreign = finalContent.Sources.Where(source => IsOtherLocalBridge(profile, source)).ToArray();
 
-        async Task InspectAsync(BattleMapSnapshot map, string relative, bool active)
+        void Inspect(BattleMapSnapshot map, string relative, bool active)
         {
             // Even an unchanged pair can be a dependency of a package update.
             originalFiles[map.MapSavePath] = map.MapSha256;
             originalFiles[map.RaidSavePath] = map.RaidSha256;
-            var placements = await _battleHistory.ReadAsync(profile, map, token).ConfigureAwait(false);
+            var placements = EditorBattleHistory.Read(_locations, profile, map, token);
             foreach (var area in map.Areas)
             foreach (var tile in area.Tiles)
             {
@@ -65,13 +64,13 @@ public sealed partial class ManagedBattleEncounterBridgeService
         if (inRaid)
         {
             var current = await reader.LoadAsync(profile.ProfileDirectory, token).ConfigureAwait(false);
-            await InspectAsync(current, profile.RaidSaveRelativeDirectory, true).ConfigureAwait(false);
+            Inspect(current, profile.RaidSaveRelativeDirectory, true);
         }
         foreach (var retained in ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory))
         {
             if (inRaid && retained.MapPath.Equals(profile.MapSavePath, StringComparison.OrdinalIgnoreCase)) continue;
             var map = await reader.LoadPersistentAsync(profile.ProfileDirectory, retained.RelativeDirectory, token).ConfigureAwait(false);
-            await InspectAsync(map, retained.RelativeDirectory, false).ConfigureAwait(false);
+            Inspect(map, retained.RelativeDirectory, false);
         }
         return plans;
     }

@@ -23,7 +23,8 @@ internal static partial class ContractSuite
         var reader = new ProfileCatalogSnapshotReader(content, initial, fixture.Codec,
             fixture.GameRoot, fixture.WorkshopRoot, fixture.LocalModDirectory, root);
         var build = new CatalogBuild();
-        var first = await build.ReadProfileAsync(reader);
+        ProfileCatalogSnapshot first;
+        using (build.EnterRead()) first = await reader.ReadAsync();
         await VerifyCatalogBuildAsync(build, first, fixture);
         Assert(first.Content.SourceGameSha256 == content.SourceGameSha256 &&
             first.FileHashes["persist.game.json"] == content.SourceGameSha256,

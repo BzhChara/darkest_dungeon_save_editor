@@ -73,7 +73,7 @@ internal static partial class ContractSuite
             T Named<T>(string name) => (T)board.FindName(name);
             void Render(QuestBoardSnapshot snapshot, string? name = null)
             {
-                board.SetSnapshot(snapshot);
+                board.SynchronizeProfile(snapshot, null, contentChanged: false);
                 if (name is not null)
                     RenderContractWindow(window, new Size(1460, 920), Path.Combine(root, name + "-" + language + ".png"));
                 else
@@ -177,11 +177,11 @@ internal static partial class ContractSuite
         Assert(issues.Count == 0 && paths[room] == Full(mod, room) && paths[boss] == Full(game, boss),
             "Only enabled, registered Mod art may override the base/DLC image.");
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var view = new BattleMapView { UsesSharedProfileMonitor = true };
+        var view = new BattleMapView();
         var configure = typeof(BattleMapView).GetMethod("ConfigureOriginalMapAssets", flags)!;
         var image = typeof(BattleMapView).GetMethod("TryLoadGameImage", flags)!;
         BitmapImage? Read(string path) => image.Invoke(view, [path]) as BitmapImage;
-        void Configure(ActiveContentSnapshot content) => configure.Invoke(view, [game, content, null]);
+        void Configure(ActiveContentSnapshot content) => configure.Invoke(view, [BattleMapArtwork.Resolve(content, [])]);
         Configure(withMod);
         var first = Read(room)!;
         Assert(first.UriSource.LocalPath == Full(mod, room), "Map rendering must decode the resolved Mod image.");

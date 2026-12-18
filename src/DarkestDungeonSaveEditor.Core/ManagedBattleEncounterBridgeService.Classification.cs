@@ -78,42 +78,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
             {
                 classification = recorded;
             }
-            else if (entry.Classification is null)
-            {
-                // Recover optional classification metadata from the authored source
-                // without confusing its weight with the zero-weight carrier row.
-                if (row.MashType == 2)
-                {
-                    classification = BattleEncounterClassification.FixedBoss;
-                }
-                else if (!string.IsNullOrWhiteSpace(entry.RoamingId))
-                {
-                    classification = row.ContainsBossMonster
-                        ? BattleEncounterClassification.RoamingBoss
-                        : BattleEncounterClassification.RoamingEncounter;
-                }
-                else if (entry.SourceKind is nameof(BattleEncounterSourceKind.Conditional) or nameof(BattleEncounterSourceKind.Additional))
-                {
-                    classification = BattleEncounterClassification.ConditionalOrAdditional;
-                }
-                else
-                {
-                    var matches = classifiedRows.Where(candidate =>
-                            !result.ContainsKey(ClassificationKey(candidate)) &&
-                            candidate.SourceKind.ToString() == entry.SourceKind &&
-                            candidate.MashType == entry.MashType && candidate.SourceLine == entry.SourceLine &&
-                            (entry.SourceRecordIndex is null || candidate.SourceRecordIndex == entry.SourceRecordIndex) &&
-                            candidate.OriginDifficulty == entry.OriginDifficulty &&
-                            candidate.OriginDungeonId.Equals(entry.OriginDungeonId, StringComparison.Ordinal) &&
-                            candidate.SourceRelativePath.Equals(entry.SourceRelativePath, StringComparison.OrdinalIgnoreCase) &&
-                            candidate.MonsterIds.SequenceEqual(entry.MonsterIds, StringComparer.Ordinal))
-                        .Select(candidate => candidate.Classification).Distinct().ToArray();
-                    if (matches.Length == 1)
-                    {
-                        classification = matches[0];
-                    }
-                }
-            }
             result[ClassificationKey(row)] = classification;
             if (classification is null)
             {

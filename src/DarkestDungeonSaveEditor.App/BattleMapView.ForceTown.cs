@@ -69,9 +69,7 @@ public partial class BattleMapView : UserControl
                 EditorText.Format("BattleMapView_ForceTown_008", profile.ProfileId) +
                 EditorText.Format("BattleMapView_ForceTown_009", profile.ProfileDirectory, prepared.SessionId) +
                 EditorText.Format("BattleMapView_ForceTown_010", prepared.Preview.PreviousRaidDungeon, result.BackupDirectory));
-            if (UsesSharedProfileMonitor) ClearRaidState();
-            else ShowUnavailableState(
-                "BattleMapView_ForceTown_011", "BattleMapView_ForceTown_012", profile.ProfileId);
+            ClearRaidState();
         }
         catch (Exception ex)
         {

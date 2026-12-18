@@ -9,10 +9,18 @@ internal sealed record EditorBattlePlacement(string AreaId, string TileId, int M
     IReadOnlyList<string> MonsterIds);
 
 /// <summary>Successful map commits are the placement journal; failed previews/backups never grant ownership.</summary>
-internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocations locations)
+internal static class EditorBattleHistory
 {
     internal const string CleanupOperation = "ReconcileEditorBattles";
-    private readonly Dictionary<string, (string Hash, string Identity)> _legacyIdentities = new(StringComparer.OrdinalIgnoreCase);
+
+    // beta.1 shipped single-map maintenance journals. Version 3 adds per-map survivors.
+    internal static int MaintenanceVersion(JsonObject manifest, string backup)
+    {
+        var version = JsonSupport.ReadInt(manifest, "version");
+        if (version is not (2 or 3))
+            throw new InvalidDataException(EditorText.Format("Maintenance_UnsupportedVersion", backup));
+        return version.Value;
+    }
 
     internal static string RaidIdentity(JsonObject map, JsonObject raid)
     {
@@ -38,8 +46,8 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToJsonString())));
     }
 
-    internal async Task<IReadOnlyList<EditorBattlePlacement>> ReadAsync(SaveProfile profile, BattleMapSnapshot snapshot,
-        CancellationToken cancellationToken)
+    internal static IReadOnlyList<EditorBattlePlacement> Read(SaveEditorLocations locations, SaveProfile profile,
+        BattleMapSnapshot snapshot, CancellationToken cancellationToken)
     {
         var relative = Path.GetRelativePath(profile.ProfileDirectory, Path.GetDirectoryName(snapshot.MapSavePath)!);
         var raidDirectory = relative == "." ? string.Empty : RaidSaveLocation.NormalizeRelative(relative);
@@ -62,7 +70,7 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
                 return RaidSaveLocation.NormalizeRelative(path ?? string.Empty).Equals(raidDirectory, StringComparison.OrdinalIgnoreCase);
             }
             JsonArray? updated = null;
-            if (operation == CleanupOperation && JsonSupport.ReadInt(manifest, "version") >= 3)
+            if (operation == CleanupOperation && MaintenanceVersion(manifest, backup) == 3)
             {
                 var maps = manifest["Maps"] as JsonArray ?? throw new InvalidDataException(manifestPath);
                 var map = maps.Select(node => node as JsonObject ?? throw new InvalidDataException(manifestPath))
@@ -110,7 +118,6 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
             var data = record.Manifest;
             if (JsonSupport.ReadString(data, "operation") == CleanupOperation) continue;
             var identity = JsonSupport.ReadString(data, "RaidIdentity");
-            if (identity.Length == 0) identity = await ReadLegacyIdentityAsync(record.Directory, data, cancellationToken).ConfigureAwait(false);
             if (identity.Length == 0 || snapshot.RaidIdentity.Length == 0)
                 throw new InvalidOperationException(EditorText.Get("EditorBattleHistory_004"));
             if (identity != snapshot.RaidIdentity) continue;
@@ -130,26 +137,7 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
                 tile.MashIndex == entry.MashIndex && IsBattle(tile.Content)))).ToArray();
     }
 
-    private async Task<string> ReadLegacyIdentityAsync(string directory, JsonObject manifest, CancellationToken token)
-    {
-        var location = await RaidSaveLocation.ReadAsync(directory, codec, token, allowMissingGame: true).ConfigureAwait(false);
-        var mapPath = location.MapPath;
-        var raidPath = location.RaidPath;
-        var mapHash = Hash(mapPath);
-        var raidHash = Hash(raidPath);
-        if (!mapHash.Equals(JsonSupport.ReadString(manifest, "MapOriginalSha256"), StringComparison.OrdinalIgnoreCase) ||
-            !raidHash.Equals(JsonSupport.ReadString(manifest, "RaidOriginalSha256"), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(EditorText.Format("EditorBattleHistory_005", directory));
-        var key = mapHash + raidHash;
-        if (_legacyIdentities.TryGetValue(directory, out var cached) && cached.Hash == key) return cached.Identity;
-        var captured = await new BattleMapSnapshotReader(codec).LoadAsync(directory, token).ConfigureAwait(false);
-        _legacyIdentities[directory] = (key, captured.RaidIdentity);
-        return captured.RaidIdentity;
-    }
-
     internal static bool IsBattle(BattleMapTileContent content) => content is BattleMapTileContent.Battle or
         BattleMapTileContent.Ambush or BattleMapTileContent.GuardedCurio or BattleMapTileContent.GuardedTreasure or
         BattleMapTileContent.AmbushCurio or BattleMapTileContent.AmbushTreasure;
-
-    private static string Hash(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
 }

@@ -64,28 +64,20 @@ internal static partial class ContractSuite
         Assert(entries.Select(entry => entry!["Classification"]!.GetValue<string>())
                 .SequenceEqual(["Ordinary", "ConditionalOrAdditional", "RoamingBoss"]),
             "New managed entries must store the original selected classification, independently of carrier weight.");
-        foreach (var entry in entries)
-        {
-            entry!.AsObject().Remove("Classification");
-        }
-        File.WriteAllText(manifestPath, manifest.ToJsonString(), new UTF8Encoding(false));
-        var legacyManifestHash = ComputeSha256(manifestPath);
         var mashHash = ComputeSha256(last.MashFilePath);
-        var legacyCatalog = BattleEncounterCatalog.Load(content, snapshot);
-        Assert(legacyCatalog.DirectEncounters.Single(row => row.MashIndex == 1).Classification == BattleEncounterClassification.Ordinary &&
-               legacyCatalog.DirectEncounters.Single(row => row.MashIndex == 2).Classification == BattleEncounterClassification.ConditionalOrAdditional &&
-               legacyCatalog.DirectEncounters.Single(row => row.MashIndex == 3).Classification == BattleEncounterClassification.RoamingBoss &&
-               ComputeSha256(manifestPath) == legacyManifestHash && ComputeSha256(last.MashFilePath) == mashHash,
-            "Entries without optional classification metadata must recover from original rows/roaming metadata without rewriting the package or losing their separate local ordinal.");
-
-        entries[0]!["SourceRelativePath"] = "missing-original.mash.darkest";
-        File.WriteAllText(manifestPath, manifest.ToJsonString(), new UTF8Encoding(false));
-        var unresolvedCatalog = BattleEncounterCatalog.Load(content, snapshot);
-        Assert(!unresolvedCatalog.Encounters.Single(row => row.MashIndex == 1).HasKnownClassification &&
-               unresolvedCatalog.BridgeEncounters.All(row => row.OriginDungeonId != "cove" || !row.MonsterIds.SequenceEqual(["ordinary_probe"])) &&
-               unresolvedCatalog.Issues.Any(issue => issue.Contains("无法确认原始分类", StringComparison.Ordinal)) &&
-               ComputeSha256(mapPath) == mapHash && ComputeSha256(last.MashFilePath) == mashHash,
-            "An unresolved legacy carrier must not silently masquerade as a special encounter or alter an existing map/index.");
+        var incomplete = manifest.DeepClone().AsObject();
+        foreach (var entry in incomplete["Tables"]![0]!["Entries"]!.AsArray())
+            entry!.AsObject().Remove("Classification");
+        File.WriteAllText(manifestPath, incomplete.ToJsonString(), new UTF8Encoding(false));
+        var incompleteHash = ComputeSha256(manifestPath);
+        var unresolved = BattleEncounterCatalog.Load(content, snapshot);
+        Assert(unresolved.Encounters.Count(row => row.MashIndex > 0 && !row.HasKnownClassification) == 3 &&
+            unresolved.BridgeEncounters.All(row => row.SourcePath != last.MashFilePath) &&
+            unresolved.Encounters.Where(row => row.MashIndex > 0).All(row =>
+                unresolved.Issues.Contains(EditorText.Format("ManagedBattleEncounterBridgeService_Classification_005", row.DisplayName))) &&
+            ComputeSha256(manifestPath) == incompleteHash && ComputeSha256(mapPath) == mapHash &&
+            ComputeSha256(last.MashFilePath) == mashHash,
+            "Missing categories stay unknown even when the original rows or roaming metadata are available.");
 
         var badHashManifest = manifest.DeepClone().AsObject();
         badHashManifest["Tables"]![0]!["GeneratedMashSha256"] = new string('0', 64);

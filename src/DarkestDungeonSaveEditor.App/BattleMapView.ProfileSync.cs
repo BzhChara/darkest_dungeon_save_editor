@@ -21,22 +21,6 @@ public partial class BattleMapView : UserControl
         EndMapPan();
     }
 
-    private bool _usesSharedProfileMonitor;
-    public bool UsesSharedProfileMonitor
-    {
-        get => _usesSharedProfileMonitor;
-        set
-        {
-            _usesSharedProfileMonitor = value;
-            LiveStatusTextBlock.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            if (value)
-            {
-                StopProfileMonitoring();
-                CancelScheduledRefreshRetry();
-            }
-        }
-    }
-
     internal bool DisplaysExpedition(ProfileCatalogSnapshot profile) =>
         _currentSnapshot is { } map && MatchesExpedition(map, profile);
 
@@ -81,7 +65,7 @@ public partial class BattleMapView : UserControl
                 if (contentChanged || _mapArtworkFingerprint is null)
                 {
                     DismissProfileMenu();
-                    ConfigureOriginalMapAssets(_gameDirectory, content, profileSnapshot.BattleMapImagePaths);
+                    ConfigureOriginalMapAssets(profileSnapshot.BattleMapImagePaths);
                     _mapArtworkFingerprint = profileSnapshot.BattleMapArtworkFingerprint;
                     foreach (var cell in _cells) RefreshCellVisual(cell);
                 }
@@ -100,8 +84,7 @@ public partial class BattleMapView : UserControl
                     }
                     if (_currentSnapshot is not null || _isRaidAvailable)
                     {
-                        if (UsesSharedProfileMonitor) ClearRaidState();
-                        else ShowUnavailableState("BattleMapView_ProfileSync_001", "BattleMapView_LiveRefresh_006");
+                        ClearRaidState();
                     }
                 });
             }
@@ -109,7 +92,7 @@ public partial class BattleMapView : UserControl
             var snapshot = _currentSnapshot;
             if (snapshot is null || !MatchesExpedition(snapshot, profileSnapshot))
             {
-                snapshot = await LoadSnapshotWithRetryAsync(_snapshotReader, _profileDirectory, cancellationToken);
+                snapshot = await _snapshotReader.LoadAsync(_profileDirectory, cancellationToken);
             }
             if (!MatchesExpedition(snapshot, profileSnapshot))
                 throw new IOException(EditorText.Get("BattleMapView_ProfileSync_002"));

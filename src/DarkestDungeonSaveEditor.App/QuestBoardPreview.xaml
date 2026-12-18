@@ -43,7 +43,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <TextBlock x:Name="BoardStatusText" Grid.Column="0" Margin="16,0,12,0" VerticalAlignment="Center"
                            FontFamily="{local:Font Heading}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource GoldBrush}"
-                           Text="{local:Text QuestBoard_PreviewLabel}" TextTrimming="CharacterEllipsis" ToolTip="{local:Text QuestBoard_PreviewLabel}" />
+                           Text="{local:Text QuestBoard_Title}" TextTrimming="CharacterEllipsis" ToolTip="{local:Text QuestBoard_Title}" />
                 <StackPanel Grid.Column="1" Margin="8,0,12,0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="ExpandButton" Style="{StaticResource PrimaryButtonStyle}"
                             MinWidth="118" MinHeight="32" Margin="3,0,11,0" Padding="12,4" FontSize="13"

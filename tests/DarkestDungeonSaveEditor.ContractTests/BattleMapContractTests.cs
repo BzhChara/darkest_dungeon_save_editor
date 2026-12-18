@@ -957,6 +957,7 @@ internal static partial class ContractSuite
             bridgedEncounter.SourceLabel.Contains("本地 Mod", StringComparison.Ordinal) &&
             bridgedEncounter.SourcePath == bridgePackage.MashFilePath,
             "The separate Bridge file must append at the expected directly addressable index and preserve its own source provenance.");
+        var stackedOutput = Path.Combine(runRoot, "battle-encounter-stacked-bridge");
         var rejectedStackedBridge = false;
         try
         {
@@ -964,18 +965,14 @@ internal static partial class ContractSuite
                 encounter.OriginDungeonId == "weald" &&
                 encounter.OriginDifficulty == 2 &&
                 encounter.MashType == 2);
-            _ = BattleEncounterBridgeBuilder.Build(
-                bridgedCatalog,
-                bridgedGlobalBoss,
-                Path.Combine(runRoot, "battle-encounter-stacked-bridge"));
+            _ = BattleEncounterBridgeBuilder.Build(bridgedCatalog, bridgedGlobalBoss, stackedOutput);
         }
-        catch (InvalidOperationException ex) when (
-            ex.Message.Contains("已经启用", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == BattleEncounterBridgeBuilder.AlreadyEnabledMessage)
         {
             rejectedStackedBridge = true;
         }
         Assert(
-            rejectedStackedBridge,
+            rejectedStackedBridge && !Directory.Exists(stackedOutput),
             "The builder must refuse to layer a second generated DDSE Bridge over an already active Bridge table.");
 
         var noBossGameRoot = Path.Combine(runRoot, "battle-encounter-no-boss-game");
@@ -1808,42 +1805,6 @@ internal static partial class ContractSuite
         Assert(
             rejectedMismatchedBattlePair,
             "A stable raid document whose party area does not belong to the map must be rejected rather than rendered without a party marker.");
-
-        var monitorProfileRoot = Path.Combine(runRoot, "profile-monitor");
-        Directory.CreateDirectory(monitorProfileRoot);
-        var monitoredMapPath = Path.Combine(monitorProfileRoot, "persist.map.json");
-        File.WriteAllText(monitoredMapPath, "{}", new UTF8Encoding(false));
-        var monitorNotifications = new List<IReadOnlyList<string>>();
-        var monitorNotificationCountAtStop = 0;
-        using (var monitor = new ProfileSaveMonitor(
-                   monitorProfileRoot,
-                   ["persist.map.json", "persist.raid.json"],
-                   TimeSpan.FromHours(1),
-                   TimeSpan.FromHours(1)))
-        {
-            monitor.Changed += (_, eventArgs) => monitorNotifications.Add(eventArgs.FileNames);
-            monitor.Start();
-            File.WriteAllText(monitoredMapPath, "{\"revision\":2}", new UTF8Encoding(false));
-            File.SetLastWriteTimeUtc(monitoredMapPath, DateTime.UtcNow.AddSeconds(1));
-            monitor.PollNow();
-            File.WriteAllText(
-                Path.Combine(monitorProfileRoot, "persist.raid.json"),
-                "{}",
-                new UTF8Encoding(false));
-            monitor.PollNow();
-            monitorNotificationCountAtStop = monitorNotifications.Count;
-            monitor.Stop();
-            monitor.PollNow();
-        }
-        var monitoredChanges = monitorNotifications
-            .SelectMany(notification => notification)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Assert(
-            monitorNotificationCountAtStop >= 2 &&
-            monitorNotifications.Count == monitorNotificationCountAtStop &&
-            monitoredChanges.Contains("persist.map.json") &&
-            monitoredChanges.Contains("persist.raid.json"),
-            "The reusable profile monitor must deterministically detect changed and newly created watched saves, while becoming quiet after Stop.");
     }
 
     private static void CreateBattleMonsterDefinitions(

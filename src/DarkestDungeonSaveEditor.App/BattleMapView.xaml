@@ -162,23 +162,11 @@
         </Border>
 
         <Grid Grid.Row="2" Background="#D0090908">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <TextBlock x:Name="MapSelectionTextBlock"
-                       Grid.Column="0"
                        Margin="14,0"
                        VerticalAlignment="Center"
                        Foreground="{StaticResource TextPrimaryBrush}"
                        Text="{local:Text BattleMapView_010}" />
-            <TextBlock x:Name="LiveStatusTextBlock"
-                       Grid.Column="1"
-                       Margin="12,0,14,0"
-                       VerticalAlignment="Center"
-                       Foreground="{StaticResource TextSecondaryBrush}"
-                       FontSize="12"
-                       Text="{local:Text BattleMapView_ProfileLifecycle_005}" />
         </Grid>
     </Grid>
 </UserControl>

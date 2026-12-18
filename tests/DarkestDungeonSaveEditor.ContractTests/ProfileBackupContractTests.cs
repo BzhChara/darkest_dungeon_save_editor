@@ -89,7 +89,7 @@ internal static partial class ContractSuite
         File.WriteAllText(Path.Combine(journal, "maintenance-pending.json"), "{}");
         File.WriteAllText(Path.Combine(journal, "backup-manifest.json"), JsonSerializer.Serialize(new
         {
-            operation = EditorBattleHistory.CleanupOperation,
+            version = 2, operation = EditorBattleHistory.CleanupOperation,
             ProfileDirectory = original.ProfileDirectory + "\\", original.ProfileId, original.SteamUserId
         }));
         Assert(ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Single().Backup == journal &&

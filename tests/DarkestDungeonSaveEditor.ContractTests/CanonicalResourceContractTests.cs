@@ -51,7 +51,7 @@ internal static partial class ContractSuite
                 "Rebinding after synchronization must retain the original region request and current choice guards.");
             var manifest = Path.Combine(mod, "modfiles.txt");
             var build = new CatalogBuild();
-            build.CaptureFingerprint(content.Sources);
+            ProfileCatalogContentFingerprint.Capture(content.Sources, default, build.StartCheck());
             using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
             {
                 var selection = build.LoadRoomAttachments(content, "Cove", 1)

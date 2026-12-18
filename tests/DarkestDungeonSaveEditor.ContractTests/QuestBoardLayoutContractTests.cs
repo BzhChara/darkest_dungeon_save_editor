@@ -80,9 +80,9 @@ internal static partial class ContractSuite
             typeof(MainWindow).GetField("_syncReady", flags)!.SetValue(window, true);
             typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
-            board.SetSnapshot(snapshot);
-            board.SetEditCatalog(new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest, "")).ToArray(),
-                snapshot.ImagePaths, []) { Regions = snapshot.Regions });
+            board.SynchronizeProfile(snapshot,
+                new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest, "")).ToArray(),
+                    snapshot.ImagePaths, []) { Regions = snapshot.Regions }, contentChanged: true);
             RenderContractWindow(window, new Size(1460, 920), Path.Combine(root, label + ".png"));
             var canvas = (Canvas)board.FindName("MapCanvas");
             var viewport = (Border)board.FindName("MapViewport");

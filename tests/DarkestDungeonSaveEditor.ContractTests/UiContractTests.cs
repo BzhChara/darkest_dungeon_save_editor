@@ -24,7 +24,6 @@ internal static partial class ContractSuite
             mainWindowCode.Contains("if (_restoringCatalogSelection) return;", StringComparison.Ordinal) &&
             mainWindowCode.Contains("sceneChanged ? null", StringComparison.Ordinal) &&
             mainWindowCode.Contains("generation != _catalogGeneration", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("BattleMapPanel.UsesSharedProfileMonitor = true", StringComparison.Ordinal) &&
             mainWindowCode.Contains("!IsProfileOperationBusy && _syncRequested", StringComparison.Ordinal),
             "Profile sync must preserve input, clear cross-scene targets, reject stale dialogs/profiles, and defer until writers finish.");
         Assert(System.Text.RegularExpressions.Regex.IsMatch(mainWindowCode,
@@ -45,7 +44,6 @@ internal static partial class ContractSuite
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .Select(File.ReadAllText)) + Environment.NewLine +
             File.ReadAllText(Path.Combine(appSourceDirectory, "MapMenuIcons.cs"));
-        var liveRefreshCode = File.ReadAllText(Path.Combine(appSourceDirectory, "BattleMapView.LiveRefresh.cs"));
         foreach (var handler in new[] { "BattleMapView.Commands.cs", "BattleMapView.ForceTown.cs" })
         {
             var handlerCode = File.ReadAllText(Path.Combine(appSourceDirectory, handler));
@@ -55,8 +53,6 @@ internal static partial class ContractSuite
                    handlerCode.Contains("ex is AggregateException", StringComparison.Ordinal),
                 "Handled map/force-town failures must record the exception and operation context and disclose incomplete recovery.");
         }
-        Assert(liveRefreshCode.Contains("if (UsesSharedProfileMonitor ||", StringComparison.Ordinal),
-            "Shared profile sync must suppress legacy map-only refreshes.");
         var battleMapReaderCode = File.ReadAllText(Path.Combine(
             repositoryRoot,
             "src",
@@ -77,11 +73,6 @@ internal static partial class ContractSuite
             "src",
             "DarkestDungeonSaveEditor.Core",
             "ForceTownSaveService.cs"));
-        var profileSaveMonitorCode = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "src",
-            "DarkestDungeonSaveEditor.Core",
-            "ProfileSaveMonitor.cs"));
         var battleMapDesign = File.ReadAllText(Path.Combine(
             repositoryRoot,
             "docs",
@@ -820,7 +811,6 @@ internal static partial class ContractSuite
             !battleMapCode.Contains("maximumY - tile.MapY", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleMapView_MapConstruction_004", StringComparison.Ordinal) &&
             battleMapCode.Contains("_selectedCell = null;", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BuildPrototypeMap();", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleEncounterCatalog", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleEncounterSelectionDialog_014", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleEncounterClassification.Ordinary", StringComparison.Ordinal) &&
@@ -873,7 +863,6 @@ internal static partial class ContractSuite
             !battleMapCode.Contains("只读监听 · 已同步", StringComparison.Ordinal) &&
             !battleMapCode.Contains("真实地图：", StringComparison.Ordinal) &&
             !battleMapCode.Contains("右击操作仍只作用于界面预览", StringComparison.Ordinal) &&
-            new[] { "BattleMapView_Commands_034", "BattleMapView_Commands_103" }.All(key => battleMapCode.Contains(key, StringComparison.Ordinal)) &&
             battleMapCode.Contains("cell.Knowledge is PrototypeKnowledge.Unknown or PrototypeKnowledge.Scouted", StringComparison.Ordinal) &&
             !battleMapCode.Contains("return TryLoadMapIcon(\"room_unknown.png\")", StringComparison.Ordinal) &&
             !battleMapCode.Contains("return TryLoadMapIcon(\"hall_dark.png\")", StringComparison.Ordinal) &&
@@ -886,17 +875,11 @@ internal static partial class ContractSuite
             battleMapCode.Contains("ViewportUnits = BrushMappingMode.RelativeToBoundingBox", StringComparison.Ordinal) &&
             battleMapCode.Contains("TileMode = TileMode.None", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleMapSnapshotReader", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ProfileSaveMonitor", StringComparison.Ordinal) &&
             battleMapCode.Contains("persist.map.json", StringComparison.Ordinal) &&
             battleMapCode.Contains("persist.raid.json", StringComparison.Ordinal) &&
             battleMapCode.Contains("BuildSnapshotMap", StringComparison.Ordinal) &&
             battleMapCode.Contains("stagedCells", StringComparison.Ordinal) &&
             battleMapCode.Contains("MapGridTileSize = 24", StringComparison.Ordinal) &&
-            battleMapCode.Contains("LoadSnapshotWithRetryAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("ScheduleRefreshRetry", StringComparison.Ordinal) &&
-            battleMapCode.Contains("RetryLiveSnapshotAfterDelayAsync", StringComparison.Ordinal) &&
-            battleMapCode.Contains("mapExists != raidExists", StringComparison.Ordinal) &&
-            battleMapCode.Contains("BattleMapView_LiveRefresh_004", StringComparison.Ordinal) &&
             battleMapReaderCode.Contains("sourceHashBefore", StringComparison.Ordinal) &&
             battleMapReaderCode.Contains("sourceHashAfter", StringComparison.Ordinal) &&
             battleMapReaderCode.Contains("PairVerificationDelay", StringComparison.Ordinal) &&
@@ -905,9 +888,6 @@ internal static partial class ContractSuite
             battleMapReaderCode.Contains("area.Tiles.Count - 1 - savedAreaTile.Value", StringComparison.Ordinal) &&
             battleMapReaderCode.Contains("return area.Tiles[physicalOrdinal].TileIndex", StringComparison.Ordinal) &&
             battleMapReaderCode.Contains("ReadInt(staticTile, \"cur\", 0)", StringComparison.Ordinal) &&
-            profileSaveMonitorCode.Contains("FileSystemWatcher", StringComparison.Ordinal) &&
-            profileSaveMonitorCode.Contains("PollNow", StringComparison.Ordinal) &&
-            profileSaveMonitorCode.Contains("DetectChangesAndSchedule", StringComparison.Ordinal) &&
             battleMapCode.Contains("BattleMapEditService", StringComparison.Ordinal) &&
             battleMapCode.Contains("ForceTownSaveService", StringComparison.Ordinal) &&
             battleMapCode.Contains("ForceTownButton_Click", StringComparison.Ordinal) &&
@@ -964,7 +944,7 @@ internal static partial class ContractSuite
             forceTownSaveServiceCode.Contains("FileShare.Read", StringComparison.Ordinal) &&
             !forceTownSaveServiceCode.Contains("Process.Start", StringComparison.Ordinal) &&
             !forceTownSaveServiceCode.Contains("-forcetown", StringComparison.Ordinal),
-            "The battle workspace must expose a pannable, zoomable real save map rendered from original sprites, keep system/script cells out of ordinary content editing, retain a native PART_Popup/ItemsPresenter menu chain for stable nested hover navigation, limit interaction to rooms and visible corridor tiles in native map orientation, retain previews for unresolved content, route proven battle/delete/move actions through guarded save transactions, and expose a backed-up two-field force-town save repair without launching the game.");
+            "The battle workspace must expose a pannable, zoomable real save map rendered from original sprites, keep system/script cells out of ordinary content editing, retain a native PART_Popup/ItemsPresenter menu chain for stable nested hover navigation, limit interaction to rooms and visible corridor tiles in native map orientation, route proven battle/delete/move actions through guarded save transactions, and expose a backed-up two-field force-town save repair without launching the game.");
         var battleMapLifecycleCode = File.ReadAllText(Path.Combine(
             appSourceDirectory, "BattleMapView.ProfileLifecycle.cs"));
         var showMapSurfaceCode = battleMapLifecycleCode[

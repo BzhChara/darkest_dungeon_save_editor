@@ -213,7 +213,6 @@ public partial class BattleMapView : UserControl
 
     private sealed class PrototypeMapCell(
         string id,
-        string displayName,
         PrototypeCellKind kind,
         PrototypeKnowledge knowledge,
         PrototypeContent content,
@@ -229,18 +228,18 @@ public partial class BattleMapView : UserControl
         int mashIndex,
         int mashType,
         bool hasResidualContentBinding,
-        string? sourceAreaId,
-        string? sourceTileId)
+        string sourceAreaId,
+        string sourceTileId)
     {
         public string Id { get; } = id;
-        public string DisplayName => SourceAreaId is null ? displayName : Kind == PrototypeCellKind.Room
+        public string DisplayName => Kind == PrototypeCellKind.Room
             ? EditorText.Format("BattleMapView_MapConstruction_007", SourceAreaId)
             : EditorText.Format("BattleMapView_MapConstruction_008", SourceAreaId, SourceTileId);
         public PrototypeCellKind Kind { get; } = kind;
-        public PrototypeKnowledge Knowledge { get; set; } = knowledge;
-        public PrototypeContent Content { get; set; } = content;
+        public PrototypeKnowledge Knowledge { get; } = knowledge;
+        public PrototypeContent Content { get; } = content;
         public string? ContentLabel { get; set; }
-        public bool HasParty { get; set; } = hasParty;
+        public bool HasParty { get; } = hasParty;
         public Grid Visual { get; } = visual;
         public Image BaseImage { get; } = baseImage;
         public Image ContentMarkerImage { get; } = contentMarkerImage;
@@ -252,7 +251,7 @@ public partial class BattleMapView : UserControl
         public int MashIndex { get; } = mashIndex;
         public int MashType { get; } = mashType;
         public bool HasResidualContentBinding { get; } = hasResidualContentBinding;
-        public string? SourceAreaId { get; } = sourceAreaId;
-        public string? SourceTileId { get; } = sourceTileId;
+        public string SourceAreaId { get; } = sourceAreaId;
+        public string SourceTileId { get; } = sourceTileId;
     }
 }

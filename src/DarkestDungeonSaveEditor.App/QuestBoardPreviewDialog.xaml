@@ -57,7 +57,7 @@
                            Text="{local:Text QuestBoard_SelectionHint}" TextTrimming="CharacterEllipsis" />
                 <StackPanel Grid.Row="4" Margin="16,14" Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Style="{StaticResource GhostButtonStyle}" MinWidth="104" Content="{local:Text QuestBoard_Cancel}" IsCancel="True" Margin="0,0,10,0" />
-                    <Button x:Name="ConfirmButton" Style="{StaticResource PrimaryButtonStyle}" MinWidth="150" Margin="0" Content="{local:Text QuestBoard_Confirm}" IsDefault="True" IsEnabled="False" Click="Confirm_Click" />
+                    <Button x:Name="ConfirmButton" Style="{StaticResource PrimaryButtonStyle}" MinWidth="150" Margin="0" Content="{local:Text QuestBoard_PreviewEdit}" IsDefault="True" IsEnabled="False" Click="Confirm_Click" />
                 </StackPanel>
             </Grid>
         </Border>

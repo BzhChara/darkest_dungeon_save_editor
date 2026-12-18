@@ -120,7 +120,8 @@ internal static partial class ContractSuite
         try
         {
             host.Show();
-            typeof(BattleMapView).GetMethod("BuildPrototypeMap", flags)!.Invoke(map, null);
+            typeof(BattleMapView).GetMethod("RenderSnapshot", flags)!.Invoke(map,
+                [ViewportSnapshot("fixture", 32, "menu"), false]);
             var cells = (IList)typeof(BattleMapView).GetField("_cells", flags)!.GetValue(map)!;
             var visual = (UIElement)cells[0]!.GetType().GetProperty("Visual")!.GetValue(cells[0])!;
             void RightClick() => visual.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)

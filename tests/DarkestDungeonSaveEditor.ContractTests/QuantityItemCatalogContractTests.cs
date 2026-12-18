@@ -27,7 +27,7 @@ internal static partial class ContractSuite
             ?? throw new InvalidDataException("Quantity-item estate seed is invalid.");
         var quantityCatalog = QuantityItemCatalog.Load(activeContent, quantityEstateRoot, "contract-estate-sha");
         Assert(
-            quantityCatalog.SourceEstateSha256 == "contract-estate-sha" &&
+            quantityCatalog.SourceSaveSha256 == "contract-estate-sha" &&
             quantityCatalog.Items.Count == 11 &&
             quantityCatalog.Items.All(item => item.DisplayId != "raid_only_gem") &&
             quantityCatalog.Items.All(item => item.DisplayId != "local_raid_gem") &&

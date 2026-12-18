@@ -149,8 +149,8 @@ internal static partial class ContractSuite
             board.SaveEditRequested += request => { dispatched.Add(request); return Task.CompletedTask; };
             board.IsEnabled = true;
             board.SetProfileLoaded(true);
-            board.SetSnapshot(new(root, "source-hash", [], catalog.Regions, catalog.ImagePaths, []));
-            board.SetEditCatalog(catalog);
+            board.SynchronizeProfile(new(root, "source-hash", [], catalog.Regions, catalog.ImagePaths, []),
+                catalog, contentChanged: true);
             board.Visibility = Visibility.Visible;
             FlushLanguageBindings();
             Assert(board.IsVisible && board.IsEnabled, "The real quest board must be interactive before testing its menus.");
@@ -192,8 +192,8 @@ internal static partial class ContractSuite
                                     levels.SelectedValue = level;
                                     foreach (var row in grid.Items.Cast<QuestBoardPreviewDialog.Row>())
                                     {
-                                        seen.Add(row.Choice.TemplateKey!);
-                                        Assert(row.Choice.Category == category && row.Choice.ToString() == row.Name && row.ToString() == row.Name &&
+                                        seen.Add(row.Template.Key);
+                                        Assert(row.Choice.Category == category && row.ToString() == row.Name &&
                                             new DataGridItemAutomationPeer(row, peer).GetName() == row.Name,
                                             "The actual WPF accessible-name path must not throw for custom quest records.");
                                     }
@@ -205,7 +205,7 @@ internal static partial class ContractSuite
                                 var target = expectedRows.FirstOrDefault(item => item.UnavailableReason.Length == 0);
                                 if (target is null) { dialog.Close(); return; }
                                 levels.SelectedValue = target.Quest.Difficulty;
-                                grid.SelectedItem = grid.Items.Cast<QuestBoardPreviewDialog.Row>().Single(row => row.Choice.TemplateKey == target.Key);
+                                grid.SelectedItem = grid.Items.Cast<QuestBoardPreviewDialog.Row>().Single(row => row.Template.Key == target.Key);
                                 Assert(confirm.IsEnabled, "Known Mod goals remain available after regrouping.");
                                 if (label == "native" && language == "zh-CN" && expectedRows.Any(item => item.Quest.Type is "burn_hive" or "vmt_gather"))
                                     RenderContractWindow(dialog, new Size(dialog.Width, dialog.Height), Path.Combine(root, $"{region.Key}-{category}.png"));

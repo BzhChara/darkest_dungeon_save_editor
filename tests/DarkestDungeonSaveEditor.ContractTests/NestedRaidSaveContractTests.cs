@@ -79,29 +79,11 @@ internal static partial class ContractSuite
             ProfileCatalogSnapshotReader.HashesEqual(syncedQuantity.FileHashes, ProfileCatalogSnapshotReader.CaptureHashes(profile)),
             "Nested inventory changes update slots and amounts without another decode on the next preflight.");
 
-        using (var monitor = new ProfileSaveMonitor(profile.ProfileDirectory, ProfileCatalogSnapshotReader.WatchedFileNames,
-            TimeSpan.FromHours(1), TimeSpan.FromHours(1)))
-        {
-            var changed = new HashSet<string>();
-            monitor.Changed += (_, args) => changed.UnionWith(args.FileNames);
-            monitor.Start();
-            File.SetLastWriteTimeUtc(profile.MapSavePath, File.GetLastWriteTimeUtc(profile.MapSavePath).AddSeconds(3));
-            monitor.PollNow();
-            Assert(changed.Contains("persist.map.json"), "Fallback polling must detect nested map writes without relying on OS events.");
-        }
-        // A fresh watcher keeps delayed events from the preceding map write out of this negative case.
-        using (var monitor = new ProfileSaveMonitor(profile.ProfileDirectory, ProfileCatalogSnapshotReader.WatchedFileNames,
-            TimeSpan.FromHours(1), TimeSpan.FromHours(1)))
-        {
-            var changed = new HashSet<string>();
-            monitor.Changed += (_, args) => changed.UnionWith(args.FileNames);
-            monitor.Start();
-            var backup = Path.Combine(profile.ProfileDirectory, "backup");
-            Directory.CreateDirectory(backup);
-            File.WriteAllText(Path.Combine(backup, "persist.map.json"), "ignored backup copy");
-            monitor.PollNow();
-            Assert(changed.Count == 0, "Game backup folders must not look like active map saves.");
-        }
+        var backup = Path.Combine(profile.ProfileDirectory, "backup");
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, "persist.map.json"), "ignored backup copy");
+        Assert(ProfileCatalogSnapshotReader.HashesEqual(syncedQuantity.FileHashes,
+            ProfileCatalogSnapshotReader.CaptureHashes(profile)), "Game backup folders must not look like active map saves.");
 
         var reader = new BattleMapSnapshotReader(codec);
         var map = await reader.LoadAsync(profile.ProfileDirectory);

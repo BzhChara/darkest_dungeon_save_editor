@@ -13,12 +13,7 @@ public partial class BattleMapView : UserControl
 {
     private void BattleMapView_Loaded(object sender, RoutedEventArgs e)
     {
-        StartProfileMonitoring();
         RefreshViewport();
-        if (!UsesSharedProfileMonitor && _profileDirectory is not null)
-        {
-            _ = RefreshLiveSnapshotAsync(_profileGeneration);
-        }
     }
 
     private void BattleMapView_SizeChanged(object sender, SizeChangedEventArgs e)

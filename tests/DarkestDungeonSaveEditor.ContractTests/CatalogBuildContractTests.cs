@@ -9,7 +9,7 @@ internal static partial class ContractSuite
                 .Any(parameter => typeof(Delegate).IsAssignableFrom(parameter.ParameterType)),
             "Catalog callers must not be able to run arbitrary write guards inside the manifest cache.");
         var startup = new CatalogBuild();
-        Assert(startup.CaptureFingerprint(content.Sources) == snapshot.ContentFingerprint,
+        Assert(ProfileCatalogContentFingerprint.Capture(content.Sources, default, startup.StartCheck()) == snapshot.ContentFingerprint,
             "Initial load and profile sync must use the same manifest fingerprint.");
 
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -22,13 +22,14 @@ internal static partial class ContractSuite
                     "A build must retain the manifest order, path spelling and original lines.");
                 await Task.WhenAll(Task.Run(() => batch.LoadHeroes(content)),
                     Task.Run(() => batch.LoadTrinkets(content)), Task.Run(() => batch.LoadTownEvents(content)));
-                Assert(BattleMapArtwork.CaptureResolved(batch.ResolveMapArtwork(content, [])) == snapshot.BattleMapArtworkFingerprint,
+                using var scope = batch.EnterRead();
+                Assert(BattleMapArtwork.CaptureResolved(BattleMapArtwork.Resolve(content, [])) == snapshot.BattleMapArtworkFingerprint,
                     "Exact map image requests must use the same captured manifests.");
             }));
         }
         using (CatalogBuild.BeginIfNeeded())
         {
-            CatalogBuild.Current!.CaptureFingerprint(content.Sources);
+            ProfileCatalogContentFingerprint.Capture(content.Sources, default, CatalogBuild.Current!.StartCheck());
             using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
             foreach (var definitions in new[] { true, false })
             {
@@ -61,8 +62,11 @@ internal static partial class ContractSuite
         }
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        var cancellation = await CaptureSaveFailureAsync(() =>
-            build.LoadQuantityItemsAsync(content, fixture.Codec, cancelled.Token));
+        var cancellation = await CaptureSaveFailureAsync(async () =>
+        {
+            using var scope = build.EnterRead();
+            await QuantityItemCatalog.LoadAsync(content, fixture.Codec, cancelled.Token);
+        });
         File.WriteAllText(manifest, "inventory/retry.json 1\n");
         Assert(cancellation is OperationCanceledException && CatalogBuild.Current is null &&
             ModManifestFile.ReadEntries(manifest, "json").Single().RawLine == "inventory/retry.json 1",

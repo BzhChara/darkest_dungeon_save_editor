@@ -33,22 +33,27 @@ internal static partial class ContractSuite
                     ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
                     FlushLanguageBindings();
                     var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
-                    Assert(board.Samples.Count == 0, "The application must not populate the real board with fixture quests.");
-                    board.UseSampleData();
+                    Assert(board.Entries.Count == 0, "The application must not populate the real board with fixture quests.");
                     var battle = (BattleMapView)window.FindName("BattleMapPanel");
                     var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    var (snapshot, catalog) = QuestBoardFixture.Build(runRoot, gameDirectory);
+                    var requests = new List<QuestBoardEditRequest>();
+                    var editHandler = typeof(MainWindow).GetMethod("QuestBoardPanel_SaveEditRequested", flags)!;
+                    board.SaveEditRequested -= editHandler.CreateDelegate<Func<QuestBoardEditRequest, Task>>(window);
+                    board.SaveEditRequested += request => { requests.Add(request); return Task.CompletedTask; };
+                    void Publish() => board.SynchronizeProfile(snapshot, catalog, contentChanged: true);
+                    Publish();
                     void SetState(string field, object? value) => typeof(MainWindow).GetField(field, flags)!.SetValue(window, value);
                     void Refresh() => typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);
                     Assert(board.IsVisible && !board.IsEnabled && !battle.IsVisible &&
                            ((Grid)board.FindName("ProfileRequiredPanel")).Visibility == Visibility.Visible &&
                            ((Grid)board.FindName("BoardBody")).Visibility == Visibility.Collapsed,
                         "Before loading a profile, the board must show the empty state, hide sample content, and disable interaction.");
-                    var originalSamples = board.Samples.ToArray();
-                    board.ApplySample("crypts", new QuestBoardChoice("cleanse"));
-                    board.RemoveSample(originalSamples[0].Key);
+                    ((MenuItem)board.CreateTaskMenu("crypts", board.Entries[0].Key).Items[1])
+                        .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     QuestCategoryItem(board.CreateTaskMenu("crypts", null), 0, QuestBoardCategory.Cleanse)
                         .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    Assert(board.Samples.SequenceEqual(originalSamples) &&
+                    Assert(requests.Count == 0 && board.Entries.Count == snapshot.Quests.Count &&
                            !Application.Current.Windows.OfType<QuestBoardPreviewDialog>().Any(),
                         "Disabled editing entry points must neither mutate samples nor open the picker.");
                     RenderContractWindow(window, new Size(1120, 720), Path.Combine(runRoot, $"unloaded-{language}.png"));
@@ -59,6 +64,7 @@ internal static partial class ContractSuite
                     Assert(!board.IsEnabled, "Having a loaded profile must not unlock editing before synchronization finishes.");
                     SetState("_syncReady", true);
                     Refresh();
+                    Publish();
                     Assert(board.IsEnabled && ((Grid)board.FindName("ProfileRequiredPanel")).Visibility == Visibility.Collapsed &&
                            ((Grid)board.FindName("BoardBody")).Visibility == Visibility.Visible,
                         "The synchronized town profile must enable the sample board.");
@@ -69,6 +75,7 @@ internal static partial class ContractSuite
                     SetState("_catalogProfileDirectory", runRoot);
                     SetState("_syncReady", true);
                     Refresh();
+                    Publish();
                     if (gameDirectory is not null)
                         Assert(((Border)board.FindName("MissingArtNotice")).Visibility == Visibility.Collapsed,
                             "The preview must use the installed map when an actual game directory is supplied.");
@@ -101,11 +108,11 @@ internal static partial class ContractSuite
                             Assert(darkestBounds.Top >= 8 && darkestBounds.Bottom <= defaultViewport.ActualHeight,
                                 "The Darkest Dungeon title must be fully visible below the toolbar.");
                             var oldSelection = board.SelectedKey;
-                            typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [board.Samples.Last().Key]);
+                            typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [board.Entries.Last().Key]);
                             FlushLanguageBindings();
                             Assert(defaultSurface.TransformToAncestor(defaultViewport).TransformBounds(new Rect(defaultSurface.RenderSize)) == defaultBounds,
                                 "Selecting another quest and rotating its blood splatter must not shift the content framing.");
-                            typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [oldSelection]);
+                            typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [oldSelection]);
                             FlushLanguageBindings();
                             var detailsScroll = (ScrollViewer)board.FindName("RewardsScroll");
                             var title = (TextBlock)board.FindName("QuestName");
@@ -149,7 +156,6 @@ internal static partial class ContractSuite
                            fullMapButton.MinHeight == townButton.MinHeight && fullMapButton.Margin == townButton.Margin &&
                            fullMapButton.Padding == townButton.Padding && fullMapButton.FontSize == townButton.FontSize,
                         "Full map must occupy the battle toolbar's return-to-town position with the identical action-button styling.");
-                    var activityLog = (TextBox)window.FindName("StatusTextBox");
                     var viewport = (Border)board.FindName("MapViewport");
                     var surface = (Canvas)board.FindName("MapSurface");
                     Assert(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(surface) is null,
@@ -165,7 +171,7 @@ internal static partial class ContractSuite
                     var mapCanvas = (Canvas)board.FindName("MapCanvas");
                     foreach (var regionPanel in mapCanvas.Children.OfType<Canvas>())
                     {
-                        var region = QuestBoardPreviewData.Regions.Single(region => region.Id == (string)regionPanel.Tag);
+                        var region = QuestBoardFixture.Regions.Single(region => region.Id == (string)regionPanel.Tag);
                         Assert(Canvas.GetLeft(regionPanel) - Canvas.GetLeft(backdrop) == region.X &&
                                Canvas.GetTop(regionPanel) - Canvas.GetTop(backdrop) == region.Y,
                             "Restoring the entire background must preserve native region positions in both axes.");
@@ -273,7 +279,7 @@ internal static partial class ContractSuite
                            Math.Abs(surface.TransformToAncestor(viewport).Transform(new Point(0, 490)).Y - viewport.ActualHeight / 2) < 0.001,
                         "Shrinking the embedded viewport after an ineffective drag must retain horizontal centering and the fixed town vertical reference at 50%.");
 
-                    var initialCount = board.Samples.Count;
+                    var initialCount = board.Entries.Count;
                     Exception? callbackFailure = null;
                     void Picker(MenuItem action, QuestBoardCategory category, int level, string search, string screenshot)
                     {
@@ -302,8 +308,7 @@ internal static partial class ContractSuite
                                     if (gameDirectory is null) continue;
                                     var typeImage = ((Grid)row.Icon).Children.OfType<Image>().Last();
                                     var bitmap = (System.Windows.Media.Imaging.BitmapImage)typeImage.Source;
-                                    var expectedIcon = row.Choice.Icon.StartsWith("plot_", StringComparison.Ordinal)
-                                        ? $"quest_select_{row.Choice.Icon}.png" : $"quest_select_{row.Choice.Icon}_{level}.png";
+                                    var expectedIcon = Path.GetFileName(row.Choice.IconPath);
                                     Assert(bitmap.UriSource.LocalPath.EndsWith(expectedIcon, StringComparison.OrdinalIgnoreCase),
                                         "Each filtered row must show the native icon for that exact quest and difficulty.");
                                 }
@@ -311,7 +316,7 @@ internal static partial class ContractSuite
                                 Assert(grid.Items.Count > 0 && grid.SelectedItem is null && !confirm.IsEnabled,
                                     "A changed filter must require a fresh selection.");
                                 grid.SelectedIndex = 0;
-                                var selected = ((QuestBoardPreviewDialog.Row)grid.SelectedItem!).Choice;
+                                var selected = ((QuestBoardPreviewDialog.Row)grid.SelectedItem!).Template;
                                 RenderContractWindow(dialog, new Size(1180, 720), Path.Combine(runRoot, screenshot));
                                 ((Button)dialog.FindName("ConfirmButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                                 Assert(dialog.SelectedChoice == selected,
@@ -325,27 +330,24 @@ internal static partial class ContractSuite
                     var create = board.CreateTaskMenu("crypts", null);
                     Assert(create.Items.Count == 1 && ((MenuItem)create.Items[0]).Header as string == EditorText.Get("QuestBoard_Add"),
                         "Empty-region context must offer only New.");
-                    Assert(!QuestCategoryItem(create, 0, QuestBoardCategory.Wave).IsEnabled,
-                        "A category with no examples in this region must be unavailable.");
+                    Assert(!((MenuItem)create.Items[0]).Items.OfType<MenuItem>().Any(item => item.Tag is QuestBoardCategory.Wave),
+                        "Categories without regional templates must not be offered.");
                     Picker(QuestCategoryItem(create, 0, QuestBoardCategory.Cleanse), QuestBoardCategory.Cleanse, 3,
                         "generated_cleanse_3_2", $"picker-create-{language}.png");
-                    Assert(board.Samples.Count == initialCount + 1 && board.Samples.Last().Choice.Kind == "cleanse" &&
-                           board.Samples.Last().Choice.Difficulty == 3,
-                        "The actual create menu and picker must add only one selected in-memory sample.");
-                    Assert(activityLog.Text.Contains(EditorText.Format("QuestBoard_Added", board.Samples.Last().Choice.Name), StringComparison.Ordinal),
-                        "Create feedback must reach the shared main activity log.");
-                    var newKey = board.SelectedKey!.Value;
-                    var replace = board.CreateTaskMenu("crypts", newKey);
+                    Assert(requests.Single() == new QuestBoardEditRequest(QuestBoardEditKind.Create, snapshot.SourceSha256,
+                        TemplateKey: "crypts/generated_cleanse_3_2") && board.Entries.Count == initialCount,
+                        "Creation dispatches the selected template and waits for synchronization.");
+                    var existing = board.Entries.First(entry => entry.RegionId == "crypts");
+                    var replace = board.CreateTaskMenu("crypts", existing.Key);
                     Assert(replace.Items.Count == 2 && ((MenuItem)replace.Items[0]).Header as string == EditorText.Get("QuestBoard_Replace") &&
                            ((MenuItem)replace.Items[1]).Header as string == EditorText.Get("QuestBoard_Delete"),
                         "Existing-quest context must offer only Replace and Delete, never New.");
                     Picker(QuestCategoryItem(replace, 0, QuestBoardCategory.KillBoss), QuestBoardCategory.KillBoss, 5,
                         "", $"picker-replace-{language}.png");
-                    Assert(board.Samples.Count == initialCount + 1 && board.SelectedKey != newKey &&
-                           board.Samples.All(x => x.Key != newKey), "Replacement must replace the selected sample, not append another quest.");
-                    Assert(activityLog.Text.Contains(EditorText.Format("QuestBoard_Replaced", board.Samples.Single(x => x.Key == board.SelectedKey).Choice.Name), StringComparison.Ordinal),
-                        "Replacement feedback must use the same activity log.");
-                    var replaced = board.SelectedKey!.Value;
+                    Assert(requests.Count == 2 && requests[^1] == new QuestBoardEditRequest(QuestBoardEditKind.Replace,
+                        snapshot.SourceSha256, existing.Quest.SaveKey, "crypts/plot_kill_necromancer_3") &&
+                        board.Entries.Contains(existing), "Replacement targets the saved slot without changing the board.");
+                    var replaced = existing.Key;
                     // Exercise the actual right-click targets, not just the menu factory.
                     var questButton = mapCanvas.Children.OfType<Canvas>().SelectMany(panel => panel.Children.OfType<Button>())
                         .Single(button => Equals(button.Tag, replaced));
@@ -367,23 +369,18 @@ internal static partial class ContractSuite
                     viewport.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0,
                         System.Windows.Input.MouseButton.Right) { RoutedEvent = UIElement.MouseRightButtonUpEvent });
                     openMenu = (ContextMenu)typeof(QuestBoardPreview).GetField("_menu", flags)!.GetValue(board)!;
-                    Assert(((MenuItem)openMenu.Items[0]).Items.OfType<MenuItem>().Any(item => Equals(item.Header, QuestBoardPreviewData.Regions[0].Name)),
+                    Assert(((MenuItem)openMenu.Items[0]).Items.OfType<MenuItem>().Any(item => Equals(item.Header, QuestBoardFixture.Regions[0].Name)),
                         "Map background right-click must expose the global region selector, not a nearby region's New menu.");
                     openMenu.IsOpen = false;
                     var delete = board.CreateTaskMenu("crypts", replaced);
                     ((MenuItem)delete.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    Assert(board.Samples.Count == initialCount && board.Samples.All(x => x.Key != replaced),
-                        "The delete menu must remove its selected sample.");
-                    Assert(activityLog.Text.Contains(EditorText.Format("QuestBoard_Deleted", QuestBoardPreviewData.Choices("crypts")
-                               .First(x => x.Kind == "kill_boss").Name), StringComparison.Ordinal),
-                        "Deletion feedback must reach the shared activity log.");
-                    replaced = board.SelectedKey!.Value;
+                    Assert(requests.Count == 3 && requests[^1] == new QuestBoardEditRequest(QuestBoardEditKind.Delete,
+                        snapshot.SourceSha256, existing.Quest.SaveKey) && board.Entries.Contains(existing),
+                        "Deletion identifies the exact slot without deleting its marker before publication.");
                     Picker(QuestCategoryItem(board.CreateTaskMenu("weald", null), 0, QuestBoardCategory.KillBoss),
                         QuestBoardCategory.KillBoss, 3, "plot_trinket_retention_1", $"picker-recovery-{language}.png");
-                    var special = board.Samples.Single(sample => sample.Key == board.SelectedKey);
-                    Assert(special.Choice.PlotId == "plot_trinket_retention_1" && special.Choice.Difficulty == 3,
+                    Assert(requests[^1].TemplateKey == "weald/plot_trinket_retention_1",
                         "The special picker must preserve the fixed quest ID matching its level-specific icon.");
-                    board.RemoveSample(special.Key);
                     foreach (var (category, id) in new[]
                     {
                         (QuestBoardCategory.InventoryActivate, "plot_darkest_dungeon_2"),
@@ -392,15 +389,13 @@ internal static partial class ContractSuite
                     {
                         Picker(QuestCategoryItem(board.CreateTaskMenu("darkestdungeon", null), 0, category),
                             category, 6, id, $"picker-{id}-{language}.png");
-                        var plotSample = board.Samples.Single(sample => sample.Key == board.SelectedKey);
-                        Assert(plotSample.Choice.PlotId == id && !plotSample.Choice.IsGenerated,
-                            "Fixed Darkest Dungeon interaction quests must keep their native type and plot identity.");
-                        board.RemoveSample(plotSample.Key);
+                        Assert(requests[^1].TemplateKey == $"darkestdungeon/{id}",
+                            "Fixed Darkest Dungeon interaction quests must keep their plot identity.");
                     }
 
                     // The recovery sample deliberately presents several trinkets to exercise the compact reward layout.
-                    var recovery = board.Samples.Single(x => x.Choice.Kind == "recovery");
-                    typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [recovery.Key]);
+                    var recovery = board.Entries.Single(x => x.Quest.Id == "plot_trinket_retention_2");
+                    typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [recovery.Key]);
                     RenderContractWindow(window, new Size(1120, 720), Path.Combine(runRoot, $"trinkets-{language}-small.png"));
                     var rewardPanel = (WrapPanel)board.FindName("RewardPanel");
                     var inventoryScroll = (ScrollViewer)board.FindName("RewardInventoryScroll");
@@ -440,7 +435,7 @@ internal static partial class ContractSuite
                     AssertQuestBoardFrameVisible(boardBody);
                     rewards.ScrollToTop();
                     RenderContractWindow(window, new Size(1440, 900), Path.Combine(runRoot, $"trinkets-{language}-wide.png"));
-                    typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [replaced]);
+                    typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [replaced]);
 
                     var menu = board.CreateTaskMenu("crypts", replaced);
                     menu.PlacementTarget = board;
@@ -463,7 +458,7 @@ internal static partial class ContractSuite
                         var expanded = Application.Current.Windows.OfType<Window>().Single(x => x != window);
                         try
                         {
-                            Assert(board.Samples.Count == initialCount && board.SelectedKey == replaced,
+                            Assert(board.Entries.Count == initialCount && board.SelectedKey == replaced,
                                 "Expanded view must share the same sample state and selection.");
                             RenderContractWindow(expanded, new Size(expanded.Width, expanded.Height), Path.Combine(runRoot, $"expanded-{language}.png"));
                             Assert(((Canvas)board.FindName("EstateMapHeader")).IsVisible && Canvas.GetTop(detailCanvas) == 0 &&
@@ -505,9 +500,9 @@ internal static partial class ContractSuite
                     languageButton.ContextMenu.Items.OfType<MenuItem>().Single(x => x.Tag as string == other)
                         .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     FlushLanguageBindings();
-                    Assert(board.SelectedKey == replaced && board.Samples.Count == initialCount &&
-                           ((TextBlock)board.FindName("QuestName")).Text == board.Samples.Single(x => x.Key == replaced).Choice.Name,
-                        "Live language switching must retain the sample edits and selection while updating details.");
+                    Assert(board.SelectedKey == replaced && board.Entries.Count == initialCount &&
+                           ((TextBlock)board.FindName("QuestName")).Text == board.Entries.Single(x => x.Key == replaced).Quest.Name,
+                        "Live language switching must retain the displayed quests and selection while updating details.");
                     Assert(((Button)board.FindName("ExpandButton")).Content as string == EditorText.Get("QuestBoard_Expand"),
                         "Expand/return must retain the button's live localization binding.");
 
@@ -533,7 +528,7 @@ internal static partial class ContractSuite
                     Assert(!board.IsEnabled, "Shared busy state must disable the board.");
                     SetState("_busyDepth", 0);
                     Refresh();
-                    var beforeLock = board.Samples.Count;
+                    var beforeLock = requests.Count;
                     window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
                     {
                         var dialog = Application.Current.Windows.OfType<QuestBoardPreviewDialog>().Single();
@@ -549,7 +544,7 @@ internal static partial class ContractSuite
                     QuestCategoryItem(board.CreateTaskMenu("crypts", null), 0, QuestBoardCategory.Cleanse)
                         .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     if (callbackFailure is not null) throw callbackFailure;
-                    Assert(board.Samples.Count == beforeLock && board.SelectedKey == replaced,
+                    Assert(requests.Count == beforeLock && board.SelectedKey == replaced,
                         "A picker dismissed by the game lock must not apply its pending sample choice.");
                     Assert(!Directory.EnumerateFiles(runRoot, "persist*.json", SearchOption.AllDirectories).Any(),
                         "UI-only operations must not create save files.");
@@ -624,10 +619,10 @@ internal static partial class ContractSuite
         var generation = JsonNode.Parse(File.ReadAllText(Path.Combine(gameDirectory, "campaign/quest/quest.generation.json")))!["generation"]!;
         var levels = generation["difficulty"]!["generated_resolve_level_difficulties"]!.AsArray()
             .Select(node => node!["difficulty"]!.GetValue<int>()).ToHashSet();
-        foreach (var region in QuestBoardPreviewData.Regions)
+        foreach (var region in QuestBoardFixture.Regions)
         {
-            var choices = QuestBoardPreviewData.Choices(region.Id);
-            Assert(QuestBoardPreviewData.Samples().Where(sample => sample.RegionId == region.Id).All(sample => choices.Contains(sample.Choice)),
+            var choices = QuestBoardFixture.Choices(region.Id);
+            Assert(QuestBoardFixture.Samples().Where(sample => sample.RegionId == region.Id).All(sample => choices.Contains(sample.Choice)),
                 "Initial examples must use choices available in their own region.");
             foreach (var choice in choices)
             {

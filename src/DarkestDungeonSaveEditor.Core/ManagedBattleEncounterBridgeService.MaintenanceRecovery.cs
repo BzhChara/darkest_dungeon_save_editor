@@ -23,7 +23,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         JsonObject manifest, string backup)
     {
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (JsonSupport.ReadInt(manifest, "version") is not (>= 3))
+        if (EditorBattleHistory.MaintenanceVersion(manifest, backup) == 2)
         {
             targets.Add(profile.MapSavePath);
             return targets;
@@ -113,28 +113,25 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 // Process-exit recovery has lost the original transaction's read locks.
                 // Revalidate and lock every unchanged package/retained-raid dependency
                 // before restoring any old map references.
-                if (JsonSupport.ReadInt(manifest, "version") >= 2 && manifest["ReadOnlyFiles"] is not JsonArray)
+                if (manifest["ReadOnlyFiles"] is not JsonArray dependencies)
                     throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_005", backup));
-                if (manifest["ReadOnlyFiles"] is JsonArray dependencies)
+                var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
+                    Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) ||
+                    Path.GetFileName(path).Equals("persist.raid.json", StringComparison.OrdinalIgnoreCase))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var node in dependencies)
                 {
-                    var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
-                        Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) ||
-                        Path.GetFileName(path).Equals("persist.raid.json", StringComparison.OrdinalIgnoreCase))
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    foreach (var node in dependencies)
-                    {
-                        if (node is not JsonObject dependency)
-                            throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
-                        var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(dependency, "TargetPath"));
-                        if (writtenTargets.Contains(target) || (!IsWithinDirectory(target, package) && !retainedPaths.Contains(target)))
-                            throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_007", target));
-                        if (IsWithinDirectory(target, package))
-                            _ = RaidSaveLocation.ResolvePath(package, Path.GetRelativePath(package, target));
-                        var stream = new FileStream(target, FileMode.Open, FileAccess.Read, sharing);
-                        dependencyLocks.Add(stream);
-                        if (ComputeSha256(target) != JsonSupport.ReadString(dependency, "Sha256"))
-                            throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_008", backup));
-                    }
+                    if (node is not JsonObject dependency)
+                        throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+                    var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(dependency, "TargetPath"));
+                    if (writtenTargets.Contains(target) || (!IsWithinDirectory(target, package) && !retainedPaths.Contains(target)))
+                        throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_007", target));
+                    if (IsWithinDirectory(target, package))
+                        _ = RaidSaveLocation.ResolvePath(package, Path.GetRelativePath(package, target));
+                    var stream = new FileStream(target, FileMode.Open, FileAccess.Read, sharing);
+                    dependencyLocks.Add(stream);
+                    if (ComputeSha256(target) != JsonSupport.ReadString(dependency, "Sha256"))
+                        throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_008", backup));
                 }
                 // Restore the old package before restoring its map references.
                 if (inspectOnly)

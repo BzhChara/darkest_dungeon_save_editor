@@ -25,8 +25,8 @@ public static class ProfileContentConfiguration
         };
     }
 
-    // Older saves may omit the list entirely. A present value must be a
-    // numbered object, even when empty. Keep that distinction during rechecks.
+    // Since beta.1, an absent list means no enabled Mods. Validate any present value
+    // as an object on both load and recheck.
     internal static JsonObject ReadAppliedMods(JsonObject root)
     {
         if (!root.TryGetPropertyValue("applied_ugcs_1_0", out var node)) return new JsonObject();

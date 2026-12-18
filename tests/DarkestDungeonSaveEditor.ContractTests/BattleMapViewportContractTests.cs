@@ -18,24 +18,40 @@ internal static partial class ContractSuite
         Console.WriteLine("Artifacts: " + root);
     }
 
+    private static async Task LoadMapFixtureAsync(BattleMapView view, SaveProfile profile, DsonSaveCodec codec,
+        ActiveContentSnapshot? content = null)
+    {
+        var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
+        content ??= new ActiveContentSnapshot(profile, "base", [], [], profile.ProfileDirectory,
+            gamePath, 0, ComputeSha256(gamePath));
+        view.InitializeProfile(profile, codec, null, content, null, null);
+        var snapshot = new ProfileCatalogSnapshot(content, "fixture",
+            new QuantityItemCatalogResult([], [], "raid") { SaveContext = QuantityItemSaveContext.Raid },
+            ProfileCatalogSnapshotReader.CaptureHashes(profile), DateTime.UtcNow)
+        {
+            BattleMapImagePaths = BattleMapArtwork.Resolve(content, [])
+        };
+        await view.SynchronizeProfileAsync(snapshot, contentChanged: true, CancellationToken.None);
+    }
+
+    // Reduced map topology exercises presentation only. No profile is read or written.
+    private static BattleMapSnapshot ViewportSnapshot(string root, int span, string identity)
+    {
+        var areas = new[] { (0, 0), (span / 2, 8), (span, 16) }.Select((position, index) =>
+            new BattleMapAreaSnapshot("roo" + index, index, BattleMapAreaKind.Room,
+                BattleMapTileKnowledge.Scouted, 2, false,
+                [new BattleMapTileSnapshot("tile0", 0, position.Item1, position.Item2, 3, 0, 0,
+                    BattleMapTileKnowledge.Scouted, 2, BattleMapTileContent.Nothing, 0, 0, 0, -1, 7, false)]))
+            .ToArray();
+        return new BattleMapSnapshot(root, "map", "raid", "mapHash", "raidHash", "crypts", 1, 1,
+            0, "roo0", null, null, 0, "roo0", 0, 0, "roo0", false, [], areas, [], DateTime.UtcNow)
+            { RaidIdentity = identity };
+    }
+
     private static void VerifyBattleMapViewport(string root)
     {
-        // Reduced map topology exercises presentation only; no profile is read or written.
-        BattleMapSnapshot Snapshot(int span, string identity)
-        {
-            var areas = new[] { (0, 0), (span / 2, 8), (span, 16) }.Select((position, index) =>
-                new BattleMapAreaSnapshot("roo" + index, index, BattleMapAreaKind.Room,
-                    BattleMapTileKnowledge.Scouted, 2, false,
-                    [new BattleMapTileSnapshot("tile0", 0, position.Item1, position.Item2, 3, 0, 0,
-                        BattleMapTileKnowledge.Scouted, 2, BattleMapTileContent.Nothing, 0, 0, 0, -1, 7, false)]))
-                .ToArray();
-            return new BattleMapSnapshot(root, "map", "raid", "mapHash", "raidHash", "crypts", 1, 1,
-                0, "roo0", null, null, 0, "roo0", 0, 0, "roo0", false, [], areas, [], DateTime.UtcNow)
-                { RaidIdentity = identity };
-        }
-
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var view = new BattleMapView { UsesSharedProfileMonitor = true };
+        var view = new BattleMapView();
         var window = new Window
         {
             Content = view, Width = 1120, Height = 720, Left = -20000, Top = -20000,
@@ -76,8 +92,8 @@ internal static partial class ContractSuite
             Named<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout();
         }
-        var longMap = Snapshot(80, "long");
-        var shortMap = Snapshot(32, "short");
+        var longMap = ViewportSnapshot(root, 80, "long");
+        var shortMap = ViewportSnapshot(root, 32, "short");
         try
         {
             window.Show();

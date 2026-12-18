@@ -10,8 +10,9 @@ namespace DarkestDungeonSaveEditor.App;
 public partial class QuestBoardPreviewDialog : Window
 {
     private sealed record Option(int Value, string Label);
-    internal sealed record Row(QuestBoardChoice Choice, FrameworkElement Icon)
+    internal sealed record Row(QuestBoardTemplate Template, FrameworkElement Icon)
     {
+        public QuestBoardQuest Choice => Template.Quest;
         public string Name => Choice.Name;
         public string Difficulty => QuestBoardPreviewData.Difficulty(Choice.Difficulty);
         public string Length => QuestBoardPreviewData.Length(Choice.Length);
@@ -23,19 +24,14 @@ public partial class QuestBoardPreviewDialog : Window
     private readonly Row[] _rows;
     private readonly ICollectionView _view;
 
-    internal QuestBoardPreviewDialog(string regionId, QuestBoardCategory category, QuestBoardChoice? previous, QuestBoardPreviewAssets assets)
-        : this(QuestBoardPreviewData.Regions.First(x => x.Id == regionId).Name, QuestBoardPreviewData.CategoryName(category),
-            QuestBoardPreviewData.Choices(regionId).Where(choice => choice.Category == category).ToArray(), previous, assets, true) { }
-
-    internal QuestBoardPreviewDialog(string regionName, string categoryName, IReadOnlyList<QuestBoardChoice> choices,
-        QuestBoardChoice? previous, QuestBoardPreviewAssets assets, bool fixtureMode = false)
+    internal QuestBoardPreviewDialog(string regionName, string categoryName, IReadOnlyList<QuestBoardTemplate> choices,
+        QuestBoardQuest? previous, QuestBoardPreviewAssets assets)
     {
         InitializeComponent();
         Heading.Text = EditorText.Format(previous is null ? "QuestBoard_AddInRegion" : "QuestBoard_ReplaceInRegion", regionName);
-        CategoryText.Text = fixtureMode ? $"{categoryName} · {EditorText.Get("QuestBoard_PreviewLabel")}" : categoryName;
-        if (!fixtureMode) ConfirmButton.Content = EditorText.Get("QuestBoard_PreviewEdit");
+        CategoryText.Text = categoryName;
         _rows = choices
-            .Select(choice => new Row(choice, assets.QuestIcon(choice, 48))).ToArray();
+            .Select(item => new Row(item, assets.QuestIcon(item.Quest, 48))).ToArray();
         _view = CollectionViewSource.GetDefaultView(_rows);
         _view.Filter = MatchesFilter;
         ChoiceGrid.ItemsSource = _view;
@@ -46,7 +42,7 @@ public partial class QuestBoardPreviewDialog : Window
         Loaded += (_, _) => SearchTextBox.Focus();
     }
 
-    internal QuestBoardChoice? SelectedChoice { get; private set; }
+    internal QuestBoardTemplate? SelectedChoice { get; private set; }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -58,9 +54,9 @@ public partial class QuestBoardPreviewDialog : Window
     {
         if (ConfirmButton is null || SelectionTextBlock is null) return;
         var row = ChoiceGrid.SelectedItem as Row;
-        ConfirmButton.IsEnabled = row is not null && row.Choice.UnavailableReason.Length == 0;
+        ConfirmButton.IsEnabled = row is not null && row.Template.UnavailableReason.Length == 0;
         SelectionTextBlock.Text = row is null ? EditorText.Get("QuestBoard_SelectionHint")
-            : row.Choice.UnavailableReason.Length > 0 ? row.Choice.UnavailableReason : $"{row.Name} · {row.Difficulty} · {row.Length}";
+            : row.Template.UnavailableReason.Length > 0 ? row.Template.UnavailableReason : $"{row.Name} · {row.Difficulty} · {row.Length}";
         SelectionTextBlock.ToolTip = SelectionTextBlock.Text;
     }
 
@@ -89,8 +85,8 @@ public partial class QuestBoardPreviewDialog : Window
 
     private void Confirm_Click(object sender, RoutedEventArgs e)
     {
-        if (ChoiceGrid.SelectedItem is not Row row || !MatchesFilter(row) || row.Choice.UnavailableReason.Length > 0) return;
-        SelectedChoice = row.Choice;
+        if (ChoiceGrid.SelectedItem is not Row row || !MatchesFilter(row) || row.Template.UnavailableReason.Length > 0) return;
+        SelectedChoice = row.Template;
         DialogResult = true;
     }
 }

@@ -223,18 +223,17 @@ internal static partial class ContractSuite
             board.SaveEditRequested += request => { requests.Add(request); return Task.CompletedTask; };
             board.IsEnabled = true;
             board.SetProfileLoaded(true);
-            board.SetSnapshot(snapshot);
-            board.SetEditCatalog(catalog);
+            board.SynchronizeProfile(snapshot, catalog, contentChanged: true);
             FlushLanguageBindings();
             Assert(((MenuItem)board.CreateRegionMenu().Items[0]).Items.Count ==
                 catalog.Regions.Count(region => catalog.Templates.Any(item => item.Quest.Dungeon == region.Id)),
                 "Empty-map creation reaches every region with templates, including currently hidden regions.");
-            var first = board.Samples[0];
+            var first = board.Entries[0];
             var remove = (MenuItem)board.CreateTaskMenu(first.RegionId, first.Key).Items[1];
             remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Assert(requests.Single() == new QuestBoardEditRequest(QuestBoardEditKind.Delete, snapshot.SourceSha256, first.Choice.SavedQuest!.SaveKey),
+            Assert(requests.Single() == new QuestBoardEditRequest(QuestBoardEditKind.Delete, snapshot.SourceSha256, first.Quest.SaveKey),
                 "Deleting dispatches the exact saved slot and snapshot hash, without a fixture mutation.");
-            Assert(board.Samples.Count == snapshot.Quests.Count, "Saved board stays unchanged until synchronization publishes the write result.");
+            Assert(board.Entries.Count == snapshot.Quests.Count, "Saved board stays unchanged until synchronization publishes the write result.");
             allowed = false;
             remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert(requests.Count == 1, "The shared game/ready guard blocks dispatch from an already-open menu.");
@@ -250,7 +249,8 @@ internal static partial class ContractSuite
                     {
                         var grid = (DataGrid)dialog.FindName("ChoiceGrid");
                         grid.SelectedIndex = 0;
-                        if (changeSnapshot) board.SetSnapshot(snapshot with { SourceSha256 = "changed" });
+                    if (changeSnapshot)
+                        board.SynchronizeProfile(snapshot with { SourceSha256 = "changed" }, catalog, contentChanged: false);
                         ((Button)dialog.FindName("ConfirmButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     }
                     catch (Exception error) { failure = error; dialog.Close(); }
@@ -265,7 +265,7 @@ internal static partial class ContractSuite
             Assert(requests.Count == 2 && requests[^1].Kind == QuestBoardEditKind.Create && requests[^1].SaveKey is null &&
                 catalog.Templates.Any(item => item.Key == requests[^1].TemplateKey), "The real filtered picker dispatches a catalog template, not a sample ID.");
             Choose(first.Key, false);
-            Assert(requests.Count == 3 && requests[^1].Kind == QuestBoardEditKind.Replace && requests[^1].SaveKey == first.Choice.SavedQuest.SaveKey,
+            Assert(requests.Count == 3 && requests[^1].Kind == QuestBoardEditKind.Replace && requests[^1].SaveKey == first.Quest.SaveKey,
                 "Replacement retains the selected saved slot.");
             Choose(first.Key, true);
             Assert(requests.Count == 3, "A snapshot change while picking invalidates the selection before preview dispatch.");

@@ -18,7 +18,6 @@ public partial class BattleMapView : UserControl
     private const double MapContentMargin = 52;
     private const string MapPanelAsset = @"panels\panel_map.png";
     private const string MapIconDirectory = @"panels\icons_map";
-    private static readonly TimeSpan LiveRefreshRetryDelay = TimeSpan.FromSeconds(2);
     private readonly List<PrototypeMapCell> _cells = [];
     private readonly Dictionary<string, ImageSource?> _mapAssetCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
@@ -45,8 +44,6 @@ public partial class BattleMapView : UserControl
     private ManagedBattleEncounterBridgeService? _managedEncounterBridgeService;
     private BattleEncounterCatalogResult? _encounterCatalog;
     private BattleRoomAttachmentCatalogResult? _roomAttachmentCatalog;
-    private ProfileSaveMonitor? _profileMonitor;
-    private CancellationTokenSource? _refreshRetryCancellation;
     private BattleMapSnapshot? _currentSnapshot;
     private int _profileGeneration;
     private bool _isApplyingEdit;
@@ -54,7 +51,6 @@ public partial class BattleMapView : UserControl
     public event Action<BattleMapSnapshot>? SnapshotRefreshed;
     public event Action<ActiveContentSnapshot>? ActiveContentChanged;
     public event Action<string>? SaveEditApplied;
-    public event Func<bool, Task>? SaveEditBusyChanged;
     public event Func<bool>? ProfileBrowseChecking;
     public event Func<Task<bool>>? ProfileEditChecking;
     internal Func<Func<Task>, Task>? ProfileEditRunner { get; set; }
@@ -65,29 +61,20 @@ public partial class BattleMapView : UserControl
 
     internal async Task RunMapEditAsync(Func<Task> edit)
     {
-        if (_isApplyingEdit) return;
-        var generation = _profileGeneration;
+        if (_isApplyingEdit || ProfileEditRunner is not { } run) return;
         _isApplyingEdit = true;
         try
         {
             CloseActiveContextMenu();
-            CancelScheduledRefreshRetry();
-            StopProfileMonitoring();
             MapCanvas.IsHitTestVisible = false;
-            await NotifySaveEditBusyAsync(true);
-            if (ProfileEditRunner is { } run) await run(EditUnderGateAsync);
-            else await EditUnderGateAsync();
+            UpdateForceActionAvailability();
+            await run(EditUnderGateAsync);
         }
         finally
         {
-            try { await NotifySaveEditBusyAsync(false); }
-            finally
-            {
-                _isApplyingEdit = false;
-                MapCanvas.IsHitTestVisible = true;
-                UpdateForceActionAvailability();
-                if (generation == _profileGeneration) StartProfileMonitoring();
-            }
+            _isApplyingEdit = false;
+            MapCanvas.IsHitTestVisible = true;
+            UpdateForceActionAvailability();
         }
 
         async Task EditUnderGateAsync()
@@ -117,16 +104,6 @@ public partial class BattleMapView : UserControl
         return true;
     }
 
-    private async Task NotifySaveEditBusyAsync(bool busy)
-    {
-        ForceTownButton.IsEnabled = false;
-        ForceCompleteQuestButton.IsEnabled = false;
-        if (SaveEditBusyChanged is { } handlers)
-            foreach (Func<bool, Task> handler in handlers.GetInvocationList())
-                await handler(busy);
-        if (!busy) UpdateForceActionAvailability();
-    }
-
     private void UpdateForceActionAvailability()
     {
         ForceTownButton.IsEnabled = !_isApplyingEdit && _currentSnapshot is { IsTutorialRaid: false };
@@ -141,7 +118,7 @@ public partial class BattleMapView : UserControl
     public BattleMapView()
     {
         InitializeComponent();
-        SetRaidAvailability(false);
+        ClearProfile();
     }
 
     internal void RefreshLanguage()
@@ -149,13 +126,12 @@ public partial class BattleMapView : UserControl
         CloseActiveContextMenu();
         foreach (var cell in _cells)
         {
-            if (cell.SourceAreaId is not null)
-                cell.ContentLabel = cell.Content switch
-                {
-                    PrototypeContent.Entrance => EditorText.Get("BattleMapView_CellVisuals_011"),
-                    PrototypeContent.Boss => EditorText.Get("BattleMapView_MapConstruction_006"),
-                    _ => FormatSnapshotContent((BattleMapTileContent)cell.RawContent, cell.RawContent)
-                };
+            cell.ContentLabel = cell.Content switch
+            {
+                PrototypeContent.Entrance => EditorText.Get("BattleMapView_CellVisuals_011"),
+                PrototypeContent.Boss => EditorText.Get("BattleMapView_MapConstruction_006"),
+                _ => FormatSnapshotContent((BattleMapTileContent)cell.RawContent, cell.RawContent)
+            };
             RefreshCellVisual(cell);
         }
         // Do not rebuild the map or publish a snapshot: selection, zoom, scroll and

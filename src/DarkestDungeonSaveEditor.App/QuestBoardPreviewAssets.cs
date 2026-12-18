@@ -7,45 +7,25 @@ using DarkestDungeonSaveEditor.Core;
 
 namespace DarkestDungeonSaveEditor.App;
 
-// Decode art resolved by the active-content snapshot. Direct roots are only used by UI fixtures.
 internal sealed class QuestBoardPreviewAssets
 {
     // These are manifest requests. Only the resolved Windows paths ignore case.
     private readonly Dictionary<string, ImageSource?> _images = new(StringComparer.Ordinal);
     private readonly Dictionary<ImageSource, byte[]> _alphaMasks = new(ReferenceEqualityComparer.Instance);
-    private string? _gameDirectory;
-    private string[] _roots = [];
-    private IReadOnlyDictionary<string, string>? _resolvedImages;
+    private IReadOnlyDictionary<string, string> _resolvedImages = new Dictionary<string, string>();
     private const string QuestArt = "campaign/town/quest_select/";
     internal QuestBoardLayout Layout { get; set; } = new();
 
-    internal bool Configure(string? gameDirectory)
-    {
-        var path = gameDirectory?.Trim();
-        if (string.Equals(_gameDirectory, path, StringComparison.OrdinalIgnoreCase)) return false;
-        _gameDirectory = path;
-        _images.Clear();
-        _alphaMasks.Clear();
-        _resolvedImages = null;
-        _roots = string.IsNullOrWhiteSpace(path) ? [] :
-        [
-            path,
-            Path.Combine(path, "dlc/580100_crimson_court/features/crimson_court"),
-            Path.Combine(path, "dlc/735730_color_of_madness")
-        ];
-        return true;
-    }
-
     internal ImageSource? QuestImage(string name) => Image(QuestArt + name);
 
-    internal bool SetResolvedImages(IReadOnlyDictionary<string, string>? paths, bool invalidateCache = false)
+    internal bool SetResolvedImages(IReadOnlyDictionary<string, string> paths, bool invalidateCache = false)
     {
         var unchanged = ReferenceEquals(_resolvedImages, paths) ||
-            (_resolvedImages is not null && paths is not null && _resolvedImages.Count == paths.Count &&
+            (_resolvedImages.Count == paths.Count &&
              paths.All(pair => _resolvedImages.TryGetValue(pair.Key, out var previous) &&
                  string.Equals(previous, pair.Value, StringComparison.OrdinalIgnoreCase)));
         if (unchanged && !invalidateCache) return false;
-        if (invalidateCache || paths is null || _resolvedImages is null)
+        if (invalidateCache)
         {
             _images.Clear();
             _alphaMasks.Clear();
@@ -71,14 +51,11 @@ internal sealed class QuestBoardPreviewAssets
     {
         if (_images.TryGetValue(relativePath, out var cached)) return cached;
         ImageSource? result = null;
-        var paths = _resolvedImages is null ? _roots.Select(root => Path.Combine(root, relativePath)) :
-            _resolvedImages.TryGetValue(relativePath, out var resolved) ? new[] { resolved } : [];
-        foreach (var candidate in paths)
+        if (_resolvedImages.TryGetValue(relativePath, out var candidate) && File.Exists(candidate))
         {
             try
             {
                 var path = Path.GetFullPath(candidate);
-                if (!File.Exists(path)) continue;
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -87,7 +64,6 @@ internal sealed class QuestBoardPreviewAssets
                 bitmap.EndInit();
                 bitmap.Freeze();
                 result = bitmap;
-                break;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                 ArgumentException or NotSupportedException or FileFormatException)
@@ -99,14 +75,11 @@ internal sealed class QuestBoardPreviewAssets
         return result;
     }
 
-    private (ImageSource? Length, ImageSource? Type) QuestImages(QuestBoardChoice choice)
+    private (ImageSource? Length, ImageSource? Type) QuestImages(QuestBoardQuest choice)
     {
-        var length = choice.SavedQuest is { } savedLength ? Image(savedLength.LengthIconPath) :
-            QuestImage($"quest_select_length_{(choice.IsGenerated ? "generated" : "plot")}_{choice.Length}.png");
-        var type = choice.SavedQuest is { } savedIcon ? Image(savedIcon.IconPath) : QuestImage(choice.Icon.StartsWith("plot_", StringComparison.Ordinal)
-            ? $"quest_select_{choice.Icon}.png"
-            : $"quest_select_{choice.Icon}_{choice.Difficulty}.png");
-        type ??= MapMenuIcons.Create(choice.IsGenerated ? MapMenuIcon.Battle : MapMenuIcon.Boss,
+        var length = Image(choice.LengthIconPath);
+        var type = Image(choice.IconPath);
+        type ??= MapMenuIcons.Create(choice.IsPlotQuest ? MapMenuIcon.Boss : MapMenuIcon.Battle,
             file => Image("panels/icons_map/" + file)).Source;
         return (length, type);
     }
@@ -118,7 +91,7 @@ internal sealed class QuestBoardPreviewAssets
         _ => new(fallbackWidth, fallbackHeight)
     };
 
-    internal Rect QuestIconBounds(QuestBoardChoice choice)
+    internal Rect QuestIconBounds(QuestBoardQuest choice)
     {
         var (length, type) = QuestImages(choice);
         var bounds = Rect.Empty;
@@ -132,7 +105,7 @@ internal sealed class QuestBoardPreviewAssets
         return bounds;
     }
 
-    internal Grid QuestIcon(QuestBoardChoice choice, double? size = null)
+    internal Grid QuestIcon(QuestBoardQuest choice, double? size = null)
     {
         var (length, type) = QuestImages(choice);
         var bounds = QuestIconBounds(choice);
@@ -151,7 +124,7 @@ internal sealed class QuestBoardPreviewAssets
         return visual;
     }
 
-    internal Func<Point, bool> QuestHitTest(QuestBoardChoice choice)
+    internal Func<Point, bool> QuestHitTest(QuestBoardQuest choice)
     {
         var (length, type) = QuestImages(choice);
         var bounds = QuestIconBounds(choice);

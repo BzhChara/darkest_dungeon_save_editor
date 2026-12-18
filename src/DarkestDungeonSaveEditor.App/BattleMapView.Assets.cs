@@ -14,46 +14,11 @@ public partial class BattleMapView : UserControl
     private IReadOnlyDictionary<string, string>? _resolvedMapImages;
     private string? _mapArtworkFingerprint;
 
-    private void ConfigureOriginalMapAssets(string? gameDirectory, ActiveContentSnapshot? content = null,
-        IReadOnlyDictionary<string, string>? resolvedImages = null, CatalogBuild? build = null)
+    private void ConfigureOriginalMapAssets(IReadOnlyDictionary<string, string>? resolvedImages)
     {
-        string? normalizedDirectory = null;
-        if (!string.IsNullOrWhiteSpace(gameDirectory))
-        {
-            try
-            {
-                normalizedDirectory = Path.GetFullPath(gameDirectory.Trim());
-            }
-            catch (Exception)
-            {
-                normalizedDirectory = null;
-            }
-        }
-
-        _gameDirectory = normalizedDirectory;
         _mapAssetCache.Clear();
         _mapArtworkFingerprint = null;
-        _resolvedMapImages = null;
-        if (resolvedImages is not null)
-            _resolvedMapImages = resolvedImages;
-        else if (content is not null)
-        {
-            // Batch manifest lookup once per load/content refresh, never during hit
-            // testing or menu construction. Replacements may keep the same path.
-            _resolvedMapImages = new Dictionary<string, string>();
-            try
-            {
-                var issues = new List<string>();
-                _resolvedMapImages = (build ?? new CatalogBuild()).ResolveMapArtwork(content, issues);
-                if (issues.Count > 0)
-                    CrashDiagnostics.RecordStatus(string.Join(Environment.NewLine, issues), DiagnosticLogLevel.Warning);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // An unresolved overlay must not silently display lower-priority art.
-                CrashDiagnostics.RecordException("BattleMap: artwork", error, content.Profile.ProfileId);
-            }
-        }
+        _resolvedMapImages = resolvedImages;
 
         var panel = TryLoadGameImage(MapPanelAsset);
         var panelBrush = CreateOriginalMapBackdrop(panel);
@@ -108,12 +73,8 @@ public partial class BattleMapView : UserControl
     private ImageSource? TryLoadGameImage(string relativePath)
     {
         relativePath = relativePath.Replace('\\', '/');
-        var path = _resolvedMapImages is not null ? _resolvedMapImages.GetValueOrDefault(relativePath) :
-            string.IsNullOrWhiteSpace(_gameDirectory) ? null : Path.Combine(_gameDirectory, relativePath);
-        if (path is null)
-        {
-            return null;
-        }
+        var path = _resolvedMapImages?.GetValueOrDefault(relativePath);
+        if (path is null) return null;
 
         if (_mapAssetCache.TryGetValue(relativePath, out var cached))
         {

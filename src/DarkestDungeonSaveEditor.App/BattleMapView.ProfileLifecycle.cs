@@ -1,29 +1,17 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using DarkestDungeonSaveEditor.Core;
 
 namespace DarkestDungeonSaveEditor.App;
 
 public partial class BattleMapView : UserControl
 {
-    public void SetRaidAvailability(
-        bool isAvailable,
-        string? profileId = null,
-        string? gameDirectory = null)
+    public void ClearProfile()
     {
-        unchecked
-        {
-            _profileGeneration++;
-        }
-        CancelScheduledRefreshRetry();
-        StopProfileMonitoring();
+        unchecked { _profileGeneration++; }
         _profileDirectory = null;
-        _profileId = profileId;
+        _profileId = null;
         _profile = null;
         _codec = null;
         _activeContentSnapshot = null;
@@ -35,23 +23,9 @@ public partial class BattleMapView : UserControl
         _managedEncounterBridgeService = null;
         _encounterCatalog = null;
         _roomAttachmentCatalog = null;
-        _currentSnapshot = null;
-        ConfigureOriginalMapAssets(gameDirectory);
-        _selectedCell = null;
-        if (isAvailable)
-        {
-            BuildPrototypeMap();
-            ShowMapSurface();
-            LocalizedUi.Set(MapTitleTextBlock, TextBlock.TextProperty, () => EditorText.Format("BattleMapView_ProfileLifecycle_001", (string.IsNullOrWhiteSpace(profileId) ? EditorText.Get("BattleMapView_MapConstruction_001") : profileId)));
-            LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_ProfileLifecycle_002"));
-            LocalizedUi.Set(LiveStatusTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_ProfileLifecycle_003"));
-            UpdateMapBadge();
-            _fitToView = true;
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(FitMapToViewport));
-            return;
-        }
-
-        ShowUnavailableState("BattleMapView_ProfileLifecycle_004", "BattleMapView_ProfileLifecycle_005");
+        _gameDirectory = null;
+        ConfigureOriginalMapAssets(null);
+        ShowUnavailableState("BattleMapView_ProfileLifecycle_004");
     }
 
     internal void InitializeProfile(SaveProfile profile, DsonSaveCodec codec, string? gameDirectory,
@@ -60,8 +34,6 @@ public partial class BattleMapView : UserControl
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
         unchecked { _profileGeneration++; }
         DismissProfileMenu();
-        CancelScheduledRefreshRetry();
-        StopProfileMonitoring();
         _profileDirectory = profileDirectory;
         _profileId = string.IsNullOrWhiteSpace(profile.ProfileId)
             ? Path.GetFileName(profileDirectory)
@@ -121,142 +93,6 @@ public partial class BattleMapView : UserControl
             EditorText.Get("BattleMapView_ProfileLifecycle_022"));
     }
 
-    public async Task<BattleMapSnapshot?> LoadProfileAsync(
-        SaveProfile profile,
-        DsonSaveCodec codec,
-        string? gameDirectory,
-        ActiveContentSnapshot? activeContent = null,
-        string? workshopDirectory = null,
-        string? localModDirectory = null,
-        CancellationToken cancellationToken = default,
-        CatalogDiagnosticBatch? diagnosticBatch = null,
-        CatalogBuild? build = null)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(codec);
-        var ownsDiagnosticBatch = diagnosticBatch is null;
-        diagnosticBatch ??= new CatalogDiagnosticBatch();
-        InitializeProfile(profile, codec, gameDirectory, activeContent, workshopDirectory, localModDirectory);
-        var profileDirectory = _profileDirectory!;
-        var generation = _profileGeneration;
-        build ??= new CatalogBuild();
-        ConfigureOriginalMapAssets(gameDirectory, activeContent, build: build);
-        ShowUnavailableState("BattleMapView_ProfileLifecycle_006", "BattleMapView_ProfileLifecycle_007");
-
-        BattleMapSnapshot? snapshot = null;
-        try
-        {
-            var location = await RaidSaveLocation.ReadAsync(profileDirectory, codec, cancellationToken);
-            var mapExists = File.Exists(location.MapPath);
-            var raidExists = File.Exists(location.RaidPath);
-            if (mapExists && raidExists)
-            {
-                snapshot = await LoadSnapshotWithRetryAsync(_snapshotReader!, profileDirectory, cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (generation != _profileGeneration)
-                {
-                    return null;
-                }
-
-                if (activeContent is not null && !snapshot.IsWaveBattle && !snapshot.IsTutorialRaid)
-                {
-                    try
-                    {
-                        _encounterCatalog = await Task.Run(
-                            () => build.LoadEncounters(activeContent, snapshot),
-                            cancellationToken);
-                        cancellationToken.ThrowIfCancellationRequested();
-                        RecordEncounterDiagnostics(snapshot, _encounterCatalog, diagnosticBatch);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        _encounterCatalog = null;
-                        CrashDiagnostics.RecordException(
-                            "BattleMap: encounter catalog",
-                            ex,
-                            EditorText.Format("BattleMapView_ProfileLifecycle_014", profile.ProfileId, snapshot.DungeonId, snapshot.Difficulty));
-                    }
-                    if (generation != _profileGeneration)
-                    {
-                        return null;
-                    }
-
-                    try
-                    {
-                        _roomAttachmentCatalog = await Task.Run(
-                            () => build.LoadRoomAttachments(activeContent, snapshot.DungeonId, snapshot.Difficulty),
-                            cancellationToken);
-                        cancellationToken.ThrowIfCancellationRequested();
-                        RecordAttachmentDiagnostics(snapshot, _roomAttachmentCatalog, diagnosticBatch);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        _roomAttachmentCatalog = null;
-                        CrashDiagnostics.RecordException(
-                            "BattleMap: room attachment catalog",
-                            ex,
-                            EditorText.Format("BattleMapView_ProfileLifecycle_014", profile.ProfileId, snapshot.DungeonId, snapshot.Difficulty));
-                    }
-                    if (generation != _profileGeneration)
-                    {
-                        return null;
-                    }
-                }
-
-                RenderSnapshot(snapshot, fitToView: true);
-            }
-            else if (!mapExists && !raidExists)
-            {
-                ShowUnavailableState("BattleMapView_ProfileLifecycle_023", "BattleMapView_LiveRefresh_006");
-            }
-            else
-            {
-                ShowUnavailableState("BattleMapView_LiveRefresh_002", "BattleMapView_LiveRefresh_003");
-                ScheduleRefreshRetry(generation);
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch
-        {
-            if (generation == _profileGeneration)
-            {
-                ShowUnavailableState("BattleMapView_ProfileLifecycle_024", "BattleMapView_LiveRefresh_003");
-                ScheduleRefreshRetry(generation);
-            }
-            throw;
-        }
-        finally
-        {
-            if (ownsDiagnosticBatch)
-            {
-                CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch);
-            }
-            if (generation == _profileGeneration)
-            {
-                StartProfileMonitoring();
-            }
-        }
-
-        // Close the small initial-read/monitor-baseline race. If the game completed another
-        // write between those operations, this hash comparison immediately adopts that state.
-        if (!UsesSharedProfileMonitor && generation == _profileGeneration)
-        {
-            await RefreshLiveSnapshotAsync(generation);
-        }
-
-        return snapshot;
-    }
-
-    public void ClearProfile() => SetRaidAvailability(false);
-
     private void ShowMapSurface()
     {
         _isRaidAvailable = true;
@@ -280,14 +116,14 @@ public partial class BattleMapView : UserControl
         UpdateForceActionAvailability();
     }
 
-    private void ShowUnavailableState(string messageKey, string liveStatusKey, params object[] messageArguments)
+    private void ShowUnavailableState(string messageKey)
     {
         ClearRaidState();
         MapCanvas.Children.Clear();
         MapCanvas.Visibility = Visibility.Collapsed;
         EmptyStatePanel.Visibility = Visibility.Visible;
         LocalizedUi.Set(EmptyStateTitleTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_008"));
-        LocalizedUi.Set(EmptyStateTextBlock, TextBlock.TextProperty, () => EditorText.Format(messageKey, messageArguments));
+        LocalizedUi.Set(EmptyStateTextBlock, TextBlock.TextProperty, () => EditorText.Get(messageKey));
         PrototypeBadge.Visibility = Visibility.Collapsed;
         ZoomOutButton.IsEnabled = false;
         ZoomInButton.IsEnabled = false;
@@ -297,7 +133,6 @@ public partial class BattleMapView : UserControl
         ForceCompleteQuestButton.IsEnabled = false;
         LocalizedUi.Set(MapTitleTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_ProfileLifecycle_025"));
         LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_ProfileLifecycle_026"));
-        LocalizedUi.Set(LiveStatusTextBlock, TextBlock.TextProperty, () => EditorText.Get(liveStatusKey));
     }
 
 }

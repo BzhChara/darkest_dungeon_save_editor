@@ -299,10 +299,6 @@
     <value>档案={0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_034">
-    <value>已在界面预览中清空 {0}；存档未发生变化。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_Commands_035">
     <value>当前地图正在刷新或处理其他操作，请重新选择目标。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
@@ -575,10 +571,6 @@
     <value>战斗地图操作失败</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_103">
-    <value>界面预览：队伍移动至 {0}。存档未发生变化。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_Content_001">
     <value>当前地图或内容目录已经变化，请重新选择目标。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Content.cs</comment>
@@ -651,14 +643,6 @@
     <value>原副本={0}；备份={1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_ForceTown_011">
-    <value>已将 {0} 的下次读档入口设置为城镇。现在请启动游戏并载入该档案。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ForceTown_012">
-    <value>回城状态已写入</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_013">
     <value>操作编号={0}；档案={1}；</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
@@ -687,44 +671,8 @@
     <value>强制返回城镇失败</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_001">
-    <value>自动刷新不可用：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_002">
-    <value>副本存档尚未写完整；编辑器会保留监听并自动重试。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_003">
-    <value>等待完整存档</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_004">
-    <value>保留上一快照 · 等待另一份副本存档</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_005">
-    <value>当前档案已返回小镇；下一次进入副本并写盘后，地图会自动出现。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_006">
-    <value>等待副本</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_007">
-    <value>检测到存档变化 · 正在安全重读</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_LiveRefresh_008">
     <value>已同步 {0:HH:mm:ss}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_009">
-    <value>游戏正在写入地图，暂时无法取得完整快照；编辑器会继续自动重试。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_010">
-    <value>保留上一快照 · 等待重试：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_MapConstruction_001">
@@ -815,60 +763,8 @@
     <value>极暗地牢</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_023">
-    <value>入口房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_024">
-    <value>十字房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_025">
-    <value>未知走廊</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_026">
-    <value>宝藏房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_027">
-    <value>已完成房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_028">
-    <value>首领预览房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_029">
-    <value>支路房间</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_001">
-    <value>{0} · 副本地图交互原型</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_002">
-    <value>右击房间或走廊格查看操作。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_003">
-    <value>原型数据 · 未绑定存档</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_004">
     <value>载入 Profile 后，这里会在副本期间读取真实地图。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_005">
-    <value>尚未绑定存档</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_006">
-    <value>正在安全读取当前副本地图……</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_007">
-    <value>正在读取存档</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_008">
@@ -931,14 +827,6 @@
     <value>诊断并入本轮目录日志。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_023">
-    <value>当前档案处于小镇；进入副本并等待游戏写盘后，地图会自动出现。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_024">
-    <value>当前副本地图暂时无法读取；编辑器会继续监听下一次完整写盘。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_025">
     <value>当前副本地图</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
@@ -946,10 +834,6 @@
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_026">
     <value>当前没有副本地图。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileSync_001">
-    <value>当前档案处于小镇；进入副本并写盘后，地图会自动出现。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileSync_002">
     <value>同步期间地图或副本存档发生变化。</value>
@@ -1810,26 +1694,6 @@
     <value>负面 {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_018">
-    <value>定义 {0} / 标记 {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_019">
-    <value>（生成时至少解锁一项） / </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_020">
-    <value>选择上限 {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_021">
-    <value>职业 {0} / 共享 {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_022">
-    <value>露营技能读取不完整</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_State_001">
     <value>物品</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
@@ -1905,22 +1769,6 @@
   <data xml:space="preserve" name="ActiveContentResolver_001">
     <value>活动 Mod/DLC 的来源映射已变化，请重新加载内容目录并重新生成预览。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ActiveContentResolver.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_001">
-    <value>所选遭遇不属于当前遭遇目录快照。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_002">
-    <value>当前档案已经启用另一个 DDSE Encounter Bridge。请先完成或删除其遭遇，</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_003">
-    <value>确认地图与战斗不再引用新增索引，再禁用旧 Bridge 并重新加载内容目录。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_004">
-    <value>Bridge 输出目录已经存在：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_001">
     <value>遭遇排除汇总（全局 Bridge）：{0} 条遭遇行；</value>
@@ -3122,8 +2970,8 @@
     <value>战斗自动清理暂缓，历史写入记录缺少可核对的副本实例标识。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
-  <data xml:space="preserve" name="EditorBattleHistory_005">
-    <value>历史写入备份已改变，不能据此删除地图战斗：{0}</value>
+  <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
+    <value>{0} 中的战斗维护记录缺少版本号或版本不受支持。仅支持第 2 版和第 3 版。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
@@ -3516,10 +3364,6 @@
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_010">
     <value>Bridge 清单与专用文件的组合记录不一致，暂缓自动维护。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_011">
-    <value>{0}/{1}/{2}/{3}：旧版 Bridge 的实际怪物槽与记录不同，清除旧记录后可重新放置</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_012">
@@ -5016,9 +4860,6 @@
   <data name="QuestBoard_Tab" xml:space="preserve">
     <value>任务板</value>
   </data>
-  <data name="QuestBoard_PreviewLabel" xml:space="preserve">
-    <value>示例任务 · 不写入存档</value>
-  </data>
   <data name="QuestBoard_WindowTitle" xml:space="preserve">
     <value>任务板</value>
   </data>
@@ -5039,9 +4880,6 @@
   </data>
   <data name="QuestBoard_Cancel" xml:space="preserve">
     <value>取消</value>
-  </data>
-  <data name="QuestBoard_Confirm" xml:space="preserve">
-    <value>放入预览任务板</value>
   </data>
   <data name="QuestBoard_SelectTask" xml:space="preserve">
     <value>选择任务</value>
@@ -5085,69 +4923,6 @@
   <data name="QuestBoard_ReplaceInRegion" xml:space="preserve">
     <value>替换任务 · {0}</value>
   </data>
-  <data name="QuestBoard_Added" xml:space="preserve">
-    <value>已在预览中添加：{0}。未修改存档。</value>
-  </data>
-  <data name="QuestBoard_Replaced" xml:space="preserve">
-    <value>已在预览中替换：{0}。未修改存档。</value>
-  </data>
-  <data name="QuestBoard_Deleted" xml:space="preserve">
-    <value>已从预览中删除：{0}。未修改存档。</value>
-  </data>
-  <data name="QuestBoard_Region_crypts" xml:space="preserve">
-    <value>遗迹</value>
-  </data>
-  <data name="QuestBoard_Region_weald" xml:space="preserve">
-    <value>荒野</value>
-  </data>
-  <data name="QuestBoard_Region_warrens" xml:space="preserve">
-    <value>兽窟</value>
-  </data>
-  <data name="QuestBoard_Region_cove" xml:space="preserve">
-    <value>海湾</value>
-  </data>
-  <data name="QuestBoard_Region_darkestdungeon" xml:space="preserve">
-    <value>极暗地牢</value>
-  </data>
-  <data name="QuestBoard_Region_town" xml:space="preserve">
-    <value>小镇</value>
-  </data>
-  <data name="QuestBoard_Region_courtyard" xml:space="preserve">
-    <value>庭院</value>
-  </data>
-  <data name="QuestBoard_Region_farm" xml:space="preserve">
-    <value>农庄</value>
-  </data>
-  <data name="QuestBoard_Kind_explore" xml:space="preserve">
-    <value>探索</value>
-  </data>
-  <data name="QuestBoard_Kind_cleanse" xml:space="preserve">
-    <value>肃清</value>
-  </data>
-  <data name="QuestBoard_Kind_gather" xml:space="preserve">
-    <value>收集</value>
-  </data>
-  <data name="QuestBoard_Kind_inventory_activate" xml:space="preserve">
-    <value>激活</value>
-  </data>
-  <data name="QuestBoard_Kind_kill_boss" xml:space="preserve">
-    <value>击败首领</value>
-  </data>
-  <data name="QuestBoard_Kind_recovery" xml:space="preserve">
-    <value>找回丢失的饰品</value>
-  </data>
-  <data name="QuestBoard_Kind_darkest" xml:space="preserve">
-    <value>我们就是火焰</value>
-  </data>
-  <data name="QuestBoard_Kind_invasion" xml:space="preserve">
-    <value>狼群叩门</value>
-  </data>
-  <data name="QuestBoard_Kind_courtyard" xml:space="preserve">
-    <value>击败男爵</value>
-  </data>
-  <data name="QuestBoard_Kind_wave" xml:space="preserve">
-    <value>农庄远征</value>
-  </data>
   <data name="QuestBoard_Difficulty_1" xml:space="preserve">
     <value>学徒 · 1</value>
   </data>
@@ -5172,53 +4947,11 @@
   <data name="QuestBoard_Length_5" xml:space="preserve">
     <value>史诗</value>
   </data>
-  <data name="QuestBoard_Goal_explore" xml:space="preserve">
-    <value>探索 90% 的房间。</value>
-  </data>
-  <data name="QuestBoard_Goal_cleanse" xml:space="preserve">
-    <value>完成所有房间战斗。</value>
-  </data>
-  <data name="QuestBoard_Goal_gather" xml:space="preserve">
-    <value>收集任务所需物品。</value>
-  </data>
-  <data name="QuestBoard_Goal_inventory_activate" xml:space="preserve">
-    <value>使用所需物品激活任务目标。</value>
-  </data>
-  <data name="QuestBoard_Goal_kill_boss" xml:space="preserve">
-    <value>找到并击败该地区的首领。</value>
-  </data>
-  <data name="QuestBoard_Goal_recovery" xml:space="preserve">
-    <value>迎战尖叫魔，找回丢失的饰品。</value>
-  </data>
-  <data name="QuestBoard_Goal_darkest" xml:space="preserve">
-    <value>击败蹒跚的惊骇。</value>
-  </data>
-  <data name="QuestBoard_Goal_invasion" xml:space="preserve">
-    <value>抵御土匪，保卫小镇。</value>
-  </data>
-  <data name="QuestBoard_Goal_courtyard" xml:space="preserve">
-    <value>找到并击败男爵。</value>
-  </data>
-  <data name="QuestBoard_Goal_wave" xml:space="preserve">
-    <value>在农庄的波次战斗中生存。</value>
-  </data>
   <data name="QuestBoard_Title" xml:space="preserve">
     <value>当前没有可显示的任务板</value>
   </data>
   <data name="QuestBoard_LoadFirst" xml:space="preserve">
     <value>载入当前档案并完成同步后，小镇状态显示任务板，副本状态显示战斗地图。</value>
-  </data>
-  <data name="QuestBoard_TrinketAccuracyStone" xml:space="preserve">
-    <value>命中魔石</value>
-  </data>
-  <data name="QuestBoard_TrinketToughRing" xml:space="preserve">
-    <value>坚韧戒指</value>
-  </data>
-  <data name="QuestBoard_TrinketSpeedStone" xml:space="preserve">
-    <value>速度魔石</value>
-  </data>
-  <data name="QuestBoard_TrinketStunningSatchel" xml:space="preserve">
-    <value>眩晕背包</value>
   </data>
   <data name="QuestBoard_EstateMap" xml:space="preserve">
     <value>领地地图</value>
@@ -5250,46 +4983,7 @@
   <data name="QuestBoard_SelectionHint" xml:space="preserve">
     <value>选择要放入预览任务板的任务。</value>
   </data>
-  <data name="QuestBoard_Description_explore" xml:space="preserve">
-    <value>探索这片区域，查明未知房间与通路。</value>
-  </data>
-  <data name="QuestBoard_Description_cleanse" xml:space="preserve">
-    <value>清剿盘踞在这片区域各个房间里的敌人。</value>
-  </data>
-  <data name="QuestBoard_Description_gather" xml:space="preserve">
-    <value>搜寻这片区域，收集小镇需要的物资。</value>
-  </data>
-  <data name="QuestBoard_Description_inventory_activate" xml:space="preserve">
-    <value>携带所需物资，找到并激活任务目标。</value>
-  </data>
-  <data name="QuestBoard_Description_kill_boss" xml:space="preserve">
-    <value>深入这片区域，消灭潜藏其中的强敌。</value>
-  </data>
-  <data name="QuestBoard_Description_recovery" xml:space="preserve">
-    <value>尖叫魔囤积着遗失的饰品。迎战它，将失物夺回。</value>
-  </data>
-  <data name="QuestBoard_Description_darkest" xml:space="preserve">
-    <value>深入极暗地牢，迎战蹒跚的惊骇。</value>
-  </data>
-  <data name="QuestBoard_Description_invasion" xml:space="preserve">
-    <value>土匪正在袭击小镇。击败他们的首领，保卫领地。</value>
-  </data>
-  <data name="QuestBoard_Description_courtyard" xml:space="preserve">
-    <value>进入庭院，追踪并击败男爵。</value>
-  </data>
-  <data name="QuestBoard_Description_wave" xml:space="preserve">
-    <value>迎战农庄接连不断涌来的敌人。</value>
-  </data>
   <data name="QuestBoard_Length_4" xml:space="preserve"><value>精疲力竭</value></data>
-  <data name="QuestBoard_Kind_darkest_beacons" xml:space="preserve"><value>照亮前路</value></data>
-  <data name="QuestBoard_Goal_darkest_beacons" xml:space="preserve"><value>使用任务物品激活三座信标。</value></data>
-  <data name="QuestBoard_Description_darkest_beacons" xml:space="preserve"><value>深入极暗地牢，点亮其中的信标。</value></data>
-  <data name="QuestBoard_Kind_darkest_portal" xml:space="preserve"><value>巨怪之胃</value></data>
-  <data name="QuestBoard_Goal_darkest_portal" xml:space="preserve"><value>找到并激活传送门。</value></data>
-  <data name="QuestBoard_Description_darkest_portal" xml:space="preserve"><value>穿过极暗地牢，寻找通往传送门的道路。</value></data>
-  <data name="QuestBoard_Kind_courtyard_intro" xml:space="preserve"><value>焚烧虫巢</value></data>
-  <data name="QuestBoard_Goal_courtyard_intro" xml:space="preserve"><value>使用任务物品焚烧三个虫巢。</value></data>
-  <data name="QuestBoard_Description_courtyard_intro" xml:space="preserve"><value>进入庭院，摧毁盘踞其中的虫巢。</value></data>
   <data name="QuestBoard_ReadOnlyLabel" xml:space="preserve"><value>当前任务：{0} · 只读</value></data>
   <data name="QuestBoard_ReadOnly" xml:space="preserve"><value>当前任务板仅供查看。</value></data>
   <data name="QuestBoard_NoBoard" xml:space="preserve"><value>当前存档没有可显示的任务板。</value></data>

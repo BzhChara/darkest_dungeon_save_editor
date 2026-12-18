@@ -78,7 +78,7 @@ internal static partial class ContractSuite
             File.WriteAllText(xml, """<root><language id="english"><entry id="hero_name_a">Bob</entry></language></root>""");
             Assert(ContentLocalizationCatalog.ReadHeroNames(xml, []).SequenceEqual(["Alice"]),
                 "The current build must keep its original language table.");
-            build.CaptureFingerprint(testContent.Sources);
+            ProfileCatalogContentFingerprint.Capture(testContent.Sources, default, build.StartCheck());
             Assert(ContentLocalizationCatalog.ReadHeroNames(xml, []).SequenceEqual(["Bob"]),
                 "A fresh check must retire the language tables even if it reuses the build object.");
         }

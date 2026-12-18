@@ -8,7 +8,7 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class QuestBoardPreview
 {
-    private void AddRegionHeader(Canvas panel, QuestBoardRegion region, IReadOnlyList<QuestBoardRegion> alternatives)
+    private void AddRegionHeader(Canvas panel, QuestBoardRegionSnapshot region, IReadOnlyList<QuestBoardRegionSnapshot> alternatives)
     {
         var layout = _assets.Layout;
         var image = _assets.QuestImage(region.HasVisibleProgression ? "dungeon_progressionbar.png" : "dungeon_no_progressionbar.png");
@@ -48,8 +48,8 @@ public partial class QuestBoardPreview
             var headerWidth = Math.Max(40, nameWidth + 40);
             var choice = new ComboBox
             {
-                ItemsSource = alternatives, DisplayMemberPath = nameof(QuestBoardRegion.Name),
-                SelectedValuePath = nameof(QuestBoardRegion.Id), SelectedValue = region.Id,
+                ItemsSource = alternatives, DisplayMemberPath = nameof(QuestBoardRegionSnapshot.Name),
+                SelectedValuePath = nameof(QuestBoardRegionSnapshot.Id), SelectedValue = region.Id,
                 Width = headerWidth, Height = 38,
                 MinHeight = 0, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0),
                 FontFamily = EditorTypography.Heading, FontSize = 24,
@@ -63,7 +63,7 @@ public partial class QuestBoardPreview
             {
                 if (!CanInteract() || choice.SelectedValue is not string id || id == region.Id) return;
                 _regionChoices[(region.X, region.Y)] = id;
-                SelectSample(_samples.FirstOrDefault(sample => sample.RegionId == id)?.Key);
+                SelectQuest(_entries.FirstOrDefault(entry => entry.RegionId == id)?.Key);
             };
             panel.Children.Add(choice);
         }
@@ -85,7 +85,7 @@ public partial class QuestBoardPreview
             Canvas.SetLeft(header, layout.NameOffset.X - name.Width - 4);
             Canvas.SetTop(header, layout.NameOffset.Y);
             BindRegionContextMenu(header, region.Id);
-            header.Click += (_, _) => SelectSample(_samples.FirstOrDefault(sample => sample.RegionId == region.Id)?.Key);
+            header.Click += (_, _) => SelectQuest(_entries.FirstOrDefault(entry => entry.RegionId == region.Id)?.Key);
             panel.Children.Add(header);
         }
     }

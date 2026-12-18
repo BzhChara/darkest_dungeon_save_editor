@@ -44,7 +44,7 @@ public partial class BattleMapView : UserControl
             SaveEditApplied?.Invoke(EditorText.Format("QuestCompletion_Log", profile.ProfileId, backup) + " " + prepared.Preview.Summary);
             if (generation == _profileGeneration && _snapshotReader is not null)
             {
-                var refreshed = await LoadSnapshotWithRetryAsync(_snapshotReader, profile.ProfileDirectory, CancellationToken.None);
+                var refreshed = await _snapshotReader.LoadAsync(profile.ProfileDirectory);
                 if (generation == _profileGeneration) RenderSnapshot(refreshed, fitToView: false);
             }
             LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("QuestCompletion_Done"));

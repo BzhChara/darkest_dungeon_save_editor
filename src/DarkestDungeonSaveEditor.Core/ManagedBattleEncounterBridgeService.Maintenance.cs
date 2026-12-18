@@ -22,7 +22,6 @@ public sealed record EditorBattleMaintenanceResult(bool Changed, bool Deferred, 
 
 public sealed partial class ManagedBattleEncounterBridgeService
 {
-    private EditorBattleHistory? _battleHistory;
     private readonly SemaphoreSlim _maintenanceGate = new(1, 1);
     private string? _maintenanceCheckedKey;
     private string? _maintenanceScratch;
@@ -135,16 +134,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 var liveMash = Path.GetFullPath(Path.Combine(package, table.RelativeMashPath));
                 var stageMash = Path.Combine(stage, table.RelativeMashPath);
                 ValidateExistingTable(table, liveMash, sourceFingerprint, requireCurrentContentFingerprint: false);
-                // Earlier generators placed options after .types. A short
-                // formation therefore contains option tokens in native slots.
-                // Retire those records, per the configured cleanup policy; do
-                // not teach the general parser to ignore those monster IDs.
-                // Ownership requires the entire old generated file, its hash,
-                // and every authored ordinal to match the existing manifest.
-                var oldGeneratedFile = File.ReadAllText(liveMash) == string.Concat(table.Entries.Select(entry =>
-                        $"{(entry.MashType == 0 ? "hall" : entry.MashType == 1 ? "room" : "boss")}: .chance 0 .types {string.Join(' ', entry.MonsterIds)}" +
-                        (entry.MashType == 2 ? string.Empty : " .limit 1 .can_be_ambush false") + Environment.NewLine));
-                var obsoleteEntries = new HashSet<ManagedBridgeEncounterManifest>();
                 // Use the installed carrier's authored ordinals to verify ownership,
                 // even when a missing/oversized unit has no usable runtime index.
                 var verificationSources = content.Sources.Any(source => Path.GetFullPath(source.Directory)
@@ -157,27 +146,14 @@ public sealed partial class ManagedBattleEncounterBridgeService
                         .Where(row => Path.GetFullPath(row.SourcePath).Equals(liveMash, StringComparison.OrdinalIgnoreCase))
                         .OrderBy(row => row.SourceRecordIndex).ToArray();
                     var entries = table.Entries.Where(entry => entry.MashType == type).OrderBy(entry => entry.FileRowIndex).ToArray();
-                    if (authored.Length != entries.Length || entries.Where((entry, index) => entry.FileRowIndex != index).Any())
+                    if (authored.Length != entries.Length || entries.Where((entry, index) =>
+                        entry.FileRowIndex != index ||
+                        !entry.MonsterIds.SequenceEqual(authored[index].MonsterIds, StringComparer.Ordinal)).Any())
                         throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_010"));
-                    foreach (var (entry, index) in entries.Select((entry, index) => (entry, index)))
-                    {
-                        if (entry.MonsterIds.SequenceEqual(authored[index].MonsterIds, StringComparer.Ordinal)) continue;
-                        if (!oldGeneratedFile)
-                            throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_010"));
-                        obsoleteEntries.Add(entry);
-                    }
                 }
                 var retained = new List<ManagedBridgeEncounterManifest>();
                 foreach (var entry in table.Entries)
                 {
-                    if (obsoleteEntries.Contains(entry))
-                    {
-                        affectedBridgeTables.Add((table.DungeonId, table.Difficulty, entry.MashType));
-                        removed++;
-                        invalidated = true;
-                        reasons.Add(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_011", table.DungeonId, table.Difficulty, entry.MashType, entry.MashIndex));
-                        continue;
-                    }
                     var missing = entry.MonsterIds.Where(id => !monsters.ContainsKey(id)).ToArray();
                     if (missing.Length == 0 && entry.MonsterIds.Any(id => monsters[id] is null))
                         throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_012") + string.Join(", ", entry.MonsterIds));

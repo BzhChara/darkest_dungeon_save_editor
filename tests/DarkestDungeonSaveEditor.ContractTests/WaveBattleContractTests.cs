@@ -62,7 +62,7 @@ internal static partial class ContractSuite
 
         await RunWpfContractsAsync(async () =>
         {
-            var view = new BattleMapView { UsesSharedProfileMonitor = true };
+            var view = new BattleMapView();
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             T Named<T>(string name) => (T)view.FindName(name);
             object? Field(string name) => typeof(BattleMapView).GetField(name, flags)!.GetValue(view);
@@ -82,7 +82,7 @@ internal static partial class ContractSuite
 
             try
             {
-                await view.LoadProfileAsync(profile, codec, gameDirectory: null);
+                await LoadMapFixtureAsync(view, profile, codec);
                 AssertWaveUi();
                 foreach (var language in new[] { "en", "zh-CN" })
                 {
@@ -96,7 +96,7 @@ internal static partial class ContractSuite
                 raidRoot.Remove("wave_logic");
                 raidRoot["inbattle"] = false;
                 SaveRaid();
-                await view.LoadProfileAsync(profile, codec, gameDirectory: null);
+                await LoadMapFixtureAsync(view, profile, codec);
                 Assert(Named<Canvas>("MapCanvas").Visibility == Visibility.Visible &&
                        Named<Button>("ResetZoomButton").IsEnabled && Named<Button>("ForceTownButton").IsEnabled,
                     "Switching to an ordinary raid must restore its map and controls.");
@@ -128,7 +128,7 @@ internal static partial class ContractSuite
                 }, contentChanged: false, CancellationToken.None);
                 Assert(view.CurrentSnapshot is null && !Named<Button>("ForceTownButton").IsEnabled,
                     "Returning to town through shared synchronization must clear the wave recovery action.");
-                await view.LoadProfileAsync(profile, codec, gameDirectory: null);
+                await LoadMapFixtureAsync(view, profile, codec);
                 AssertWaveUi();
 
                 view.ClearProfile();

@@ -186,21 +186,25 @@ internal static partial class ContractSuite
 
         await RunWpfContractsAsync(async () =>
         {
-            var view = new BattleMapView { UsesSharedProfileMonitor = true };
+            var view = new BattleMapView();
             var button = (Button)view.FindName("ForceCompleteQuestButton");
             var returnButton = (Button)view.FindName("ForceTownButton");
-            var notify = typeof(BattleMapView).GetMethod("NotifySaveEditBusyAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            Task Busy(bool value) => (Task)notify.Invoke(view, [value])!;
             try
             {
                 Assert(!button.IsEnabled && !returnButton.IsEnabled, "Both force actions are disabled before loading.");
-                await view.LoadProfileAsync(profile, codec, null, content);
+                await LoadMapFixtureAsync(view, profile, codec, content);
                 Assert(button.IsEnabled && returnButton.IsEnabled, "A loaded ordinary raid exposes both force actions.");
-                await Busy(true);
-                Assert(!button.IsEnabled && !returnButton.IsEnabled, "Both force actions are disabled during other writes.");
                 var synchronization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                view.SaveEditBusyChanged += busy => busy ? Task.CompletedTask : synchronization.Task;
-                var finishing = Busy(false);
+                view.ProfileEditRunner = async edit =>
+                {
+                    await edit();
+                    await synchronization.Task;
+                };
+                var finishing = view.RunMapEditAsync(() =>
+                {
+                    Assert(!button.IsEnabled && !returnButton.IsEnabled, "Both force actions are disabled during other writes.");
+                    return Task.CompletedTask;
+                });
                 Assert(!button.IsEnabled && !returnButton.IsEnabled && !finishing.IsCompleted, "Both actions stay disabled until synchronization completes.");
                 synchronization.SetResult();
                 await finishing;
@@ -290,7 +294,7 @@ internal static partial class ContractSuite
             };
             window.Show();
             var map = (BattleMapView)window.FindName("BattleMapPanel");
-            await map.LoadProfileAsync(prepared.Profile, codec, null, prepared.Content);
+            await LoadMapFixtureAsync(map, prepared.Profile, codec, prepared.Content);
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var generation = (int)typeof(BattleMapView).GetField("_profileGeneration", flags)!.GetValue(map)!;
             var action = typeof(BattleMapView).GetMethod("CompleteQuestAsync", flags)!;

@@ -12,15 +12,11 @@ public partial class MainWindow
         // Publish the board only through the same stable profile synchronization as the other pages.
         var showBoard = _quantitySaveContext == QuantityItemSaveContext.Town;
         QuestBoardPanel.SetProfileLoaded(_catalogProfileDirectory is not null);
-        QuestBoardPanel.Configure(GameDirectoryTextBox.Text);
         QuestBoardPanel.Visibility = showBoard ? Visibility.Visible : Visibility.Collapsed;
         BattleMapPanel.Visibility = showBoard ? Visibility.Collapsed : Visibility.Visible;
         LocalizedUi.Set(BattleTab, HeaderedContentControl.HeaderProperty,
             () => EditorText.Get(showBoard ? "QuestBoard_Tab" : "MainWindow_042"));
     }
-
-    private void QuestBoardPanel_PreviewActionApplied(string message) =>
-        AppendStatusSafely(message, "QuestBoard: preview action");
 
     private async Task QuestBoardPanel_SaveEditRequested(QuestBoardEditRequest request)
     {

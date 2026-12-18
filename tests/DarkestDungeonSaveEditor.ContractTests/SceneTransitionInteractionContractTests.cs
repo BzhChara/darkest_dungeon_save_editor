@@ -183,7 +183,7 @@ internal static partial class ContractSuite
             Set("_activeContentSnapshot", content);
             Set("_allItems", items.Items);
             Set("_quantitySaveContext", items.SaveContext);
-            await panel.LoadProfileAsync(profile, codec, f.GameRoot, content, localModDirectory: f.LocalModDirectory);
+            panel.InitializeProfile(profile, codec, f.GameRoot, content, null, f.LocalModDirectory);
             await (Task)Call("StartProfileSyncAsync", content, items, codec, f.GameRoot, null, f.LocalModDirectory,
                 ProfileCatalogContentFingerprint.Capture(content.Sources), locations)!;
             var heroes = HeroClassCatalog.Load(content);

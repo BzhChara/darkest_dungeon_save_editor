@@ -36,7 +36,7 @@ internal static partial class ContractSuite
         var legacy = Resolve(null, null);
         ActiveContentResolver.ValidateSourceBindings(legacy.Resolution, legacy.Sources);
         Assert(legacy.AppliedModCount == 0 && legacy.Sources.Count == 1,
-            "Profiles predating the Mod list still load and validate without Mods.");
+            "A missing Mod list resolves to no enabled Mods on load and recheck.");
         foreach (var malformed in new[] { "null", "[]", "\"bad\"", "7", "false" })
         {
             savedRoot["applied_ugcs_1_0"] = JsonNode.Parse(malformed);

@@ -10,10 +10,9 @@ namespace DarkestDungeonSaveEditor.App;
 public partial class QuestBoardPreview : UserControl
 {
     private readonly QuestBoardPreviewAssets _assets = new();
-    private List<QuestBoardSample> _samples = [];
-    private IReadOnlyList<QuestBoardRegion> _regions = [];
+    private IReadOnlyList<QuestBoardEntry> _entries = [];
+    private IReadOnlyList<QuestBoardRegionSnapshot> _regions = [];
     private QuestBoardSnapshot? _snapshot;
-    private bool _fixtureMode;
     private bool _updatingUnpositioned;
     private Guid? _selected;
     private ContextMenu? _menu;
@@ -21,12 +20,10 @@ public partial class QuestBoardPreview : UserControl
     private Window? _expandedWindow;
     private bool _ready;
     private bool _profileLoaded;
-    private string? _pendingGameDirectory;
     private readonly Dictionary<(double X, double Y), string> _regionChoices = [];
     private double _selectionAngle = Random.Shared.NextDouble() * 360;
 
     public event Func<bool>? ProfileBrowseChecking;
-    public event Action<string>? PreviewActionApplied;
     public event Func<QuestBoardEditRequest, Task>? SaveEditRequested;
 
     public QuestBoardPreview()
@@ -35,7 +32,7 @@ public partial class QuestBoardPreview : UserControl
         _ready = true;
     }
 
-    internal IReadOnlyList<QuestBoardSample> Samples => _samples;
+    internal IReadOnlyList<QuestBoardEntry> Entries => _entries;
     internal Guid? SelectedKey => _selected;
 
     internal void SetProfileLoaded(bool loaded)
@@ -44,7 +41,7 @@ public partial class QuestBoardPreview : UserControl
         if (!loaded)
         {
             DismissTransientUi();
-            if (!_fixtureMode) SetSnapshot(null);
+            SynchronizeProfile(null, null, contentChanged: false);
         }
         UpdateBoardState();
     }
@@ -52,22 +49,8 @@ public partial class QuestBoardPreview : UserControl
     private bool CanInteract() => _profileLoaded && IsEnabled && IsVisible &&
         ProfileBrowseChecking?.Invoke() == true;
 
-    internal void Configure(string? gameDirectory)
-    {
-        _pendingGameDirectory = gameDirectory;
-        if (_ready && IsVisible && ConfigureAssets()) RebuildBoard();
-    }
-
-    private bool ConfigureAssets()
-    {
-        var changed = _assets.Configure(_pendingGameDirectory);
-        if (changed && !_fixtureMode) UpdateResolvedImages();
-        return changed;
-    }
-
     private void Preview_Loaded(object sender, RoutedEventArgs e)
     {
-        if (ConfigureAssets()) RebuildBoard();
         RefreshMapView();
     }
 
@@ -76,7 +59,6 @@ public partial class QuestBoardPreview : UserControl
         if (!_ready) return;
         if (IsVisible)
         {
-            if (ConfigureAssets()) RebuildBoard();
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RefreshMapView));
         }
         else DismissTransientUi();
@@ -114,10 +96,10 @@ public partial class QuestBoardPreview : UserControl
         foreach (var position in _regions.Where(region => region.HasLayout).GroupBy(region => (region.X, region.Y)))
         {
             var alternatives = position.ToArray();
-            var selectedRegion = _samples.FirstOrDefault(sample => sample.Key == _selected)?.RegionId;
+            var selectedRegion = _entries.FirstOrDefault(entry => entry.Key == _selected)?.RegionId;
             var region = alternatives.FirstOrDefault(item => item.Id == selectedRegion) ??
                 alternatives.FirstOrDefault(item => item.Id == _regionChoices.GetValueOrDefault(position.Key)) ??
-                alternatives.FirstOrDefault(item => _samples.Any(sample => sample.RegionId == item.Id)) ?? alternatives[0];
+                alternatives.FirstOrDefault(item => _entries.Any(entry => entry.RegionId == item.Id)) ?? alternatives[0];
             _regionChoices[position.Key] = region.Id;
             // The region is a layout container, not an invisible input surface.
             // Only headers and quest buttons intercept the viewport's global menu.
@@ -125,12 +107,12 @@ public partial class QuestBoardPreview : UserControl
             Canvas.SetLeft(panel, region.X);
             Canvas.SetTop(panel, region.Y);
             AddRegionHeader(panel, region, alternatives);
-            var entries = _samples.Where(x => x.RegionId == region.Id).ToArray();
+            var entries = _entries.Where(x => x.RegionId == region.Id).ToArray();
             var columns = region.QuestsPerRow;
             for (var index = 0; index < entries.Length; index++)
             {
                 var entry = entries[index];
-                var bounds = _assets.QuestIconBounds(entry.Choice);
+                var bounds = _assets.QuestIconBounds(entry.Quest);
                 var content = new Grid { Width = bounds.Width, Height = bounds.Height };
                 if (entry.Key == _selected)
                 {
@@ -144,18 +126,18 @@ public partial class QuestBoardPreview : UserControl
                     background.Children.Add(selected);
                     content.Children.Add(background);
                 }
-                content.Children.Add(_assets.QuestIcon(entry.Choice));
+                content.Children.Add(_assets.QuestIcon(entry.Quest));
                 var button = new QuestBoardTaskButton
                 {
                     Style = (Style)FindResource("BoardMapButton"), Content = content, Tag = entry.Key,
-                    ToolTip = FormatSample(entry), Width = bounds.Width, Height = bounds.Height,
-                    ContainsArtwork = _assets.QuestHitTest(entry.Choice)
+                    ToolTip = FormatQuest(entry), Width = bounds.Width, Height = bounds.Height,
+                    ContainsArtwork = _assets.QuestHitTest(entry.Quest)
                 };
-                System.Windows.Automation.AutomationProperties.SetName(button, FormatSample(entry));
-                button.Click += (_, _) => SelectSample(entry.Key);
+                System.Windows.Automation.AutomationProperties.SetName(button, FormatQuest(entry));
+                button.Click += (_, _) => SelectQuest(entry.Key);
                 button.MouseRightButtonUp += (_, e) =>
                 {
-                    SelectSample(entry.Key);
+                    SelectQuest(entry.Key);
                     ShowMenu(region.Id, entry.Key, MapViewport);
                     e.Handled = true;
                 };
@@ -172,10 +154,10 @@ public partial class QuestBoardPreview : UserControl
         RefreshMapView();
     }
 
-    private static string FormatSample(QuestBoardSample entry) =>
-        $"{entry.Choice.Name} · {QuestBoardPreviewData.Difficulty(entry.Choice.Difficulty)} · {QuestBoardPreviewData.Length(entry.Choice.Length)}";
+    private static string FormatQuest(QuestBoardEntry entry) =>
+        $"{entry.Quest.Name} · {QuestBoardPreviewData.Difficulty(entry.Quest.Difficulty)} · {QuestBoardPreviewData.Length(entry.Quest.Length)}";
 
-    private void SelectSample(Guid? key)
+    private void SelectQuest(Guid? key)
     {
         if (!CanInteract()) return;
         _selected = key;
@@ -187,9 +169,9 @@ public partial class QuestBoardPreview : UserControl
 
     private void RefreshDetails()
     {
-        var selected = _samples.FirstOrDefault(x => x.Key == _selected);
+        var quest = _entries.FirstOrDefault(x => x.Key == _selected)?.Quest;
         RewardPanel.Children.Clear();
-        if (selected is null)
+        if (quest is null)
         {
             QuestName.Text = EditorText.Get("QuestBoard_SelectTask");
             QuestDescription.Text = QuestSpecs.Text = QuestObjective.Text = CampingText.Text = string.Empty;
@@ -197,65 +179,37 @@ public partial class QuestBoardPreview : UserControl
             SizeRewardPanel();
             return;
         }
-        QuestName.Text = selected.Choice.Name;
-        QuestName.ToolTip = selected.Choice.Name;
-        QuestDescription.Text = selected.Choice.Description;
-        QuestDescription.ToolTip = selected.Choice.Description;
+        QuestName.Text = quest.Name;
+        QuestName.ToolTip = quest.Name;
+        QuestDescription.Text = quest.Description;
+        QuestDescription.ToolTip = quest.Description;
         QuestSpecs.Inlines.Clear();
-        QuestSpecs.Inlines.Add(QuestBoardPreviewData.Length(selected.Choice.Length) + " | ");
-        QuestSpecs.Inlines.Add(new System.Windows.Documents.Run(QuestBoardPreviewData.Difficulty(selected.Choice.Difficulty))
+        QuestSpecs.Inlines.Add(QuestBoardPreviewData.Length(quest.Length) + " | ");
+        QuestSpecs.Inlines.Add(new System.Windows.Documents.Run(QuestBoardPreviewData.Difficulty(quest.Difficulty))
         {
-            Foreground = new SolidColorBrush(selected.Choice.Difficulty switch
+            Foreground = new SolidColorBrush(quest.Difficulty switch
             {
                 1 => Color.FromRgb(153, 192, 83),
                 3 => Color.FromRgb(215, 170, 67),
                 _ => Color.FromRgb(212, 74, 60)
             })
         });
-        var campCount = selected.Choice.IsGenerated || selected.Choice.Kind == "kill_boss" || selected.Choice.Kind == "darkest" ||
-                        selected.Choice.PlotId?.StartsWith("plot_darkest_dungeon_", StringComparison.Ordinal) == true
-            ? selected.Choice.Length - 1 : 0;
-        CampingText.Text = selected.Choice.SavedQuest is { } saved
-            ? saved.HasRandomCamping ? "×?" : $"×{saved.Firewood}"
-            : $"×{campCount}";
-        CampingText.ToolTip = selected.Choice.SavedQuest is { CampingTooltip.Length: > 0 } camp ? camp.CampingTooltip : null;
-        QuestObjective.Text = selected.Choice.Objective;
-        QuestObjective.ToolTip = selected.Choice.Objective;
-        if (selected.Choice.SavedQuest is { } quest)
+        CampingText.Text = quest.HasRandomCamping ? "×?" : $"×{quest.Firewood}";
+        CampingText.ToolTip = quest.CampingTooltip.Length > 0 ? quest.CampingTooltip : null;
+        QuestObjective.Text = quest.Objective;
+        QuestObjective.ToolTip = quest.Objective;
+        foreach (var reward in quest.Rewards)
         {
-            foreach (var reward in quest.Rewards)
-            {
-                var slot = CreateRewardSlot(reward.IconPath, reward.Amount.ToString("N0"),
-                    reward.Rarity.Length > 0 ? reward.Rarity : null);
-                slot.ToolTip = $"{reward.Name} ×{reward.Amount:N0}";
-                System.Windows.Automation.AutomationProperties.SetName(slot, (string)slot.ToolTip);
-                if (_assets.Image(reward.IconPath) is null)
-                    slot.Children.Add(new TextBlock
-                    {
-                        Text = reward.Name, TextWrapping = TextWrapping.Wrap, Width = 72,
-                        Margin = new Thickness(4, 35, 0, 0), Foreground = (Brush)FindResource("GoldBrush")
-                    });
-                RewardPanel.Children.Add(slot);
-            }
-            SizeRewardPanel();
-            return;
-        }
-        // Fixed sample rewards illustrate the detail panel, not reward-generation rules.
-        RewardPanel.Children.Add(CreateRewardSlot("panels/icons_equip/gold/inv_gold+_3.png", "3,000"));
-        RewardPanel.Children.Add(CreateRewardSlot("panels/icons_equip/heirloom/inv_heirloom+crest.png", "6"));
-        var trinkets = new[]
-        {
-            (Id: "accuracy_stone", Rarity: "very_common", Name: EditorText.Get("QuestBoard_TrinketAccuracyStone")),
-            (Id: "tough_ring", Rarity: "very_rare", Name: EditorText.Get("QuestBoard_TrinketToughRing")),
-            (Id: "speed_stone", Rarity: "common", Name: EditorText.Get("QuestBoard_TrinketSpeedStone")),
-            (Id: "stunning_satchel", Rarity: "common", Name: EditorText.Get("QuestBoard_TrinketStunningSatchel"))
-        };
-        foreach (var trinket in trinkets.Take(selected.Choice.Kind == "recovery" ? trinkets.Length : 1))
-        {
-            var slot = CreateRewardSlot($"panels/icons_equip/trinket/inv_trinket+{trinket.Id}.png",
-                rarity: trinket.Rarity);
-            slot.ToolTip = trinket.Name;
-            System.Windows.Automation.AutomationProperties.SetName(slot, trinket.Name);
+            var slot = CreateRewardSlot(reward.IconPath, reward.Amount.ToString("N0"),
+                reward.Rarity.Length > 0 ? reward.Rarity : null);
+            slot.ToolTip = $"{reward.Name} ×{reward.Amount:N0}";
+            System.Windows.Automation.AutomationProperties.SetName(slot, (string)slot.ToolTip);
+            if (_assets.Image(reward.IconPath) is null)
+                slot.Children.Add(new TextBlock
+                {
+                    Text = reward.Name, TextWrapping = TextWrapping.Wrap, Width = 72,
+                    Margin = new Thickness(4, 35, 0, 0), Foreground = (Brush)FindResource("GoldBrush")
+                });
             RewardPanel.Children.Add(slot);
         }
         SizeRewardPanel();
@@ -274,10 +228,9 @@ public partial class QuestBoardPreview : UserControl
         {
             var root = Item(EditorText.Get(label), icon);
             var choices = EditChoices(regionId);
-            root.IsEnabled = choices.Length > 0 && (_fixtureMode || SaveEditRequested is not null);
-            var groups = _fixtureMode
-                ? Enum.GetValues<QuestBoardCategory>().Select(category => (Category: (QuestBoardCategory?)category, Type: string.Empty))
-                : choices.Select(choice => (choice.Category, Type: choice.Category is null ? choice.NativeType : string.Empty)).Distinct()
+            root.IsEnabled = choices.Length > 0 && SaveEditRequested is not null;
+            var groups = choices.Select(item => item.Quest)
+                .Select(quest => (quest.Category, Type: quest.Category is null ? quest.Type : string.Empty)).Distinct()
                     .OrderBy(group => group.Category is { } category ? (int)category : int.MaxValue).ThenBy(group => group.Type);
             foreach (var (category, nativeType) in groups)
             {
@@ -305,13 +258,12 @@ public partial class QuestBoardPreview : UserControl
         {
             AddCategories("QuestBoard_Replace", MapMenuIcon.Replace, taskKey);
             var remove = Item(EditorText.Get("QuestBoard_Delete"), MapMenuIcon.Remove);
-            remove.IsEnabled = _fixtureMode || SaveEditRequested is not null;
+            remove.IsEnabled = SaveEditRequested is not null;
             remove.Click += async (_, e) =>
             {
                 e.Handled = true;
                 if (!CanInteract()) return;
-                if (_fixtureMode) RemoveSample(taskKey);
-                else if (_snapshot is { } snapshot && _samples.FirstOrDefault(item => item.Key == taskKey)?.Choice.SavedQuest is { } quest)
+                if (_snapshot is { } snapshot && _entries.FirstOrDefault(item => item.Key == taskKey)?.Quest is { } quest)
                 {
                     CloseMenu();
                     if (SaveEditRequested is { } handler)
@@ -342,8 +294,7 @@ public partial class QuestBoardPreview : UserControl
             Header = EditorText.Get("QuestBoard_Add"), Style = (Style)FindResource("BattleMapMenuItemStyle"),
             Icon = MapMenuIcons.Create(MapMenuIcon.Add, file => _assets.Image("panels/icons_map/" + file))
         };
-        var regions = _fixtureMode ? _regions.Select(region => (region.Id, region.Name)) :
-            (_editCatalog?.Regions ?? []).Select(region => (region.Id, region.Name));
+        var regions = _editCatalog?.Regions ?? [];
         foreach (var region in regions)
         {
             if (!EditChoices(region.Id).Any()) continue;
@@ -353,7 +304,7 @@ public partial class QuestBoardPreview : UserControl
             categories.Header = region.Name;
             root.Items.Add(categories);
         }
-        root.IsEnabled = root.Items.Count > 0 && (_fixtureMode || SaveEditRequested is not null);
+        root.IsEnabled = root.Items.Count > 0 && SaveEditRequested is not null;
         menu.Items.Add(root);
         return menu;
     }
@@ -371,7 +322,7 @@ public partial class QuestBoardPreview : UserControl
 
     private void UnpositionedQuests_ShowMenu(object sender, MouseButtonEventArgs e)
     {
-        if (UnpositionedQuests.SelectedValue is Guid key && _samples.FirstOrDefault(item => item.Key == key) is { } entry)
+        if (UnpositionedQuests.SelectedValue is Guid key && _entries.FirstOrDefault(item => item.Key == key) is { } entry)
         {
             ShowMenu(entry.RegionId, key, UnpositionedQuests);
             e.Handled = true;
@@ -384,8 +335,8 @@ public partial class QuestBoardPreview : UserControl
         _menu = null;
     }
 
-    private static bool MatchesCategory(QuestBoardChoice choice, QuestBoardCategory? category, string nativeType) =>
-        category is not null ? choice.Category == category : choice.Category is null && choice.NativeType == nativeType;
+    private static bool MatchesCategory(QuestBoardTemplate item, QuestBoardCategory? category, string nativeType) =>
+        category is not null ? item.Quest.Category == category : item.Quest.Category is null && item.Quest.Type == nativeType;
 
     private async Task OpenPickerAsync(string regionId, QuestBoardCategory? category, string nativeType, Guid? replacing)
     {
@@ -394,46 +345,19 @@ public partial class QuestBoardPreview : UserControl
         if (choices.Length == 0) return;
         var snapshot = _snapshot;
         CloseMenu();
-        var previous = _samples.FirstOrDefault(x => x.Key == replacing);
+        var previous = _entries.FirstOrDefault(x => x.Key == replacing);
         var regionName = _regions.FirstOrDefault(item => item.Id == regionId)?.Name ??
             EditorText.ContentName(_editCatalog?.Regions.FirstOrDefault(item => item.Id == regionId)?.LocalizedName ?? BilingualContentName.Empty, regionId);
         var dialog = new QuestBoardPreviewDialog(regionName,
             category is { } known ? QuestBoardPreviewData.CategoryName(known) : nativeType,
-            choices, previous?.Choice, _assets, _fixtureMode)
+            choices, previous?.Quest, _assets)
         {
             Owner = _expandedWindow ?? Window.GetWindow(this)
         };
         if (!_picker.Show(dialog) || dialog.SelectedChoice is not { } choice) return;
-        if (_fixtureMode) ApplySample(regionId, choice, replacing);
-        else if (ReferenceEquals(snapshot, _snapshot) && snapshot is not null && CanInteract() && SaveEditRequested is { } handler)
+        if (ReferenceEquals(snapshot, _snapshot) && snapshot is not null && CanInteract() && SaveEditRequested is { } handler)
             await handler(new(replacing is null ? QuestBoardEditKind.Create : QuestBoardEditKind.Replace,
-                snapshot.SourceSha256, previous?.Choice.SavedQuest?.SaveKey, choice.TemplateKey));
-    }
-
-    internal void ApplySample(string regionId, QuestBoardChoice choice, Guid? replacing = null)
-    {
-        if (!_fixtureMode || !CanInteract()) return;
-        if (!QuestBoardPreviewData.Choices(regionId).Contains(choice)) return;
-        var index = replacing is { } key ? _samples.FindIndex(x => x.Key == key) : -1;
-        if (replacing is not null && index < 0) return;
-        var entry = QuestBoardSample.Create(regionId, choice);
-        if (index >= 0) _samples[index] = entry; else _samples.Add(entry);
-        _selected = entry.Key;
-        RewardsScroll.ScrollToTop();
-        RewardInventoryScroll.ScrollToTop();
-        RebuildBoard();
-        PreviewActionApplied?.Invoke(EditorText.Format(index >= 0 ? "QuestBoard_Replaced" : "QuestBoard_Added", choice.Name));
-    }
-
-    internal void RemoveSample(Guid key)
-    {
-        if (!_fixtureMode || !CanInteract()) return;
-        var selected = _samples.FirstOrDefault(x => x.Key == key);
-        if (selected is null) return;
-        _samples.Remove(selected);
-        if (_selected == key) _selected = _samples.FirstOrDefault(x => x.RegionId == selected.RegionId)?.Key;
-        RebuildBoard();
-        PreviewActionApplied?.Invoke(EditorText.Format("QuestBoard_Deleted", selected.Choice.Name));
+                snapshot.SourceSha256, previous?.Quest.SaveKey, choice.Key));
     }
 
 }

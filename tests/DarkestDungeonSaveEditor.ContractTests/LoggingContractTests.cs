@@ -89,10 +89,9 @@ internal static partial class ContractSuite
                loading.Replace("\r\n", "\n", StringComparison.Ordinal).Contains("finally\n        {\n            // Flush partial results", StringComparison.Ordinal) &&
                battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_Commands_032\"), encounters.Issues)", StringComparison.Ordinal) &&
                battleLoading.Contains("diagnosticBatch.Add(EditorText.Get(\"BattleMapView_ProfileLifecycle_015\"), attachments.Issues)", StringComparison.Ordinal) &&
-               battleLoading.Contains("if (ownsDiagnosticBatch)", StringComparison.Ordinal) &&
                app.Contains("foreach (var entry in batch.Drain())", StringComparison.Ordinal) &&
                app.Contains("RecordException(\"Catalog diagnostics: flush\", ex)", StringComparison.Ordinal),
-            "Main and battle loads must share one diagnostic batch, flush partial results on exit, and give standalone battle loads their own guarded flush.");
+            "Main and battle loads must share one diagnostic batch and flush partial results on exit.");
         Assert(battleLoading.Contains("BattleMapView_ProfileLifecycle_009", StringComparison.Ordinal) &&
                battleLoading.Contains("BattleMapView_ProfileLifecycle_013", StringComparison.Ordinal) &&
                !battleLoading.Contains("当前可写 hall", StringComparison.Ordinal),

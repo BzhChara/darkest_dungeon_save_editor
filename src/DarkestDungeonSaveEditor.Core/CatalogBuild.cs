@@ -18,16 +18,6 @@ public sealed class CatalogBuild
     internal IDisposable EnterRead() => new Scope(this);
     internal static IDisposable? Suspend() => Current is null ? null : new Scope(null);
 
-    // Only named catalog operations can use the batch. A caller must not be able
-    // to wrap a write guard in a cached manifest read.
-    public Task<ProfileCatalogSnapshot> ReadProfileAsync(ProfileCatalogSnapshotReader reader,
-        CancellationToken token = default, bool refreshContent = false) =>
-        ReadAsync(() => reader.ReadAsync(token, refreshContent));
-
-    public Task<QuantityItemCatalogResult> LoadQuantityItemsAsync(ActiveContentSnapshot content,
-        DsonSaveCodec codec, CancellationToken token = default) =>
-        ReadAsync(() => QuantityItemCatalog.LoadAsync(content, codec, token));
-
     public TrinketCatalogResult LoadTrinkets(ActiveContentSnapshot content) =>
         Read(() => TrinketCatalog.Load(content));
 
@@ -36,9 +26,6 @@ public sealed class CatalogBuild
 
     public HeroClassCatalogResult LoadHeroes(ActiveContentSnapshot content) =>
         Read(() => HeroClassCatalog.Load(content));
-
-    public IReadOnlyDictionary<string, string> ResolveMapArtwork(ActiveContentSnapshot content, List<string> issues) =>
-        Read(() => BattleMapArtwork.Resolve(content, issues));
 
     public BattleEncounterCatalogResult LoadEncounters(ActiveContentSnapshot content, BattleMapSnapshot snapshot) =>
         Read(() => BattleEncounterCatalog.Load(content, snapshot));
@@ -51,15 +38,6 @@ public sealed class CatalogBuild
         using var scope = new Scope(this);
         return load();
     }
-
-    private async Task<T> ReadAsync<T>(Func<Task<T>> load)
-    {
-        using var scope = new Scope(this);
-        return await load().ConfigureAwait(false);
-    }
-
-    public string CaptureFingerprint(IReadOnlyList<ActiveContentSource> sources, CancellationToken token = default) =>
-        ProfileCatalogContentFingerprint.Capture(sources, token, StartCheck());
 
     internal ModManifestBatch StartCheck()
     {

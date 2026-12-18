@@ -299,10 +299,6 @@ Right-click to open the action menu</value>
     <value>profile={0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_034">
-    <value>Cleared {0} in the preview. The save has not changed.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_Commands_035">
     <value>The map is refreshing or another operation is running. Select the target again.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
@@ -575,10 +571,6 @@ Right-click to open the action menu</value>
     <value>Battle map operation failed</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_103">
-    <value>Preview: party moved to {0}. The save has not changed.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_Content_001">
     <value>The map or content catalog has changed. Select the target again.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Content.cs</comment>
@@ -651,14 +643,6 @@ Right-click to open the action menu</value>
     <value> previous expedition={0}; backup={1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_ForceTown_011">
-    <value>The next load of {0} will start in town. Start the game and load this profile now.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ForceTown_012">
-    <value>Return-to-town state written</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_013">
     <value>operation ID={0}; profile={1};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
@@ -687,44 +671,8 @@ Right-click to open the action menu</value>
     <value>Forced return to town failed</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_001">
-    <value>Auto-refresh unavailable: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_002">
-    <value>The expedition save is incomplete. The editor will keep monitoring and retry automatically.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_003">
-    <value>Waiting for a complete save</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_004">
-    <value>Keeping previous snapshot · Waiting for the other expedition save</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_005">
-    <value>The profile has returned to town. The map will appear automatically after the next expedition is saved.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_006">
-    <value>Waiting for an expedition</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_007">
-    <value>Save changed · Reading a safe snapshot</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_LiveRefresh_008">
     <value>Synced at {0:HH:mm:ss}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_009">
-    <value>The game is writing the map and a complete snapshot is not yet available. The editor will retry automatically.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_LiveRefresh_010">
-    <value>Keeping previous snapshot · Waiting to retry: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_MapConstruction_001">
@@ -815,60 +763,8 @@ Right-click to open the action menu</value>
     <value>Darkest Dungeon</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_023">
-    <value>Entrance room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_024">
-    <value>Crossroads room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_025">
-    <value>Unknown corridor</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_026">
-    <value>Treasure room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_027">
-    <value>Completed room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_028">
-    <value>Boss preview room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_MapConstruction_029">
-    <value>Side room</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_001">
-    <value>{0} · Expedition map prototype</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_002">
-    <value>Right-click a room or corridor tile for actions.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_003">
-    <value>Prototype data · No save loaded</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_004">
     <value>Load a profile to read its real map during an expedition.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_005">
-    <value>No save loaded</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_006">
-    <value>Safely reading the current expedition map…</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_007">
-    <value>Reading save</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_008">
@@ -931,14 +827,6 @@ Right-click to open the action menu</value>
     <value>Diagnostics are included in this catalog log.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_023">
-    <value>The profile is in town. The map will appear automatically after an expedition starts and the game saves.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_024">
-    <value>The expedition map cannot be read yet. The editor will keep monitoring for the next complete save.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_025">
     <value>Current expedition map</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
@@ -946,10 +834,6 @@ Right-click to open the action menu</value>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_026">
     <value>No expedition map is available.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_ProfileSync_001">
-    <value>The profile is in town. The map will appear automatically after an expedition is saved.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileSync_002">
     <value>The map or raid save changed during synchronization.</value>
@@ -1810,26 +1694,6 @@ Backup directory:
     <value> Negative {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_018">
-    <value>Defined {0} / flagged {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_019">
-    <value> (unlock at least one on generation) / </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_020">
-    <value> Selection limit {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_021">
-    <value>Class {0} / shared {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_RowModels_022">
-    <value>Camping skill data is incomplete</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.RowModels.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_State_001">
     <value>ITEMS</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
@@ -1905,22 +1769,6 @@ Backup directory:
   <data xml:space="preserve" name="ActiveContentResolver_001">
     <value>Active Mod/DLC source mappings changed. Reload the content catalog and generate a new preview.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ActiveContentResolver.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_001">
-    <value>The selected encounter does not belong to the current encounter catalog snapshot.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_002">
-    <value>This profile already enables another DDSE Encounter Bridge. Complete or delete its encounters first,</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_003">
-    <value> confirm that the map and battle no longer reference the added indices, then disable the old Bridge and reload the catalog.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterBridgeProbeBuilder_004">
-    <value>Bridge output directory already exists: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterBridgeProbeBuilder.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_001">
     <value>Encounter exclusion summary (global Bridge): {0} encounter rows;</value>
@@ -3122,8 +2970,8 @@ Backup directory:
     <value>Automatic battle cleanup deferred; historical writes lack a verifiable expedition instance identifier.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
-  <data xml:space="preserve" name="EditorBattleHistory_005">
-    <value>Historical write backup changed and cannot justify removing a map battle: {0}</value>
+  <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
+    <value>The battle maintenance record in {0} has a missing or unsupported version. Only versions 2 and 3 are supported.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
@@ -3516,10 +3364,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_010">
     <value>Bridge manifest groups differ from dedicated file records. Automatic maintenance is deferred.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_011">
-    <value>{0}/{1}/{2}/{3}: actual monster slots in the legacy Bridge differ from its records; clear the old records before placing again</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_012">
@@ -5016,9 +4860,6 @@ Backup directory:
   <data name="QuestBoard_Tab" xml:space="preserve">
     <value>QUEST BOARD</value>
   </data>
-  <data name="QuestBoard_PreviewLabel" xml:space="preserve">
-    <value>Sample board · No save changes</value>
-  </data>
   <data name="QuestBoard_WindowTitle" xml:space="preserve">
     <value>Quest board</value>
   </data>
@@ -5039,9 +4880,6 @@ Backup directory:
   </data>
   <data name="QuestBoard_Cancel" xml:space="preserve">
     <value>Cancel</value>
-  </data>
-  <data name="QuestBoard_Confirm" xml:space="preserve">
-    <value>Show on preview board</value>
   </data>
   <data name="QuestBoard_SelectTask" xml:space="preserve">
     <value>Select a quest</value>
@@ -5085,69 +4923,6 @@ Backup directory:
   <data name="QuestBoard_ReplaceInRegion" xml:space="preserve">
     <value>Replace a quest · {0}</value>
   </data>
-  <data name="QuestBoard_Added" xml:space="preserve">
-    <value>Added to the preview: {0}. No save changes.</value>
-  </data>
-  <data name="QuestBoard_Replaced" xml:space="preserve">
-    <value>Replaced in the preview: {0}. No save changes.</value>
-  </data>
-  <data name="QuestBoard_Deleted" xml:space="preserve">
-    <value>Removed from the preview: {0}. No save changes.</value>
-  </data>
-  <data name="QuestBoard_Region_crypts" xml:space="preserve">
-    <value>Ruins</value>
-  </data>
-  <data name="QuestBoard_Region_weald" xml:space="preserve">
-    <value>Weald</value>
-  </data>
-  <data name="QuestBoard_Region_warrens" xml:space="preserve">
-    <value>Warrens</value>
-  </data>
-  <data name="QuestBoard_Region_cove" xml:space="preserve">
-    <value>Cove</value>
-  </data>
-  <data name="QuestBoard_Region_darkestdungeon" xml:space="preserve">
-    <value>Darkest Dungeon</value>
-  </data>
-  <data name="QuestBoard_Region_town" xml:space="preserve">
-    <value>Hamlet</value>
-  </data>
-  <data name="QuestBoard_Region_courtyard" xml:space="preserve">
-    <value>Courtyard</value>
-  </data>
-  <data name="QuestBoard_Region_farm" xml:space="preserve">
-    <value>Farmstead</value>
-  </data>
-  <data name="QuestBoard_Kind_explore" xml:space="preserve">
-    <value>Scout</value>
-  </data>
-  <data name="QuestBoard_Kind_cleanse" xml:space="preserve">
-    <value>Cleanse</value>
-  </data>
-  <data name="QuestBoard_Kind_gather" xml:space="preserve">
-    <value>Gather</value>
-  </data>
-  <data name="QuestBoard_Kind_inventory_activate" xml:space="preserve">
-    <value>Activate</value>
-  </data>
-  <data name="QuestBoard_Kind_kill_boss" xml:space="preserve">
-    <value>Defeat the boss</value>
-  </data>
-  <data name="QuestBoard_Kind_recovery" xml:space="preserve">
-    <value>Recover lost trinkets</value>
-  </data>
-  <data name="QuestBoard_Kind_darkest" xml:space="preserve">
-    <value>We Are the Flame</value>
-  </data>
-  <data name="QuestBoard_Kind_invasion" xml:space="preserve">
-    <value>Wolves at the Door</value>
-  </data>
-  <data name="QuestBoard_Kind_courtyard" xml:space="preserve">
-    <value>Defeat the Baron</value>
-  </data>
-  <data name="QuestBoard_Kind_wave" xml:space="preserve">
-    <value>Farmstead expedition</value>
-  </data>
   <data name="QuestBoard_Difficulty_1" xml:space="preserve">
     <value>Apprentice · 1</value>
   </data>
@@ -5172,53 +4947,11 @@ Backup directory:
   <data name="QuestBoard_Length_5" xml:space="preserve">
     <value>Epic</value>
   </data>
-  <data name="QuestBoard_Goal_explore" xml:space="preserve">
-    <value>Explore 90% of rooms.</value>
-  </data>
-  <data name="QuestBoard_Goal_cleanse" xml:space="preserve">
-    <value>Complete 100% of room battles.</value>
-  </data>
-  <data name="QuestBoard_Goal_gather" xml:space="preserve">
-    <value>Collect the required quest items.</value>
-  </data>
-  <data name="QuestBoard_Goal_inventory_activate" xml:space="preserve">
-    <value>Activate the quest objectives using the required items.</value>
-  </data>
-  <data name="QuestBoard_Goal_kill_boss" xml:space="preserve">
-    <value>Find and defeat the region's boss.</value>
-  </data>
-  <data name="QuestBoard_Goal_recovery" xml:space="preserve">
-    <value>Confront the Shrieker and recover lost trinkets.</value>
-  </data>
-  <data name="QuestBoard_Goal_darkest" xml:space="preserve">
-    <value>Defeat the Shuffling Horror.</value>
-  </data>
-  <data name="QuestBoard_Goal_invasion" xml:space="preserve">
-    <value>Defend the Hamlet against the brigands.</value>
-  </data>
-  <data name="QuestBoard_Goal_courtyard" xml:space="preserve">
-    <value>Reach the Baron and defeat him.</value>
-  </data>
-  <data name="QuestBoard_Goal_wave" xml:space="preserve">
-    <value>Survive the Farmstead waves.</value>
-  </data>
   <data name="QuestBoard_Title" xml:space="preserve">
     <value>No quest board to display</value>
   </data>
   <data name="QuestBoard_LoadFirst" xml:space="preserve">
     <value>Load the current profile and wait for synchronization. Town profiles show the quest board; raid profiles show the battle map.</value>
-  </data>
-  <data name="QuestBoard_TrinketAccuracyStone" xml:space="preserve">
-    <value>Accuracy Stone</value>
-  </data>
-  <data name="QuestBoard_TrinketToughRing" xml:space="preserve">
-    <value>Tough Ring</value>
-  </data>
-  <data name="QuestBoard_TrinketSpeedStone" xml:space="preserve">
-    <value>Speed Stone</value>
-  </data>
-  <data name="QuestBoard_TrinketStunningSatchel" xml:space="preserve">
-    <value>Stunning Satchel</value>
   </data>
   <data name="QuestBoard_EstateMap" xml:space="preserve">
     <value>Estate Map</value>
@@ -5250,46 +4983,7 @@ Backup directory:
   <data name="QuestBoard_SelectionHint" xml:space="preserve">
     <value>Select a quest to place on the preview board.</value>
   </data>
-  <data name="QuestBoard_Description_explore" xml:space="preserve">
-    <value>Scout the region and chart its unexplored passages.</value>
-  </data>
-  <data name="QuestBoard_Description_cleanse" xml:space="preserve">
-    <value>Clear the region's rooms of the enemies that infest them.</value>
-  </data>
-  <data name="QuestBoard_Description_gather" xml:space="preserve">
-    <value>Search the region for the supplies needed by the Hamlet.</value>
-  </data>
-  <data name="QuestBoard_Description_inventory_activate" xml:space="preserve">
-    <value>Bring the required supplies and use them at the quest's objectives.</value>
-  </data>
-  <data name="QuestBoard_Description_kill_boss" xml:space="preserve">
-    <value>Hunt down the powerful enemy lurking in this region.</value>
-  </data>
-  <data name="QuestBoard_Description_recovery" xml:space="preserve">
-    <value>The Shrieker has hoarded your lost trinkets. Confront it and reclaim them.</value>
-  </data>
-  <data name="QuestBoard_Description_darkest" xml:space="preserve">
-    <value>Enter the Darkest Dungeon and face the Shuffling Horror.</value>
-  </data>
-  <data name="QuestBoard_Description_invasion" xml:space="preserve">
-    <value>Brigands are attacking the Hamlet. Stop their leader before the town falls.</value>
-  </data>
-  <data name="QuestBoard_Description_courtyard" xml:space="preserve">
-    <value>Venture into the Courtyard and hunt down the Baron.</value>
-  </data>
-  <data name="QuestBoard_Description_wave" xml:space="preserve">
-    <value>Face the Farmstead's relentless waves of enemies.</value>
-  </data>
   <data name="QuestBoard_Length_4" xml:space="preserve"><value>Exhausting</value></data>
-  <data name="QuestBoard_Kind_darkest_beacons" xml:space="preserve"><value>Lighting the Way</value></data>
-  <data name="QuestBoard_Goal_darkest_beacons" xml:space="preserve"><value>Activate the three beacons with quest items.</value></data>
-  <data name="QuestBoard_Description_darkest_beacons" xml:space="preserve"><value>Enter the Darkest Dungeon and light its beacons.</value></data>
-  <data name="QuestBoard_Kind_darkest_portal" xml:space="preserve"><value>Belly of the Beast</value></data>
-  <data name="QuestBoard_Goal_darkest_portal" xml:space="preserve"><value>Find and activate the portal.</value></data>
-  <data name="QuestBoard_Description_darkest_portal" xml:space="preserve"><value>Find a path through the Darkest Dungeon to its portal.</value></data>
-  <data name="QuestBoard_Kind_courtyard_intro" xml:space="preserve"><value>Burn the hives</value></data>
-  <data name="QuestBoard_Goal_courtyard_intro" xml:space="preserve"><value>Use quest items to burn the three hives.</value></data>
-  <data name="QuestBoard_Description_courtyard_intro" xml:space="preserve"><value>Enter the Courtyard and destroy its hives.</value></data>
   <data name="QuestBoard_ReadOnlyLabel" xml:space="preserve"><value>Current quests: {0} · Read only</value></data>
   <data name="QuestBoard_ReadOnly" xml:space="preserve"><value>The current quest board is read only.</value></data>
   <data name="QuestBoard_NoBoard" xml:space="preserve"><value>This profile has no quest board to display.</value></data>

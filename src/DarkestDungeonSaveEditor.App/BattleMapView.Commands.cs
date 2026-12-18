@@ -15,9 +15,7 @@ public partial class BattleMapView : UserControl
                                  cell.Content == PrototypeContent.Entrance ||
                                  cell.Content == PrototypeContent.SecretDoor ||
                                  IsUnsupportedScriptContent(cell);
-        var hasPersistedContent = cell.SourceAreaId is null
-            ? cell.Content != PrototypeContent.None
-            : cell.RawContent != 0;
+        var hasPersistedContent = cell.RawContent != 0;
         var hasDeletableContent = hasPersistedContent || cell.HasResidualContentBinding;
         var contextMenu = new ContextMenu
         {
@@ -80,11 +78,9 @@ public partial class BattleMapView : UserControl
 
     private static bool IsHungerContent(PrototypeMapCell cell) =>
         cell.Content == PrototypeContent.Hunger ||
-        (cell.SourceAreaId is not null &&
-         cell.RawContent == (int)BattleMapTileContent.Hunger);
+        cell.RawContent == (int)BattleMapTileContent.Hunger;
 
     private static bool IsUnsupportedScriptContent(PrototypeMapCell cell) =>
-        cell.SourceAreaId is not null &&
         (cell.RawContent is
                 (int)BattleMapTileContent.Ambush or
                 (int)BattleMapTileContent.Happening or
@@ -161,7 +157,6 @@ public partial class BattleMapView : UserControl
     private bool CanEditBattleAttachment(PrototypeMapCell cell) =>
         _currentSnapshot is not null &&
         cell.Kind == PrototypeCellKind.Room &&
-        cell.SourceAreaId is not null &&
         !string.Equals(
             cell.SourceAreaId,
             _currentSnapshot.EntranceAreaId,
@@ -403,7 +398,7 @@ public partial class BattleMapView : UserControl
         var gameDirectory = _gameDirectory;
         var workshopDirectory = _workshopDirectory;
         var localModDirectory = _localModDirectory;
-        var placement = new BattleMapPlacementTarget(target.SourceAreaId!, target.SourceTileId!);
+        var placement = new BattleMapPlacementTarget(target.SourceAreaId, target.SourceTileId);
         await ApplySaveEditAsync(
             target,
             profile,
@@ -493,14 +488,6 @@ public partial class BattleMapView : UserControl
 
     private async Task DeleteContentAsync(PrototypeMapCell target)
     {
-        if (_currentSnapshot is null)
-        {
-            target.Content = PrototypeContent.None;
-            target.ContentLabel = null;
-            RefreshCellVisual(target);
-            LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Format("BattleMapView_Commands_034", target.DisplayName));
-            return;
-        }
         if (!TryGetWritableContext(target, out var owner, out var profile, out var snapshot, out var service))
         {
             LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_Commands_035"));
@@ -532,11 +519,6 @@ public partial class BattleMapView : UserControl
 
     private async Task MovePartyAsync(PrototypeMapCell target)
     {
-        if (_currentSnapshot is null)
-        {
-            MovePartyPreview(target);
-            return;
-        }
         if (!TryGetWritableContext(target, out var owner, out var profile, out var snapshot, out var service))
         {
             LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_Commands_035"));
@@ -683,8 +665,6 @@ public partial class BattleMapView : UserControl
                profile is not null &&
                snapshot is not null &&
                service is not null &&
-               target.SourceAreaId is not null &&
-               target.SourceTileId is not null &&
                _cells.Contains(target) &&
                !_isApplyingEdit;
     }
@@ -701,24 +681,17 @@ public partial class BattleMapView : UserControl
     {
         if (!await CheckProfileEditAsync()) return;
         var generation = _profileGeneration;
-        var refreshAfterFailure = false;
-        await RunMapEditAsync(async () =>
-        {
-            refreshAfterFailure = await CommitMapEditAsync(target, profile, snapshot, service, kind, encounter,
-                attachment, encounterResolver, generation);
-        });
-        if (refreshAfterFailure && !UsesSharedProfileMonitor && generation == _profileGeneration)
-            await RefreshLiveSnapshotAsync(generation);
+        await RunMapEditAsync(() => CommitMapEditAsync(target, profile, snapshot, service, kind, encounter,
+            attachment, encounterResolver, generation));
     }
 
-    private async Task<bool> CommitMapEditAsync(PrototypeMapCell target, SaveProfile profile,
+    private async Task CommitMapEditAsync(PrototypeMapCell target, SaveProfile profile,
         BattleMapSnapshot snapshot, BattleMapEditService service, BattleMapEditKind kind,
         BattleEncounterDefinition? encounter, BattleRoomAttachmentDefinition? attachment,
         Func<Task<BattleEncounterDefinition>>? encounterResolver, int generation)
     {
         var committed = false;
         var managedEncounterResolved = false;
-        var refreshedSuccessfully = false;
         PreparedBattleMapEdit? prepared = null;
         string? backupDirectory = null;
         LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => kind switch
@@ -736,9 +709,7 @@ public partial class BattleMapView : UserControl
         {
             if (generation != _profileGeneration ||
                 !ReferenceEquals(snapshot, _currentSnapshot) ||
-                !_cells.Contains(target) ||
-                target.SourceAreaId is null ||
-                target.SourceTileId is null)
+                !_cells.Contains(target))
             {
                 throw new InvalidOperationException(
                     EditorText.Get("BattleMapView_Commands_067"));
@@ -770,7 +741,7 @@ public partial class BattleMapView : UserControl
                         RenderSnapshot(updated, fitToView: false);
                     }
                     LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("BattleMapView_Commands_068"));
-                    return false;
+                    return;
                 }
                 if (maintenance.Deferred) throw new InvalidOperationException(maintenance.Message);
             }
@@ -850,20 +821,16 @@ public partial class BattleMapView : UserControl
                 EditorText.Format("BattleMapView_Commands_084", result.BackupDirectory));
             if (generation != _profileGeneration || _snapshotReader is null)
             {
-                return false;
+                return;
             }
 
-            var refreshed = await LoadSnapshotWithRetryAsync(
-                _snapshotReader,
-                profile.ProfileDirectory,
-                CancellationToken.None);
+            var refreshed = await _snapshotReader.LoadAsync(profile.ProfileDirectory);
             if (generation != _profileGeneration)
             {
-                return false;
+                return;
             }
 
             RenderSnapshot(refreshed, fitToView: false);
-            refreshedSuccessfully = true;
             LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => kind switch
             {
                 BattleMapEditKind.DeleteContent => EditorText.Format("BattleMapView_Commands_085", target.DisplayName),
@@ -898,18 +865,5 @@ public partial class BattleMapView : UserControl
                     ThemedDialogKind.Error);
             }
         }
-        return !refreshedSuccessfully;
     }
-
-    private void MovePartyPreview(PrototypeMapCell target)
-    {
-        foreach (var cell in _cells)
-        {
-            cell.HasParty = ReferenceEquals(cell, target);
-            RefreshCellVisual(cell);
-        }
-
-        LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Format("BattleMapView_Commands_103", target.DisplayName));
-    }
-
 }

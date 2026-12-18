@@ -328,19 +328,17 @@ internal static partial class ContractSuite
                 typeof(MainWindow).GetField("_catalogProfileDirectory", flags)!.SetValue(window, snapshot.ProfileDirectory);
                 typeof(MainWindow).GetField("_syncReady", flags)!.SetValue(window, true);
                 typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);
-                board.SetSnapshot(snapshot);
-                // Configure after publication, as when the hidden board first becomes visible.
-                board.Configure(Path.Combine(root, "different-root"));
+            board.SynchronizeProfile(snapshot, null, contentChanged: true);
                 FlushLanguageBindings();
                 window.UpdateLayout();
-                Assert(board.Samples.Count == snapshot.Quests.Count && board.Samples.All(entry => entry.Choice.SavedQuest is not null),
+            Assert(board.Entries.Select(entry => entry.Quest).SequenceEqual(snapshot.Quests),
                     "The loaded board must contain saved quests only.");
                 var canvas = (Canvas)board.FindName("MapCanvas");
                 Canvas PanelFor(QuestBoardRegionSnapshot region) => canvas.Children.OfType<Canvas>()
                     .Single(panel => Canvas.GetLeft(panel) == region.X && Canvas.GetTop(panel) == region.Y);
                 var panels = canvas.Children.OfType<Canvas>().ToArray();
                 var shownRegions = panels.SelectMany(panel => panel.Children.OfType<ComboBox>().SingleOrDefault() is { } choice
-                    ? choice.Items.Cast<QuestBoardRegion>().Select(region => region.Id) : [(string)panel.Tag]);
+                    ? choice.Items.Cast<QuestBoardRegionSnapshot>().Select(region => region.Id) : [(string)panel.Tag]);
                 Assert(shownRegions.ToHashSet(StringComparer.Ordinal)
                         .SetEquals(snapshot.Regions.Where(region => region.HasLayout).Select(region => region.Id)) &&
                        panels.Length == snapshot.Regions.Where(region => region.HasLayout).Select(region => (region.X, region.Y)).Distinct().Count(),
@@ -374,7 +372,7 @@ internal static partial class ContractSuite
                            emptyMenu.Items.OfType<MenuItem>().All(item => !item.IsEnabled),
                         "Empty regions offer only the existing read-only New menu, without enabling writes.");
                 }
-                typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [board.Samples[0].Key]);
+                typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [board.Entries[0].Key]);
                 foreach (var language in new[] { "en", "zh-CN" })
                 {
                     EditorText.Initialize(language, EditorText.SystemCulture);
@@ -405,35 +403,32 @@ internal static partial class ContractSuite
                     Assert(region.HasVisibleProgression ? level?.Text == (region.ProgressionLevel?.ToString() ?? "?") : level is null,
                         "Region skull labels show the saved progression level only where the native layout enables it.");
                 }
-                var firstKey = board.Samples[0].Key;
-                foreach (var entry in board.Samples.ToArray())
+                var firstKey = board.Entries[0].Key;
+                foreach (var entry in board.Entries.ToArray())
                 {
-                    typeof(QuestBoardPreview).GetMethod("SelectSample", flags)!.Invoke(board, [entry.Key]);
-                    var saved = entry.Choice.SavedQuest!;
+                    typeof(QuestBoardPreview).GetMethod("SelectQuest", flags)!.Invoke(board, [entry.Key]);
+                    var saved = entry.Quest;
                     Assert(((TextBlock)board.FindName("CampingText")).Text == (saved.HasRandomCamping ? "×?" : $"×{saved.Firewood}"),
                         "Camp labels must show the native count or native random marker, never an unresolved placeholder.");
                 }
-                Assert(board.SelectedKey == board.Samples[^1].Key, "Every saved quest, including Mod tasks, must be selectable.");
-                board.SetSnapshot(snapshot with { SourceSha256 = "new-hash" });
-                Assert(board.SelectedKey == board.Samples[^1].Key, "Same-profile refresh must retain an existing selection.");
-                var commands = board.CreateTaskMenu(board.Samples[0].RegionId, firstKey).Items.OfType<MenuItem>().ToArray();
+                Assert(board.SelectedKey == board.Entries[^1].Key, "Every saved quest, including Mod tasks, must be selectable.");
+                board.SynchronizeProfile(snapshot with { SourceSha256 = "new-hash" }, null, contentChanged: false);
+                Assert(board.SelectedKey == board.Entries[^1].Key, "Same-profile refresh must retain an existing selection.");
+                var commands = board.CreateTaskMenu(board.Entries[0].RegionId, firstKey).Items.OfType<MenuItem>().ToArray();
                 Assert(!commands[0].IsEnabled && commands[1].IsEnabled,
                     "Replacement needs a creation catalog; deletion uses the saved quest and attached edit handler.");
-                board.RemoveSample(firstKey);
-                board.ApplySample("crypts", new("cleanse"));
-                Assert(board.Samples.Count == snapshot.Quests.Count, "Direct calls must not mutate real saved task presentation.");
-                board.SetSnapshot(snapshot with { ProfileDirectory = Path.Combine(root, "profile_1") });
-                Assert(board.SelectedKey == board.Samples[0].Key && board.SelectedKey != firstKey,
+                board.SynchronizeProfile(snapshot with { ProfileDirectory = Path.Combine(root, "profile_1") }, null, contentChanged: false);
+                Assert(board.SelectedKey == board.Entries[0].Key && board.SelectedKey != firstKey,
                     "Profile switching must reset selection and must not reuse another profile's task identity.");
                 var orphan = snapshot.Quests[0] with { Dungeon = "no_layout", Difficulty = 0, Length = 0 };
-                board.SetSnapshot(snapshot with { Quests = [orphan], Regions = [new("no_layout", 0, 0, 4, BilingualContentName.Empty) { HasLayout = false }] });
+                board.SynchronizeProfile(snapshot with { Quests = [orphan], Regions = [new("no_layout", 0, 0, 4, BilingualContentName.Empty) { HasLayout = false }] }, null, contentChanged: false);
                 Assert(((ComboBox)board.FindName("UnpositionedQuests")).Items.Count == 1,
                     "A task with unavailable layout must remain inspectable; uncommon numeric fields must not crash display.");
-                board.SetSnapshot(snapshot with { Quests = [] });
-                Assert(board.Samples.Count == 0 && ((WrapPanel)board.FindName("RewardPanel")).Children.Count == 0,
+                board.SynchronizeProfile(snapshot with { Quests = [] }, null, contentChanged: false);
+                Assert(board.Entries.Count == 0 && ((WrapPanel)board.FindName("RewardPanel")).Children.Count == 0,
                     "An empty board must clear old details and rewards.");
                 board.SetProfileLoaded(false);
-                Assert(((Grid)board.FindName("BoardBody")).Visibility == Visibility.Collapsed && board.Samples.Count == 0,
+                Assert(((Grid)board.FindName("BoardBody")).Visibility == Visibility.Collapsed && board.Entries.Count == 0,
                     "Unloading a profile must clear real task data.");
             }
             finally { window.Close(); }
@@ -462,7 +457,8 @@ internal static partial class ContractSuite
             .Children.OfType<Button>().Single(button => button.Tag is not Guid));
         // A single selector entry tests routing only; no quest is generated or written.
         var sewerChoice = snapshot.Quests[0] with { Dungeon = "vmt_sewer" };
-        board.SetEditCatalog(new([new("sewer-ui-routing", sewerChoice, "")], snapshot.ImagePaths, []) { Regions = snapshot.Regions });
+        board.SynchronizeProfile(snapshot, new([new("sewer-ui-routing", sewerChoice, "")], snapshot.ImagePaths, [])
+            { Regions = snapshot.Regions }, contentChanged: false);
         foreach (var mode in new[] { "default", "fit", "manual" })
         {
             Select("town");
@@ -498,7 +494,7 @@ internal static partial class ContractSuite
                     Path.Combine(root, "native-town-stable.png"));
             Console.WriteLine($"{label}/{mode}: town/sewer map Y={offset.Y:F2}, scale={scale.ScaleY:P0}; unchanged.");
         }
-        board.SetEditCatalog(null);
+        board.SynchronizeProfile(snapshot, null, contentChanged: false);
         ((Button)board.FindName("ResetZoomButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 }

@@ -74,7 +74,6 @@ public partial class MainWindow : Window
         public string LimitDisplay => FormatDefinitionLimit(Definition.Limit);
         public bool IsStateful => Definition.IsStateful;
         public bool HasProviderConflict => Definition.HasProviderConflict;
-        public string StatefulFieldSummary => string.Join(", ", Definition.StatefulFields);
     }
 
     private sealed class HeroLevelChoice(int resolveLevel, int resolveXp) : LocalizedRow
@@ -122,20 +121,6 @@ public partial class MainWindow : Window
             ? EditorText.Get("BattleEncounterSelectionDialog_017")
             : EditorText.Format("MainWindow_RowModels_016", FormatRange(generation.PositiveQuirksMin, generation.PositiveQuirksMax)) +
               EditorText.Format("MainWindow_RowModels_017", FormatRange(generation.NegativeQuirksMin, generation.NegativeQuirksMax));
-        public string CombatSkillSummary =>
-            EditorText.Format("MainWindow_RowModels_018", Definition.CombatSkillIds.Count, Definition.GuaranteedCombatSkillIds.Count) +
-            (Definition.GuaranteedCombatSkillIds.Count > 0 ? EditorText.Get("MainWindow_RowModels_019") : " / ") +
-            EditorText.Format("MainWindow_RowModels_020", Definition.SelectedCombatSkillsMax?.ToString(CultureInfo.InvariantCulture) ?? EditorText.Get("BattleEncounterSelectionDialog_017"));
-        public string CampingSkillSummary => Definition.CampingSkillsComplete
-            ? EditorText.Format("MainWindow_RowModels_021", Definition.ClassCampingSkillIds.Count, Definition.SharedCampingSkillIds.Count)
-            : EditorText.Get("MainWindow_RowModels_022");
-        public string RecruitEventSummary => string.Join(", ", Definition.RecruitEvents.Select(item => item.Id));
-        public string RuntimeQuirkSummary => string.Join(
-            ", ",
-            Definition.RuntimeQuirkSignals
-                .Select(item => item.QuirkId)
-                .Distinct(StringComparer.Ordinal));
-
         private static string FormatRange(int? minimum, int? maximum)
         {
             if (minimum is null && maximum is null)
