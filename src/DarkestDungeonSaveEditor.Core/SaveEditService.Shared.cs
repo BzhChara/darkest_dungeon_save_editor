@@ -61,15 +61,13 @@ public sealed partial class SaveEditService
     // that is still part of an interrupted multi-file save.
     internal static void RequireNoUnfinishedSave(SaveEditorLocations locations, SaveProfile profile)
     {
-        var root = Path.Combine(locations.BackupDirectory, SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId));
-        foreach (var backup in BackupDirectories(root).OrderDescending(StringComparer.OrdinalIgnoreCase))
+        foreach (var backup in ProfileBackupPaths.SaveTransactionDirectories(locations, profile).OrderDescending(StringComparer.OrdinalIgnoreCase))
         {
-            if (!HasJournalFile(backup, "transaction-state.json")) continue;
             var path = Path.Combine(backup, "transaction-state.json");
             string status, operation;
             try
             {
+                if (!HasJournalFile(backup, "transaction-state.json")) continue;
                 var state = JsonSupport.ReadObject(path);
                 status = JsonSupport.ReadString(state, "status");
                 if (status.Equals("committed", StringComparison.OrdinalIgnoreCase) ||
@@ -80,9 +78,29 @@ public sealed partial class SaveEditService
             }
             catch (Exception error)
             {
+                if (BelongsToOtherProfile(backup, profile)) continue;
                 throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", path), error);
             }
+            if (BelongsToOtherProfile(backup, profile)) continue;
             throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unfinished", operation, status, backup));
+        }
+    }
+
+    // Copies may share both the account and slot. Only a readable manifest
+    // identifying a different directory can exclude a pending or broken journal.
+    private static bool BelongsToOtherProfile(string backup, SaveProfile profile)
+    {
+        if (!HasJournalFile(backup, "backup-manifest.json")) return false;
+        var path = Path.Combine(backup, "backup-manifest.json");
+        try
+        {
+            var recorded = JsonSupport.ReadString(JsonSupport.ReadObject(path), "ProfileDirectory");
+            if (!Path.IsPathFullyQualified(recorded)) throw new InvalidDataException(path);
+            return !ProfileBackupPaths.SameDirectory(recorded, profile.ProfileDirectory);
+        }
+        catch (Exception error)
+        {
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", path), error);
         }
     }
 
@@ -91,8 +109,7 @@ public sealed partial class SaveEditService
         ActiveContentSnapshot activeContent)
     {
         ActiveContentResolver.ValidateSourceBindings(activeContent.Resolution, activeContent.Sources);
-        if (!Path.GetFullPath(activeContent.Profile.ProfileDirectory)
-                .Equals(Path.GetFullPath(profile.ProfileDirectory), StringComparison.OrdinalIgnoreCase))
+        if (!ProfileBackupPaths.SameDirectory(activeContent.Profile.ProfileDirectory, profile.ProfileDirectory))
         {
             throw new InvalidOperationException(
                 "The active content snapshot belongs to a different save profile.");
@@ -167,17 +184,6 @@ public sealed partial class SaveEditService
     {
         stream.Position = 0;
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-    }
-
-    private static string SanitizePathSegment(string value)
-    {
-        var normalized = string.IsNullOrWhiteSpace(value) ? "unknown" : value.Trim();
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-        {
-            normalized = normalized.Replace(invalid, '_');
-        }
-
-        return normalized;
     }
 
     private static void WriteJson<T>(string path, T value)

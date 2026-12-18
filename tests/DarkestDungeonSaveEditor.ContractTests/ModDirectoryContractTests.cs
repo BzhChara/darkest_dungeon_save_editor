@@ -31,6 +31,28 @@ internal static partial class ContractSuite
         ActiveContentResolver.RequireResolvedModSources(vanilla);
         Assert(vanilla.Sources.Count == 1 && vanilla.Resolution!.LocalModDirectory is null,
             "Read-only source resolution must not discover an implicit local root when none is supplied.");
+        var savedRoot = document["base_root"]!.AsObject();
+        savedRoot.Remove("applied_ugcs_1_0");
+        var legacy = Resolve(null, null);
+        ActiveContentResolver.ValidateSourceBindings(legacy.Resolution, legacy.Sources);
+        Assert(legacy.AppliedModCount == 0 && legacy.Sources.Count == 1,
+            "Profiles predating the Mod list still load and validate without Mods.");
+        foreach (var malformed in new[] { "null", "[]", "\"bad\"", "7", "false" })
+        {
+            savedRoot["applied_ugcs_1_0"] = JsonNode.Parse(malformed);
+            void RejectList(Action action)
+            {
+                try { action(); }
+                catch (InvalidDataException error) when (error.Message == EditorText.Get("ActiveContentResolver_InvalidModList")) { return; }
+                throw new InvalidOperationException("Malformed Mod list treated as no Mods: " + malformed);
+            }
+            RejectList(() => Resolve(null, null));
+            RejectList(() => ProfileContentConfiguration.GetKey(document));
+            RejectList(() => ActiveContentResolver.ValidateSourceBindings(
+                vanilla.Resolution! with { ConfigurationJson = savedRoot.ToJsonString() }, vanilla.Sources));
+        }
+        savedRoot["applied_ugcs_1_0"] = applied;
+        _ = Resolve(null, null);
         var emptyGame = Path.Combine(root, "empty-game");
         var unusedMods = Path.Combine(emptyGame, "mods");
         Directory.CreateDirectory(emptyGame);

@@ -199,8 +199,8 @@ public partial class MainWindow : Window
             throw new InvalidOperationException(EditorText.Get("MainWindow_State_003"));
         }
 
-        if (!Path.GetFullPath(profileDirectory)
-                .Equals(Path.GetFullPath(_catalogProfileDirectory), StringComparison.OrdinalIgnoreCase))
+        if (!SteamDiscovery.NormalizeProfileDirectory(profileDirectory)
+                .Equals(_catalogProfileDirectory, StringComparison.OrdinalIgnoreCase))
         {
             InvalidateCatalog();
             throw new InvalidOperationException(EditorText.Get("MainWindow_State_004"));
@@ -285,6 +285,9 @@ public partial class MainWindow : Window
         CatalogValueColumn.MinWidth = isHeroTab ? 190 : 116;
         CatalogToolsPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
         CatalogActionPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
+        // Long event effects and quest warnings must leave the selection list usable.
+        PreviewSummaryScroll.MaxHeight = isEventTab ? 58 : double.PositiveInfinity;
+        PreviewWarningScroll.MaxHeight = isEventTab ? 76 : double.PositiveInfinity;
         PreviewButton.Content = isEventTab ? EditorText.Get("TownEvent_Preview") : isHeroTab
             ? EditorText.Get("MainWindow_State_009")
             : isItemTab

@@ -35,9 +35,9 @@ internal static class SaveCommitMarker
             var backup = JsonSupport.ReadString(root, "BackupDirectory");
             static bool Hash(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
             return !string.IsNullOrWhiteSpace(profile) && !string.IsNullOrWhiteSpace(target) && !string.IsNullOrWhiteSpace(backup) &&
-                Path.GetFullPath(profile).Equals(Path.GetFullPath(profileDirectory), StringComparison.OrdinalIgnoreCase) &&
+                ProfileBackupPaths.SameDirectory(profile, profileDirectory) &&
                 IsProfileTarget(profileDirectory, target) &&
-                Path.GetFullPath(backup).Equals(Path.GetDirectoryName(Path.GetFullPath(path)), StringComparison.OrdinalIgnoreCase) &&
+                ProfileBackupPaths.SameDirectory(backup, Path.GetDirectoryName(SteamDiscovery.NormalizePath(path))!) &&
                 Hash(JsonSupport.ReadString(root, "OriginalSha256")) && Hash(JsonSupport.ReadString(root, "FinalSha256")) &&
                 DateTime.TryParse(JsonSupport.ReadString(root, "CommittedAtUtc"), CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out var time) && time != default;
@@ -50,11 +50,13 @@ internal static class SaveCommitMarker
 
     private static bool IsProfileTarget(string profileDirectory, string target)
     {
-        var relative = Path.GetRelativePath(Path.GetFullPath(profileDirectory), Path.GetFullPath(target));
+        profileDirectory = SteamDiscovery.NormalizeProfileDirectory(profileDirectory);
+        target = SteamDiscovery.NormalizePath(target);
+        var relative = Path.GetRelativePath(profileDirectory, target);
         _ = RaidSaveLocation.ResolvePath(profileDirectory, relative);
         var parts = relative.Split(Path.DirectorySeparatorChar);
         return parts.Length == 1 ||
             ((Path.GetFileName(target) is "persist.map.json" or "persist.raid.json") &&
-             !parts.Any(part => part.Equals("backup", StringComparison.OrdinalIgnoreCase)));
+             !parts.Any(ProfileSaveFiles.IsBackupDirectory));
     }
 }

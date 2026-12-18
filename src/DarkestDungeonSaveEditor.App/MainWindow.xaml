@@ -251,7 +251,22 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="165" />
+                    <RowDefinition MaxHeight="165">
+                        <RowDefinition.Style>
+                            <Style TargetType="RowDefinition">
+                                <Setter Property="Height" Value="165" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsSelected, ElementName=EventTab}" Value="True" />
+                                            <Condition Binding="{Binding Visibility, ElementName=PreviewWarningTextBlock}" Value="Visible" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Height" Value="0.3*" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </RowDefinition.Style>
+                    </RowDefinition>
                 </Grid.RowDefinitions>
 
                 <Border x:Name="CatalogToolsPanel" Grid.Row="0" Style="{StaticResource OpenPanelStyle}"
@@ -406,7 +421,7 @@
                                     </DataGrid.Columns>
                             </DataGrid>
                         </TabItem>
-                        <TabItem Header="{local:Text TownEvent_Tab}">
+                        <TabItem x:Name="EventTab" Header="{local:Text TownEvent_Tab}">
                             <DataGrid x:Name="EventGrid"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
@@ -499,9 +514,11 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="PreviewSummaryTextBlock" Grid.Row="0" Grid.Column="0"
-                                   Margin="2,0,16,0" VerticalAlignment="Center"
-                                   TextWrapping="Wrap" />
+                        <ScrollViewer x:Name="PreviewSummaryScroll" Grid.Row="0" Grid.Column="0"
+                                      Margin="2,0,16,0" VerticalAlignment="Center" Focusable="False"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock x:Name="PreviewSummaryTextBlock" TextWrapping="Wrap" />
+                        </ScrollViewer>
                         <Button x:Name="PreviewButton" Grid.Row="0" Grid.Column="1"
                                 MinWidth="210" Margin="0,0,8,0"
                                 Style="{StaticResource GoldButtonStyle}"
@@ -512,11 +529,14 @@
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Content="{local:Text MainWindow_043}"
                                 IsEnabled="False" Click="Apply_Click" />
-                        <TextBlock x:Name="PreviewWarningTextBlock" Grid.Row="1" Grid.ColumnSpan="3"
-                                   Margin="2,8,2,0" Padding="10,7"
-                                   Background="#3A2D17"
-                                   Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"
-                                   Visibility="Collapsed" />
+                        <ScrollViewer x:Name="PreviewWarningScroll" Grid.Row="1" Grid.ColumnSpan="3"
+                                      Margin="2,8,2,0" Focusable="False" Background="#3A2D17"
+                                      Visibility="{Binding Visibility, ElementName=PreviewWarningTextBlock}"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock x:Name="PreviewWarningTextBlock" Padding="10,7"
+                                       Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap"
+                                       Visibility="Collapsed" />
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
 

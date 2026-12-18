@@ -99,6 +99,7 @@ public sealed partial class SaveEditService
         }
         ValidateTownEventGuard(prepared, [], cancellationToken, checkContent: true);
         var backup = CreateTownEventBackup(prepared);
+        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backup, prepared.Files);
         var replacements = new List<GuardedSaveReplacement>();
         var replaced = new List<PreparedSaveFile>();
         void State(string status, string? error = null) => WriteJsonAtomic(Path.Combine(backup, "transaction-state.json"),
@@ -168,8 +169,8 @@ public sealed partial class SaveEditService
     private string CreateTownEventBackup(PreparedTownEventEdit prepared)
     {
         var profile = prepared.Profile;
-        var directory = Path.Combine(_locations.BackupDirectory, SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId), $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+        var directory = Path.Combine(ProfileBackupPaths.Root(_locations, profile),
+            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var entries = new List<object>();
         foreach (var path in ProfileSaveFiles.Enumerate(profile.ProfileDirectory))

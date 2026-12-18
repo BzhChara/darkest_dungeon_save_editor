@@ -119,6 +119,7 @@ internal static partial class ContractSuite
         var grid = (DataGrid)window.FindName("EventGrid");
         var summary = (TextBlock)window.FindName("PreviewSummaryTextBlock");
         var warning = (TextBlock)window.FindName("PreviewWarningTextBlock");
+        var warningScroll = (ScrollViewer)window.FindName("PreviewWarningScroll");
         var oldContext = contextField.GetValue(window);
         var oldEvents = eventsField.GetValue(window);
         var oldTab = tabs.SelectedIndex;
@@ -129,7 +130,7 @@ internal static partial class ContractSuite
         var bypassed = EditorText.Format("TownEvent_QuestEligibilityBypassed", "locked_plot",
             EditorText.Format("TownEvent_QuestDependencyIncomplete", "previous_plot"));
         var preview = new TownEventMutationPreview(17, definitions[0].Id, 13, 2, 1, [normal, existing, bypassed])
-            { Warnings = [existing, bypassed] };
+            { Warnings = [existing, bypassed], RemovedUnclaimedInteraction = true, RemovedFreeUpgrades = 4, RemovedWagonDiscount = true };
         var profile = new SaveProfile("profile", runRoot, Path.Combine(runRoot, "unused.estate.json"), "ui", DateTime.UtcNow);
         void Show(TownEventMutationPreview value)
         {
@@ -147,15 +148,25 @@ internal static partial class ContractSuite
             grid.SelectedIndex = 0;
             Show(preview);
             var heading = EditorText.Format("TownEvent_Replacement", "17", definitions[0].Id, 13);
+            var expiring = EditorText.Format("TownEvent_ExpiringOffers", string.Join(EditorText.Get("TownEvent_OfferSeparator"),
+                    EditorText.Format("TownEvent_RemovedCandidates", 2), EditorText.Format("TownEvent_RemovedRevivals", 1),
+                    EditorText.Get("TownEvent_RemovedInteraction"), EditorText.Format("TownEvent_RemovedUpgrades", 4),
+                    EditorText.Get("TownEvent_RemovedDiscount")));
             var full = (string)type.GetMethod("FormatTownEventPreview", flags)!.Invoke(window, [preview])!;
             Assert(summary.Text == heading + Environment.NewLine + normal &&
-                warning.Text == existing + Environment.NewLine + bypassed && warning.Visibility == Visibility.Visible &&
-                Grid.GetRow(warning) == 1 && Grid.GetColumnSpan(warning) == 3 && warning.TextWrapping == TextWrapping.Wrap &&
-                full == string.Join(Environment.NewLine, heading, normal, existing, bypassed),
-                "Normal event changes belong beside the buttons; only exceptional quest notices belong below them, while the full report keeps every reason.");
+                warning.Text == string.Join(Environment.NewLine, expiring, existing, bypassed) && warning.Visibility == Visibility.Visible &&
+                Grid.GetRow(warningScroll) == 1 && Grid.GetColumnSpan(warningScroll) == 3 && warning.TextWrapping == TextWrapping.Wrap &&
+                full == string.Join(Environment.NewLine, heading, expiring, normal, existing, bypassed),
+                "Expiring offers must appear once in both the visible warning and the complete confirmation report.");
             RenderContractWindow(window, new Size(1120, 720), Path.Combine(runRoot, $"event-preview-warnings-{EditorText.Culture.Name}.png"));
+            Assert(grid.ActualHeight >= 70 && warningScroll.IsVisible == warning.IsVisible &&
+                warningScroll.ViewportHeight >= 50 && warningScroll.VerticalOffset == 0,
+                $"Preview warnings must leave room for the event list at minimum size (grid height {grid.ActualHeight}).");
 
             Show(preview with { Changes = [normal], Warnings = [] });
+            Assert(warning.Text == expiring && warning.Visibility == Visibility.Visible,
+                "A successful quest still has to warn about expiring event offers.");
+            Show(new TownEventMutationPreview(17, definitions[0].Id, 13, 0, 0, [normal]));
             Assert(summary.Text == heading + Environment.NewLine + normal && warning.Text.Length == 0 && warning.Visibility == Visibility.Collapsed,
                 "A successful quest preview must hide the old warning area and keep its normal result in the summary.");
             Show(preview);

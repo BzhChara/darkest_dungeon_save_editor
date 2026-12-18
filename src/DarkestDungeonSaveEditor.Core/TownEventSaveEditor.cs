@@ -25,6 +25,11 @@ internal static class TownEventSaveEditor
             ?? throw new InvalidDataException("Missing town event revival offers.");
         var removedCandidates = candidates.Count;
         var removedDead = dead.Count;
+        var interaction = state["has_unclaimed_interaction"]?.GetValue<bool>() == true;
+        var discount = state["nomad_wagon_trinket_discount_available"]?.GetValue<bool>() == true;
+        var freeUpgrades = (state["free_upgrade_tags"] as JsonObject)?
+            .Select(pair => pair.Value).OfType<JsonObject>()
+            .Sum(tag => (long)Math.Max(0, JsonSupport.ReadInt(tag, "amount") ?? 0)) ?? 0;
         var week = TownEventHistory.SetCurrent(state, log, oldId, next.NativeId);
 
         // The native load recreates rules/callbacks for current_result_event_id,
@@ -44,7 +49,13 @@ internal static class TownEventSaveEditor
         var changes = new List<string>();
         var warnings = initialize(saves, next, changes);
         return new TownEventMutationPreview(oldId, next.Id, week,
-            removedCandidates, removedDead, changes) { Warnings = warnings };
+            removedCandidates, removedDead, changes)
+        {
+            RemovedUnclaimedInteraction = interaction,
+            RemovedFreeUpgrades = freeUpgrades,
+            RemovedWagonDiscount = discount,
+            Warnings = warnings
+        };
     }
 
     internal static JsonObject Root(IReadOnlyDictionary<string, JsonObject> saves, string name) =>

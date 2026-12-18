@@ -99,6 +99,19 @@ internal static partial class ContractSuite
             Assert(rejected && raid.ToJsonString() == before && map.ToJsonString() == originalMap,
                 "Unsupported or nonstationary input must fail without any partial mutation.");
         }
+        foreach (var data in new[] { "{}", """{"percentage":null}""", """{"percentage":"bad"}""",
+                     """{"percentage":-0.5}""", """{"percentage":0}""", """{"percentage":1.1}""",
+                     """{"percentage":1e100}""", """{"amount":1,"percentage":1}""" })
+        {
+            using var invalid = JsonDocument.Parse($$"""{"id":"battle_all_rooms","type":"battle_room","data":{{data}}}""");
+            var goals = new Dictionary<uint, JsonElement>(definitions)
+            {
+                [NativeInventoryIdentity.HashSavedField("battle_all_rooms")] = invalid.RootElement
+            };
+            Reject(CompletionTestRaid(["battle_all_rooms"]), goals);
+        }
+        Assert(Complete("farm_battle_all_rooms").Preview.DeletedBattles == 2,
+            "A valid fractional clear-room objective still removes the required battles.");
         var wave = CompletionTestRaid(["battle_all_rooms"]); wave["base_root"]!["raid_instance"]!["type"] = "wave"; Reject(wave);
         Reject(CompletionTestRaid(["tutorial_final_room"]));
         var fighting = CompletionTestRaid(["battle_all_rooms"]); fighting["base_root"]!["inbattle"] = true; Reject(fighting);

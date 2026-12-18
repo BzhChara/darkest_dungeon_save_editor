@@ -11,7 +11,7 @@ Targets come from the current expedition's `raid_instance.goal_ids`, resolved ag
 | Native objective | Offline operation |
 | --- | --- |
 | `explore_room` | Recompute the target using eligible rooms, explicit amount or native float32 percentage/truncation; raise `explored_room_count`. Rooms with a hidden door are excluded. |
-| `battle_room`, percentage based | Delete remaining qualifying room battles, including attached content. Set the saved battle counts to zero, matching the target that startup recomputes from the now-empty eligible battle set. |
+| `battle_room`, percentage based | Require a numeric `percentage` greater than zero and at most one before deleting any content. Missing or invalid percentages and fixed-count goals stop the preview. For a valid percentage, delete remaining qualifying room battles and their attachments. Set the saved battle counts to zero to match the target the game recomputes on load. |
 | Fixed positive battle count | Reject: startup resets the current count and retains the fixed target, so deleting battles does not solve this objective. |
 | `kill_monster` | Raise the saved kill count to the definition amount. A boss encounter does not count as killed merely because it was deleted. The Flesh's native requirement is four kills despite displaying as one boss. |
 | `activate` | Raise the activation count. Do not simulate curio scripts or additional loot. `gather_bloodcrate` is this type despite its ID. |

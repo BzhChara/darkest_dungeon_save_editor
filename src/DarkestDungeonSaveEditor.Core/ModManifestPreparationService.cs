@@ -36,6 +36,12 @@ public sealed class ModManifestPreparationService
                 .DistinctBy(source => Path.GetFullPath(source.Directory), StringComparer.OrdinalIgnoreCase)
                 .Where(source => !ModManifestFile.Exists(Path.Combine(source.Directory, "modfiles.txt"))).ToArray();
             if (missing.Length == 0) return new(0, null);
+            // Never repair another profile's package as a side effect of opening a save.
+            var otherBridge = missing.FirstOrDefault(source =>
+                ManagedBattleEncounterBridgeService.IsOtherLocalBridge(content.Profile, source));
+            if (otherBridge is not null)
+                throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_029",
+                    Path.Combine(otherBridge.Directory, "modfiles.txt")));
             void Guard()
             {
                 cancellationToken.ThrowIfCancellationRequested();

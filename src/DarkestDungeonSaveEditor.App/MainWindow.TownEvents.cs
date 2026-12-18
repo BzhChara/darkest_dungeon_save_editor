@@ -45,7 +45,8 @@ public partial class MainWindow
             EventGrid?.SelectedItem is TownEventRow row
                 ? TownEventAvailability.UnavailableReason(row.Definition) : string.Empty;
         if (warning.Length == 0 && _preparedTownEventEdit is { } prepared)
-            warning = string.Join(Environment.NewLine, prepared.Preview.Warnings);
+            warning = string.Join(Environment.NewLine, prepared.Preview.Warnings
+                .Prepend(FormatExpiringOffers(prepared.Preview)).Where(line => line.Length > 0));
         PreviewWarningTextBlock.Text = warning;
         PreviewWarningTextBlock.Visibility = warning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -55,6 +56,8 @@ public partial class MainWindow
         if (_preparedTownEventEdit is not { } prepared) return;
         PreviewSummaryTextBlock.Text = FormatTownEventSummary(prepared.Preview, includeWarnings: false);
         UpdateEventAvailability();
+        PreviewSummaryScroll.ScrollToTop();
+        PreviewWarningScroll.ScrollToTop();
     }
 
     private string FormatTownEventPreview(TownEventMutationPreview preview) =>
@@ -70,8 +73,26 @@ public partial class MainWindow
             : EditorText.Format("TownEvent_Replacement", old is null ? preview.OldEventId.ToString() :
                 EditorText.ContentName(old.LocalizedName, old.Id), nextName, preview.Week);
         var lines = new List<string> { summary };
+        if (includeWarnings && FormatExpiringOffers(preview) is { Length: > 0 } offers) lines.Add(offers);
         lines.AddRange(includeWarnings ? preview.Changes :
             preview.Changes.Where(change => !preview.Warnings.Contains(change, StringComparer.Ordinal)));
         return string.Join(Environment.NewLine, lines);
+    }
+
+    private static string FormatExpiringOffers(TownEventMutationPreview preview)
+    {
+        var retired = new List<string>();
+        if (preview.RemovedEventCandidates > 0)
+            retired.Add(EditorText.Format("TownEvent_RemovedCandidates", preview.RemovedEventCandidates));
+        if (preview.RemovedRevivalOffers > 0)
+            retired.Add(EditorText.Format("TownEvent_RemovedRevivals", preview.RemovedRevivalOffers));
+        if (preview.RemovedUnclaimedInteraction)
+            retired.Add(EditorText.Get("TownEvent_RemovedInteraction"));
+        if (preview.RemovedFreeUpgrades > 0)
+            retired.Add(EditorText.Format("TownEvent_RemovedUpgrades", preview.RemovedFreeUpgrades));
+        if (preview.RemovedWagonDiscount)
+            retired.Add(EditorText.Get("TownEvent_RemovedDiscount"));
+        return retired.Count == 0 ? string.Empty : EditorText.Format("TownEvent_ExpiringOffers",
+            string.Join(EditorText.Get("TownEvent_OfferSeparator"), retired));
     }
 }

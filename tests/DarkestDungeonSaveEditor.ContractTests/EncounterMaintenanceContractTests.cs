@@ -9,7 +9,7 @@ internal static partial class ContractSuite
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)
     {
-        foreach (var scenario in new[] { "raid-state-deferred", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
+        foreach (var scenario in new[] { "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
             "unmapped-local", "rollback", "deferred", "direct-only", "unknown", "stats-only", "interrupted", "truncated-marker", "incomplete-marker", "external" })
         {
             var sharedPersistent = scenario.StartsWith("shared-", StringComparison.Ordinal);
@@ -19,7 +19,10 @@ internal static partial class ContractSuite
             var game = Path.Combine(root, "game");
             var mods = Path.Combine(game, "mods");
             Directory.CreateDirectory(mods);
-            var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
+            var standalone = scenario is "standalone-reuse" or "standalone-interrupted";
+            var profile = standalone
+                ? WriteBattleSafetyProfile(Path.Combine(root, "standalone", "extracted", "saves", "profile_7")) with { SteamUserId = "standalone" }
+                : WriteBattleSafetyProfile(Path.Combine(root, "profile"));
             if (nested) profile = MoveRaidToSubdirectory(profile, "plot_crimson_court_1/");
             var seedMapPath = profile.MapSavePath;
             var seedMap = JsonNode.Parse(File.ReadAllText(seedMapPath))!;
@@ -67,6 +70,12 @@ internal static partial class ContractSuite
                             () => bridge.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods));
                     installed = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
                     content = installed.ActiveContent;
+                    if (scenario == "standalone-reuse") break;
+                }
+                if (scenario == "standalone-reuse")
+                {
+                    await VerifyOriginalBridgeAsync(installed!, game, mods, codec, locations);
+                    continue;
                 }
                 Assert(installed!.MashIndex == 2, "The valid Bridge row starts at global hall index 2.");
             }
@@ -388,7 +397,7 @@ internal static partial class ContractSuite
             Assert(File.Exists(Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, profile.MapSavePath))) &&
                 File.Exists(Path.Combine(cleaned.BackupDirectory!, "commit-result.json")), "Successful cleanup must retain a complete profile backup and completion record.");
             Assert(!(await bridge.ReconcileAsync(content, game, mods)).Changed, "A completed cleanup retires old placements and must not repeat on the next poll.");
-            if (scenario is "interrupted" or "truncated-marker" or "incomplete-marker" or "external" or "direct-only")
+            if (standalone || scenario is "interrupted" or "truncated-marker" or "incomplete-marker" or "external" or "direct-only")
             {
                 var marker = Path.Combine(cleaned.BackupDirectory!, "commit-result.json");
                 if (scenario is "truncated-marker" or "incomplete-marker")
@@ -396,6 +405,19 @@ internal static partial class ContractSuite
                 else File.Delete(marker);
                 Assert(!SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory), "A missing, truncated or incomplete marker cannot commit a cleanup.");
                 bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+                if (standalone)
+                {
+                    var manifestPath = Path.Combine(cleaned.BackupDirectory!, "backup-manifest.json");
+                    var record = JsonSupport.ReadObject(manifestPath);
+                    foreach (var file in record["Files"]!.AsArray().Concat(record["ReadOnlyFiles"]!.AsArray()))
+                        file!["TargetPath"] = @"\\?\" + file["TargetPath"]!.GetValue<string>();
+                    record["ProfileDirectory"] = @"\\?\" + profile.ProfileDirectory;
+                    File.WriteAllText(manifestPath, record.ToJsonString());
+                    profile = SteamDiscovery.OpenProfile(profile.ProfileDirectory.Replace("standalone", "STANDALONE"));
+                    content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+                    Assert((await bridge.ReconcileAsync(content, game, mods, inspectOnly: true)).RequiresWrite,
+                        "Recovery must validate the historical map, package and read-only dependencies using the recorded owner.");
+                }
                 if (scenario == "interrupted")
                 {
                     var blocked = await CaptureSaveFailureAsync(() => mapService.CommitAsync(localPlacement));
@@ -448,12 +470,106 @@ internal static partial class ContractSuite
                     bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
                     Assert(!(await bridge.ReconcileAsync(content, game, mods)).Changed,
                         "A recovered malformed marker must not poison later history reads or cause repeated cleanup.");
+                    if (scenario == "standalone-interrupted")
+                        Assert(resumed.RecoveryPerformed && resumed.RemovedCombinations == 1 &&
+                            resumed.ReindexedCombinations == 1 && File.Exists(installed!.ManifestPath) &&
+                            Directory.GetDirectories(mods).Length == 1,
+                            "Recovery must resume normal maintenance on the original package without a second install.");
                 }
             }
         }
         Console.WriteLine(nested
             ? "PASS: retained-raid maintenance: direct/Bridge cleanup, town and A-to-B deferral, shared-table progress, DSON, rollback, history, interrupted recovery and external preservation."
             : "PASS: encounter maintenance: direct + Bridge cleanup, native/attachment preservation, history import and loss, raid isolation, missing/shifted rows, reuse, unresolved local Mods, deferral, rollback, malformed commit recovery, external preservation, uncertainty and stats-only changes.");
+    }
+
+    private static async Task VerifyOriginalBridgeAsync(ManagedBattleEncounterBridgeResult previous, string game,
+        string mods, DsonSaveCodec codec, SaveEditorLocations locations)
+    {
+        var original = previous.ActiveContent.Profile;
+        string CopyProfile(string ancestor)
+        {
+            var copy = WriteBattleSafetyProfile(Path.Combine(locations.ApplicationDataDirectory, ancestor, "copied", "saves", original.ProfileId));
+            File.Copy(Path.Combine(original.ProfileDirectory, "persist.game.json"),
+                Path.Combine(copy.ProfileDirectory, "persist.game.json"), overwrite: true);
+            return copy.ProfileDirectory;
+        }
+        var moved = CopyProfile("different-parent");
+        var copied = CopyProfile("standalone");
+        var service = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+        Assert(previous.ProjectTitle == "DDSE_Managed_Encounter_Bridge(profile_7 - standalone)",
+            "The existing standalone Bridge title must stay unchanged.");
+        foreach (var directory in new[] { moved, original.ProfileDirectory.Replace("standalone", "STANDALONE") + "\\", copied })
+        {
+            var oldFiles = Directory.EnumerateFiles(previous.PackageDirectory, "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path, ComputeSha256);
+            var profile = SteamDiscovery.OpenProfile(directory);
+            var target = Path.Combine(mods, ManagedBattleEncounterBridgeService.GetPackageDirectoryName(profile));
+            var gamePath = Path.Combine(directory, "persist.game.json");
+            var gameHash = ComputeSha256(gamePath);
+            var mapHash = ComputeSha256(profile.MapSavePath);
+            var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(profile.ProfileDirectory);
+            var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+            var catalog = BattleEncounterCatalog.Load(content, snapshot);
+            var source = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MonsterIds.SequenceEqual(["valid"]));
+            if (directory == moved)
+            {
+                var oldSource = content.Sources.Single(item => item.DisplayName == previous.ProjectTitle);
+                var damaged = Path.Combine(locations.ApplicationDataDirectory, "missing-modfiles");
+                Directory.CreateDirectory(damaged);
+                var incomplete = content with { Sources = [oldSource with { Directory = damaged }] };
+                var preparation = new ModManifestPreparationService(locations, () => false,
+                    (_, _, _, _) => throw new InvalidOperationException("Unexpected manifest generator call."));
+                var failure = await CaptureSaveFailureAsync(() => preparation.EnsureAsync(incomplete, game));
+                var direct = catalog.DirectEncounters.Any(row => row.SourcePath == previous.MashFilePath);
+                Assert(!direct && failure is InvalidDataException && failure.Message.Contains("modfiles.txt") &&
+                    !File.Exists(Path.Combine(damaged, "modfiles.txt")),
+                    $"Copied profiles cannot reuse or repair another package. Direct reuse={direct}, preparation={failure.Message}");
+                var rejected = await CaptureSaveFailureAsync(() =>
+                    service.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods));
+                Assert(rejected is InvalidOperationException && !Directory.Exists(target) &&
+                    ComputeSha256(gamePath) == gameHash && oldFiles.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                    "Moving a save to an unrelated parent must not bypass the foreign package guard.");
+                continue;
+            }
+            Assert(target.Equals(previous.PackageDirectory, StringComparison.OrdinalIgnoreCase) &&
+                !(await service.ReconcileAsync(content, game, mods, inspectOnly: true)).RequiresWrite &&
+                !(await service.ReconcileAsync(content, game, mods)).Changed &&
+                catalog.DirectEncounters.Any(row => row.MashIndex == previous.MashIndex && row.HasKnownClassification &&
+                    row.MonsterIds.SequenceEqual(["lost"])), "Opening the original Bridge retains its rows and indexes.");
+            var result = await service.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
+            Assert(result.EncounterWasAdded == (directory != copied) && !result.ProfileConfigurationChanged &&
+                result.ProjectTitle == previous.ProjectTitle && result.MashIndex == 2 &&
+                result.MashFilePath.Equals(previous.MashFilePath, StringComparison.OrdinalIgnoreCase) &&
+                result.ActiveContent.Sources.Count(item => item.Kind == "local") == 1 &&
+                Directory.GetDirectories(mods).Length == 1 && File.ReadAllLines(previous.MashFilePath).Length == 2 &&
+                ComputeSha256(gamePath) == gameHash && ComputeSha256(profile.MapSavePath) == mapHash,
+                "The original can append in place and a copy with the same ID must reuse the same row without a second package.");
+        }
+        foreach (var account in new[] { "standalone", "测试standalone" })
+        {
+            async Task<ManagedBattleEncounterBridgeResult> Activate(string owner, string folder)
+            {
+                var save = WriteBattleSafetyProfile(Path.Combine(locations.ApplicationDataDirectory, owner, folder, "saves", "profile_7"));
+                var profile = SteamDiscovery.OpenProfile(save.ProfileDirectory + "\\");
+                var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(profile.ProfileDirectory);
+                var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+                Assert(!content.Sources.Any(item => item.Kind == "local") &&
+                    !(await service.ReconcileAsync(content, game, mods)).Changed,
+                    "A matching inactive Bridge must remain discoverable and unchanged before activation.");
+                var catalog = BattleEncounterCatalog.Load(content, snapshot);
+                var source = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MonsterIds.SequenceEqual(["lost"]));
+                return await service.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
+            }
+            var existing = account == "standalone" ? previous : await Activate(account, "initial");
+            var packages = Directory.GetDirectories(mods);
+            var reactivated = await Activate(account.ToUpperInvariant(), "inactive");
+            Assert(reactivated.ProfileConfigurationChanged && !reactivated.EncounterWasAdded &&
+                reactivated.ProjectTitle == existing.ProjectTitle && reactivated.PackageDirectory == existing.PackageDirectory &&
+                reactivated.MashIndex == existing.MashIndex && packages.ToHashSet().SetEquals(Directory.GetDirectories(mods)),
+                "Changing directory case must reactivate the original physical package, including encoded folder names.");
+        }
+        Console.WriteLine("PASS: original standalone Bridge title, in-place append, shared reuse, inactive reactivation and foreign package guard.");
     }
 
     private static async Task<(SaveProfile Profile, byte[] Game)> CreateSecondaryRetainedRaidAsync(SaveProfile primary,

@@ -7,18 +7,14 @@ public sealed partial class ManagedBattleEncounterBridgeService
     internal static IEnumerable<(string Backup, JsonObject Manifest)> PendingMaintenance(
         SaveEditorLocations locations, SaveProfile profile)
     {
-        var journalRoot = Path.Combine(locations.BackupDirectory, SanitizeSegment(profile.SteamUserId, 48), SanitizeSegment(profile.ProfileId, 48));
-        foreach (var backup in SaveEditService.BackupDirectories(journalRoot).Order(StringComparer.Ordinal))
+        foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
         {
             if (!SaveEditService.HasJournalFile(backup, "maintenance-pending.json") ||
                 SaveCommitMarker.IsComplete(Path.Combine(backup, "commit-result.json"), profile.ProfileDirectory) ||
                 SaveEditService.HasJournalFile(backup, "maintenance-recovered.json")) continue;
             var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
             if (JsonSupport.ReadString(manifest, "operation") != EditorBattleHistory.CleanupOperation ||
-                JsonSupport.ReadString(manifest, "ProfileId") != profile.ProfileId ||
-                JsonSupport.ReadString(manifest, "SteamUserId") != profile.SteamUserId ||
-                !Path.GetFullPath(JsonSupport.ReadString(manifest, "ProfileDirectory"))
-                    .Equals(Path.GetFullPath(profile.ProfileDirectory), StringComparison.OrdinalIgnoreCase)) continue;
+                !ProfileBackupPaths.Matches(manifest, profile)) continue;
             yield return (backup, manifest);
         }
     }
@@ -28,10 +24,18 @@ public sealed partial class ManagedBattleEncounterBridgeService
     {
         var profile = content.Profile;
         var recovered = false;
-        var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
-        var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
+        var installRoot = SteamDiscovery.NormalizePath(LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!);
         foreach (var (backup, manifest) in PendingMaintenance(_locations, profile))
         {
+            // Preserve the original spelling for encoded package names. A
+            // historical backup directory alias cannot select another package.
+            var slot = JsonSupport.ReadString(manifest, "ProfileId");
+            var user = JsonSupport.ReadString(manifest, "SteamUserId");
+            var owner = slot.Equals(profile.ProfileId, StringComparison.OrdinalIgnoreCase) &&
+                user.Equals(profile.SteamUserId, StringComparison.OrdinalIgnoreCase)
+                ? profile with { ProfileId = slot, SteamUserId = user } : profile;
+            var package = Path.Combine(installRoot, GetPackageDirectoryName(owner));
+            ValidateManagedPackagePath(installRoot, package);
             EnsureGameIsNotRunning();
             profile = (await RaidSaveLocation.ReadAsync(profile.ProfileDirectory, _codec, cancellationToken).ConfigureAwait(false)).Bind(profile);
             var sharing = inspectOnly ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;
@@ -48,11 +52,12 @@ public sealed partial class ManagedBattleEncounterBridgeService
             var plan = new List<(string Target, string Original, string OriginalHash, string FinalHash)>();
             foreach (var file in manifest["Files"]!.AsArray().OfType<JsonObject>())
             {
-                var target = Path.GetFullPath(JsonSupport.ReadString(file, "TargetPath"));
+                var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(file, "TargetPath"));
                 var mapPath = profile.MapSavePath;
                 var isMap = target.Equals(mapPath, StringComparison.OrdinalIgnoreCase);
                 if (!isMap && !IsWithinDirectory(target, package))
                     throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_002", target));
+                if (!isMap) _ = RaidSaveLocation.ResolvePath(package, Path.GetRelativePath(package, target));
                 var original = isMap ? RaidSaveLocation.ResolvePath(backup, Path.GetRelativePath(profile.ProfileDirectory, mapPath)) :
                     Path.Combine(backup, "bridge-package", Path.GetRelativePath(package, target));
                 var before = JsonSupport.ReadString(file, "OriginalSha256");
@@ -76,7 +81,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 if (manifest["ReadOnlyFiles"] is JsonArray dependencies)
                 {
                     var writtenTargets = manifest["Files"]!.AsArray().OfType<JsonObject>()
-                        .Select(file => Path.GetFullPath(JsonSupport.ReadString(file, "TargetPath")))
+                        .Select(file => SteamDiscovery.NormalizePath(JsonSupport.ReadString(file, "TargetPath")))
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
                     var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
                         Path.GetFileName(path) is "persist.map.json" or "persist.raid.json")
@@ -85,7 +90,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     {
                         if (node is not JsonObject dependency)
                             throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
-                        var target = Path.GetFullPath(JsonSupport.ReadString(dependency, "TargetPath"));
+                        var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(dependency, "TargetPath"));
                         if (writtenTargets.Contains(target) || (!IsWithinDirectory(target, package) && !retainedPaths.Contains(target)))
                             throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_007", target));
                         if (IsWithinDirectory(target, package))

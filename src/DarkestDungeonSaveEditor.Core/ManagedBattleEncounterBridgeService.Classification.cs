@@ -14,10 +14,12 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var origins = new List<(BattleEncounterDefinition Row, ManagedBridgeEncounterManifest Entry)>();
         foreach (var source in content.Sources.Where(IsManagedBridgeSource))
         {
+            if (IsOtherLocalBridge(content.Profile, source)) continue;
             try
             {
                 var manifest = ReadManifest(Path.Combine(source.Directory, ManifestFileName));
-                ValidateManifestIdentity(manifest, content.Profile, GetProjectTitle(content.Profile));
+                var owner = WithTitleCasing(content.Profile, source.DisplayName);
+                ValidateManifestIdentity(manifest, owner, GetProjectTitle(owner));
                 foreach (var table in manifest.Tables)
                 {
                     var path = Path.GetFullPath(Path.Combine(source.Directory, table.RelativeMashPath));

@@ -88,7 +88,7 @@ Validation (2026-09-06): Release build and the executable contract suite passed,
 
 ### 2.1 The selected profile defines the active content set
 
-1. Read enabled Mods and their UI order from `persist.game.json/base_root.applied_ugcs_1_0`.
+1. Read enabled Mods and their UI order from `persist.game.json/base_root.applied_ugcs_1_0`. Older saves may omit this field. An empty object also means no Mods. A present null, array or scalar stops loading, source revalidation and Bridge activation.
 2. A Mod higher in the player's list has higher final priority.
 3. Build the overlay from low to high priority, therefore applying the list from bottom to top.
 4. Disabled Workshop Mods, local Mods, and DLC features do not enter the catalog even when their files remain on disk.
@@ -612,11 +612,19 @@ The user explicitly ended further repetitive quirk verification after the first 
 
 ## 9. Transactions, backup, and explicitly unaffected state
 
+Normalize the selected profile directory, including trailing separators and extended Windows paths, before reading its slot and third parent. For `userdata/<account>/262060/remote/<slot>` that parent is the Steam account. Manually selected profiles follow the same rule, using `unknown` when there is no named third parent.
+
+Bridge titles keep the original `DDSE_Managed_Encounter_Bridge(<slot> - <third parent>)` format. Saves with the same pair and the same local Mod root share a package. Adding formations or maintaining the package from one copy can affect the others. Reuse the matching package and its existing rows after checking the manifest, directory and runtime indexes. Create a package only when a requested formation needs one and there is no matching package. Never migrate or delete a package just because a profile was opened.
+
+An enabled Bridge with another identity still contributes its runtime slots. Its rows cannot supply new placements. Do not repair its missing `modfiles.txt` or install a second Bridge over it.
+
+Keep backup and recovery records tied to the full recorded profile directory even when two profiles share a Bridge. New backups use the third parent and slot. A trailing separator in older versions could put ordinary save transactions under the wrong parent and an empty slot (such as `262060/unknown`). Only the check for unfinished save transactions searches that extra location. Battle history and Bridge maintenance ignore the empty-slot alias. Only a matching pending maintenance journal may restore package files under the configured Mod root, subject to the existing path and hash checks. Reading history does not move or rewrite it.
+
 Before preparing or committing an edit, check the profile's backup journals. An unreadable `transaction-state.json` or any state other than `committed` or `restored` blocks edits across workflows, including map maintenance and bridge installation. An interrupted map maintenance journal also blocks ordinary edits. The maintenance service can recover its own journal after the enabled Mods resolve successfully and the existing file checks pass. A missing Workshop item blocks inspection and recovery even when the two resolved source lists match.
 
 1. Safe preview operates only on a temporary workspace.
 2. Any relevant live-save or content-semantic change after preview invalidates the commit.
-3. Before commit, verify `Darkest.exe` is not running and back up all `persist*.json` files in the profile.
+3. Before commit, verify `Darkest.exe` is not running and back up all `persist*.json` files in the profile. Exclude the game's own `backup` folders at every depth. Reject any active `raid_save` containing that directory name, ignoring case. Before replacing files, verify each target's profile-relative path and original hash against the editor's backup manifest and check that its copy exists.
 4. Use atomic replacement with a unique copy of the actual displaced destination. Verify that displaced hash as well as the installed hash; hold the installed file against writes/renames through transaction verification. Recover only if the currently locked target is still the editor's installed version, copying the verified displaced bytes through that same write handle. Preserve any newer external target. Failed transactions retain displacement copies alongside the full profile backup; recovery I/O failure is reported explicitly, never described as a successful restore. Multi-file hero writes recover earlier targets in reverse order and retain an unfinished transaction if any target cannot return to its original state.
 5. The item, trinket, and hero-generation workflows do not modify game content files, Mod files, week count, quests, town-event history, or existing heroes. The separate battle workflow has an explicit managed Encounter Bridge exception: it creates/updates its own local Mod and selected-profile activation entries, but does not edit unrelated Mods. See [battle-map rules](battle-map-editor-design.md).
 6. Event triggering, including return-from-the-grave events, remains a separate future feature and does not belong in the hero-generation chain.

@@ -23,13 +23,17 @@ public sealed record RaidSaveLocation(string ProfileDirectory, string RelativeDi
                 throw new InvalidDataException(EditorText.Get("RaidSaveLocation_001"));
         }
         relative = NormalizeRelative(relative);
+        // Only the active raid route is restricted. The game still owns its
+        // backup copies, and the profile itself can reside under any parent.
+        if (relative.Split(Path.DirectorySeparatorChar).Any(ProfileSaveFiles.IsBackupDirectory))
+            throw new InvalidDataException(EditorText.Get("RaidSaveLocation_ReservedBackup"));
         _ = ResolvePath(profileDirectory, relative);
-        return new(Path.GetFullPath(profileDirectory), relative);
+        return new(SteamDiscovery.NormalizeProfileDirectory(profileDirectory), relative);
     }
 
     public SaveProfile Bind(SaveProfile profile)
     {
-        if (!Path.GetFullPath(profile.ProfileDirectory).Equals(Path.GetFullPath(ProfileDirectory), StringComparison.OrdinalIgnoreCase))
+        if (!ProfileBackupPaths.SameDirectory(ProfileDirectory, profile.ProfileDirectory))
             throw new InvalidDataException(EditorText.Get("RaidSaveLocation_002"));
         return profile with { RaidSaveRelativeDirectory = RelativeDirectory };
     }

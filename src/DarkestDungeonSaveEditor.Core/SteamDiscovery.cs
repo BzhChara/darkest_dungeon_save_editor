@@ -130,12 +130,7 @@ public static partial class SteamDiscovery
                             continue;
                         }
 
-                        profiles.Add(new SaveProfile(
-                            Path.GetFileName(profileDirectory),
-                            Path.GetFullPath(profileDirectory),
-                            estate,
-                            Path.GetFileName(userDirectory),
-                            File.GetLastWriteTimeUtc(estate)));
+                        profiles.Add(OpenProfile(profileDirectory));
                     }
                 }
             }
@@ -152,19 +147,35 @@ public static partial class SteamDiscovery
             .ToArray();
     }
 
+    public static string NormalizeProfileDirectory(string directory) =>
+        Path.TrimEndingDirectorySeparator(NormalizePath(directory));
+
+    internal static string NormalizePath(string path)
+    {
+        // Drive/UNC paths can also arrive in extended form from a file picker.
+        if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+            path = @"\\" + path[8..];
+        else if (path.StartsWith(@"\\?\", StringComparison.Ordinal) && Path.IsPathFullyQualified(path[4..]))
+            path = path[4..];
+        return Path.GetFullPath(path);
+    }
+
     public static SaveProfile OpenProfile(string profileDirectory)
     {
-        profileDirectory = Path.GetFullPath(profileDirectory);
+        profileDirectory = NormalizeProfileDirectory(profileDirectory);
         var estate = Path.Combine(profileDirectory, "persist.estate.json");
         if (!File.Exists(estate))
         {
             throw new FileNotFoundException(EditorText.Get("ProfileDirectory_MissingEstate"), estate);
         }
 
-        var profileId = Path.GetFileName(profileDirectory);
-        var userId = Directory.GetParent(Directory.GetParent(Directory.GetParent(profileDirectory)!.FullName)!.FullName)?.Name
-            ?? string.Empty;
-        return new SaveProfile(profileId, profileDirectory, estate, userId, File.GetLastWriteTimeUtc(estate));
+        // Bridge titles and backup roots have always used the slot and the
+        // third parent (the account in a Steam library). Keep that convention
+        // for manually selected profiles, including copies of the same slot.
+        var directory = new DirectoryInfo(profileDirectory);
+        var account = directory.Parent?.Parent?.Parent;
+        var userId = account?.Parent is null ? "unknown" : account.Name;
+        return new SaveProfile(directory.Name, profileDirectory, estate, userId, File.GetLastWriteTimeUtc(estate));
     }
 
     private static void TryAddRegistryPath(

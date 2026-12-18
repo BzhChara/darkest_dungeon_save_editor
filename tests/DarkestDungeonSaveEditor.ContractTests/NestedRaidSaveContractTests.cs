@@ -171,7 +171,11 @@ internal static partial class ContractSuite
         Assert((await sync.ReadAsync()).QuantityItems.SaveContext == QuantityItemSaveContext.Town,
             "Force-town with nested residue must synchronize back to town quantities.");
 
-        foreach (var invalid in new[] { "../escape/", "C:/outside/", "/root/", "\\\\server\\share", "a/../b", "a//b", "a:stream", "a./", "a /" })
+        game["base_root"]!["raid_save"] = "custom/backup_extra/";
+        Assert(RaidSaveLocation.FromGame(profile.ProfileDirectory, game).RelativeDirectory == Path.Combine("custom", "backup_extra"),
+            "Only an exact reserved directory name must be blocked.");
+        foreach (var invalid in new[] { "../escape/", "C:/outside/", "/root/", "\\\\server\\share", "a/../b", "a//b", "a:stream", "a./", "a /",
+                     "backup/", "BACKUP/", "custom/backup/", @"custom\BackUp\episode" })
         {
             game["base_root"]!["raid_save"] = invalid;
             var rejected = false;

@@ -175,6 +175,7 @@ public sealed partial class SaveEditService
 
         var backupDirectory = CreateBackup(prepared.Profile, prepared);
         var targetPath = prepared.Profile.EstateSavePath;
+        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, (targetPath, prepared.OriginalSha256));
         var hashAfterBackup = ComputeSha256(targetPath);
         if (!hashAfterBackup.Equals(prepared.OriginalSha256, StringComparison.OrdinalIgnoreCase))
         {
@@ -246,9 +247,7 @@ public sealed partial class SaveEditService
     private string CreateBackup(SaveProfile profile, PreparedTrinketEdit prepared)
     {
         var backupDirectory = Path.Combine(
-            _locations.BackupDirectory,
-            SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId),
+            ProfileBackupPaths.Root(_locations, profile),
             $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(backupDirectory);
 

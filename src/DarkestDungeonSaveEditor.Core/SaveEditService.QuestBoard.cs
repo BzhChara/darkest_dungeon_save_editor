@@ -98,6 +98,7 @@ public sealed partial class SaveEditService
             throw new InvalidDataException("The prepared quest board changed after validation.");
         ValidateQuestBoardGuard(prepared, false, cancellationToken);
         var backup = CreateQuestBoardBackup(prepared);
+        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backup, [file]);
         ValidateQuestBoardGuard(prepared, false, cancellationToken);
         using var replacement = CreateReplacement(file.TargetPath, file.EncodedPath,
             file.OriginalSha256, file.EncodedSha256);
@@ -146,8 +147,8 @@ public sealed partial class SaveEditService
     private string CreateQuestBoardBackup(PreparedQuestBoardEdit prepared)
     {
         var profile = prepared.Profile;
-        var directory = Path.Combine(_locations.BackupDirectory, SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId), $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+        var directory = Path.Combine(ProfileBackupPaths.Root(_locations, profile),
+            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var entries = new List<object>();
         foreach (var path in ProfileSaveFiles.Enumerate(profile.ProfileDirectory))

@@ -30,6 +30,10 @@ public sealed record TownEventMutationPreview(
     int RemovedRevivalOffers,
     IReadOnlyList<string> Changes)
 {
+    public bool RemovedUnclaimedInteraction { get; init; }
+    public long RemovedFreeUpgrades { get; init; }
+    public bool RemovedWagonDiscount { get; init; }
+
     // Subset of Changes for the warning area; the complete ordered report is
     // retained for confirmation and logging.
     public IReadOnlyList<string> Warnings { get; init; } = [];

@@ -167,6 +167,7 @@ public sealed class ForceTownSaveService
         }
 
         var backupDirectory = CreateBackup(prepared.Profile, prepared);
+        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, [prepared.GameFile]);
         ValidateLiveState(prepared, paths, EditorText.Get("BattleMapEditService_003"));
         EnsureGameIsNotRunning();
 
@@ -301,9 +302,7 @@ public sealed class ForceTownSaveService
     private string CreateBackup(SaveProfile profile, PreparedForceTownEdit prepared)
     {
         var backupDirectory = Path.Combine(
-            _locations.BackupDirectory,
-            SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId),
+            ProfileBackupPaths.Root(_locations, profile),
             $"force-town_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(backupDirectory);
         var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
@@ -409,17 +408,6 @@ public sealed class ForceTownSaveService
     {
         stream.Position = 0;
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-    }
-
-    private static string SanitizePathSegment(string value)
-    {
-        var normalized = string.IsNullOrWhiteSpace(value) ? "unknown" : value.Trim();
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-        {
-            normalized = normalized.Replace(invalid, '_');
-        }
-
-        return normalized;
     }
 
     private static void WriteJson<T>(string path, T value)

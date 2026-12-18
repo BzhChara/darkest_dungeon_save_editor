@@ -5482,4 +5482,15 @@
   <data name="QuirkEvolution_Turns" xml:space="preserve"><value>回合</value></data>
   <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>次战斗结束</value></data>
   <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>次任务结束</value></data>
+  <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>persist.game.json 中的启用 Mod 列表（applied_ugcs_1_0）结构异常。请检查存档后重新载入。</value></data>
+  <data name="QuestCompletion_InvalidBattlePercentage" xml:space="preserve"><value>任务目标 {0} 的清房比例必须为大于 0 且不超过 1 的数值，无法清除房间战斗。</value></data>
+  <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>将撤销旧事件的{0}。</value></data>
+  <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="TownEvent_RemovedCandidates" xml:space="preserve"><value>招募候选 {0} 人</value></data>
+  <data name="TownEvent_RemovedRevivals" xml:space="preserve"><value>复活候选 {0} 人</value></data>
+  <data name="TownEvent_RemovedInteraction" xml:space="preserve"><value>未领取的交互</value></data>
+  <data name="TownEvent_RemovedUpgrades" xml:space="preserve"><value>免费升级 {0} 次</value></data>
+  <data name="TownEvent_RemovedDiscount" xml:space="preserve"><value>游牧民马车折扣</value></data>
+  <data name="ProfileBackup_MissingTarget" xml:space="preserve"><value>编辑器备份未包含与原文件一致的 {0}，已停止写入。</value></data>
+  <data name="RaidSaveLocation_ReservedBackup" xml:space="preserve"><value>backup 是游戏的备份目录，不能用作当前远征的存档目录。</value></data>
 </root>

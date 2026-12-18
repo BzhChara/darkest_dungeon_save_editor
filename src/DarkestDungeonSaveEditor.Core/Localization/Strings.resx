@@ -5482,4 +5482,15 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="QuirkEvolution_Turns" xml:space="preserve"><value>turns</value></data>
   <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>combat completions</value></data>
   <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>quest completions</value></data>
+  <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>The enabled Mod list (applied_ugcs_1_0) in persist.game.json has an invalid structure. Check the save before loading it again.</value></data>
+  <data name="QuestCompletion_InvalidBattlePercentage" xml:space="preserve"><value>Objective {0} requires a numeric percentage greater than 0 and at most 1. Room battles cannot be cleared.</value></data>
+  <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>Expiring offers — {0}.</value></data>
+  <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="TownEvent_RemovedCandidates" xml:space="preserve"><value>recruitment ×{0}</value></data>
+  <data name="TownEvent_RemovedRevivals" xml:space="preserve"><value>revival ×{0}</value></data>
+  <data name="TownEvent_RemovedInteraction" xml:space="preserve"><value>unclaimed interaction</value></data>
+  <data name="TownEvent_RemovedUpgrades" xml:space="preserve"><value>free upgrades ×{0}</value></data>
+  <data name="TownEvent_RemovedDiscount" xml:space="preserve"><value>wagon discount</value></data>
+  <data name="ProfileBackup_MissingTarget" xml:space="preserve"><value>The editor backup does not contain the expected version of {0}. The edit was stopped.</value></data>
+  <data name="RaidSaveLocation_ReservedBackup" xml:space="preserve"><value>The game reserves backup folders for its own copies. An expedition cannot use one of these folders as its active save directory.</value></data>
 </root>

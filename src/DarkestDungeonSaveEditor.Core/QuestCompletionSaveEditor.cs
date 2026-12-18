@@ -76,7 +76,10 @@ internal static class QuestCompletionSaveEditor
                     // so the percentage-based target recomputes to zero. Fixed amounts do not.
                     if (Amount(data) != 0)
                         throw new InvalidOperationException(EditorText.Format("QuestCompletion_FixedBattle", goal.Id));
-                    _ = Threshold(data, 0);
+                    // Multiplication by zero hides malformed percentages. Validate
+                    // the objective itself before removing any room contents.
+                    if (NativeJsonReader.ReadFloat(data, "percentage") is not (> 0 and <= 1))
+                        throw new InvalidDataException(EditorText.Format("QuestCompletion_InvalidBattlePercentage", goal.Id));
                     foreach (var area in snapshot.Areas.Where(OrdinaryRoom))
                     foreach (var tile in area.Tiles.Where(tile => tile.StaticType == 3 &&
                                  tile.RawContent is 1 or 2 or 6 or 10 or 11 or 12))

@@ -76,7 +76,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         cancellationToken.ThrowIfCancellationRequested();
         EnsureGameIsNotRunning();
         SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
-        ValidateBridgeSources(activeContent, cancellationToken);
+        var owner = ValidateBridgeSources(profile, activeContent, cancellationToken, out _);
         ValidateInputs(profile, snapshot, activeContent, catalog, encounter);
         BattleEncounterCatalog.ValidateBridgeEncounter(encounter);
 
@@ -90,8 +90,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var installRoot = ResolveInstallRoot(
             normalizedGameDirectory,
             normalizedConfiguredLocalDirectory);
-        var projectTitle = GetProjectTitle(profile);
-        var packageDirectory = Path.Combine(installRoot, GetPackageDirectoryName(profile));
+        var projectTitle = GetProjectTitle(owner);
+        var packageDirectory = Path.Combine(installRoot, GetPackageDirectoryName(owner));
         ValidateManagedPackagePath(installRoot, packageDirectory);
         foreach (var source in activeContent.Sources.Where(IsManagedBridgeSource))
         {
@@ -99,7 +99,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 throw new InvalidOperationException(
                     EditorText.Format("ManagedBattleEncounterBridgeService_002", source.DisplayName) +
                     EditorText.Get("ManagedBattleEncounterBridgeService_003"));
-            ValidateManifestIdentity(ReadManifest(Path.Combine(source.Directory, ManifestFileName)), profile, projectTitle);
+            ValidateManifestIdentity(ReadManifest(Path.Combine(source.Directory, ManifestFileName)), owner, projectTitle);
         }
 
         var sessionId = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
@@ -126,7 +126,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             CopyDirectory(packageDirectory, rollbackPackage);
             CopyDirectory(rollbackPackage, stagedPackage);
             manifest = ReadManifest(Path.Combine(stagedPackage, ManifestFileName));
-            ValidateManifestIdentity(manifest, profile, projectTitle);
+            ValidateManifestIdentity(manifest, owner, projectTitle);
         }
         else
         {
@@ -135,8 +135,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
             {
                 Version = ManifestVersion,
                 ProjectTitle = projectTitle,
-                ProfileId = profile.ProfileId,
-                SteamUserId = profile.SteamUserId,
+                ProfileId = owner.ProfileId,
+                SteamUserId = owner.SteamUserId,
                 CreatedAtUtc = DateTime.UtcNow,
                 UpdatedAtUtc = DateTime.UtcNow
             };
@@ -259,6 +259,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
             if (gameUpdate is not null)
             {
                 profileBackupDirectory = CreateProfileBackup(profile, sessionId, activeContent.SourceGameSha256);
+                ProfileSaveFiles.RequireBackedUp(profile, profileBackupDirectory,
+                    (Path.Combine(profile.ProfileDirectory, "persist.game.json"), activeContent.SourceGameSha256));
                 writeGuard.ReleaseGameLock();
             }
 
@@ -369,6 +371,27 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
     }
 
+    private static string FormatProjectTitle(SaveProfile profile) =>
+        $"{ProjectTitlePrefix}({profile.ProfileId} - {profile.SteamUserId})";
+
+    private static SaveProfile WithTitleCasing(SaveProfile profile, string? title)
+    {
+        var expected = FormatProjectTitle(profile);
+        if (title is null || title == expected || !title.Equals(expected, StringComparison.OrdinalIgnoreCase)) return profile;
+
+        // Only the case may differ on Windows. Keep the installed spelling for
+        // the exact manifest check and encoded folder name. Either field may contain " - ".
+        return profile with
+        {
+            ProfileId = title.Substring(ProjectTitlePrefix.Length + 1, profile.ProfileId.Length),
+            SteamUserId = title.Substring(title.Length - 1 - profile.SteamUserId.Length, profile.SteamUserId.Length)
+        };
+    }
+
+    internal static bool IsOtherLocalBridge(SaveProfile profile, ActiveContentSource source) =>
+        source.Kind == "local" && IsManagedBridgeSource(source) &&
+        !source.DisplayName.Equals(FormatProjectTitle(profile), StringComparison.OrdinalIgnoreCase);
+
     public static string GetProjectTitle(SaveProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -377,7 +400,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         if (SanitizeSegment(profile.ProfileId, 64) != profile.ProfileId ||
             SanitizeSegment(profile.SteamUserId, 32) != profile.SteamUserId)
             throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_011"));
-        var title = $"{ProjectTitlePrefix}({profile.ProfileId} - {profile.SteamUserId})";
+        var title = FormatProjectTitle(profile);
         if (Utf8NoBom.GetByteCount(title) >= 128)
             throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_012"));
         return title;
@@ -390,14 +413,27 @@ public sealed partial class ManagedBattleEncounterBridgeService
                File.Exists(Path.Combine(source.Directory, ManifestFileName));
     }
 
-    private static IReadOnlyList<string> ValidateBridgeSources(ActiveContentSnapshot content, CancellationToken token)
+    private static SaveProfile ValidateBridgeSources(SaveProfile profile, ActiveContentSnapshot content,
+        CancellationToken token, out IReadOnlyList<string> currentIssues)
     {
         // Equal source lists can both omit an enabled Mod. Check the resolution
         // diagnostics from the snapshot and the fresh lookup.
         ActiveContentResolver.RequireResolvedModSources(content);
-        ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, out var currentIssues, token);
+        var localMods = ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, out currentIssues, token);
         ActiveContentResolver.RequireResolvedModSources(currentIssues);
-        return currentIssues;
+
+        // Reuse the fresh project.xml lookup for inactive packages too. Never
+        // redirect a write to an arbitrary directory with a matching title.
+        var expected = FormatProjectTitle(profile);
+        if (localMods is null || !localMods.TryGetValue(expected, out var directories))
+            return WithTitleCasing(profile, content.Sources.FirstOrDefault(source => source.Kind == "local" &&
+                source.DisplayName.Equals(expected, StringComparison.OrdinalIgnoreCase))?.DisplayName);
+        var actual = localMods.Keys.First(title => title.Equals(expected, StringComparison.OrdinalIgnoreCase));
+        var owner = WithTitleCasing(profile, actual);
+        if (directories.Count != 1 || content.Resolution?.LocalModDirectory is not { } root ||
+            !ProfileBackupPaths.SameDirectory(directories[0], Path.Combine(root, GetPackageDirectoryName(owner))))
+            throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_032"));
+        return owner;
     }
 
     private static void ValidateInputs(
@@ -514,7 +550,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         await _codec.DecodeAsync(sourcePath, decodedPath, cancellationToken).ConfigureAwait(false);
         var root = JsonSupport.ReadObject(decodedPath);
         var baseRoot = JsonSupport.RequireObject(root, "base_root");
-        var applied = baseRoot["applied_ugcs_1_0"] as JsonObject ?? new JsonObject();
+        var applied = ProfileContentConfiguration.ReadAppliedMods(baseRoot);
         var orderedEntries = new List<(int Order, JsonObject Value)>();
         foreach (var pair in applied)
         {
@@ -581,12 +617,11 @@ public sealed partial class ManagedBattleEncounterBridgeService
     private string CreateProfileBackup(
         SaveProfile profile,
         string sessionId,
-        string expectedGameSha256)
+        string expectedGameSha256,
+        string operation = "EnableManagedEncounterBridge")
     {
         var backupDirectory = Path.Combine(
-            Path.GetFullPath(_locations.BackupDirectory),
-            SanitizeSegment(profile.SteamUserId, 48),
-            SanitizeSegment(profile.ProfileId, 48),
+            ProfileBackupPaths.Root(_locations, profile),
             $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(backupDirectory);
         var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
@@ -624,7 +659,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 new
                 {
                     version = 1,
-                    operation = "EnableManagedEncounterBridge",
+                    operation,
                     createdAtUtc = DateTime.UtcNow,
                     profile.ProfileId,
                     profile.SteamUserId,
@@ -832,8 +867,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
     {
         // The native local-Mod scanner converts relative paths through the C locale.
         // Unicode is safe in the XML title, but not in the physical package name.
-        _ = GetProjectTitle(profile);
-        var name = $"{ProjectTitlePrefix}({profile.ProfileId} - {profile.SteamUserId})";
+        var name = GetProjectTitle(profile);
         return name.All(char.IsAscii) && !name.Contains("_template", StringComparison.Ordinal)
             ? name
             : $"{ProjectTitlePrefix}_{Convert.ToHexString(Utf8NoBom.GetBytes(profile.ProfileId))}_{Convert.ToHexString(Utf8NoBom.GetBytes(profile.SteamUserId))}";

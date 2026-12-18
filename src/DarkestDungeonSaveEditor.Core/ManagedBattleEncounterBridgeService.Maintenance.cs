@@ -40,12 +40,12 @@ public sealed partial class ManagedBattleEncounterBridgeService
         {
             // Missing editor configuration must not report successful maintenance.
             localModDirectory = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true);
-            ValidateMaintenanceSources(content, cancellationToken);
+            var owner = ValidateMaintenanceSources(content, cancellationToken);
             SaveEditService.RequireNoUnfinishedSave(_locations, content.Profile);
             var recovery = await RecoverInterruptedMaintenanceAsync(content, gameDirectory,
                 localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
             if (inspectOnly && recovery) return EditorBattleMaintenanceResult.Unchanged with { RequiresWrite = true };
-            var result = await ReconcileCoreAsync(content, gameDirectory, localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
+            var result = await ReconcileCoreAsync(content, owner, gameDirectory, localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
             return recovery ? result with { Changed = true, RecoveryPerformed = true } : result;
         }
         finally
@@ -64,22 +64,22 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
     }
 
-    private static void ValidateMaintenanceSources(ActiveContentSnapshot content, CancellationToken token)
+    private static SaveProfile ValidateMaintenanceSources(ActiveContentSnapshot content, CancellationToken token)
     {
-        var currentIssues = ValidateBridgeSources(content, token);
+        var owner = ValidateBridgeSources(content.Profile, content, token, out var currentIssues);
         var unresolved = content.Issues.Concat(currentIssues).FirstOrDefault(issue =>
             issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal) ||
             issue.StartsWith("Ignored ", StringComparison.Ordinal));
         if (unresolved is not null)
             throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_005") + unresolved);
+        return owner;
     }
 
-    private async Task<EditorBattleMaintenanceResult> ReconcileCoreAsync(ActiveContentSnapshot content,
+    private async Task<EditorBattleMaintenanceResult> ReconcileCoreAsync(ActiveContentSnapshot content, SaveProfile profile,
         string gameDirectory, string? localModDirectory, CancellationToken token, bool inspectOnly)
     {
-        var profile = content.Profile;
-        var title = GetProjectTitle(profile);
         var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
+        var title = GetProjectTitle(profile);
         var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
         ValidateManagedPackagePath(installRoot, package);
         var manifestPath = Path.Combine(package, ManifestFileName);
@@ -90,10 +90,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var externalSources = content.Sources.Where(source => !Path.GetFullPath(source.Directory)
             .Equals(package, StringComparison.OrdinalIgnoreCase)).ToArray();
         var externalFingerprint = BattleEncounterCatalog.CaptureContentFingerprint(externalSources);
-        var journalRoot = Path.Combine(_locations.BackupDirectory, SanitizeSegment(profile.SteamUserId, 48), SanitizeSegment(profile.ProfileId, 48));
-        var journalStamp = Directory.Exists(journalRoot) ? string.Join('|', Directory.EnumerateFiles(journalRoot,
-            "commit-result.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(path =>
-                path + ":" + File.GetLastWriteTimeUtc(path).Ticks)) : string.Empty;
+        var journalRoots = ProfileBackupPaths.Roots(_locations, profile).Where(Directory.Exists).ToArray();
+        var journalStamp = string.Join('|', journalRoots.SelectMany(root => Directory.EnumerateFiles(root,
+            "commit-result.json", SearchOption.AllDirectories)).Order(StringComparer.Ordinal).Select(path =>
+                path + ":" + File.GetLastWriteTimeUtc(path).Ticks));
         var packageHash = File.Exists(manifestPath) ? ComputeSha256(manifestPath) : string.Empty;
         var key = Path.GetFullPath(profile.ProfileDirectory) + fingerprint + packageHash + journalStamp + string.Join('|', hashes.Values);
         if (_maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
@@ -101,7 +101,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var inRaid = QuantityItemSaveScene.Read(content).Context == QuantityItemSaveContext.Raid;
         BattleMapSnapshot? snapshot = null;
         IReadOnlyList<EditorBattlePlacement> placements = [];
-        if (inRaid && (Directory.Exists(journalRoot) || Directory.Exists(package)))
+        if (inRaid && (journalRoots.Length > 0 || Directory.Exists(package)))
         {
             snapshot = await new BattleMapSnapshotReader(_codec).LoadAsync(profile.ProfileDirectory, token).ConfigureAwait(false);
             _battleHistory ??= new EditorBattleHistory(_codec, _locations);
@@ -394,7 +394,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
             ValidateMaintenanceSources(content, token);
             SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
             var readOnlyFiles = originalFiles.Where(pair => !stagedFiles.ContainsKey(pair.Key)).Concat(retainedGuards).ToArray();
-            backup = CreateProfileBackup(profile, Path.GetFileName(Workspace()), content.SourceGameSha256);
+            backup = CreateProfileBackup(profile, Path.GetFileName(Workspace()), content.SourceGameSha256, EditorBattleHistory.CleanupOperation);
+            if (snapshot is not null && stagedFiles.ContainsKey(snapshot.MapSavePath))
+                ProfileSaveFiles.RequireBackedUp(profile, backup, (snapshot.MapSavePath, snapshot.MapSha256));
             if (Directory.Exists(package)) CopyDirectory(package, Path.Combine(backup, "bridge-package"));
             File.WriteAllText(Path.Combine(backup, "backup-manifest.json"), JsonSerializer.Serialize(new
             {

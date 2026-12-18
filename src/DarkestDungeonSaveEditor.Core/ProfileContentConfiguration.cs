@@ -21,8 +21,16 @@ public static class ProfileContentConfiguration
         {
             ["game_mode"] = string.IsNullOrWhiteSpace(mode) ? "base" : mode,
             ["dlc"] = Canonicalize(root["dlc"]),
-            ["applied_ugcs_1_0"] = Canonicalize(root["applied_ugcs_1_0"])
+            ["applied_ugcs_1_0"] = Canonicalize(ReadAppliedMods(root))
         };
+    }
+
+    // Older saves may omit the list entirely. A present value must be a
+    // numbered object, even when empty. Keep that distinction during rechecks.
+    internal static JsonObject ReadAppliedMods(JsonObject root)
+    {
+        if (!root.TryGetPropertyValue("applied_ugcs_1_0", out var node)) return new JsonObject();
+        return node as JsonObject ?? throw new InvalidDataException(EditorText.Get("ActiveContentResolver_InvalidModList"));
     }
 
     private static JsonNode? Canonicalize(JsonNode? node) => node switch

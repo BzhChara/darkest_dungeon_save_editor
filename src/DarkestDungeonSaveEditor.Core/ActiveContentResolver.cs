@@ -106,14 +106,14 @@ public static class ActiveContentResolver
         IReadOnlyList<ActiveContentSource> expectedSources, CancellationToken cancellationToken = default) =>
         ValidateSourceBindings(resolution, expectedSources, out _, cancellationToken);
 
-    internal static void ValidateSourceBindings(ActiveContentResolution? resolution,
+    internal static IReadOnlyDictionary<string, IReadOnlyList<string>>? ValidateSourceBindings(ActiveContentResolution? resolution,
         IReadOnlyList<ActiveContentSource> expectedSources, out IReadOnlyList<string> issues,
         CancellationToken cancellationToken = default)
     {
         // Explicit source lists are also used by standalone catalog consumers. They do not
         // claim a saved Mod-title mapping. Every ResolveAsync/ResolveDecoded snapshot does.
         issues = [];
-        if (resolution is null) return;
+        if (resolution is null) return null;
         var configuration = JsonNode.Parse(resolution.ConfigurationJson)!.AsObject();
         var current = ResolveSources(configuration, resolution.GameDirectory, resolution.WorkshopDirectory,
             resolution.LocalModDirectory, cancellationToken);
@@ -126,6 +126,7 @@ public static class ActiveContentResolver
             throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_001") +
                 (sourceIssues.Length == 0 ? string.Empty : " " + sourceIssues));
         }
+        return current.LocalMods;
     }
 
     private static bool SameBinding(ActiveContentSource left, ActiveContentSource right) =>
@@ -153,12 +154,13 @@ public static class ActiveContentResolver
         if (content.Resolution is not { } resolution) return false;
         var configuration = JsonNode.Parse(resolution.ConfigurationJson)!.AsObject();
         var issues = new List<string>();
-        var enabled = ReadAppliedEntries(configuration["applied_ugcs_1_0"] as JsonObject, issues);
+        var enabled = ReadAppliedEntries(ProfileContentConfiguration.ReadAppliedMods(configuration), issues);
         return issues.Count > 0 || enabled.Count > content.Sources.Count(source => source.Kind is "local" or "workshop");
     }
 
     private static (string GameMode, IReadOnlyList<ActiveContentSource> Sources,
-        IReadOnlyList<string> Issues, int AppliedModCount) ResolveSources(JsonObject baseRoot,
+        IReadOnlyList<string> Issues, int AppliedModCount,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> LocalMods) ResolveSources(JsonObject baseRoot,
         string gameDirectory, string? workshopDirectory, string? normalizedLocalModDirectory,
         CancellationToken cancellationToken)
     {
@@ -185,8 +187,7 @@ public static class ActiveContentResolver
         AddGameModeSource(gameDirectory, gameMode, sources, seenDirectories, issues);
         AddEnabledDlcSources(gameDirectory, baseRoot, sources, seenDirectories, issues);
 
-        var applied = baseRoot["applied_ugcs_1_0"] as JsonObject;
-        var appliedEntries = ReadAppliedEntries(applied, issues);
+        var appliedEntries = ReadAppliedEntries(ProfileContentConfiguration.ReadAppliedMods(baseRoot), issues);
         var localSources = DiscoverLocalModSources(
             LocalModDirectory.Resolve(gameDirectory, normalizedLocalModDirectory),
             issues);
@@ -262,7 +263,7 @@ public static class ActiveContentResolver
             sources.Add(new ActiveContentSource(id, entry.Name, kind, directory, 1000 + entry.Order));
         }
 
-        return (gameMode, sources.OrderBy(source => source.LoadOrder).ToArray(), issues, appliedEntries.Count);
+        return (gameMode, sources.OrderBy(source => source.LoadOrder).ToArray(), issues, appliedEntries.Count, localSources);
     }
 
     private static void AddGameModeSource(
@@ -449,13 +450,8 @@ public static class ActiveContentResolver
         return result.OrderBy(entry => entry.Order).ToArray();
     }
 
-    private static IReadOnlyList<AppliedContentEntry> ReadAppliedEntries(JsonObject? applied, List<string> issues)
+    private static IReadOnlyList<AppliedContentEntry> ReadAppliedEntries(JsonObject applied, List<string> issues)
     {
-        if (applied is null)
-        {
-            return [];
-        }
-
         var result = new List<AppliedContentEntry>();
         foreach (var pair in applied)
         {

@@ -156,6 +156,12 @@ public static partial class BattleEncounterCatalog
             fingerprints,
             ComputeTableFingerprint(fingerprints)) { Resolution = activeContent.Resolution };
 
+        // The game still counts other enabled Bridge files. They cannot supply
+        // new placements, even if all their monster IDs still resolve.
+        var otherBridges = activeContent.Sources.Where(source =>
+            ManagedBattleEncounterBridgeService.IsOtherLocalBridge(activeContent.Profile, source)).ToHashSet();
+        var otherBridgePaths = effectiveFiles.Where(file => otherBridges.Contains(file.Source))
+            .Select(file => Path.GetFullPath(file.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var unparsedTypes = new HashSet<int>();
         var parsed = effectiveFiles
             .SelectMany(file => ParseFile(file, activeContent.Sources, guard, issues, unparsedTypes))
@@ -221,6 +227,7 @@ public static partial class BattleEncounterCatalog
         var globalRows = ResolveGlobalEffectiveMashFiles(
                 activeContent.Sources,
                 globalIssues)
+            .Where(file => !otherBridges.Contains(file.Source))
             .SelectMany(file => ParseFile(file, activeContent.Sources, guard, globalIssues))
             .ToArray();
         var bridgeCandidateRows = globalRows.Where(IsBridgeCandidate).ToArray();
@@ -240,6 +247,13 @@ public static partial class BattleEncounterCatalog
         BattleEncounterDefinition ClassifyWithOrigin(BattleEncounterDefinition encounter)
         {
             var classified = ClassifyEncounter(encounter, availableMonsters.BossIds);
+            if (otherBridgePaths.Contains(encounter.SourcePath))
+                return classified with
+                {
+                    CanPlaceDirectly = false,
+                    HasKnownClassification = false,
+                    UnavailableReason = EditorText.Format("ManagedBattleEncounterBridgeService_Classification_005", encounter.DisplayName)
+                };
             return managedClassifications.TryGetValue(ManagedBattleEncounterBridgeService.ClassificationKey(encounter), out var original)
                 ? classified with { Classification = original ?? classified.Classification, HasKnownClassification = original.HasValue }
                 : classified;

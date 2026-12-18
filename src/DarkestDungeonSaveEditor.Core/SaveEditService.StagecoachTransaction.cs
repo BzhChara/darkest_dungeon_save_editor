@@ -42,6 +42,7 @@ public sealed partial class SaveEditService
         }
 
         var backupDirectory = CreateBackup(prepared.Profile, prepared);
+        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, files);
         var replacedFiles = new List<PreparedSaveFile>();
         var replacements = new List<GuardedSaveReplacement>();
         WriteStagecoachTransactionState(
@@ -181,9 +182,7 @@ public sealed partial class SaveEditService
     private string CreateBackup(SaveProfile profile, PreparedStagecoachHeroEdit prepared)
     {
         var backupDirectory = Path.Combine(
-            _locations.BackupDirectory,
-            SanitizePathSegment(profile.SteamUserId),
-            SanitizePathSegment(profile.ProfileId),
+            ProfileBackupPaths.Root(_locations, profile),
             $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(backupDirectory);
 

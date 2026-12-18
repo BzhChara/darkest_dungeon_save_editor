@@ -163,7 +163,10 @@ internal static partial class ContractSuite
             Directory.CreateDirectory(Path.Combine(root, "roundtrip", test.Type));
             var saves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
             var selected = catalog.Events.Single(item => item.Id == "test_" + test.Type);
-            TownEventSaveEditor.ReplaceCurrent(saves, selected, new TownEventInitializer(fixture.Content, 7).Initialize);
+            var changes = TownEventSaveEditor.ReplaceCurrent(saves, selected, new TownEventInitializer(fixture.Content, 7).Initialize);
+            Assert(changes is { RemovedEventCandidates: 1, RemovedRevivalOffers: 1, RemovedFreeUpgrades: 2,
+                    RemovedUnclaimedInteraction: true, RemovedWagonDiscount: true },
+                test.Type + ": the preview must report pending offers before replacing them with the new event.");
             var state = saves["persist.town_event.json"]["base_root"]!;
             var log = saves["persist.campaign_log.json"]["base_root"]!;
             Assert(state["current_result_event_id"]!.GetValue<int>() == selected.NativeId && state["last_town_event_week"]!.GetValue<int>() == 4 &&
@@ -184,6 +187,10 @@ internal static partial class ContractSuite
             VerifyEventOutcome(test.Type, saves);
             var once = saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone());
             var repeated = TownEventSaveEditor.ReplaceCurrent(saves, selected, new TownEventInitializer(fixture.Content, 8).Initialize);
+            Assert(repeated.RemovedFreeUpgrades == (test.Type == "upgrade_tag_free" ? 3 : 0) &&
+                repeated.RemovedWagonDiscount == (test.Type == "nomad_wagon_trinket_discount") &&
+                repeated.RemovedUnclaimedInteraction == (test.Type is "roster_stress_heal" or "roster_disease_heal"),
+                test.Type + ": repeating an event reports only its still-pending offers.");
             Assert(repeated.OldEventId == selected.NativeId && repeated.NewEventId == selected.Id && repeated.Week == 4 &&
                 JsonNode.DeepEquals(once["persist.campaign_log.json"], saves["persist.campaign_log.json"]) &&
                 JsonNode.DeepEquals(once["persist.town_event.json"]["base_root"]!["result_event_history"], state["result_event_history"]),

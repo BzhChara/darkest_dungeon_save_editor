@@ -173,8 +173,11 @@ internal static partial class ContractSuite
                     var replacement = (string)eventPreview.Invoke(window,
                         [new TownEventMutationPreview(17, "selected_event", 13, 2, 1, [])])!;
                     Assert(insertion == EditorText.Format("TownEvent_Addition", "selected_event", 13) &&
-                        replacement == EditorText.Format("TownEvent_Replacement", "17", "selected_event", 13),
-                        "Both languages distinguish insertion from replacement without showing old-offer cleanup counts, even when nonzero.");
+                        replacement == EditorText.Format("TownEvent_Replacement", "17", "selected_event", 13) +
+                            Environment.NewLine + EditorText.Format("TownEvent_ExpiringOffers", string.Join(
+                                EditorText.Get("TownEvent_OfferSeparator"), EditorText.Format("TownEvent_RemovedCandidates", 2),
+                                EditorText.Format("TownEvent_RemovedRevivals", 1))),
+                        "Both languages show pending offers only when the replacement removes them.");
                     var languageButton = (Button)window.FindName("LanguageButton");
                     var languageOptions = languageButton.ContextMenu.Items.OfType<MenuItem>()
                         .Where(item => item.Tag is string).ToArray();

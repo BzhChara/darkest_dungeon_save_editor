@@ -40,12 +40,10 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
     internal async Task<IReadOnlyList<EditorBattlePlacement>> ReadAsync(SaveProfile profile, BattleMapSnapshot snapshot,
         CancellationToken cancellationToken)
     {
-        var directory = Path.Combine(locations.BackupDirectory, SafeSegment(profile.SteamUserId), SafeSegment(profile.ProfileId));
-        if (!Directory.Exists(directory)) return [];
         var relative = Path.GetRelativePath(profile.ProfileDirectory, Path.GetDirectoryName(snapshot.MapSavePath)!);
         var raidDirectory = relative == "." ? string.Empty : RaidSaveLocation.NormalizeRelative(relative);
         var records = new List<(JsonObject Manifest, string Directory, DateTime Time)>();
-        foreach (var backup in Directory.EnumerateDirectories(directory).Order(StringComparer.Ordinal))
+        foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var marker = Path.Combine(backup, "commit-result.json");
@@ -54,7 +52,7 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
             var manifest = JsonSupport.ReadObject(manifestPath);
             var operation = JsonSupport.ReadString(manifest, "operation");
             if (operation is not ("PlaceBattle" or "DeleteContent" or "PlaceContent" or CleanupOperation)) continue;
-            if (!SameProfile(manifest, profile)) continue;
+            if (!ProfileBackupPaths.Matches(manifest, profile)) continue;
             if (!RaidSaveLocation.NormalizeRelative(JsonSupport.ReadString(manifest, "RaidSaveRelativeDirectory"))
                     .Equals(raidDirectory, StringComparison.OrdinalIgnoreCase)) continue;
             if (operation == CleanupOperation && (snapshot.RaidIdentity.Length == 0 ||
@@ -63,7 +61,6 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
             if (!SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory))
                 throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", marker));
             var commit = JsonSupport.ReadObject(marker);
-            if (!SamePath(JsonSupport.ReadString(commit, "ProfileDirectory"), profile.ProfileDirectory)) continue;
             var time = commit["CommittedAtUtc"]?.GetValue<DateTime>() ?? throw new InvalidDataException(EditorText.Format("EditorBattleHistory_003", marker));
             records.Add((manifest, backup, time));
         }
@@ -122,12 +119,5 @@ internal sealed class EditorBattleHistory(DsonSaveCodec codec, SaveEditorLocatio
         BattleMapTileContent.Ambush or BattleMapTileContent.GuardedCurio or BattleMapTileContent.GuardedTreasure or
         BattleMapTileContent.AmbushCurio or BattleMapTileContent.AmbushTreasure;
 
-    private static bool SameProfile(JsonObject manifest, SaveProfile profile) =>
-        JsonSupport.ReadString(manifest, "ProfileId") == profile.ProfileId &&
-        JsonSupport.ReadString(manifest, "SteamUserId") == profile.SteamUserId &&
-        SamePath(JsonSupport.ReadString(manifest, "ProfileDirectory"), profile.ProfileDirectory);
-    private static bool SamePath(string left, string right) => !string.IsNullOrWhiteSpace(left) &&
-        Path.GetFullPath(left).Equals(Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
-    private static string SafeSegment(string value) => string.Concat(value.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
     private static string Hash(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
 }
