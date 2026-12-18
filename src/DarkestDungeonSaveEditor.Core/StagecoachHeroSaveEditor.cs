@@ -199,11 +199,10 @@ public static class StagecoachHeroSaveEditor
                     throw new InvalidDataException(
                         "A stagecoach upgrade purchase must contain a tree id and requirement code.");
                 }
-                if (!DsonSaveCodec.CanRoundTripPurchaseCode(purchase.RequirementCode))
+                if (!NativeUpgradeRequirements.IsSupportedPurchaseCode(purchase.RequirementCode))
                 {
                     throw new InvalidDataException(
-                        $"Upgrade requirement code '{purchase.RequirementCode}' cannot be written losslessly; " +
-                        "the DSON codec requires one printable ASCII character excluding double quote and backslash.");
+                        "An upgrade purchase code must be one nonblank printable ASCII character.");
                 }
 
                 return new

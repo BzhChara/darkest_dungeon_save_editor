@@ -78,7 +78,8 @@ internal static partial class ContractSuite
             new("last-field", "equipment", [null,"x .upgradeRequirementCode a"], [null,"x .upgradeRequirementCode a"], one, 1, 1),
             new("quoted-armour", "equipment", ordinary, [null,"\"a\""], one, -1, -1),
             new("quoted-weapon", "equipment", [null,"\"a\""], ordinary, one, -1, -1),
-            new("quote-code", "equipment", [null,"\"a\""], [null,"\"a\""], [("\"",1)], -1, -1),
+            new("quote-code", "equipment", [null,"\"a\""], [null,"\"a\""], [("\"",1)], 1, 1),
+            new("backslash-code", "equipment", [null,"\\"], [null,"\\"], [("\\",1)], 1, 1),
             new("long-token", "equipment", [null,"alpha"], [null,"alpha"], one, 1, 1),
             new("free-upper", "equipment", [null,null], [null,null], [], 1, 1),
             new("free-zero", "equipment", [null,null], [null,null], [], 1, 1, 0),
@@ -105,8 +106,7 @@ internal static partial class ContractSuite
             if (sample.ExpectedWeapon < 0)
             {
                 var failure = await CaptureSaveFailureAsync(() => { StagecoachHeroCandidateFactory.Generate(catalog, hero, 11, sample.ResolveLevel, []); return Task.CompletedTask; });
-                Assert(failure is InvalidOperationException && failure.Message.Contains(
-                        sample.Name == "quote-code" ? "DSON codec" : "upgradeRequirementCode", StringComparison.Ordinal),
+                Assert(failure is InvalidOperationException && failure.Message.Contains("upgradeRequirementCode", StringComparison.Ordinal),
                     $"{kind}/{sample.Name}: retain a specific restriction for an unresolved nonzero native purchase code.");
                 continue;
             }

@@ -8,10 +8,6 @@ public sealed class DsonSaveCodec
 
     public static DsonSaveCodec CreateNative() => new();
 
-    // The editor limits upgrade purchases to its supported printable ASCII codes.
-    internal static bool CanRoundTripPurchaseCode(string code) =>
-        code.Length == 1 && code[0] is >= '!' and <= '~' and not ('"' or '\\');
-
     public static bool IsDson(string path)
     {
         using var stream = File.OpenRead(path);

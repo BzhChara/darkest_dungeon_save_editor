@@ -230,9 +230,8 @@ public static partial class HeroClassCatalog
             var prerequisiteLevel = ReadJsonInt(requirement, "prerequisite_resolve_level");
             if (string.IsNullOrWhiteSpace(code) || prerequisiteLevel is null or < 0)
                 throw new InvalidDataException($"Upgrade tree '{treeId}' requirement is missing code or prerequisite_resolve_level.");
-            if (!DsonSaveCodec.CanRoundTripPurchaseCode(code))
-                throw new InvalidDataException($"Upgrade tree '{treeId}' requirement code '{code}' cannot be represented " +
-                    "losslessly by the DSON codec; one printable ASCII character excluding double quote and backslash is required.");
+            if (!NativeUpgradeRequirements.IsSupportedPurchaseCode(code))
+                throw new InvalidDataException($"Upgrade tree '{treeId}' requires one nonblank printable ASCII character per purchase code.");
 
             parsedRequirements[code] = prerequisiteLevel.Value;
         }

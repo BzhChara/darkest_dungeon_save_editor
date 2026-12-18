@@ -7,6 +7,10 @@ internal static class NativeUpgradeRequirements
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    // Purchases store one byte. Quotes and backslashes are escaped only in JSON.
+    internal static bool IsSupportedPurchaseCode(string code) =>
+        code.Length == 1 && code[0] is >= '!' and <= '~';
+
     // 0x140470460 / 0x140470CD0, build 27890: each row assigns to the
     // first-byte code's map entry. Resolve winners before reading their fields.
     // Returned elements belong to the caller's JSON document.

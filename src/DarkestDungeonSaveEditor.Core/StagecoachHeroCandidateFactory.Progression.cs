@@ -83,7 +83,7 @@ public static partial class StagecoachHeroCandidateFactory
             throw new InvalidOperationException(
                 EditorText.Format("StagecoachHeroCandidateFactory_Progression_006", heroClass.Id));
         }
-        if (purchases.Any(purchase => !DsonSaveCodec.CanRoundTripPurchaseCode(purchase.RequirementCode)))
+        if (purchases.Any(purchase => !NativeUpgradeRequirements.IsSupportedPurchaseCode(purchase.RequirementCode)))
             throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_Progression_007", heroClass.Id));
 
         var collisions = NativeResourceIdentity.FindCollisions(purchases.Select(purchase => purchase.TreeId));

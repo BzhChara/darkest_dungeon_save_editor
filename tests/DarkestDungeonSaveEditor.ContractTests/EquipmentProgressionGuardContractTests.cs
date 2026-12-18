@@ -118,7 +118,7 @@ internal static partial class ContractSuite
         var generatedValid = StagecoachHeroCandidateFactory.Generate(after, original, 11, 1, []);
         foreach (var code in new[] { "\"", "\\", "\0", "\u001f", "\u007f", "0", "a", "'", "~" })
         {
-            var supported = code is "0" or "a" or "'" or "~";
+            var supported = code is "\"" or "\\" or "0" or "a" or "'" or "~";
             var codeRoot = Path.Combine(root, "codec-" + ((int)code[0]).ToString("X2"));
             Directory.CreateDirectory(codeRoot);
             var raw = JsonNode.Parse("""{"base_root":{"purchases":{"0":{"instance_number":950,"tree_id":1,"requirement_code":"0","is_purchased":true}}}}""")!.AsObject();
@@ -129,7 +129,7 @@ internal static partial class ContractSuite
             if (supported) continue;
             var unsafeTree = EquipmentContent(Path.Combine(codeRoot, "catalog"), "base",
                 ordinary with { Requirements = [("a", 1), (code, 0)] });
-            await Reject(unsafeTree.Content, 0, "DSON codec");
+            await Reject(unsafeTree.Content, 0, "printable ASCII");
             var writerFailure = await CaptureSaveFailureAsync(() =>
             {
                 StagecoachHeroSaveEditor.AddCandidate(
@@ -139,8 +139,8 @@ internal static partial class ContractSuite
                     [new HeroUpgradePurchase("equipment.armour", code)]);
                 return Task.CompletedTask;
             });
-            Assert(writerFailure is InvalidDataException && writerFailure.Message.Contains("DSON codec", StringComparison.Ordinal),
-                "Direct purchase writes reject codec-incompatible bytes before producing an unsavable mutation.");
+            Assert(writerFailure is InvalidDataException && writerFailure.Message.Contains("printable ASCII", StringComparison.Ordinal),
+                "Direct purchase writes reject control characters even when the codec can represent them.");
         }
         var stale = original with
         {

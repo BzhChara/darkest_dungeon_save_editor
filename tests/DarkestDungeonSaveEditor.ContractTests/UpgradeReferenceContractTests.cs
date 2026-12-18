@@ -240,8 +240,8 @@ internal static partial class ContractSuite
             File.WriteAllText(a, UpgradeTrees(UpgradeTree(alpha, UpgradeReq("0", 0), UpgradeReq("1", 1), UpgradeReq("10", 3))));
             var unsupported = HeroClassCatalog.Load(content).HeroClasses.Single(h => h.Id == heroId);
             Assert(unsupported.GenerationAvailability.All(l => !l.CanGenerate) &&
-                unsupported.UpgradeTrees.Single(t => t.Id == alpha).UnsupportedReason.Contains("DSON"),
-                "The actual winning code must still satisfy DSON persistence constraints");
+                unsupported.UpgradeTrees.Single(t => t.Id == alpha).UnsupportedReason.Contains("printable ASCII", StringComparison.Ordinal),
+                "The winning multi-character code must still block generation");
             checks++;
             Assert(ComputeSha256(profile.EstateSavePath) == original, "Synthetic source save changed");
         }

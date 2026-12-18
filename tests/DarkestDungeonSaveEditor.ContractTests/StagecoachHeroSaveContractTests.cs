@@ -257,7 +257,7 @@ internal static partial class ContractSuite
             missingShardPoolBlocked && JsonNode.DeepEquals(missingShardPoolTown, missingShardPoolSnapshot),
             "A missing shard recruit pool must fail closed without synthesizing or mutating the input town save.");
 
-        var nonRoundTrippableRequirementBlocked = false;
+        var multiCharacterCodeBlocked = false;
         try
         {
             _ = StagecoachHeroSaveEditor.AddCandidate(
@@ -267,14 +267,14 @@ internal static partial class ContractSuite
                 stagecoachCandidate,
                 [new HeroUpgradePurchase("local_hero.local_skill", "too_long")]);
         }
-        catch (InvalidDataException ex) when (ex.Message.Contains("losslessly", StringComparison.Ordinal))
+        catch (InvalidDataException ex) when (ex.Message.Contains("printable ASCII", StringComparison.Ordinal))
         {
-            nonRoundTrippableRequirementBlocked = true;
+            multiCharacterCodeBlocked = true;
         }
 
         Assert(
-            nonRoundTrippableRequirementBlocked,
-            "A multi-character requirement code must be rejected before DSON can silently truncate it.");
+            multiCharacterCodeBlocked,
+            "Direct writes must reject multi-character purchase codes.");
 
         Assert(HashLoc2Key("tree_1e") == HashLoc2Key("tree_20"), "The upgrade collision fixture is invalid.");
         var collidingTreeIdsBlocked = false;
