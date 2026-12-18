@@ -408,8 +408,8 @@ internal static partial class ContractSuite
                 "Finishing deferred maintenance must publish a ready snapshot.");
             Assert(ComputeSha256(profile.MapSavePath) != originalMapHash &&
                 (await new BattleMapSnapshotReader(f.Codec).LoadAsync(profile.ProfileDirectory)).Areas
-                    .Single(area => area.AreaId == "rooB").Tiles.Single().MashIndex == -1,
-                "A new stationary raid save must automatically resume and finish the deferred cleanup.");
+                    .Single(area => area.AreaId == "rooB").Tiles.Single().MashIndex == 1,
+                "A new stationary raid save must automatically resume maintenance and rebind the original formation.");
             Console.WriteLine("PASS: WPF saved-combat cleanup deferral does not loop or disable controls; a changed raid resumes maintenance.");
         }
         finally

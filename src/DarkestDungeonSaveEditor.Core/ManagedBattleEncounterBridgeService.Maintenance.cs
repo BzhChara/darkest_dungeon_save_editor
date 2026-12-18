@@ -10,13 +10,14 @@ public sealed record EditorBattleMaintenanceResult(bool Changed, bool Deferred, 
     public string? DeferredReason { get; init; }
     public bool RetryWhenGameExits { get; init; }
     public bool RequiresWrite { get; init; }
+    public int ReindexedBattles { get; init; }
     public bool RecoveryPerformed { get; init; }
-    public string Message => RecoveryPerformed && !Deferred && RemovedCombinations == 0 && ReindexedCombinations == 0 && ClearedBattles == 0
+    public string Message => RecoveryPerformed && !Deferred && RemovedCombinations == 0 && ReindexedCombinations == 0 && ClearedBattles == 0 && ReindexedBattles == 0
         ? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_001")
         : Deferred
         ? DeferredReason ?? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_002")
         : EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_003", RemovedCombinations, ReindexedCombinations) +
-          EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_004", ClearedBattles, BackupDirectory, string.Join("；", Reasons));
+          EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_004", ReindexedBattles, ClearedBattles, BackupDirectory, string.Join("；", Reasons));
 }
 
 public sealed partial class ManagedBattleEncounterBridgeService
@@ -99,20 +100,11 @@ public sealed partial class ManagedBattleEncounterBridgeService
         if (_maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
 
         var inRaid = QuantityItemSaveScene.Read(content).Context == QuantityItemSaveContext.Raid;
-        BattleMapSnapshot? snapshot = null;
-        IReadOnlyList<EditorBattlePlacement> placements = [];
-        if (inRaid && (journalRoots.Length > 0 || Directory.Exists(package)))
-        {
-            snapshot = await new BattleMapSnapshotReader(_codec).LoadAsync(profile.ProfileDirectory, token).ConfigureAwait(false);
-            _battleHistory ??= new EditorBattleHistory(_codec, _locations);
-            placements = await _battleHistory.ReadAsync(profile, snapshot, token).ConfigureAwait(false);
-        }
-
+        var finalContent = content;
         var reasons = new List<string>();
         var removed = 0;
         var reindexed = 0;
         var invalidated = false;
-        var oldBridgeBindings = new HashSet<(int Type, int Index)>();
         var allBridgeBindings = new Dictionary<(string Dungeon, int Difficulty, int Type), HashSet<int>>();
         var affectedBridgeTables = new HashSet<(string Dungeon, int Difficulty, int Type)>();
         var stagedFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -120,19 +112,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
         string? workspace = null;
         string Workspace() => workspace ??= _maintenanceScratch = Path.Combine(_locations.WorkspaceDirectory, "encounter_maintenance",
             $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        var tableCache = new Dictionary<int, IReadOnlyList<BattleEncounterDefinition>>();
-        foreach (var placement in placements)
-        {
-            if (!tableCache.TryGetValue(placement.MashType, out var rows))
-                tableCache[placement.MashType] = rows = BattleEncounterCatalog.ReadMaintenanceTable(content,
-                    snapshot!.DungeonId, snapshot.Difficulty, placement.MashType);
-            var row = rows.SingleOrDefault(row => row.MashIndex == placement.MashIndex);
-            if (row is null || !row.CanPlaceDirectly || !row.MonsterIds.SequenceEqual(placement.MonsterIds, StringComparer.Ordinal))
-            {
-                invalidated = true;
-                reasons.Add(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_007", placement.AreaId, placement.TileId, placement.MashType, placement.MashIndex));
-            }
-        }
 
         if (Directory.Exists(package))
         {
@@ -144,10 +123,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
             foreach (var type in table.Entries.GroupBy(entry => entry.MashType))
                 allBridgeBindings[(table.DungeonId, table.Difficulty, type.Key)] =
                     type.Select(entry => entry.MashIndex).ToHashSet();
-            if (snapshot is not null)
-                foreach (var table in manifest.Tables.Where(table => table.DungeonId.Equals(snapshot.DungeonId, StringComparison.Ordinal) &&
-                    table.Difficulty == snapshot.Difficulty))
-                    foreach (var entry in table.Entries) oldBridgeBindings.Add((entry.MashType, entry.MashIndex));
             var stage = Path.Combine(Workspace(), "package");
             CopyDirectory(package, stage);
             foreach (var path in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
@@ -241,6 +216,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     checked(sources.Where(source => source.Kind is "local" or "workshop").Select(source => source.LoadOrder).DefaultIfEmpty(1000).Min() - 1))
                 : installedSource with { Directory = stage });
             var stagedContent = content with { Sources = sources };
+            // An installed but disabled package cannot supply runtime map indexes.
+            if (installedSource is not null) finalContent = stagedContent;
             foreach (var table in manifest.Tables)
             foreach (var type in table.Entries.Select(entry => entry.MashType).Distinct())
             {
@@ -274,65 +251,25 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
         }
 
-        if (invalidated && snapshot is not null)
-        {
-            var ownedCells = placements.Select(placement => (placement.AreaId, placement.TileId)).ToHashSet();
-            var unproven = snapshot.Areas.SelectMany(area => area.Tiles.Select(tile => (Area: area, Tile: tile)))
-                .FirstOrDefault(cell => EditorBattleHistory.IsBattle(cell.Tile.Content) &&
-                    oldBridgeBindings.Contains((cell.Tile.MashType, cell.Tile.MashIndex)) &&
-                    !ownedCells.Contains((cell.Area.AreaId, cell.Tile.TileId)));
-            if (unproven.Tile is not null)
-                throw new InvalidOperationException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_016", unproven.Area.AreaId, unproven.Tile.TileId) +
-                    EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_017"));
-        }
-        if (!invalidated && stagedFiles.Count == 0)
+        var maps = journalRoots.Length > 0 || Directory.Exists(package)
+            ? await PlanMapsAsync(finalContent, profile, inRaid, allBridgeBindings, affectedBridgeTables,
+                originalFiles, reasons, token).ConfigureAwait(false)
+            : [];
+        if (maps.Count == 0 && stagedFiles.Count == 0)
         {
             _maintenanceCheckedKey = key;
             return EditorBattleMaintenanceResult.Unchanged;
         }
-        var retainedGuards = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var pendingRaids = new List<string>();
-        if (affectedBridgeTables.Count > 0)
-        {
-            var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
-                Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) &&
-                !Path.GetDirectoryName(path)!.Equals(Path.GetFullPath(profile.ProfileDirectory), StringComparison.OrdinalIgnoreCase) &&
-                !path.Equals(snapshot?.MapSavePath, StringComparison.OrdinalIgnoreCase)).ToArray();
-            foreach (var path in retainedPaths)
-            {
-                var relative = Path.GetRelativePath(profile.ProfileDirectory, Path.GetDirectoryName(path)!);
-                var retained = await new BattleMapSnapshotReader(_codec).LoadPersistentAsync(profile.ProfileDirectory, relative, token)
-                    .ConfigureAwait(false);
-                retainedGuards[retained.MapSavePath] = retained.MapSha256;
-                retainedGuards[retained.RaidSavePath] = retained.RaidSha256;
-                if (retained.Areas.SelectMany(area => area.Tiles).Any(tile =>
-                    EditorBattleHistory.IsBattle(tile.Content) &&
-                    affectedBridgeTables.Contains((retained.DungeonId, retained.Difficulty, tile.MashType)) &&
-                    allBridgeBindings[(retained.DungeonId, retained.Difficulty, tile.MashType)].Contains(tile.MashIndex)))
-                    pendingRaids.Add(relative);
-            }
-        }
-        string PendingMessage(int count) => EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_018", count, string.Join("、", pendingRaids)) +
-            EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_019");
-        if (pendingRaids.Count > 0)
-        {
-            // Clear the active map first without compacting the shared package. Visiting
-            // each retained raid can then make progress, even when two raids share a table.
-            if (snapshot is null || placements.Count == 0)
-                return new(false, true, 0, 0, 0, null, reasons) { DeferredReason = PendingMessage(0) };
-            foreach (var path in stagedFiles.Keys.Where(path => IsWithinDirectory(path, package)).ToArray())
-                stagedFiles.Remove(path);
-            removed = reindexed = 0;
-        }
         if (_gameRunningProbe()) return new(false, true, removed, reindexed, 0, null, reasons) { RetryWhenGameExits = true };
-        if (invalidated && snapshot is not null && placements.Count > 0)
+        for (var i = 0; i < maps.Count; i++)
         {
+            var snapshot = maps[i].Snapshot;
             // Inspection must not advertise a write which the saved raid state
             // forbids. Otherwise every quiet poll locks the UI and fails again.
             // Reuse the write guard's state rules; malformed saves still fail.
             Directory.CreateDirectory(Workspace());
-            var raidCopy = Path.Combine(Workspace(), "raid-state.source");
-            var decodedRaid = Path.Combine(Workspace(), "raid-state.json");
+            var raidCopy = Path.Combine(Workspace(), $"raid-state-{i}.source");
+            var decodedRaid = Path.Combine(Workspace(), $"raid-state-{i}.json");
             File.Copy(snapshot.RaidSavePath, raidCopy);
             if (ComputeSha256(raidCopy) != snapshot.RaidSha256)
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_022"));
@@ -352,8 +289,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         if (inspectOnly)
         {
             foreach (var target in stagedFiles.Keys) GuardedSaveReplacement.ValidateReplaceAccess(target);
-            if (invalidated && snapshot is not null && placements.Count > 0)
-                GuardedSaveReplacement.ValidateReplaceAccess(snapshot.MapSavePath);
+            foreach (var map in maps) GuardedSaveReplacement.ValidateReplaceAccess(map.Snapshot.MapSavePath);
             return new(false, false, removed, reindexed, 0, null, reasons) { RequiresWrite = true };
         }
         token.ThrowIfCancellationRequested();
@@ -362,30 +298,18 @@ public sealed partial class ManagedBattleEncounterBridgeService
             FileMode.Open, FileAccess.Read, FileShare.Read);
         if (ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist.game.json")) != content.SourceGameSha256)
             throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_020"));
-        BattleMapWriteGuard? mapGuard = null;
+        var mapGuards = new List<BattleMapWriteGuard>();
+        var targets = maps.Select(map => map.Snapshot.MapSavePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var replacements = new List<GuardedSaveReplacement>();
         var unchangedPackageLocks = new List<FileStream>();
         string? backup = null;
-        var cleared = 0;
+        var cleared = maps.Sum(map => map.Changes.Count(change => change.NewIndex is null));
+        var updated = maps.Sum(map => map.Changes.Count) - cleared;
         try
         {
-            if (invalidated && placements.Count > 0)
-            {
-                mapGuard = await BattleMapWriteGuard.LoadAsync(profile, snapshot!, _codec, Path.Combine(Workspace(), "map-input"), token).ConfigureAwait(false);
-                foreach (var placement in placements)
-                    if (BattleMapSaveEditor.ClearRecordedBattle(mapGuard.MapDocument, placement)) cleared++;
-                var proposed = Path.Combine(Workspace(), "map.proposed.json");
-                var encoded = Path.Combine(Workspace(), "map.encoded.json");
-                var roundTrip = Path.Combine(Workspace(), "map.roundtrip.json");
-                JsonSupport.WriteObject(proposed, mapGuard.MapDocument);
-                await _codec.EncodeAsync(proposed, encoded, snapshot!.MapSavePath, token).ConfigureAwait(false);
-                await _codec.DecodeAsync(encoded, roundTrip, token).ConfigureAwait(false);
-                if (!JsonNode.DeepEquals(mapGuard.MapDocument, JsonSupport.ReadObject(roundTrip)) ||
-                    (DsonSaveCodec.IsDson(snapshot.MapSavePath) && !RevisionMatches(snapshot.MapSavePath, encoded)))
-                    throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_021"));
-                originalFiles[snapshot.MapSavePath] = snapshot.MapSha256;
-                stagedFiles[snapshot.MapSavePath] = encoded;
-            }
+            foreach (var map in maps)
+                stagedFiles[map.Snapshot.MapSavePath] = await StageMapAsync(profile, map,
+                    Path.Combine(Workspace(), $"map-{mapGuards.Count}"), mapGuards, token).ConfigureAwait(false);
             if (!ProfileCatalogSnapshotReader.HashesEqual(hashes, ProfileCatalogSnapshotReader.CaptureHashes(profile)) ||
                 BattleEncounterCatalog.CaptureContentFingerprint(content.Sources) != fingerprint)
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_022"));
@@ -393,18 +317,22 @@ public sealed partial class ManagedBattleEncounterBridgeService
             EnsureGameIsNotRunning();
             ValidateMaintenanceSources(content, token);
             SaveEditService.RequireNoUnfinishedTransaction(_locations, profile);
-            var readOnlyFiles = originalFiles.Where(pair => !stagedFiles.ContainsKey(pair.Key)).Concat(retainedGuards).ToArray();
+            var readOnlyFiles = originalFiles.Where(pair => !stagedFiles.ContainsKey(pair.Key)).ToArray();
             backup = CreateProfileBackup(profile, Path.GetFileName(Workspace()), content.SourceGameSha256, EditorBattleHistory.CleanupOperation);
-            if (snapshot is not null && stagedFiles.ContainsKey(snapshot.MapSavePath))
-                ProfileSaveFiles.RequireBackedUp(profile, backup, (snapshot.MapSavePath, snapshot.MapSha256));
+            ProfileSaveFiles.RequireBackedUp(profile, backup,
+                maps.Select(map => (map.Snapshot.MapSavePath, map.Snapshot.MapSha256)).ToArray());
             if (Directory.Exists(package)) CopyDirectory(package, Path.Combine(backup, "bridge-package"));
             File.WriteAllText(Path.Combine(backup, "backup-manifest.json"), JsonSerializer.Serialize(new
             {
-                version = 2, operation = EditorBattleHistory.CleanupOperation,
+                version = 3, operation = EditorBattleHistory.CleanupOperation,
                 profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory, profile.RaidSaveRelativeDirectory,
-                Invalidated = invalidated && snapshot is not null, RaidIdentity = snapshot?.RaidIdentity,
+                Maps = maps.Select(map => new
+                {
+                    RaidSaveRelativeDirectory = map.RelativeDirectory, map.Snapshot.RaidIdentity,
+                    map.Snapshot.RaidSha256, Placements = map.Survivors
+                }).ToArray(),
                 GameSha256 = hashes["persist.game.json"], RaidSha256 = hashes["persist.raid.json"],
-                RemovedCombinations = removed, ReindexedCombinations = reindexed, ClearedBattles = cleared,
+                RemovedCombinations = removed, ReindexedCombinations = reindexed, ReindexedBattles = updated, ClearedBattles = cleared,
                 Reasons = reasons, CreatedAtUtc = DateTime.UtcNow,
                 ReadOnlyFiles = readOnlyFiles.Select(pair => new { TargetPath = pair.Key, Sha256 = pair.Value }).ToArray(),
                 Files = stagedFiles.Select(pair => new { TargetPath = pair.Key, OriginalSha256 = originalFiles[pair.Key],
@@ -418,10 +346,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 unchangedPackageLocks.Add(stream);
                 if (ComputeSha256(pair.Key) != pair.Value) throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_023"));
             }
-            mapGuard?.ReleaseMapLock();
-            // The map is cleared before indexes are compacted. All replacements
-            // remain locked until the commit marker has been durably written.
-            foreach (var pair in stagedFiles.OrderBy(pair => pair.Key == snapshot?.MapSavePath ? 0 : 1))
+            foreach (var guard in mapGuards) guard.ReleaseMapLock();
+            // Replace all maps before package files. Rollback restores the package first.
+            foreach (var pair in stagedFiles.OrderBy(pair => targets.Contains(pair.Key) ? 0 : 1))
             {
                 var replacement = new GuardedSaveReplacement(pair.Key, pair.Value, originalFiles[pair.Key], ComputeSha256(pair.Value),
                     BeforeMaintenanceReplace, AfterMaintenanceReplace, EnsureGameIsNotRunning);
@@ -432,16 +359,13 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_024"));
             foreach (var replacement in replacements) replacement.Verify();
             EnsureGameIsNotRunning();
-            var target = snapshot?.MapSavePath ?? Path.Combine(profile.ProfileDirectory, "persist.game.json");
+            var target = maps.FirstOrDefault()?.Snapshot.MapSavePath ?? Path.Combine(profile.ProfileDirectory, "persist.game.json");
             var result = new SaveCommitResult(profile.ProfileDirectory, target, backup,
-                hashes[Path.GetFileName(target)]!, ComputeSha256(target), DateTime.UtcNow);
+                originalFiles.GetValueOrDefault(target) ?? content.SourceGameSha256, ComputeSha256(target), DateTime.UtcNow);
             SaveCommitMarker.Publish(Path.Combine(backup, "commit-result.json"), result);
             foreach (var replacement in replacements) replacement.Complete();
             _maintenanceCheckedKey = null;
-            return new(true, pendingRaids.Count > 0, removed, reindexed, cleared, backup, reasons)
-            {
-                DeferredReason = pendingRaids.Count > 0 ? PendingMessage(cleared) : null
-            };
+            return new(true, false, removed, reindexed, cleared, backup, reasons) { ReindexedBattles = updated };
         }
         catch (Exception error)
         {
@@ -465,7 +389,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         {
             foreach (var replacement in replacements) replacement.Dispose();
             foreach (var stream in unchangedPackageLocks) stream.Dispose();
-            mapGuard?.Dispose();
+            foreach (var guard in mapGuards) guard.Dispose();
         }
     }
 }

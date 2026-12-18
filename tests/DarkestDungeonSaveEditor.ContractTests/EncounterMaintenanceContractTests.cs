@@ -9,7 +9,7 @@ internal static partial class ContractSuite
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)
     {
-        foreach (var scenario in new[] { "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
+        foreach (var scenario in new[] { "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-root", "shared-rollback", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "mixed", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
             "unmapped-local", "rollback", "deferred", "direct-only", "unknown", "stats-only", "interrupted", "truncated-marker", "incomplete-marker", "external" })
         {
             var sharedPersistent = scenario.StartsWith("shared-", StringComparison.Ordinal);
@@ -166,10 +166,12 @@ internal static partial class ContractSuite
             }
             (SaveProfile Profile, byte[] Game)? otherRaid = null;
             if (scenario == "town-other-raid" || sharedPersistent)
-                otherRaid = await CreateSecondaryRetainedRaidAsync(profile, game, mods, codec, locations, sharedPersistent);
+                otherRaid = await CreateSecondaryRetainedRaidAsync(profile, game, mods, codec, locations, sharedPersistent, scenario != "shared-root");
             File.WriteAllText(nativeMash,
                 "hall: .chance 1 .types added\nhall: .chance 1 .types added\nhall: .chance 1 .types native\n" +
                 "room: .chance 1 .types added\nroom: .chance 1 .types native\nboss: .chance 1 .types native\n");
+            if (scenario == "mixed")
+                File.WriteAllText(nativeMash, File.ReadAllText(nativeMash).Replace("room: .chance 1 .types native\n", ""));
             if (installed is not null)
                 File.Delete(Directory.EnumerateFiles(Path.Combine(game, "monsters"), "lost.info.darkest", SearchOption.AllDirectories).Single());
             var bridgeBefore = installed is null ? null : Directory.EnumerateFiles(installed.PackageDirectory, "*", SearchOption.AllDirectories)
@@ -178,7 +180,6 @@ internal static partial class ContractSuite
             {
                 snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
                 var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
-                var activeGame = File.ReadAllBytes(gamePath);
                 var town = new ForceTownSaveService(codec, locations);
                 _ = await town.CommitAsync(await town.PrepareAsync(profile, snapshot));
                 if (scenario == "town-reset-route")
@@ -191,11 +192,10 @@ internal static partial class ContractSuite
                 var history = new EditorBattleHistory(codec, locations);
                 Assert((await history.ReadAsync(profile, snapshot, CancellationToken.None)).Count == 2,
                     "Persistent raid placements must remain owned after force-town.");
-                var deferred = await bridge.ReconcileAsync(townContent, game, mods);
-                Assert(deferred.Deferred && !deferred.RetryWhenGameExits && !deferred.Changed && deferred.ClearedBattles == 0 &&
-                    ComputeSha256(mapPath) == beforeMap && bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value) &&
-                    (await history.ReadAsync(profile, snapshot, CancellationToken.None)).Count == 2,
-                    "Town maintenance must preserve persistent raid ownership and defer Bridge compaction, including a reset raid_save pointer.");
+                var inspection = await bridge.ReconcileAsync(townContent, game, mods, inspectOnly: true);
+                Assert(inspection.RequiresWrite && !inspection.Deferred && !inspection.Changed &&
+                    ComputeSha256(mapPath) == beforeMap && bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                    "Town inspection must detect retained map changes without writing, even after raid_save was reset.");
                 foreach (var identity in new string?[] { null, "another-raid-instance" })
                 {
                     var journal = Path.Combine(locations.BackupDirectory, profile.SteamUserId, profile.ProfileId, Guid.NewGuid().ToString("N"));
@@ -210,54 +210,113 @@ internal static partial class ContractSuite
                 }
                 Assert((await history.ReadAsync(profile, snapshot, CancellationToken.None)).Count == 2,
                     "A cleanup without a matching raid instance must not retire another persistent map's placements.");
-                if (otherRaid is { } other)
+                if (otherRaid is { } other) File.WriteAllBytes(gamePath, other.Game);
+                var context = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+                var otherPath = otherRaid?.Profile.MapSavePath;
+                var otherHash = otherPath is null ? null : ComputeSha256(otherPath);
+                var gameHash = ComputeSha256(gamePath);
+                var raidHash = ComputeSha256(raidPath);
+                if (scenario == "shared-rollback")
                 {
-                    File.WriteAllBytes(gamePath, other.Game);
-                    var otherContent = await ActiveContentResolver.ResolveAsync(other.Profile, game, null, mods, codec, locations.WorkspaceDirectory);
-                    var otherResult = await bridge.ReconcileAsync(otherContent, game, mods);
-                    Assert(otherResult.Deferred && ComputeSha256(mapPath) == beforeMap &&
-                        bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value) &&
-                        (await history.ReadAsync(profile, snapshot, CancellationToken.None)).Count == 2,
-                        "Entering B must not compact A's shared Bridge table or retire A's retained placements.");
-                    if (sharedPersistent)
+                    var published = ProfileCatalogSnapshotReader.CaptureHashes(context.Profile);
+                    foreach (var path in new[] { mapPath, raidPath })
                     {
-                        Assert(otherResult.Changed && otherResult.ClearedBattles == 1 &&
-                            otherResult.RemovedCombinations == 0 && otherResult.ReindexedCombinations == 0,
-                            "With two retained maps sharing a table, clear B first while keeping the package intact, so maintenance can make progress.");
-                        var otherMap = await snapshotReader.LoadAsync(profile.ProfileDirectory);
-                        Assert((await history.ReadAsync(other.Profile, otherMap, CancellationToken.None)).Count == 0,
-                            "Partial cleanup retires only B's own placements, not A's history.");
-                        if (scenario.StartsWith("shared-interrupted", StringComparison.Ordinal))
-                        {
-                            var pendingBackup = otherResult.BackupDirectory!;
-                            File.Delete(Path.Combine(pendingBackup, "commit-result.json"));
-                            bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
-                            if (scenario is "shared-interrupted-package" or "shared-interrupted-raid")
-                            {
-                                var changedPath = scenario == "shared-interrupted-package"
-                                    ? Directory.EnumerateFiles(installed!.PackageDirectory, "*.mash.darkest", SearchOption.AllDirectories).Single()
-                                    : mapPath;
-                                File.AppendAllText(changedPath, "\n ");
-                                var changedHash = ComputeSha256(changedPath);
-                                var clearedHash = ComputeSha256(otherMap.MapSavePath);
-                                var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(otherContent, game, mods));
-                                Assert(error is IOException && ComputeSha256(otherMap.MapSavePath) == clearedHash &&
-                                    ComputeSha256(changedPath) == changedHash &&
-                                    !File.Exists(Path.Combine(pendingBackup, "maintenance-recovered.json")),
-                                    "Interrupted partial cleanup must preserve B's cleared map when its frozen package or retained A dependency changed.");
-                                continue;
-                            }
-                            var resumed = await bridge.ReconcileAsync(otherContent, game, mods);
-                            Assert(resumed.Changed && resumed.Deferred && resumed.ClearedBattles == 1 &&
-                                File.Exists(Path.Combine(pendingBackup, "maintenance-recovered.json")),
-                                "With unchanged dependencies, interrupted partial cleanup must recover and retry B while A still defers compaction.");
-                        }
+                        using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+                        var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(context, game, mods));
+                        Assert(failure is IOException && ComputeSha256(otherPath!) == otherHash &&
+                            bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                            "An unreadable retained map or raid must prevent maintenance of the active map and package.");
                     }
-                    else Assert(!otherResult.Changed && otherResult.ClearedBattles == 0,
-                        "An unrelated B without editor placements must simply defer A's compaction.");
+                    Assert(ProfileCatalogSnapshotReader.HashesEqual(published, ProfileCatalogSnapshotReader.CaptureHashes(context.Profile)) &&
+                        ComputeSha256(mapPath) == beforeMap, "Failed maintenance must leave the retained expedition unchanged.");
+                    var savedRaid = File.ReadAllBytes(raidPath);
+                    var busyRaid = JsonSupport.ReadObject(raidPath);
+                    busyRaid["base_root"]!["inbattle"] = true;
+                    File.WriteAllText(raidPath, busyRaid.ToJsonString());
+                    Assert(!ProfileCatalogSnapshotReader.HashesEqual(published, ProfileCatalogSnapshotReader.CaptureHashes(context.Profile)),
+                        "A change confined to the retained raid must invalidate the shared synchronization snapshot.");
+                    foreach (var inspect in new[] { true, false })
+                    {
+                        var blocked = await bridge.ReconcileAsync(context, game, mods, inspectOnly: inspect);
+                        Assert(blocked.Deferred && !blocked.RequiresWrite && !blocked.Changed &&
+                            ComputeSha256(mapPath) == beforeMap && ComputeSha256(otherPath!) == otherHash &&
+                            bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                            "A retained combat state prevents partial writes to the active map or the package.");
+                    }
+                    File.WriteAllBytes(raidPath, savedRaid);
+                    var writes = 0;
+                    bridge.AfterMaintenanceReplace = _ => { if (++writes == 3) throw new IOException("after both maps"); };
+                    var failed = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(context, game, mods));
+                    Assert(failed is not null && writes == 3 && ComputeSha256(mapPath) == beforeMap &&
+                        ComputeSha256(otherPath!) == otherHash && bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                        "Both maps and the Bridge must roll back together on a package write failure.");
+                    bridge.AfterMaintenanceReplace = null;
                 }
-                File.WriteAllBytes(gamePath, activeGame);
-                content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+                var result = await bridge.ReconcileAsync(context, game, mods);
+                Assert(result.Changed && !result.Deferred && result.ClearedBattles == 0 &&
+                    result.ReindexedBattles == (sharedPersistent ? 3 : 2) && result.RemovedCombinations == 1 &&
+                    result.ReindexedCombinations == 1 && ComputeSha256(gamePath) == gameHash && ComputeSha256(raidPath) == raidHash &&
+                    File.Exists(Path.Combine(result.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, mapPath))),
+                    "Town or another active expedition must update retained maps and the Bridge together without changing the route.");
+                var retained = await snapshotReader.LoadPersistentAsync(profile.ProfileDirectory,
+                    profile.RaidSaveRelativeDirectory, CancellationToken.None);
+                var rows = await history.ReadAsync(profile, retained, CancellationToken.None);
+                Assert(rows.Count == 2 && rows.Any(row => row.MashType == 1 && row.MashIndex == 1) &&
+                    rows.Any(row => row.MashType == 0 && row.MashIndex == 3),
+                    "The retained raid must still own both the direct and Bridge battles at their corrected indexes.");
+                if (sharedPersistent)
+                {
+                    var active = await snapshotReader.LoadAsync(profile.ProfileDirectory);
+                    Assert((await history.ReadAsync(profile, active, CancellationToken.None)).Single() is { MashType: 0, MashIndex: 3 } &&
+                        File.Exists(Path.Combine(result.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, otherPath!))),
+                        "The other expedition has its own updated placement, even when both maps use the same tile ID.");
+                }
+                else if (otherPath is not null)
+                    Assert(ComputeSha256(otherPath) == otherHash, "An unrelated active expedition must remain unchanged.");
+                bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+                Assert(!(await bridge.ReconcileAsync(context, game, mods)).Changed, "Reopening either route must be idempotent.");
+                if (scenario == "shared-root")
+                {
+                    File.Delete(Directory.EnumerateFiles(Path.Combine(game, "monsters"), "valid.info.darkest", SearchOption.AllDirectories).Single());
+                    await VerifyIncompleteBattleHistoryAsync(result.BackupDirectory!, mapPath, otherPath!, installed!.PackageDirectory,
+                        () => bridge.ReconcileAsync(context, game, mods));
+                    var removed = await bridge.ReconcileAsync(context, game, mods);
+                    var current = await snapshotReader.LoadAsync(profile.ProfileDirectory);
+                    var saved = await snapshotReader.LoadPersistentAsync(profile.ProfileDirectory,
+                        profile.RaidSaveRelativeDirectory, CancellationToken.None);
+                    Assert(removed.Changed && !removed.Deferred && removed.RemovedCombinations == 1 &&
+                        removed.ClearedBattles == 2 && removed.ReindexedBattles == 0 &&
+                        (await history.ReadAsync(profile, saved, CancellationToken.None)).Single() is { MashType: 1, MashIndex: 1 } &&
+                        !(await history.ReadAsync(profile, current, CancellationToken.None)).Any() &&
+                        new[] { current, saved }.All(map => map.Areas.Single(area => area.AreaId == "coAB").Tiles
+                            .Single(tile => tile.TileId == "tile1").MashIndex == -1),
+                        "An unavailable shared formation is cleared in both maps and leaves the valid room battle owned.");
+                }
+                if (scenario.StartsWith("shared-interrupted", StringComparison.Ordinal))
+                {
+                    var pendingBackup = result.BackupDirectory!;
+                    File.Delete(Path.Combine(pendingBackup, "commit-result.json"));
+                    if (scenario is "shared-interrupted-package" or "shared-interrupted-raid")
+                    {
+                        var changedPath = scenario == "shared-interrupted-package" ? installed!.MashFilePath : raidPath;
+                        File.AppendAllText(changedPath, "\n ");
+                        var changedHash = ComputeSha256(changedPath);
+                        var hashes = (ComputeSha256(mapPath), ComputeSha256(otherPath!));
+                        var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(context, game, mods));
+                        Assert(error is IOException && (ComputeSha256(mapPath), ComputeSha256(otherPath!)) == hashes &&
+                            ComputeSha256(changedPath) == changedHash && !File.Exists(Path.Combine(pendingBackup, "maintenance-recovered.json")),
+                            "Recovery must reject a changed package or retained raid before restoring any map.");
+                        continue;
+                    }
+                    Assert((await bridge.ReconcileAsync(context, game, mods, inspectOnly: true)).RequiresWrite,
+                        "A multi-map recovery can be inspected without changing the transaction.");
+                    var resumed = await bridge.ReconcileAsync(context, game, mods);
+                    Assert(resumed.Changed && resumed.RecoveryPerformed && !resumed.Deferred && resumed.ReindexedBattles == 3 &&
+                        File.Exists(Path.Combine(pendingBackup, "maintenance-recovered.json")) &&
+                        !(await bridge.ReconcileAsync(context, game, mods)).Changed,
+                        "Recovery restores and retries the entire multi-map transaction once.");
+                }
+                continue;
             }
             if (scenario is "missing-history" or "partial-history" or "ambiguous-new-raid")
             {
@@ -359,8 +418,9 @@ internal static partial class ContractSuite
                     "An explicitly selected empty mods folder must still inspect invalid direct encounter bindings.");
             }
             var cleaned = await bridge.ReconcileAsync(content, game, mods);
-            Assert(cleaned.Changed && !cleaned.Deferred && cleaned.ClearedBattles == (scenario == "new-raid" ? 0 : installed is null ? 1 : 2),
-                "Any confirmed invalidation clears all and only still-matching placements in the same raid, including direct local placements.");
+            Assert(cleaned.Changed && !cleaned.Deferred && cleaned.ClearedBattles == (scenario == "mixed" ? 1 : 0) &&
+                cleaned.ReindexedBattles == (scenario == "new-raid" ? 0 : installed is null || scenario == "mixed" ? 1 : 2),
+                "Each placement must be rebound independently. Only an unavailable formation is cleared.");
             var decodedAfter = Path.Combine(root, "after-map.json");
             await codec.DecodeAsync(mapPath, decodedAfter);
             var after = JsonNode.Parse(File.ReadAllText(decodedAfter))!;
@@ -372,15 +432,16 @@ internal static partial class ContractSuite
             if (scenario == "new-raid") Assert(ComputeSha256(mapPath) == beforeMap, "An identical fixed map in a later raid must not inherit editor ownership.");
             else
             {
-                localTile["content"] = 7;
-                localTile["mash_index"] = -1;
-                localTile["mash_type"] = 7;
-                if (installed is not null)
+                if (scenario == "mixed")
                 {
-                    var hall = placedMap["base_root"]!["map"]!["static_dynamic"]!["areas"]!["coAB"]!["tiles"]!["tile1"]!;
-                    hall["content"] = 0; hall["mash_index"] = -1; hall["mash_type"] = 7;
+                    localTile["content"] = 7;
+                    localTile["mash_index"] = -1;
+                    localTile["mash_type"] = 7;
                 }
-                Assert(JsonNode.DeepEquals(after, placedMap), "Only battle content/index/type fields change; curios, topology and exploration remain unchanged.");
+                else localTile["mash_index"] = 1;
+                if (installed is not null)
+                    placedMap["base_root"]!["map"]!["static_dynamic"]!["areas"]!["coAB"]!["tiles"]!["tile1"]!["mash_index"] = 3;
+                Assert(JsonNode.DeepEquals(after, placedMap), "Reindexing changes only indexes. Removing a battle preserves its curio and exploration.");
             }
             if (installed is not null)
             {
@@ -396,7 +457,20 @@ internal static partial class ContractSuite
             }
             Assert(File.Exists(Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, profile.MapSavePath))) &&
                 File.Exists(Path.Combine(cleaned.BackupDirectory!, "commit-result.json")), "Successful cleanup must retain a complete profile backup and completion record.");
-            Assert(!(await bridge.ReconcileAsync(content, game, mods)).Changed, "A completed cleanup retires old placements and must not repeat on the next poll.");
+            Assert(!(await bridge.ReconcileAsync(content, game, mods)).Changed, "A committed maintenance update must not repeat on the next check.");
+            if (scenario is "mixed" or "cleanup")
+            {
+                // A later Mod order change must use the new successful per-map record.
+                File.WriteAllText(nativeMash, "hall: .chance 1 .types added\nroom: .chance 1 .types native\nboss: .chance 1 .types native\n");
+                bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
+                var second = await bridge.ReconcileAsync(content, game, mods);
+                var rebound = await snapshotReader.LoadAsync(profile.ProfileDirectory);
+                var stillOwned = await new EditorBattleHistory(codec, locations).ReadAsync(profile, rebound, CancellationToken.None);
+                Assert(second.Changed && second.ReindexedBattles == (scenario == "mixed" ? 1 : 2) && second.ClearedBattles == 0 &&
+                    stillOwned.Count == second.ReindexedBattles && stillOwned.Any(cell => cell.MashType == 0 && cell.MashIndex == 1) &&
+                    !(await bridge.ReconcileAsync(content, game, mods)).Changed,
+                    "A second reorder survives a restart, without resurrecting a cleared placement.");
+            }
             if (standalone || scenario is "interrupted" or "truncated-marker" or "incomplete-marker" or "external" or "direct-only")
             {
                 var marker = Path.Combine(cleaned.BackupDirectory!, "commit-result.json");
@@ -479,8 +553,34 @@ internal static partial class ContractSuite
             }
         }
         Console.WriteLine(nested
-            ? "PASS: retained-raid maintenance: direct/Bridge cleanup, town and A-to-B deferral, shared-table progress, DSON, rollback, history, interrupted recovery and external preservation."
+            ? "PASS: retained-raid maintenance: direct/Bridge cleanup, town and active/retained reindexing, shared tables, DSON, rollback, history, interrupted recovery and external preservation."
             : "PASS: encounter maintenance: direct + Bridge cleanup, native/attachment preservation, history import and loss, raid isolation, missing/shifted rows, reuse, unresolved local Mods, deferral, rollback, malformed commit recovery, external preservation, uncertainty and stats-only changes.");
+    }
+
+    private static async Task VerifyIncompleteBattleHistoryAsync(string backup, string retainedMap, string activeMap,
+        string package, Func<Task> reconcile)
+    {
+        var path = Path.Combine(backup, "backup-manifest.json");
+        var original = File.ReadAllBytes(path);
+        var hashes = Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories)
+            .Append(retainedMap).Append(activeMap).ToDictionary(file => file, ComputeSha256);
+        try
+        {
+            foreach (var field in new[] { "RaidSaveRelativeDirectory", "MashType", "MashIndex", "MonsterIds" })
+            {
+                var manifest = JsonNode.Parse(original)!;
+                var route = manifest["Maps"]!.AsArray().Single(node => node!["RaidSaveRelativeDirectory"]!.GetValue<string>() == "")!.AsObject();
+                var cell = route["Placements"]!.AsArray().Single()!.AsObject();
+                if (field == "RaidSaveRelativeDirectory") route.Remove(field);
+                else if (field == "MonsterIds") cell[field]![0] = null;
+                else cell.Remove(field);
+                File.WriteAllText(path, manifest.ToJsonString());
+                var failure = await CaptureSaveFailureAsync(reconcile);
+                Assert(failure is InvalidDataException && hashes.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                    $"Incomplete {field} must not grant battle ownership or allow partial map and package changes.");
+            }
+        }
+        finally { File.WriteAllBytes(path, original); }
     }
 
     private static async Task VerifyOriginalBridgeAsync(ManagedBattleEncounterBridgeResult previous, string game,
@@ -573,7 +673,7 @@ internal static partial class ContractSuite
     }
 
     private static async Task<(SaveProfile Profile, byte[] Game)> CreateSecondaryRetainedRaidAsync(SaveProfile primary,
-        string game, string mods, DsonSaveCodec codec, SaveEditorLocations locations, bool persistent)
+        string game, string mods, DsonSaveCodec codec, SaveEditorLocations locations, bool shared, bool nested)
     {
         var gamePath = Path.Combine(primary.ProfileDirectory, "persist.game.json");
         var primaryGame = File.ReadAllBytes(gamePath);
@@ -581,19 +681,19 @@ internal static partial class ContractSuite
         try
         {
             var other = WriteBattleSafetyProfile(primary.ProfileDirectory);
-            if (persistent) other = MoveRaidToSubdirectory(other, "second_persistent/");
-            var dungeon = persistent ? "cove" : "weald";
-            if (!persistent) WriteMultiMash(game, "dungeons/weald/weald.2.mash.darkest",
+            if (shared && nested) other = MoveRaidToSubdirectory(other, "second_persistent/");
+            var dungeon = shared ? "cove" : "weald";
+            if (!shared) WriteMultiMash(game, "dungeons/weald/weald.2.mash.darkest",
                 "hall: .chance 1 .types native\nroom: .chance 1 .types native\nboss: .chance 1 .types native\n");
             var otherGame = JsonNode.Parse(primaryGame)!.AsObject();
-            otherGame["base_root"]!["raid_save"] = persistent ? "second_persistent/" : string.Empty;
+            otherGame["base_root"]!["raid_save"] = shared && nested ? "second_persistent/" : string.Empty;
             otherGame["base_root"]!["raiddungeon"] = dungeon;
             File.WriteAllText(gamePath, otherGame.ToJsonString());
             var otherRaid = JsonNode.Parse(File.ReadAllText(other.RaidSavePath))!.AsObject();
             otherRaid["base_root"]!["raid_instance"]!["dungeon"] = dungeon;
             otherRaid["base_root"]!["start_elapsed_time"] = 333;
             File.WriteAllText(other.RaidSavePath, otherRaid.ToJsonString());
-            if (persistent)
+            if (shared)
             {
                 var content = await ActiveContentResolver.ResolveAsync(other, game, null, mods, codec, locations.WorkspaceDirectory);
                 var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(other.ProfileDirectory);

@@ -436,7 +436,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_068">
-    <value>Stale battle history was cleared. Select the action again on the updated map.</value>
+    <value>Encounters updated. Select the action again on the refreshed map.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_069">
@@ -3483,27 +3483,27 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_002">
-    <value>Stale editor battle records detected; automatic cleanup deferred. Retrying after the game closes.</value>
+    <value>Stale editor battle records detected; automatic maintenance deferred. Retrying after the game closes.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_003">
-    <value>Automatic battle maintenance: removed {0} stale Bridge groups, updated {1} indices,</value>
+    <value>Battle maintenance removed {0} invalid Bridge formations and reindexed {1}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_004">
-    <value> cleared {0} editor-placed battles; backup={1}; reason={2}</value>
+    <value> Updated {0} battle indexes and removed {1} unavailable battles. Backup at {2}. Details {3}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_005">
-    <value>Automatic battle cleanup deferred; active sources are not fully identified:</value>
+    <value>Automatic battle maintenance deferred; active sources are not fully identified:</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_006">
-    <value>Active configuration changed before the cleanup check. Synchronize again.</value>
+    <value>Active configuration changed before the maintenance check. Synchronize again.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_007">
-    <value>The original index {2}/{3} for {0}.{1} changed or its group is missing</value>
+    <value>{0} {1}.{2} type {3}, index {4} → {5}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_008">
@@ -3515,7 +3515,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_010">
-    <value>Bridge manifest groups differ from dedicated file records. Automatic cleanup is deferred.</value>
+    <value>Bridge manifest groups differ from dedicated file records. Automatic maintenance is deferred.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_011">
@@ -3523,7 +3523,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_012">
-    <value>Automatic battle cleanup deferred; monster sizes are unverified:</value>
+    <value>Automatic battle maintenance deferred; monster sizes are unverified:</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_013">
@@ -3535,47 +3535,39 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_015">
-    <value>Automatic battle cleanup deferred; runtime indices in the rebuilt dedicated file could not be verified.</value>
+    <value>Automatic battle maintenance deferred; runtime indices in the rebuilt dedicated file could not be verified.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_016">
-    <value>Automatic battle cleanup deferred: {0}.{1} may reference an old Bridge,</value>
+    <value>Automatic battle maintenance deferred: {0}.{1} may reference an old Bridge,</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_017">
-    <value> but there is no successful placement record for this expedition to establish ownership. Restore the record or leave the expedition and retry. Battles will not be deleted by index alone, and the Bridge will not be compacted.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_018">
-    <value>Cleared {0} editor battles in the current expedition; persistent expedition {1} </value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_019">
-    <value> still references Bridge indices awaiting maintenance. Deletion/reindexing is deferred; close the game in that expedition to continue cleanup.</value>
+    <value> but the placement record is missing. Restore the record and retry. The maps and Bridge are unchanged.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_020">
-    <value>Game state changed before battle cleanup.</value>
+    <value>Game state changed before battle maintenance.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_021">
-    <value>Automatic map cleanup failed DSON roundtrip verification.</value>
+    <value>Automatic map maintenance failed DSON roundtrip verification.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_022">
-    <value>Save or Mod files changed while preparing automatic cleanup. Retrying after they stabilize.</value>
+    <value>Save or Mod files changed while preparing automatic maintenance. Retrying after they stabilize.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_023">
-    <value>The Bridge or retained expedition was modified externally during cleanup preparation.</value>
+    <value>The Bridge or retained expedition was modified externally during maintenance preparation.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_024">
-    <value>A source Mod changed while writing automatic cleanup.</value>
+    <value>A source Mod changed while writing automatic maintenance.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_025">
-    <value>Battle cleanup recovery was incomplete. External versions and backups were preserved: {0}</value>
+    <value>Battle maintenance recovery was incomplete. External versions and backups were preserved: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_026">
@@ -3583,11 +3575,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_028">
-    <value>Automatic encounter cleanup is deferred until the saved raid state changes. {0}</value>
+    <value>Automatic encounter maintenance is deferred until the saved raid state changes. {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_027">
-    <value>Automatic battle cleanup failed; files written by this attempt were restored. Backup: {0}. {1}</value>
+    <value>Automatic battle maintenance failed; files written by this attempt were restored. Backup: {0}. {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_001">

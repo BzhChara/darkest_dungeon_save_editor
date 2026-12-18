@@ -98,8 +98,9 @@ internal static partial class ContractSuite
         File.Delete(foreignDefinition);
         var cleanup = await bridge.ReconcileAsync(lower.ActiveContent, game, Path.Combine(game, "mods"));
         Assert(cleanup.Changed && !cleanup.Deferred && cleanup.RemovedCombinations == 3 &&
-               cleanup.ReindexedCombinations == 1 && cleanup.ClearedBattles == 3,
-            "A surviving lowercase definition must not conceal a removed uppercase dependency; maintenance must prune it and clear recorded direct/Bridge battles.");
+               cleanup.ReindexedCombinations == 1 && cleanup.ClearedBattles == 2 && cleanup.ReindexedBattles == 0 &&
+               (await reader.LoadAsync(profile.ProfileDirectory)).Areas.Single(area => area.AreaId == "rooC").Tiles.Single().MashIndex == 1,
+            "Pruning the two uppercase placements must preserve the valid direct placement and the distinct lowercase definition.");
         Console.WriteLine("PASS: case-sensitive monster IDs, metadata, all runtime/Bridge indexes, write rejection, and case-distinct maintenance.");
     }
 

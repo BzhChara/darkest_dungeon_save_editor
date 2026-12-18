@@ -6,12 +6,18 @@ internal static partial class BattleMapSaveEditor
 {
     private const int NoAreaHash = 1701736302;
 
-    internal static bool ClearRecordedBattle(JsonObject map, EditorBattlePlacement placement)
+    internal static void UpdateRecordedBattle(JsonObject map, EditorBattlePlacement placement, int? newIndex)
     {
         var tile = ResolveDynamicTile(map, placement.AreaId, placement.TileId);
         var content = (BattleMapTileContent)ReadRequiredInt(tile, "content");
         if (!EditorBattleHistory.IsBattle(content) || ReadRequiredInt(tile, "mash_type") != placement.MashType ||
-            ReadRequiredInt(tile, "mash_index") != placement.MashIndex) return false;
+            ReadRequiredInt(tile, "mash_index") != placement.MashIndex)
+            throw new InvalidOperationException(EditorText.Get("BattleMapWriteGuard_002"));
+        if (newIndex.HasValue)
+        {
+            tile["mash_index"] = newIndex.Value;
+            return;
+        }
         tile["content"] = content switch
         {
             BattleMapTileContent.GuardedCurio or BattleMapTileContent.AmbushCurio => 7,
@@ -20,7 +26,6 @@ internal static partial class BattleMapSaveEditor
         };
         tile["mash_index"] = -1;
         tile["mash_type"] = 7;
-        return true;
     }
 
     internal static BattleMapEditPreview DeleteContent(

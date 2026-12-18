@@ -266,12 +266,26 @@ public sealed class ProfileCatalogSnapshotReader
             using var stream = File.OpenRead(path);
             result[name] = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
         }
+        // Changes to an inactive expedition must also invalidate an unchanged town snapshot.
+        var retained = new List<string>();
+        foreach (var other in ProfileSaveFiles.PersistentMaps(profileDirectory))
+        {
+            if (other.RelativeDirectory.Equals(result["raid_save"], StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var path in new[] { other.MapPath, other.RaidPath })
+            {
+                using var input = File.Exists(path) ? File.OpenRead(path) : null;
+                retained.Add(Path.GetRelativePath(profileDirectory, path) + "|" +
+                    (input is null ? "missing" : Convert.ToHexString(SHA256.HashData(input))));
+            }
+        }
+        if (retained.Count != 0) result["retained_raids"] = string.Join('|', retained);
         return result;
     }
 
     public static bool HashesEqual(IReadOnlyDictionary<string, string?> left, IReadOnlyDictionary<string, string?> right) =>
         WatchedFileNames.All(name => string.Equals(left.GetValueOrDefault(name), right.GetValueOrDefault(name),
             StringComparison.OrdinalIgnoreCase)) &&
+        left.GetValueOrDefault("retained_raids") == right.GetValueOrDefault("retained_raids") &&
         string.Equals(left.GetValueOrDefault("raid_save") ?? string.Empty, right.GetValueOrDefault("raid_save") ?? string.Empty,
             StringComparison.OrdinalIgnoreCase);
 

@@ -504,7 +504,7 @@ public partial class MainWindow : Window
     private bool NeedsBattleMaintenance(ProfileCatalogSnapshot snapshot) =>
         _catalogFileHashes is null || _battleMaintenanceDeferred || _maintenanceRetryPending ||
         HasCatalogContentChanges(snapshot) ||
-        new[] { "persist.game.json", "persist.map.json", "persist.raid.json", "raid_save" }
+        new[] { "persist.game.json", "persist.map.json", "persist.raid.json", "raid_save", "retained_raids" }
             .Any(name => _catalogFileHashes.GetValueOrDefault(name) != snapshot.FileHashes.GetValueOrDefault(name));
 
     private void ReportMaintenanceError(Exception error, ManagedBattleEncounterBridgeService maintenance)

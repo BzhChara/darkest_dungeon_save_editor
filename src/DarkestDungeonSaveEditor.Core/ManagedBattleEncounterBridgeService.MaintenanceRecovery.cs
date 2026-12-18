@@ -19,6 +19,42 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
     }
 
+    private static HashSet<string> RecoveryMapTargets(SaveProfile profile, ActiveContentSnapshot content,
+        JsonObject manifest, string backup)
+    {
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (JsonSupport.ReadInt(manifest, "version") is not (>= 3))
+        {
+            targets.Add(profile.MapSavePath);
+            return targets;
+        }
+
+        // Only the selected active map and discovered, non-backup persistent pairs
+        // are eligible. Every changed map needs its own locked raid dependency.
+        var eligible = ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory).ToList();
+        if (QuantityItemSaveScene.Read(content).Context == QuantityItemSaveContext.Raid &&
+            profile.RaidSaveRelativeDirectory.Length == 0) eligible.Add(profile.RaidLocation);
+        InvalidDataException Invalid() => new(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+        if (manifest["Maps"] is not JsonArray maps || manifest["ReadOnlyFiles"] is not JsonArray dependencies ||
+            manifest["Files"] is not JsonArray files) throw Invalid();
+        foreach (var node in maps)
+        {
+            if (node is not JsonObject entry || entry["Placements"] is not JsonArray ||
+                JsonSupport.ReadString(entry, "RaidIdentity").Length == 0) throw Invalid();
+            var relative = RaidSaveLocation.NormalizeRelative(entry["RaidSaveRelativeDirectory"]?.GetValue<string>() ?? throw Invalid());
+            var location = eligible.SingleOrDefault(candidate =>
+                candidate.RelativeDirectory.Equals(relative, StringComparison.OrdinalIgnoreCase));
+            if (location is null || !targets.Add(location.MapPath) ||
+                !dependencies.OfType<JsonObject>().Any(file =>
+                    ProfileBackupPaths.SameDirectory(JsonSupport.ReadString(file, "TargetPath"), location.RaidPath) &&
+                    JsonSupport.ReadString(file, "Sha256") == JsonSupport.ReadString(entry, "RaidSha256")) ||
+                !files.OfType<JsonObject>().Any(file =>
+                    ProfileBackupPaths.SameDirectory(JsonSupport.ReadString(file, "TargetPath"), location.MapPath)))
+                throw Invalid();
+        }
+        return targets;
+    }
+
     private async Task<bool> RecoverInterruptedMaintenanceAsync(ActiveContentSnapshot content, string gameDirectory,
         string? localModDirectory, CancellationToken cancellationToken, bool inspectOnly)
     {
@@ -50,15 +86,16 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 (File.Exists(raidPath) ? ComputeSha256(raidPath) : null) != manifest["RaidSha256"]?.GetValue<string>())
                 throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_001", backup));
             var plan = new List<(string Target, string Original, string OriginalHash, string FinalHash)>();
+            var maps = RecoveryMapTargets(profile, content, manifest, backup);
+            var writtenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in manifest["Files"]!.AsArray().OfType<JsonObject>())
             {
                 var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(file, "TargetPath"));
-                var mapPath = profile.MapSavePath;
-                var isMap = target.Equals(mapPath, StringComparison.OrdinalIgnoreCase);
-                if (!isMap && !IsWithinDirectory(target, package))
+                var isMap = maps.Contains(target);
+                if (!writtenTargets.Add(target) || (!isMap && !IsWithinDirectory(target, package)))
                     throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_002", target));
                 if (!isMap) _ = RaidSaveLocation.ResolvePath(package, Path.GetRelativePath(package, target));
-                var original = isMap ? RaidSaveLocation.ResolvePath(backup, Path.GetRelativePath(profile.ProfileDirectory, mapPath)) :
+                var original = isMap ? RaidSaveLocation.ResolvePath(backup, Path.GetRelativePath(profile.ProfileDirectory, target)) :
                     Path.Combine(backup, "bridge-package", Path.GetRelativePath(package, target));
                 var before = JsonSupport.ReadString(file, "OriginalSha256");
                 var after = JsonSupport.ReadString(file, "FinalSha256");
@@ -80,11 +117,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_005", backup));
                 if (manifest["ReadOnlyFiles"] is JsonArray dependencies)
                 {
-                    var writtenTargets = manifest["Files"]!.AsArray().OfType<JsonObject>()
-                        .Select(file => SteamDiscovery.NormalizePath(JsonSupport.ReadString(file, "TargetPath")))
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
                     var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
-                        Path.GetFileName(path) is "persist.map.json" or "persist.raid.json")
+                        Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) ||
+                        Path.GetFileName(path).Equals("persist.raid.json", StringComparison.OrdinalIgnoreCase))
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
                     foreach (var node in dependencies)
                     {

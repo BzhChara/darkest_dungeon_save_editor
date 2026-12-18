@@ -436,7 +436,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_068">
-    <value>已清理失效的旧战斗记录，请在更新后的地图上重新选择操作。</value>
+    <value>已更新战斗记录，请在刷新后的地图上重新选择操作。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_069">
@@ -3483,27 +3483,27 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_002">
-    <value>检测到编辑器战斗记录失效，已暂缓自动清理；退出游戏后将自动重试。</value>
+    <value>检测到编辑器战斗记录失效，已暂缓自动维护；退出游戏后将自动重试。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_003">
-    <value>战斗记录自动维护：删除失效 Bridge 组合 {0} 条，更新编号 {1} 条，</value>
+    <value>战斗自动维护已移除 {0} 组失效的桥接组合，重排 {1} 组，</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_004">
-    <value>清空编辑器放置的战斗 {0} 场；备份={1}；原因={2}</value>
+    <value>更新 {0} 场战斗的编号，移除 {1} 场失效战斗。备份位置 {2}。详情 {3}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_005">
-    <value>战斗自动清理暂缓，活动来源尚未完整识别：</value>
+    <value>战斗自动维护暂缓，活动来源尚未完整识别：</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_006">
-    <value>活动配置在战斗清理检查前发生变化，请重新同步。</value>
+    <value>活动配置在战斗维护检查前发生变化，请重新同步。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_007">
-    <value>{0}.{1} 的原编号 {2}/{3} 已变化或组合缺失</value>
+    <value>{0} {1}.{2} 的类型 {3}，编号 {4} → {5}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_008">
@@ -3515,7 +3515,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_010">
-    <value>Bridge 清单与专用文件的组合记录不一致，暂缓自动清理。</value>
+    <value>Bridge 清单与专用文件的组合记录不一致，暂缓自动维护。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_011">
@@ -3523,7 +3523,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_012">
-    <value>战斗自动清理暂缓，怪物体型尚无法确认：</value>
+    <value>战斗自动维护暂缓，怪物体型尚无法确认：</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_013">
@@ -3535,47 +3535,39 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_015">
-    <value>战斗自动清理暂缓，重建的专用文件未得到可验证的运行时编号。</value>
+    <value>战斗自动维护暂缓，重建的专用文件未得到可验证的运行时编号。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_016">
-    <value>战斗自动清理暂缓：{0}.{1} 可能引用旧 Bridge，</value>
+    <value>战斗自动维护暂缓：{0}.{1} 可能引用旧 Bridge，</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_017">
-    <value>但缺少当前副本的成功放置记录，无法确认归属。请恢复对应记录或离开该副本后重试；不会按编号猜测删除，也不会压缩 Bridge。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_018">
-    <value>已清理当前副本的编辑器战斗 {0} 场；持久副本 {1} </value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_019">
-    <value>仍引用待维护的 Bridge 编号，暂缓删除和重排这些条目；在对应副本状态下关闭游戏后继续清理。</value>
+    <value>但缺少当前副本的成功放置记录，无法确认归属。请恢复对应记录后重试。已保留地图和桥接包。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_020">
-    <value>游戏状态在战斗清理前发生变化。</value>
+    <value>游戏状态在战斗维护前发生变化。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_021">
-    <value>自动清理地图未通过 DSON 编码回环验证。</value>
+    <value>自动维护地图未通过 DSON 编码回环验证。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_022">
-    <value>存档或 Mod 文件在自动清理准备期间发生变化，等待稳定后重试。</value>
+    <value>存档或 Mod 文件在自动维护准备期间发生变化，等待稳定后重试。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_023">
-    <value>Bridge 或保留副本在清理准备期间被外部修改。</value>
+    <value>Bridge 或保留副本在维护准备期间被外部修改。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_024">
-    <value>来源 Mod 在自动清理写入期间发生变化。</value>
+    <value>来源 Mod 在自动维护写入期间发生变化。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_025">
-    <value>战斗清理未能完整恢复，已保留外部版本及备份：{0}</value>
+    <value>战斗维护未能完整恢复，已保留外部版本及备份：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_026">
@@ -3587,7 +3579,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_027">
-    <value>战斗自动清理失败，本次已写入文件已恢复；备份：{0}。{1}</value>
+    <value>战斗自动维护失败，本次已写入文件已恢复；备份：{0}。{1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_001">

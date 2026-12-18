@@ -143,7 +143,7 @@ Resource-directory tests also include 24 manifest-alias permutations: whether a 
 
 `dotnet run --project tests/DarkestDungeonSaveEditor.ContractTests -c Release -- . --raid-paths`
 
-`NestedRaidSaveContractTests` covers reads under `raid_save`, inventory/map DSON writes, backups, rollback, directory-switch guards, synchronization, and force-town recovery. It also reuses maintenance contracts for direct and Bridge placements in subdirectories, invalid-entry cleanup, retained references after returning to town or switching A→B, per-map cleanup when two persistent raids share a table, interrupted recovery, and preservation of external edits. Shared-table recovery separately tests unchanged dependencies, a changed frozen package, and a changed inactive map. Real profiles are not modified.
+`--raid-paths` covers active raid selection, nested DSON writes, backups, rollback, synchronization and force-town. It exercises joint maintenance of active and retained maps in town and during another expedition, including two maps with identical tile names, shared tables, independent history, grouped rollback, interruption and changed dependencies. `--managed-bridge` covers repeated reindexing, selective removal, attachment and native battle preservation. All use isolated profiles.
 
 ## Hero quirk limits and evolution validation
 

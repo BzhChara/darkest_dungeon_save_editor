@@ -7,6 +7,18 @@ internal static class ProfileSaveFiles
 {
     internal static bool IsBackupDirectory(string name) => name.Equals("backup", StringComparison.OrdinalIgnoreCase);
 
+    // A loose map in the root is only live when persist.game selects it.
+    internal static IEnumerable<RaidSaveLocation> PersistentMaps(string profileDirectory)
+    {
+        foreach (var path in Enumerate(profileDirectory).Where(path =>
+                     Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase))
+                     .Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var relative = Path.GetRelativePath(profileDirectory, Path.GetDirectoryName(path)!);
+            if (relative != ".") yield return new RaidSaveLocation(profileDirectory, RaidSaveLocation.NormalizeRelative(relative));
+        }
+    }
+
     internal static IEnumerable<string> Enumerate(string profileDirectory)
     {
         var root = RaidSaveLocation.ResolvePath(profileDirectory, string.Empty);

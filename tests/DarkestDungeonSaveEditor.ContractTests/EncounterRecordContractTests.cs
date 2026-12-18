@@ -189,9 +189,11 @@ internal static partial class ContractSuite
                 continue;
             }
             var result = await bridge.ReconcileAsync(added.ActiveContent, game, mods);
-            Assert(result.Changed && result.RemovedCombinations == 1 && result.ClearedBattles == 2,
-                "Owned obsolete records must be retired and all editor battles cleared, including direct local placements.");
+            Assert(result.Changed && result.RemovedCombinations == 1 && result.ClearedBattles == 1 && result.ReindexedBattles == 0,
+                "Retiring an obsolete Bridge formation must leave the usable direct placement intact.");
             var after = JsonNode.Parse(File.ReadAllText(mapPath))!;
+            Assert(after["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooB"]!["tiles"]!["tile0"]!["mash_index"]!.GetValue<int>() == 0,
+                "The direct placement keeps its original index.");
             Assert(JsonNode.DeepEquals(nativeArea, after["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooC"]),
                 "Cleaning obsolete editor records must leave the natural map area unchanged.");
             snapshot = await reader.LoadAsync(profile.ProfileDirectory);

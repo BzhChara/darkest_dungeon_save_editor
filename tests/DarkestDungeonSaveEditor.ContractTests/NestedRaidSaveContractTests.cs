@@ -117,6 +117,16 @@ internal static partial class ContractSuite
             switched.Content.Profile.MapSavePath == other.MapPath &&
             !ProfileCatalogSnapshotReader.HashesEqual(switched.FileHashes, syncedQuantity.FileHashes),
             "A directory switch is a new snapshot even when both expedition files are byte-identical.");
+        foreach (var path in new[] { profile.MapSavePath, profile.RaidSavePath })
+        {
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var failure = await CaptureSaveFailureAsync(() => sync.ReadAsync());
+                Assert(failure is IOException, "An unreadable retained expedition must block sync even with a cached snapshot.");
+            }
+            Assert(ProfileCatalogSnapshotReader.HashesEqual(switched.FileHashes, (await sync.ReadAsync()).FileHashes),
+                "The next sync after unlocking the retained expedition must recover without a profile reload.");
+        }
         _ = await CaptureSaveFailureAsync(() => mapService.CommitAsync(staleDelete));
         _ = await CaptureSaveFailureAsync(() => townService.CommitAsync(staleTown));
         _ = await CaptureSaveFailureAsync(() => service.CommitAsync(staleQuantity));

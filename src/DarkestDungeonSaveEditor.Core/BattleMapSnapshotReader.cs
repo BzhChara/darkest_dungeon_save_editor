@@ -13,7 +13,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         string profileDirectory,
         CancellationToken cancellationToken = default) => LoadCoreAsync(profileDirectory, null, cancellationToken);
 
-    // Read-only inspection of retained expeditions. Write guards still require the active raid.
+    // Maintenance reads retained expeditions independently of the current raid route.
     internal Task<BattleMapSnapshot> LoadPersistentAsync(string profileDirectory, string relativeDirectory,
         CancellationToken cancellationToken) => LoadCoreAsync(profileDirectory, relativeDirectory, cancellationToken);
 
