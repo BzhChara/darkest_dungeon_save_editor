@@ -146,8 +146,7 @@ public static partial class QuestBoardSnapshotReader
             {
                 try
                 {
-                    using var document = JsonDocument.Parse(File.ReadAllText(file.Path), new JsonDocumentOptions
-                    { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                    using var document = NativeJsonReader.OpenDefinition(file.Path);
                     if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected a resource object.");
                     read(document.RootElement);
                 }
@@ -166,15 +165,29 @@ public static partial class QuestBoardSnapshotReader
                 NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read);
         }
 
-        internal Dictionary<uint, T> ReadGoals<T>(Func<JsonElement, T> read)
+        // File failures go to issues. Ignored entries are display warnings only:
+        // completion validates the IDs selected by the current expedition.
+        internal Dictionary<uint, T> ReadGoals<T>(Func<JsonElement, T> read, Action<string>? warn = null)
         {
             var result = new Dictionary<uint, T>();
             ReadJson(NativeReferenceJsonKind.QuestTypes, root =>
             {
-                foreach (var goal in NativeJsonReader.Array(root, "goals"))
+                if (!NativeJsonReader.TryGetProperty(root, "goals", out var goals)) return;
+                if (goals.ValueKind != JsonValueKind.Array)
                 {
-                    var id = Text(goal, "id");
-                    if (id.Length == 0) continue;
+                    warn?.Invoke("Ignored quest goals outside an array.");
+                    return;
+                }
+                foreach (var goal in goals.EnumerateArray())
+                {
+                    string id;
+                    try { id = Text(goal, "id"); }
+                    catch (InvalidOperationException) { id = string.Empty; }
+                    if (id.Length == 0)
+                    {
+                        warn?.Invoke("Ignored quest goal without a valid string id.");
+                        continue;
+                    }
                     var hash = NativeResourceIdentity.HashCString(id);
                     if (!result.ContainsKey(hash)) result.Add(hash, read(goal));
                 }

@@ -36,14 +36,8 @@ public static class TrinketCatalog
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         foreach (var source in activeContent.Sources.OrderBy(item => item.LoadOrder))
         {
-            var scanRoot = source.Kind is "base" or "mode" or "dlc" or "dlc-package" or "dlc-feature"
-                ? Path.Combine(source.Directory, "trinkets")
-                : source.Directory;
-            foreach (var path in EnumerateTrinketFiles(
-                         scanRoot,
-                         source.Kind is "workshop" or "local",
-                         enabledDlcPrefixes,
-                         issues))
+            foreach (var path in ContentFileDiscovery.EnumerateDefinitions(source, enabledDlcPrefixes, issues,
+                "trinkets", "json", "Trinket file", NativeResourceFileRules.IsTrinketFile, StringComparer.OrdinalIgnoreCase))
             {
                 fileCandidates.Add(new ContentFileCandidate(source, path));
             }
@@ -282,61 +276,6 @@ public static class TrinketCatalog
                 yield return idNode.GetString()!;
             }
         }
-    }
-
-    private static IReadOnlyList<string> EnumerateTrinketFiles(
-        string root,
-        bool useModManifest,
-        IReadOnlyList<string> enabledDlcPrefixes,
-        List<string> issues)
-    {
-        if (!Directory.Exists(root))
-        {
-            return [];
-        }
-
-        if (!useModManifest)
-        {
-            return NativeDirectoryDiscovery.EnumerateFiles(root, "*json", SearchOption.AllDirectories)
-                .Where(path => NativeResourceFileRules.IsTrinketFile("trinkets/" + Path.GetRelativePath(root, path), []))
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-        }
-
-        var manifestPath = Path.Combine(root, "modfiles.txt");
-        ModManifestFile.Require(manifestPath);
-
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, "json"))
-        {
-            var rawLine = entry.RawLine;
-            var relativePath = entry.RelativePath;
-
-            var path = Path.GetFullPath(Path.Combine(root, relativePath));
-            var relativeToRoot = Path.GetRelativePath(root, path);
-            if (Path.IsPathRooted(relativeToRoot) ||
-                relativeToRoot.Equals("..", StringComparison.Ordinal) ||
-                relativeToRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                issues.Add($"Ignored trinket manifest path outside its Mod directory: {rawLine.Trim()}");
-                continue;
-            }
-
-            if (!NativeResourceFileRules.IsTrinketFile(relativeToRoot, enabledDlcPrefixes, manifestDirectory: true))
-            {
-                continue;
-            }
-
-            if (!File.Exists(path))
-            {
-                issues.Add($"Trinket file listed by Mod is missing: {path}");
-            }
-
-            // Resolve the winning manifest entry before attempting to read its bytes.
-            result.Add(path);
-        }
-
-        return result.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static TrinketDefinition MergeDefinitions(IReadOnlyList<TrinketDefinition> candidates)

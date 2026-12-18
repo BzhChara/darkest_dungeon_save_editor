@@ -11,7 +11,10 @@ public static class ProfileContentConfiguration
     // Progress, scene, timestamp and other game-save fields are NOT content configuration.
     // Object property order is immaterial, but the numbered Mod entries retain their order.
     public static string GetKey(JsonObject gameRoot)
-        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Capture(gameRoot).ToJsonString())));
+        => GetCapturedKey(Capture(gameRoot));
+
+    internal static string GetCapturedKey(JsonObject configuration)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(configuration.ToJsonString())));
 
     internal static JsonObject Capture(JsonObject gameRoot)
     {

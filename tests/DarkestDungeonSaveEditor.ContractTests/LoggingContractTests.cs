@@ -103,7 +103,7 @@ internal static partial class ContractSuite
         const string path = @"E:\fixture\localization\bad.string_table.xml";
         const string reason = "Invalid XML at line 5.";
         var raw = new[] { $"Failed to read localization '{path}': {reason}",
-            "Enabled content directory appears more than once and was scanned once: E:\\fixture" };
+            CatalogIssueCode.DuplicateMod + @"E:\fixture" };
         var rawBefore = raw.ToArray();
         var entries = CatalogLogDiagnostics.Summarize([
             ("物品", raw),
@@ -125,7 +125,7 @@ internal static partial class ContractSuite
         {
             AppliedModCount = 4,
             Sources = [new ActiveContentSource("base", "base", "base", runRoot, 0), new ActiveContentSource("local:one", "one", "local", runRoot, 1)],
-            Issues = ["Enabled Workshop item is not installed: 123", "Enabled local Mod title is ambiguous and was not scanned: two", "Enabled content directory appears more than once and was scanned once: E:\\fixture"]
+            Issues = [CatalogIssueCode.MissingWorkshop + "123", CatalogIssueCode.AmbiguousLocal + "two", raw[1]]
         });
         Assert(counts.Contains("存档启用记录 4 条（已解析 4，格式无效 0）；已定位 Mod 来源 1 个；无法定位/识别记录 2 条；重复来源合并 1 条", StringComparison.Ordinal) &&
                counts.Contains("活动来源共 2 个（含本体、模式和 DLC）", StringComparison.Ordinal),
@@ -144,7 +144,7 @@ internal static partial class ContractSuite
         Assert(malformedCounts.Contains("存档启用记录 3 条（已解析 1，格式无效 2）", StringComparison.Ordinal) &&
                malformedCounts.Contains("无法定位/识别记录 0 条", StringComparison.Ordinal),
             "Malformed and incomplete stored records must be counted explicitly without relabeling them as missing installed Mods or changing the resolver.");
-        var missing = CatalogLogDiagnostics.Summarize([("来源", new[] { "Enabled Workshop item is not installed: 123" })]).Single();
+        var missing = CatalogLogDiagnostics.Summarize([("来源", new[] { CatalogIssueCode.MissingWorkshop + "123" })]).Single();
         Assert(missing.Level == DiagnosticLogLevel.Warning && missing.Message.Contains("其余来源继续加载", StringComparison.Ordinal),
             "An uninstalled enabled source must be a scoped warning, not a whole-load failure.");
         var identity = RuntimeLogIdentity.Describe(typeof(ContractSuite).Assembly);

@@ -89,7 +89,25 @@ internal static partial class ContractSuite
         Assert(!reused.EncounterWasAdded && !reused.ProfileConfigurationChanged &&
                reused.MashIndex == installed.MashIndex && reused.PackageDirectory == installed.PackageDirectory,
             "A current Bridge must be reused without duplicating its row or saved Mod entry.");
+        var inactiveHash = ComputeSha256(brokenInactive);
+        var verified = await service.ReconcileAsync(installed.ActiveContent, game, mods);
+        Assert(!verified.Changed && !verified.Deferred && ComputeSha256(brokenInactive) == inactiveHash,
+            "An unrelated malformed local project must not block maintenance or be edited.");
         File.WriteAllText(brokenInactive, "<project><Title>Unused</Title></project>");
+
+        // Switching Mods can trigger metadata writes even when this profile's Bridge is disabled.
+        WriteFixtureManifest(Path.GetDirectoryName(brokenInactive)!);
+        var disabled = config.DeepClone();
+        disabled["base_root"]!["applied_ugcs_1_0"]!["0"]!["name"] = "Unused";
+        File.WriteAllText(gamePath, disabled.ToJsonString());
+        File.WriteAllText(projectPath, "<project><Title>");
+        var brokenHash = ComputeSha256(projectPath);
+        var manifestHash = ComputeSha256(installed.ManifestPath);
+        var switched = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+        var blocked = await CaptureSaveFailureAsync(() => service.ReconcileAsync(switched, game, mods));
+        Assert(blocked is InvalidDataException && ComputeSha256(projectPath) == brokenHash &&
+               ComputeSha256(installed.ManifestPath) == manifestHash,
+            "An unreadable project in this profile's disabled Bridge cannot be replaced during maintenance.");
 
         // Model an existing package with an ASCII folder but the old display/save title.
         const string oldTitle = "DDSE_Managed_Encounter_Bridge（profile - contract-user）";

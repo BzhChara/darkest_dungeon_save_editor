@@ -15,9 +15,7 @@ public static partial class HeroClassCatalog
     {
         if (source.Kind is "workshop" or "local")
         {
-            var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-            ModManifestFile.Require(manifestPath);
-            return EnumerateManifestFiles(source.Directory, manifestPath, enabledDlcPrefixes, issues);
+            return EnumerateManifestFiles(source.Directory, enabledDlcPrefixes, issues);
 
         }
 
@@ -46,7 +44,6 @@ public static partial class HeroClassCatalog
 
     private static SourceFileSet EnumerateManifestFiles(
         string root,
-        string manifestPath,
         IReadOnlyList<string> enabledDlcPrefixes,
         List<string> issues)
     {
@@ -62,23 +59,10 @@ public static partial class HeroClassCatalog
         var upgradeFiles = new HashSet<string>(StringComparer.Ordinal);
         var rosterVariableFiles = new HashSet<string>(StringComparer.Ordinal);
         var sharedRuleFiles = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, HeroInfoSuffix, HeroOverrideSuffix,
-                     "darkest", "json", ".string_table.xml", HeroUpgradeSuffix, "roster.variables.json"))
+        const string label = "Hero catalog file";
+        foreach (var (path, normalizedRelative) in ContentFileDiscovery.ManifestPaths(root, label, issues,
+            [HeroInfoSuffix, HeroOverrideSuffix, "darkest", "json", ".string_table.xml", HeroUpgradeSuffix, "roster.variables.json"]))
         {
-            var rawLine = entry.RawLine;
-            var relativePath = entry.RelativePath;
-
-            var path = Path.GetFullPath(Path.Combine(root, relativePath));
-            var relativeToRoot = Path.GetRelativePath(root, path);
-            if (Path.IsPathRooted(relativeToRoot) ||
-                relativeToRoot.Equals("..", StringComparison.Ordinal) ||
-                relativeToRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                issues.Add($"Ignored hero catalog manifest path outside its Mod directory: {rawLine.Trim()}");
-                continue;
-            }
-
-            var normalizedRelative = relativeToRoot.Replace('\\', '/');
             HashSet<string>? target = null;
             if (NativeResourceFileRules.IsActorInfoFile(normalizedRelative, enabledDlcPrefixes, "heroes", manifestDirectory: true))
             {
@@ -133,12 +117,7 @@ public static partial class HeroClassCatalog
                 continue;
             }
 
-            if (!File.Exists(path))
-            {
-                issues.Add($"Hero catalog file listed by Mod is missing: {path}");
-                // All consumer queries keep manifest slots until provider resolution.
-            }
-
+            ContentFileDiscovery.ReportMissing(path, label, issues);
             target.Add(path);
         }
 

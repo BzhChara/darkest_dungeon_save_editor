@@ -68,13 +68,7 @@ public static partial class BattleEncounterCatalog
 
         if (source.Kind is "workshop" or "local")
         {
-            var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-            ModManifestFile.Require(manifestPath);
-            return EnumerateManifestMashFiles(
-                source,
-                manifestPath,
-                enabledDlcPrefixes,
-                issues);
+            return EnumerateManifestMashFiles(source, enabledDlcPrefixes, issues);
         }
 
         try
@@ -99,55 +93,25 @@ public static partial class BattleEncounterCatalog
 
     private static IReadOnlyList<string> EnumerateManifestMashFiles(
         ActiveContentSource source,
-        string manifestPath,
         IReadOnlyList<string> enabledDlcPrefixes,
         List<string> issues)
     {
-        var result = new HashSet<string>(StringComparer.Ordinal);
+        // Unlike a Windows directory scan, virtual dungeon names are case-sensitive.
+        bool IsMash(string path) =>
+            (path.StartsWith("dungeons/", StringComparison.Ordinal) ||
+             enabledDlcPrefixes.Any(prefix => path.StartsWith(prefix + "/dungeons/", StringComparison.Ordinal))) &&
+            DescribeMashQueries(path, true).Any();
+
         try
         {
-            foreach (var entry in ModManifestFile.ReadEntries(manifestPath, "darkest"))
-            {
-                var rawLine = entry.RawLine;
-                var relativePath = entry.RelativePath;
-
-                var path = Path.GetFullPath(Path.Combine(source.Directory, relativePath));
-                var relativeToRoot = Path.GetRelativePath(source.Directory, path);
-                if (Path.IsPathRooted(relativeToRoot) ||
-                    relativeToRoot.Equals("..", StringComparison.Ordinal) ||
-                    relativeToRoot.StartsWith(
-                        $"..{Path.DirectorySeparatorChar}",
-                        StringComparison.Ordinal))
-                {
-                    issues.Add(
-                        $"Ignored encounter manifest path outside its Mod directory: {rawLine.Trim()}");
-                    continue;
-                }
-                var manifestPathKey = relativeToRoot.Replace('\\', '/');
-                // Mod directory-tree insertion and lookup hash raw path bytes
-                // (0x1403EBE30 / 0x1402397E0). Unlike FindFirstFileW, this
-                // query does not fold the directory spelling to match Windows.
-                if (!manifestPathKey.StartsWith("dungeons/", StringComparison.Ordinal) &&
-                    !enabledDlcPrefixes.Any(prefix => manifestPathKey.StartsWith(
-                        prefix + "/dungeons/", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-                if (!DescribeMashQueries(relativeToRoot, true).Any()) continue;
-                if (!File.Exists(path))
-                {
-                    issues.Add($"Encounter mash listed by Mod is missing: {path}");
-                }
-
-                result.Add(path);
-            }
+            return ContentFileDiscovery.ManifestFiles(source.Directory, "Encounter mash", issues, ["darkest"], IsMash)
+                .Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Encounter Mod manifest could not be read: {manifestPath} ({ex.Message})");
+            issues.Add($"Encounter Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
+            return [];
         }
-
-        return result.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static AvailableMonsterDefinitions ResolveAvailableMonsterDefinitions(

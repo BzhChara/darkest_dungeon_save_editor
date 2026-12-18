@@ -17,8 +17,7 @@ public sealed partial class SaveEditService
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
         var workspace = Path.Combine(_locations.WorkspaceDirectory, session);
         using var guard = await BattleMapWriteGuard.LoadAsync(profile, snapshot, _codec, workspace, cancellationToken).ConfigureAwait(false);
-        var location = RaidSaveLocation.FromGame(profile.ProfileDirectory,
-            JsonSupport.ReadObject(Path.Combine(workspace, "decoded", "persist.game.json")));
+        var location = guard.Location;
         profile = location.Bind(profile);
         if (!guard.GameSha256.Equals(content.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(EditorText.Get("QuestCompletion_Changed"));

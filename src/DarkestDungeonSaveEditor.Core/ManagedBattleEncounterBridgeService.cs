@@ -428,9 +428,18 @@ public sealed partial class ManagedBattleEncounterBridgeService
         // Reuse the fresh project.xml lookup for inactive packages too. Never
         // redirect a write to an arbitrary directory with a matching title.
         var expected = FormatProjectTitle(profile);
-        if (localMods is null || !localMods.TryGetValue(expected, out var directories))
+        if (localMods is null)
             return WithTitleCasing(profile, content.Sources.FirstOrDefault(source => source.Kind == "local" &&
                 source.DisplayName.Equals(expected, StringComparison.OrdinalIgnoreCase))?.DisplayName);
+        if (!localMods.TryGetValue(expected, out var directories))
+        {
+            // The expected title is absent from the fresh lookup. An existing
+            // project at our target must not be mistaken for a new package.
+            if (content.Resolution?.LocalModDirectory is { } localRoot &&
+                File.Exists(Path.Combine(localRoot, GetPackageDirectoryName(profile), "project.xml")))
+                throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_032"));
+            return profile;
+        }
         var actual = localMods.Keys.First(title => title.Equals(expected, StringComparison.OrdinalIgnoreCase));
         var owner = WithTitleCasing(profile, actual);
         if (directories.Count != 1 || content.Resolution?.LocalModDirectory is not { } root ||

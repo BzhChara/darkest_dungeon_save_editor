@@ -40,13 +40,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             try
             {
-                AuditManifestReferenceFiles(
-                    source,
-                    enabledDlcPrefixes,
-                    actorPaths,
-                    saveContext,
-                    issues);
-                foreach (var path in EnumerateCandidateFiles(source, enabledDlcPrefixes, actorPaths))
+                foreach (var path in EnumerateCandidateFiles(source, enabledDlcPrefixes, actorPaths, saveContext, issues))
                 {
                     candidates.Add(new ContentFileCandidate(source, path));
                 }
@@ -146,56 +140,12 @@ internal static partial class QuantityItemReferenceAnalyzer
             .Select(group => group.Last()).ToArray();
     }
 
-    private static void AuditManifestReferenceFiles(
+    private static IEnumerable<string> EnumerateCandidateFiles(
         ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes,
         IReadOnlySet<string> actorPaths,
         QuantityItemSaveContext saveContext,
         List<string> issues)
-    {
-        var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-        if (source.Kind is not ("workshop" or "local"))
-        {
-            return;
-        }
-
-        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, "json", ".darkest", "csv"))
-        {
-            var relative = entry.RelativePath;
-
-            var path = Path.GetFullPath(Path.Combine(source.Directory, relative));
-            if (!IsInsideSource(source.Directory, path))
-            {
-                continue;
-            }
-
-            var normalized = ContentFileOverlay.NormalizeRelativePath(source, path);
-            if (normalized is null ||
-                !IsEligibleReferencePath(normalized, enabledDlcPrefixes, true, actorPaths) ||
-                !ContentDirectories.Any(directory =>
-                    NativeResourceFileRules.IsInDirectory(normalized, directory, enabledDlcPrefixes,
-                        directory is not ("heroes" or "monsters"))) ||
-                IsDefinitionOnlyPath(normalized, enabledDlcPrefixes) ||
-                !ReferencePathCanAffectContext(
-                    NativeResourceFileRules.MountedPath(normalized, enabledDlcPrefixes), saveContext) ||
-                File.Exists(path) ||
-                !reported.Add(path))
-            {
-                continue;
-            }
-
-            // This installation diagnostic precedes provider resolution. A
-            // missing file may be fully replaced by a readable higher Mod;
-            // only effective-file read failures make the analysis incomplete.
-            issues.Add($"Quantity-item reference file listed by active Mod is missing: {path}");
-        }
-    }
-
-    private static IEnumerable<string> EnumerateCandidateFiles(
-        ActiveContentSource source,
-        IReadOnlyList<string> enabledDlcPrefixes,
-        IReadOnlySet<string> actorPaths)
     {
         if (!Directory.Exists(source.Directory))
         {
@@ -203,15 +153,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
 
         IEnumerable<string> paths;
-        var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-        if (source.Kind is "workshop" or "local")
+        var manifestDirectory = source.Kind is "local" or "workshop";
+        if (manifestDirectory)
         {
-            ModManifestFile.Require(manifestPath);
-            paths = ModManifestFile.ReadEntries(manifestPath, "json", ".darkest", "csv")
-                .Select(entry => Path.GetFullPath(Path.Combine(source.Directory, entry.RelativePath)))
-                // Missing manifest requests still replace lower provider slots.
-                .Where(path => IsInsideSource(source.Directory, path))
-                .ToArray();
+            paths = ContentFileDiscovery.ManifestPaths(source.Directory, "quantity-item reference", issues,
+                ["json", ".darkest", "csv"]).Select(entry => entry.Path);
         }
 
         else
@@ -233,7 +179,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         // Canonical actor opens can use paths excluded from physical discovery.
         paths = paths.Concat(new[] { "heroes", "monsters" }.SelectMany(directory =>
             NativeContentFileResolver.EnumerateActorOpenFiles(source, enabledDlcPrefixes, directory, [])));
-        var manifestDirectory = source.Kind is "local" or "workshop";
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var acceptedPaths = new HashSet<string>(manifestDirectory ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
         {
@@ -256,6 +202,14 @@ internal static partial class QuantityItemReferenceAnalyzer
                 continue;
             }
 
+            // Missing requests still replace lower providers. A readable winner
+            // can satisfy them, so this installation warning is not a read failure.
+            if (manifestDirectory && ReferencePathCanAffectContext(
+                    NativeResourceFileRules.MountedPath(relativePath, enabledDlcPrefixes), saveContext) &&
+                !File.Exists(path) && reported.Add(path))
+                issues.Add($"Quantity-item reference file listed by active Mod is missing: {path}");
+
+
             // Raw manifest aliases can have different directory eligibility
             // and native result slots. Only physical discovery folds case.
             if (acceptedPaths.Add(path)) yield return path;
@@ -274,15 +228,6 @@ internal static partial class QuantityItemReferenceAnalyzer
         if (mounted.StartsWith("heroes/", StringComparison.OrdinalIgnoreCase) ||
             mounted.StartsWith("monsters/", StringComparison.OrdinalIgnoreCase)) return actorPaths.Contains(mounted);
         return true;
-    }
-
-    private static bool IsInsideSource(string sourceDirectory, string path)
-    {
-        var relative = Path.GetRelativePath(Path.GetFullPath(sourceDirectory), path);
-        return !Path.IsPathRooted(relative) &&
-               !relative.Equals("..", StringComparison.Ordinal) &&
-               !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
-               !relative.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
     private static bool IsDefinitionOnlyPath(string relativePath, IReadOnlyList<string> enabledDlcPrefixes)

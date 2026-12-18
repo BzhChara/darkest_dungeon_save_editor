@@ -86,19 +86,29 @@ public static class ActiveContentResolver
         string originalHash,
         CancellationToken cancellationToken = default)
     {
+        var game = JsonSupport.ReadObject(decodedGamePath);
+        profile = RaidSaveLocation.FromGame(profile.ProfileDirectory, game).Bind(profile);
+        return ResolveConfigured(profile, gameDirectory, workshopDirectory, localModDirectory, workspace,
+            decodedGamePath, originalHash, ProfileContentConfiguration.Capture(game), cancellationToken);
+    }
+
+    internal static ActiveContentSnapshot ResolveConfigured(SaveProfile profile, string gameDirectory,
+        string? workshopDirectory, string? localModDirectory, string workspace, string decodedGamePath,
+        string originalHash, JsonObject configuration, CancellationToken cancellationToken)
+    {
         gameDirectory = Path.GetFullPath(gameDirectory);
         var normalizedLocalModDirectory = LocalModDirectory.Resolve(gameDirectory, localModDirectory);
-        var root = JsonSupport.ReadObject(decodedGamePath);
-        profile = RaidSaveLocation.FromGame(profile.ProfileDirectory, root).Bind(profile);
-        var baseRoot = JsonSupport.RequireObject(root, "base_root");
-        var resolved = ResolveSources(baseRoot, gameDirectory, workshopDirectory,
+        var resolved = ResolveSources(configuration, gameDirectory, workshopDirectory,
             normalizedLocalModDirectory, cancellationToken);
         return new ActiveContentSnapshot(profile, resolved.GameMode, resolved.Sources, resolved.Issues,
             workspace, decodedGamePath, resolved.AppliedModCount, originalHash)
         {
             Resolution = new(gameDirectory,
                 string.IsNullOrWhiteSpace(workshopDirectory) ? null : Path.GetFullPath(workshopDirectory),
-                normalizedLocalModDirectory, ProfileContentConfiguration.Capture(root).ToJsonString())
+                normalizedLocalModDirectory, configuration.ToJsonString())
+            {
+                HasUnresolvedMods = resolved.Issues.Any(issue => CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(issue)))
+            }
         };
     }
 
@@ -138,25 +148,16 @@ public static class ActiveContentResolver
     public static void RequireResolvedModSources(ActiveContentSnapshot content) =>
         RequireResolvedModSources(content.Issues);
 
-    internal static void RequireResolvedModSources(IEnumerable<string> issues)
+    internal static void RequireResolvedModSources(IReadOnlyList<string> issues)
     {
+        if (!issues.Any(issue => CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(issue)))) return;
         var details = CatalogLogDiagnostics.FormatUnresolvedModSources(issues, forLoading: true);
-        if (details.Length > 0)
-            throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_UnresolvedMods") +
-                Environment.NewLine + details);
+        throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_UnresolvedMods") +
+            Environment.NewLine + details);
     }
 
-    internal static bool HasUnresolvedModSources(ActiveContentSnapshot content)
-    {
-        // Explicit/hypothetical source lists do not claim a saved Mod mapping.
-        // ResolveSources can omit an enabled Mod whose directory/title cannot
-        // be mapped; absence in that partial scan is not confirmed absence.
-        if (content.Resolution is not { } resolution) return false;
-        var configuration = JsonNode.Parse(resolution.ConfigurationJson)!.AsObject();
-        var issues = new List<string>();
-        var enabled = ReadAppliedEntries(ProfileContentConfiguration.ReadAppliedMods(configuration), issues);
-        return issues.Count > 0 || enabled.Count > content.Sources.Count(source => source.Kind is "local" or "workshop");
-    }
+    internal static bool HasUnresolvedModSources(ActiveContentSnapshot content) =>
+        content.Resolution?.HasUnresolvedMods == true;
 
     private static (string GameMode, IReadOnlyList<ActiveContentSource> Sources,
         IReadOnlyList<string> Issues, int AppliedModCount,
@@ -207,20 +208,20 @@ public static class ActiveContentResolver
                 id = $"workshop:{entry.Name}";
                 if (normalizedWorkshopDirectory is null || !Directory.Exists(normalizedWorkshopDirectory))
                 {
-                    issues.Add($"Enabled Workshop item '{entry.Name}' cannot be resolved because the Workshop directory is unavailable.");
+                    issues.Add(CatalogIssueCode.NoWorkshopRoot + entry.Name);
                     continue;
                 }
 
                 if (entry.Name.Length == 0 || entry.Name.Any(character => !char.IsAsciiDigit(character)))
                 {
-                    issues.Add($"Enabled Workshop item has an invalid numeric id: {entry.Name}");
+                    issues.Add(CatalogIssueCode.UnsupportedMod + $"Enabled Workshop item has an invalid numeric id: {entry.Name}");
                     continue;
                 }
 
                 directory = Path.Combine(normalizedWorkshopDirectory, entry.Name);
                 if (!Directory.Exists(directory))
                 {
-                    issues.Add($"Enabled Workshop item is not installed: {entry.Name}");
+                    issues.Add(CatalogIssueCode.MissingWorkshop + entry.Name);
                     continue;
                 }
             }
@@ -230,16 +231,15 @@ public static class ActiveContentResolver
                 id = $"local:{entry.Name}";
                 if (!localSources.TryGetValue(entry.Name, out var candidates) || candidates.Count == 0)
                 {
-                    issues.Add(normalizedLocalModDirectory is null || !Directory.Exists(normalizedLocalModDirectory)
-                        ? $"Enabled local Mod '{entry.Name}' cannot be resolved because the local Mod directory is unavailable."
-                        : $"Enabled local Mod could not be mapped by project title: {entry.Name}");
+                    var code = normalizedLocalModDirectory is null || !Directory.Exists(normalizedLocalModDirectory)
+                        ? CatalogIssueCode.NoLocalRoot : CatalogIssueCode.MissingLocal;
+                    issues.Add(code + entry.Name);
                     continue;
                 }
 
                 if (candidates.Count > 1)
                 {
-                    issues.Add(
-                        $"Enabled local Mod title is ambiguous and was not scanned: {entry.Name} -> {string.Join(" | ", candidates)}");
+                    issues.Add(CatalogIssueCode.AmbiguousLocal + $"{entry.Name} -> {string.Join(" | ", candidates)}");
                     continue;
                 }
 
@@ -247,14 +247,14 @@ public static class ActiveContentResolver
             }
             else
             {
-                issues.Add($"Unsupported enabled Mod source '{entry.Source}' for '{entry.Name}'.");
+                issues.Add(CatalogIssueCode.UnsupportedMod + $"Unsupported enabled Mod source '{entry.Source}' for '{entry.Name}'.");
                 continue;
             }
 
             directory = Path.GetFullPath(directory);
             if (!seenDirectories.Add(directory))
             {
-                issues.Add($"Enabled content directory appears more than once and was scanned once: {directory}");
+                issues.Add(CatalogIssueCode.DuplicateMod + directory);
                 continue;
             }
 
@@ -282,7 +282,7 @@ public static class ActiveContentResolver
             !Path.GetFileName(gameMode).Equals(gameMode, StringComparison.Ordinal) ||
             gameMode.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            issues.Add($"Ignored invalid game mode id: {gameMode}");
+            issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored invalid game mode id: {gameMode}");
             return;
         }
 
@@ -433,14 +433,14 @@ public static class ActiveContentResolver
             if (!int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var order) ||
                 pair.Value is not JsonObject entry)
             {
-                issues.Add($"Ignored malformed DLC entry: {pair.Key}");
+                issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored malformed DLC entry: {pair.Key}");
                 continue;
             }
 
             var name = JsonSupport.ReadString(entry, "name");
             if (string.IsNullOrWhiteSpace(name))
             {
-                issues.Add($"Ignored incomplete DLC entry: {pair.Key}");
+                issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored incomplete DLC entry: {pair.Key}");
                 continue;
             }
 
@@ -458,7 +458,7 @@ public static class ActiveContentResolver
             if (!int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var order) ||
                 pair.Value is not JsonObject entry)
             {
-                issues.Add($"Ignored malformed applied_ugcs_1_0 entry: {pair.Key}");
+                issues.Add(CatalogIssueCode.InvalidModRecord + pair.Key);
                 continue;
             }
 
@@ -466,7 +466,7 @@ public static class ActiveContentResolver
             var source = JsonSupport.ReadString(entry, "source");
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(source))
             {
-                issues.Add($"Ignored incomplete applied_ugcs_1_0 entry: {pair.Key}");
+                issues.Add(CatalogIssueCode.InvalidModRecord + pair.Key);
                 continue;
             }
 

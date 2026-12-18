@@ -30,7 +30,7 @@ public static partial class QuestBoardSnapshotReader
         var cache = shared ?? new ResourceCache();
         var resourceIssues = cache.Issues.ToList();
         var resources = new QuestBoardResources(content, resourceIssues);
-        var goals = cache.Goals ??= resources.ReadGoals(QuestBoardResources.ReadBoardGoal);
+        var goals = cache.Goals ??= resources.ReadGoals(QuestBoardResources.ReadBoardGoal, resourceIssues.Add);
         // Runtime provision lookup scans the entire plot vector and retains its last match.
         var plots = cache.Plots ??= resources.ReadPlots();
         var trinkets = cache.Trinkets ??= resources.Trinkets();

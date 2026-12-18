@@ -2446,10 +2446,6 @@ Backup directory:
     <value>The map or raid save changed since display. Wait for map refresh and retry.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapWriteGuard_003">
-    <value>persist.game.json lacks a valid town/raid state. The map cannot be edited.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_004">
     <value>The profile is no longer in an expedition. The residual map cannot be edited.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
@@ -2988,14 +2984,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_001">
     <value>The expedition directory changed while preparing forced return to town. Reload.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_002">
-    <value>persist.game.json lacks a valid inraid state. Return to town cannot be set safely.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_003">
-    <value>persist.game.json lacks a valid raiddungeon state. Return to town cannot be set safely.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_004">
@@ -3830,10 +3818,6 @@ Backup directory:
     <value>The profile is in town. Residual raid files were ignored; item edits affect only town stock.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemCatalog.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemCatalog_002">
-    <value>Active item definitions were not read completely. Raid-save-only status is unverified; editing is unavailable</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemCatalog.cs</comment>
-  </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_JsonRoots_001">
     <value>Item consumption rules for this effective resource structure are unverified: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.JsonRoots.cs</comment>
@@ -3930,19 +3914,19 @@ Backup directory:
     <value>No reachable reference from active events, buildings, provisioning, quests, loot, or other persistent town entry points was found</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_001">
+  <data xml:space="preserve" name="ProfileGameState_001">
     <value>Profile state or active content changed. Reload the content catalog.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_002">
+  <data xml:space="preserve" name="ProfileGameState_002">
     <value>The profile's town/raid state cannot be determined. Save normally in the game and reload.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_003">
+  <data xml:space="preserve" name="ProfileGameState_003">
     <value>The profile's town/raid state is inconsistent. Finish the transition in the game, save, and reload.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_004">
+  <data xml:space="preserve" name="ProfileGameState_004">
     <value>The profile is still marked as in an expedition, but raid inventory data is missing. Reload; town stock cannot be edited instead.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>

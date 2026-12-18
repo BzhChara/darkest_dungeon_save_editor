@@ -9,13 +9,21 @@ internal static class NativeJsonReader
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    private static readonly JsonDocumentOptions DefinitionOptions = new()
+    {
+        AllowTrailingCommas = true,
+        CommentHandling = JsonCommentHandling.Skip
+    };
+
     // Each caller owns its document and disposes it after extracting its definitions.
-    internal static JsonDocument OpenDefinition(string path) =>
-        JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions
-        {
-            AllowTrailingCommas = true,
-            CommentHandling = JsonCommentHandling.Skip
-        });
+    internal static JsonDocument OpenDefinition(string path)
+    {
+        ReadOnlyMemory<byte> bytes = File.ReadAllBytes(path);
+        if (bytes.Span.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
+        return JsonDocument.Parse(bytes, DefinitionOptions);
+    }
+
+    internal static JsonDocument ParseDefinition(string text) => JsonDocument.Parse(text, DefinitionOptions);
 
     internal static bool TryGetProperty(JsonElement node, string name, out JsonElement value)
     {

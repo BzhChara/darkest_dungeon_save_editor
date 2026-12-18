@@ -22,11 +22,7 @@ public static partial class HeroClassCatalog
         {
             try
             {
-                using var document = JsonDocument.Parse(File.ReadAllBytes(file.Path), new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
+                using var document = NativeJsonReader.OpenDefinition(file.Path);
                 if (document.RootElement.ValueKind != JsonValueKind.Object ||
                     !NativeJsonReader.TryGetProperty(document.RootElement, "trees", out var trees) ||
                     trees.ValueKind != JsonValueKind.Array)
@@ -186,13 +182,7 @@ public static partial class HeroClassCatalog
 
         try
         {
-            using var document = JsonDocument.Parse(
-                File.ReadAllBytes(matches[0].Path),
-                new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
+            using var document = NativeJsonReader.OpenDefinition(matches[0].Path);
             if (!NativeJsonReader.TryGetProperty(document.RootElement, "resolve_level_thresholds", out var thresholdsNode) ||
                 thresholdsNode.ValueKind != JsonValueKind.Array)
             {

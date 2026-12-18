@@ -85,17 +85,7 @@ public sealed class ForceTownSaveService
         if (!capturedLocation.MapPath.Equals(paths.MapPath, StringComparison.OrdinalIgnoreCase))
             throw new IOException(EditorText.Get("ForceTownSaveService_001"));
         var baseRoot = JsonSupport.RequireObject(gameDocument, "base_root");
-        if (baseRoot["inraid"] is not JsonValue inRaidNode ||
-            !inRaidNode.TryGetValue<bool>(out var previousInRaid))
-        {
-            throw new InvalidDataException(EditorText.Get("ForceTownSaveService_002"));
-        }
-        if (baseRoot["raiddungeon"] is not JsonValue raidDungeonNode ||
-            !raidDungeonNode.TryGetValue<string>(out var previousRaidDungeon) ||
-            string.IsNullOrWhiteSpace(previousRaidDungeon))
-        {
-            throw new InvalidDataException(EditorText.Get("ForceTownSaveService_003"));
-        }
+        var (previousInRaid, previousRaidDungeon) = ProfileGameState.ReadFlags(gameDocument);
         if (!previousInRaid)
         {
             throw new InvalidOperationException(EditorText.Get("ForceTownSaveService_004"));

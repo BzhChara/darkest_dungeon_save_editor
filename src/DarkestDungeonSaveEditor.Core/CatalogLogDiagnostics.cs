@@ -22,7 +22,7 @@ public static partial class CatalogLogDiagnostics
                 {
                     group = new LogGroup(parsed.Level, parsed.Message)
                     {
-                        IsModSourceIssue = DescribeModSourceIssue(raw) is not null
+                        IsModSourceIssue = CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(raw))
                     };
                     groups.Add(parsed.Key, group);
                 }
@@ -56,16 +56,10 @@ public static partial class CatalogLogDiagnostics
     public static string FormatSourceCounts(ActiveContentSnapshot content)
     {
         var modSources = content.Sources.Count(source => source.Kind is "local" or "workshop");
-        var invalidRecords = content.Issues.Count(issue =>
-            issue.StartsWith("Ignored malformed applied_ugcs_1_0 entry:", StringComparison.Ordinal) ||
-            issue.StartsWith("Ignored incomplete applied_ugcs_1_0 entry:", StringComparison.Ordinal));
-        // A gap can also mean an invalid/ambiguous/duplicate entry, not just an uninstalled Mod.
-        var unresolved = content.Issues.Count(issue =>
-            issue.StartsWith("Enabled Workshop item", StringComparison.Ordinal) ||
-            issue.StartsWith("Enabled local Mod", StringComparison.Ordinal) ||
-            issue.StartsWith("Unsupported enabled Mod source", StringComparison.Ordinal));
-        var duplicates = content.Issues.Count(issue =>
-            issue.StartsWith("Enabled content directory appears more than once and was scanned once:", StringComparison.Ordinal));
+        var codes = content.Issues.Select(CatalogIssueCode.Code).ToArray();
+        var invalidRecords = codes.Count(code => code == CatalogIssueCode.InvalidModRecord);
+        var unresolved = codes.Count(CatalogIssueCode.IsUnresolvedMod) - invalidRecords;
+        var duplicates = codes.Count(code => code == CatalogIssueCode.DuplicateMod);
         return EditorText.Format("CatalogLogDiagnostics_005", (long)content.AppliedModCount + invalidRecords, content.AppliedModCount, invalidRecords) +
             EditorText.Format("CatalogLogDiagnostics_006", modSources) +
             EditorText.Format("CatalogLogDiagnostics_007", unresolved, duplicates) +
@@ -121,52 +115,37 @@ public static partial class CatalogLogDiagnostics
         {
             return (raw, DiagnosticLogLevel.Information, Clean(raw[CatalogIssueCode.NativeHashResolution.Length..]), null);
         }
-        if (raw.StartsWith("Enabled content directory appears more than once and was scanned once:", StringComparison.Ordinal))
-        {
-            return (raw, DiagnosticLogLevel.Information, Clean(raw), null);
-        }
-        if (DescribeModSourceIssue(raw) is { } sourceIssue)
-            return (raw, DiagnosticLogLevel.Warning, sourceIssue, null);
-        return (raw, DiagnosticLogLevel.Warning, Clean(raw), null);
+        var code = CatalogIssueCode.Code(raw);
+        if (code == CatalogIssueCode.DuplicateMod)
+            return (raw, DiagnosticLogLevel.Information,
+                "Enabled content directory appears more than once and was scanned once: " + Clean(raw[code.Length..]), null);
+        if (code == CatalogIssueCode.InvalidModeOrDlc)
+            return (raw, DiagnosticLogLevel.Warning, Clean(raw[code.Length..]), null);
+        return (raw, DiagnosticLogLevel.Warning, DescribeModSourceIssue(raw, code, forLoading: false), null);
     }
 
     internal static string FormatUnresolvedModSources(IEnumerable<string> issues, bool forLoading = false) =>
         string.Join(forLoading ? Environment.NewLine : " ", issues.Distinct(StringComparer.Ordinal)
-            .Select(issue => DescribeModSourceIssue(issue, forLoading)).OfType<string>());
+            .Select(raw => (raw, code: CatalogIssueCode.Code(raw)))
+            .Where(issue => CatalogIssueCode.IsUnresolvedMod(issue.code))
+            .Select(issue => DescribeModSourceIssue(issue.raw, issue.code, forLoading)));
 
-    private static string? DescribeModSourceIssue(string raw, bool forLoading = false)
+    private static string DescribeModSourceIssue(string raw, string code, bool forLoading)
     {
-        const string missingLocal = "Enabled local Mod could not be mapped by project title: ";
-        const string ambiguousLocal = "Enabled local Mod title is ambiguous and was not scanned: ";
-        const string missingWorkshop = "Enabled Workshop item is not installed: ";
-        const string workshopPrefix = "Enabled Workshop item '";
-        const string unavailableWorkshop = "' cannot be resolved because the Workshop directory is unavailable.";
-        const string localPrefix = "Enabled local Mod '";
-        const string unavailableLocal = "' cannot be resolved because the local Mod directory is unavailable.";
-        if (raw.StartsWith(localPrefix, StringComparison.Ordinal) && raw.EndsWith(unavailableLocal, StringComparison.Ordinal))
-            return EditorText.Format("CatalogLogDiagnostics_UnavailableLocalDirectory",
-                Clean(raw[localPrefix.Length..^unavailableLocal.Length]));
-        if (raw.StartsWith(missingLocal, StringComparison.Ordinal))
-            return EditorText.Format("CatalogLogDiagnostics_MissingLocalMod", Clean(raw[missingLocal.Length..]));
-        if (raw.StartsWith(ambiguousLocal, StringComparison.Ordinal))
-            return EditorText.Format("CatalogLogDiagnostics_AmbiguousLocalMod", Clean(raw[ambiguousLocal.Length..]));
-        if (raw.StartsWith(missingWorkshop, StringComparison.Ordinal))
-            return forLoading
-                ? EditorText.Format("ActiveContentResolver_MissingWorkshopMod", Clean(raw[missingWorkshop.Length..]))
-                : EditorText.Get("CatalogLogDiagnostics_011") + Clean(raw[missingWorkshop.Length..]) +
-                    EditorText.Get("CatalogLogDiagnostics_012");
-        if (raw.StartsWith(workshopPrefix, StringComparison.Ordinal) && raw.EndsWith(unavailableWorkshop, StringComparison.Ordinal))
-            return EditorText.Format("CatalogLogDiagnostics_UnavailableWorkshopDirectory",
-                Clean(raw[workshopPrefix.Length..^unavailableWorkshop.Length]));
-        if (forLoading && (raw.StartsWith("Ignored malformed applied_ugcs_1_0 entry: ", StringComparison.Ordinal) ||
-            raw.StartsWith("Ignored incomplete applied_ugcs_1_0 entry: ", StringComparison.Ordinal)))
-            return EditorText.Format("ActiveContentResolver_InvalidModRecord", Clean(raw[(raw.IndexOf(": ", StringComparison.Ordinal) + 2)..]));
-        // Keep other source-resolution failures visible without calling them missing files.
-        if (raw.StartsWith("Enabled Workshop item", StringComparison.Ordinal) ||
-            raw.StartsWith("Enabled local Mod", StringComparison.Ordinal) ||
-            raw.StartsWith("Unsupported enabled Mod source", StringComparison.Ordinal))
-            return Clean(raw);
-        return null;
+        var value = Clean(raw[code.Length..]);
+        return code switch
+        {
+            CatalogIssueCode.NoLocalRoot => EditorText.Format("CatalogLogDiagnostics_UnavailableLocalDirectory", value),
+            CatalogIssueCode.MissingLocal => EditorText.Format("CatalogLogDiagnostics_MissingLocalMod", value),
+            CatalogIssueCode.AmbiguousLocal => EditorText.Format("CatalogLogDiagnostics_AmbiguousLocalMod", value),
+            CatalogIssueCode.MissingWorkshop => forLoading
+                ? EditorText.Format("ActiveContentResolver_MissingWorkshopMod", value)
+                : EditorText.Get("CatalogLogDiagnostics_011") + value + EditorText.Get("CatalogLogDiagnostics_012"),
+            CatalogIssueCode.NoWorkshopRoot => EditorText.Format("CatalogLogDiagnostics_UnavailableWorkshopDirectory", value),
+            CatalogIssueCode.InvalidModRecord => EditorText.Format("ActiveContentResolver_InvalidModRecord", value),
+            CatalogIssueCode.UnsupportedMod => value,
+            _ => Clean(raw)
+        };
     }
 
     private static string Clean(string value) => value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');

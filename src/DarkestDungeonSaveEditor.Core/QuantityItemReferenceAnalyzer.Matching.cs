@@ -53,13 +53,7 @@ internal static partial class QuantityItemReferenceAnalyzer
     {
         try
         {
-            document = JsonDocument.Parse(
-                text,
-                new JsonDocumentOptions
-                {
-                    AllowTrailingCommas = true,
-                    CommentHandling = JsonCommentHandling.Skip
-                });
+            document = NativeJsonReader.ParseDefinition(text);
             return true;
         }
         catch (JsonException)

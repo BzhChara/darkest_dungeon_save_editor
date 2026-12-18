@@ -46,7 +46,18 @@ internal static partial class ContractSuite
         WriteMultiMash(gameDirectory, "inventory/fixture.inventory.system_configs.darkest",
             "inventory_system_config: .type raid .max_slots 16\n");
         var content = new ActiveContentSnapshot(profile, "base", [source], [], root, gamePath, 0, ComputeSha256(gamePath));
+        // A file that cannot be parsed can hide an effective goal and must block completion.
+        // Individual invalid entries must not block unrelated goals in the same resource set.
+        var otherTypes = WriteMultiMash(gameDirectory, "campaign/quest/other.quest.types.json", "{");
+        var blocked = false;
+        try { QuestBoardSnapshotReader.ReadGoalDefinitions(content); }
+        catch (InvalidDataException error) { blocked = error.Message.Contains(otherTypes, StringComparison.OrdinalIgnoreCase); }
+        Assert(blocked, "An unreadable quest definition file must still stop completion.");
+        File.WriteAllText(otherTypes, """{"goals":{"0":{"id":"missing_goal","type":"battle_room","data":{"percentage":1}}}}""");
+        WriteMultiMash(gameDirectory, "campaign/quest/unused.quest.types.json", """{"goals":[{"id":1},{"id":"\ud800"}]}""");
         var definitions = QuestBoardSnapshotReader.ReadGoalDefinitions(content);
+        Assert(!definitions.ContainsKey(NativeResourceIdentity.HashCString("missing_goal")),
+            "Object-shaped goals must not supply definitions to completion.");
         var map = CompletionTestMap();
         var codec = DsonSaveCodec.CreateNative();
         var gameRunning = false;

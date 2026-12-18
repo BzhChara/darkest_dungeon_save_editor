@@ -65,7 +65,10 @@ public sealed record ActiveContentResolution(
     string GameDirectory,
     string? WorkshopDirectory,
     string? LocalModDirectory,
-    string ConfigurationJson);
+    string ConfigurationJson)
+{
+    internal bool HasUnresolvedMods { get; init; }
+}
 
 public sealed record HeroGenerationDefinition(
     bool? IsEnabled,

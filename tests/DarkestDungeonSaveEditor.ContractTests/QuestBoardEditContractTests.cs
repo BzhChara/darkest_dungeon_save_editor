@@ -133,11 +133,32 @@ internal static partial class ContractSuite
             ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"] == questHash,
             "A rolled reward must resolve before a generated quest preview can be written.");
         var boardSnapshot = QuestBoardSnapshotReader.Read(fixture.Content, document, original["persist.quest.json"]);
-        WriteMultiMash(game, "campaign/quest/z_bad.quest.types.json", """{"goals":[{"id":1}]}""");
+        WriteMultiMash(game, "campaign/quest/z_bad.quest.types.json", """{"goals":[{"id":1},{"id":"\ud800"}]}""");
         var invalidGoal = QuestBoardEditCatalog.Load(fixture.Content);
         Assert(invalidGoal.Templates.Select(item => item.Key).SequenceEqual(catalog.Templates.Select(item => item.Key)) &&
-               invalidGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason.Length > 0,
-            "A malformed goal identity disables validation but keeps the template list inspectable.");
+               invalidGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason.Length == 0 &&
+               invalidGoal.Issues.Any(issue => issue.Contains("valid string id", StringComparison.Ordinal)),
+            "An invalid goal ID is reported without disabling unrelated templates.");
+        var typesFile = Path.Combine(game, "campaign/quest/board.quest.types.json");
+        var originalTypes = File.ReadAllText(typesFile);
+        File.WriteAllText(typesFile, originalTypes.Replace("{\"id\":\"regional_goal\"", "{\"id\":23", StringComparison.Ordinal));
+        WriteMultiMash(game, "campaign/quest/z_bad.quest.types.json", """{"goals":{"0":{"id":"regional_goal"}}}""");
+        var missingGoal = QuestBoardEditCatalog.Load(fixture.Content);
+        Assert(missingGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason ==
+               EditorText.Format("QuestBoard_MissingGoal", "regional_goal") &&
+               missingGoal.Templates.Single(item => item.Quest.Id == "locked_board_plot").UnavailableReason.Length == 0,
+            "Object-shaped goals cannot replace a missing goal. Only dependent quests are unavailable.");
+        File.WriteAllText(typesFile, originalTypes, new System.Text.UTF8Encoding(true));
+        WriteMultiMash(game, "campaign/quest/z_bad.quest.generation.json", """
+            {"generation":{"type":{"available_quests_table":[{"dungeon":"weald","generated_quest_table":[[
+              {"type":"explore","length":1},{"type":"explore","length":"bad"},{"type":"explore","length":false}]]}]}}}
+            """);
+        var withBadRows = QuestBoardEditCatalog.Load(fixture.Content);
+        Assert(withBadRows.Templates.Count == catalog.Templates.Count + 1 &&
+               withBadRows.Templates.Last().UnavailableReason.Length > 0 &&
+               withBadRows.Templates.Take(catalog.Templates.Count).Select(item => (item.Key, item.UnavailableReason))
+                   .SequenceEqual(catalog.Templates.Select(item => (item.Key, item.UnavailableReason))),
+            "Repeated templates merge, bad lengths are unavailable, and valid keys, order and availability stay stable.");
         await RunWpfContractsAsync(() =>
         {
             RunQuestBoardEditUiContracts(root, boardSnapshot, catalog);

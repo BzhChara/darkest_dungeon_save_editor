@@ -20,7 +20,8 @@ public static partial class QuantityItemCatalog
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         foreach (var source in activeContent.Sources.OrderBy(item => item.LoadOrder))
         {
-            foreach (var path in EnumerateInventoryItemFiles(source, enabledDlcPrefixes, issues))
+            foreach (var path in ContentFileDiscovery.EnumerateDefinitions(source, enabledDlcPrefixes, issues,
+                "inventory", "darkest", "Inventory item file", NativeResourceFileRules.IsInventoryItemFile, StringComparer.OrdinalIgnoreCase))
             {
                 candidates.Add(new ContentFileCandidate(source, path));
             }

@@ -12,65 +12,84 @@ public static partial class QuantityItemCatalog
         string sourceSha256)
     {
         var issues = new List<string>();
-        var entries = cached.SaveContext == QuantityItemSaveContext.Raid
-            ? ReadSavedRaidEntries(saveRoot, issues) : ReadSavedEntries(saveRoot, issues);
-        var saved = entries.GroupBy(entry => entry.NativeIdentity)
-            .ToDictionary(group => group.Key, group => group.ToArray());
-        var merged = new List<QuantityItemDefinition>();
+        var items = MergeSavedItems(content, saveRoot, cached.SaveContext, cached.Items,
+            cached.DefinitionReadFailures.Count > 0, issues, out var occupiedSlots);
+        return cached with
+        {
+            Items = items,
+            SourceSaveSha256 = sourceSha256,
+            Issues = issues,
+            RaidOccupiedSlots = occupiedSlots
+        };
+    }
+
+    private static QuantityItemDefinition[] MergeSavedItems(ActiveContentSnapshot content, JsonObject root,
+        QuantityItemSaveContext scene, IReadOnlyList<QuantityItemDefinition> definitions, bool incomplete,
+        List<string> issues, out int occupiedSlots,
+        IReadOnlyDictionary<string, QuantityItemReferenceAnalysis>? references = null)
+    {
+        var raid = scene == QuantityItemSaveContext.Raid;
+        occupiedSlots = 0;
+        var entries = raid ? ReadSavedRaidEntries(root, issues, out occupiedSlots) : ReadSavedEntries(root, issues);
+        var saved = entries.GroupBy(entry => entry.NativeIdentity).ToDictionary(group => group.Key,
+            group => (Entry: group.First(), Count: group.Count(),
+                Amount: SumAmounts(group.Select(entry => entry.Amount), group.Key)));
+        var merged = new List<QuantityItemDefinition>(definitions.Count);
         var consumed = new HashSet<NativeQuantityItemIdentity>();
-        foreach (var definition in cached.Items.OrderBy(item => item.IsSaveOnly))
+        // Full builds classify and localize every definition. Refreshes reuse those
+        // fields and only request names for previously unseen save-only identities.
+        var refresh = references is null;
+        foreach (var definition in refresh ? definitions.OrderBy(item => item.IsSaveOnly) : definitions.AsEnumerable())
         {
             var identity = NativeQuantityItemIdentity.FromDefinition(definition);
-            saved.TryGetValue(identity, out var matches);
-            if (definition.IsSaveOnly && (matches is null || consumed.Contains(identity)))
-            {
-                continue;
-            }
+            saved.TryGetValue(identity, out var match);
+            if (definition.IsSaveOnly && (match.Count == 0 || consumed.Contains(identity))) continue;
             consumed.Add(identity);
+            var reference = references?.GetValueOrDefault(definition.CatalogKey);
             merged.Add(definition with
             {
-                CurrentAmount = matches is null ? 0 : SumAmounts(matches.Select(entry => entry.Amount), identity),
-                SavedEntryCount = matches?.Length ?? 0,
-                IsPresentInSave = matches is not null
+                CurrentAmount = match.Amount,
+                SavedEntryCount = match.Count,
+                IsPresentInSave = match.Count > 0,
+                ReferenceStatus = refresh ? definition.ReferenceStatus :
+                    reference?.Status ?? QuantityItemReferenceStatus.AnalysisIncomplete,
+                ReferenceEvidence = refresh ? definition.ReferenceEvidence : reference?.Evidence ?? []
             });
         }
 
-        var residue = new List<QuantityItemDefinition>();
-        foreach (var (key, matches) in saved)
+        var firstUntranslated = refresh ? merged.Count : 0;
+        foreach (var (key, match) in saved)
         {
             if (consumed.Contains(key)) continue;
-            var entry = matches[0];
-            residue.Add(new QuantityItemDefinition(entry.PersistedType,
-                entry.StorageKind == QuantityItemStorageKind.Wallet ? string.Empty : entry.PersistedId,
-                entry.StorageKind, null, null, SumAmounts(matches.Select(item => item.Amount), key),
-                "save", string.Empty, cached.DefinitionReadFailures.Count > 0, [])
+            var entry = match.Entry;
+            merged.Add(new QuantityItemDefinition(entry.PersistedType, entry.PersistedId,
+                entry.StorageKind, null, null, match.Amount, "save", string.Empty, incomplete, [])
             {
-                SourceLabel = cached.SaveContext == QuantityItemSaveContext.Raid
-                    ? EditorText.Get("QuantityItemCatalog_Refresh_001") : EditorText.Get("QuantityItemCatalog_Refresh_002"),
                 IsPresentInSave = true,
-                SavedEntryCount = matches.Length,
+                SavedEntryCount = match.Count,
                 ReferenceStatus = QuantityItemReferenceStatus.SaveOnly,
-                ReferenceEvidence = cached.DefinitionReadFailures.Count > 0
-                    ? [EditorText.Get("QuantityItemCatalog_Refresh_003")]
-                    : [cached.SaveContext == QuantityItemSaveContext.Raid
-                        ? EditorText.Get("QuantityItemCatalog_Refresh_004") : EditorText.Get("QuantityItemCatalog_Refresh_005")]
+                ReferenceEvidence = [EditorText.Get(incomplete ? "QuantityItemCatalog_Refresh_003" :
+                    raid ? "QuantityItemCatalog_Refresh_004" : "QuantityItemCatalog_Refresh_005")]
             });
         }
-        // Only previously unseen save-only IDs need a name lookup. Never reclassify cached definitions.
-        if (residue.Count > 0)
+
+        if (firstUntranslated < merged.Count)
         {
-            var localization = ContentLocalizationCatalog.Load(content, residue.SelectMany(GetLocalizationKeys));
+            var keys = merged.Skip(firstUntranslated).SelectMany(GetLocalizationKeys).Distinct(StringComparer.Ordinal);
+            var localization = ContentLocalizationCatalog.Load(content, keys);
             issues.AddRange(localization.Issues);
-            merged.AddRange(residue.Select(item => item with { LocalizedName = ResolveLocalizedName(localization, item) }));
+            for (var index = firstUntranslated; index < merged.Count; index++)
+            {
+                var item = merged[index];
+                merged[index] = item with
+                {
+                    LocalizedName = ResolveLocalizedName(localization, item),
+                    LocalizedSource = item.IsSaveOnly ? null : ContentSourceLabelFormatter.Create(
+                        item.Source, item.AllSources, content.Sources, useDeclaredEffectiveSource: true)
+                };
+            }
         }
-        return cached with
-        {
-            Items = merged.OrderBy(item => item.DisplayId, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(item => item.InventoryType, StringComparer.OrdinalIgnoreCase).ToArray(),
-            SourceSaveSha256 = sourceSha256,
-            Issues = issues,
-            RaidOccupiedSlots = cached.SaveContext == QuantityItemSaveContext.Raid
-                ? JsonSupport.RequireObject(saveRoot, "base_root", "party", "inventory", "items").Count : 0
-        };
+        return merged.OrderBy(item => item.DisplayId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.InventoryType, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

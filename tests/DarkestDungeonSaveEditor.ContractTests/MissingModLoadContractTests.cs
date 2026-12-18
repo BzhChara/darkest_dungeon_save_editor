@@ -60,9 +60,14 @@ internal static partial class ContractSuite
         applied["20"] = ModLoadEntry("Local Test Mod");
         var complete = Resolve(f.WorkshopRoot, f.LocalModDirectory);
         Assert(complete.Issues.Any(issue => issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal)) &&
-            complete.Issues.Any(issue => issue.StartsWith("Enabled content directory appears more than once", StringComparison.Ordinal)),
+               complete.Issues.Any(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.DuplicateMod) &&
+               !ActiveContentResolver.HasUnresolvedModSources(complete),
             "The guard fixture must exercise unrelated discovery warnings and duplicate resolved entries.");
         ActiveContentResolver.RequireResolvedModSources(complete);
+        var untrustedText = complete with { Issues = ["Enabled Workshop item is not installed: example"] };
+        ActiveContentResolver.RequireResolvedModSources(untrustedText);
+        Assert(!ActiveContentResolver.HasUnresolvedModSources(untrustedText),
+            "An arbitrary display message must not change the resolution result.");
         applied.Remove("20");
         Console.WriteLine("PASS: load preflight accepts resolved Mods, duplicate references and unrelated disabled-project warnings.");
 
@@ -70,6 +75,8 @@ internal static partial class ContractSuite
         applied["31"] = ModLoadEntry("Missing Local B");
         applied["32"] = ModLoadEntry("999999", "Steam");
         var missing = Resolve(f.WorkshopRoot, f.LocalModDirectory);
+        Assert(ActiveContentResolver.HasUnresolvedModSources(missing),
+            "Duplicate references must not hide a truly unresolved provider.");
         var previousCulture = EditorText.Culture;
         try
         {

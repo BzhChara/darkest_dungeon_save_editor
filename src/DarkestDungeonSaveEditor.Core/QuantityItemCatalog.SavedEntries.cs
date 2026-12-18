@@ -65,10 +65,11 @@ public static partial class QuantityItemCatalog
 
     private static IReadOnlyList<SavedQuantityEntry> ReadSavedRaidEntries(
         JsonObject raidRoot,
-        List<string> issues)
+        List<string> issues, out int occupiedSlots)
     {
         var result = new List<SavedQuantityEntry>();
         var items = JsonSupport.RequireObject(raidRoot, "base_root", "party", "inventory", "items");
+        occupiedSlots = items.Count;
         foreach (var pair in items)
         {
             if (pair.Value is not JsonObject item)

@@ -9,28 +9,36 @@ internal sealed partial class TownEventInitializer
 {
     private sealed record BoardTemplate(string Key, JsonObject Definition, bool Generated);
     private sealed record GoalList(string? Dungeon, string[]? Goals);
-    private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, HashSet<uint> Goals, string? GoalError);
-    private sealed record GeneratedRow(string Dungeon, string Type, int Override, int? Length, string? InvalidLength,
+    private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, HashSet<uint> Goals);
+    private sealed record GeneratedRow(string Dungeon, string Type, int Override, int? Length,
         string Torch, string Rules);
     private BoardTypes? _boardTypes;
     private readonly HashSet<string> _validatedDungeons = new(StringComparer.Ordinal);
     private readonly List<JsonObject> _previewRewards = [];
+
+    private static string? ReadGoalId(JsonNode? node)
+    {
+        // A JSON string can still fail to decode. Reject the individual ID,
+        // including when it occurs inside a regional goal list.
+        try
+        {
+            return node is JsonValue value && value.TryGetValue<string>(out var text) &&
+                NativeJsonReader.CString(text) is { Length: > 0 } id ? id : null;
+        }
+        catch (InvalidOperationException) { return null; }
+    }
 
     private BoardTypes ReadBoardTypes()
     {
         if (_boardTypes is not null) return _boardTypes;
         var types = new Dictionary<uint, GoalList[]>();
         var goals = new HashSet<uint>();
-        string? goalError = null;
         foreach (var root in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes))
         {
-            // Goal lookup belongs to per-template validation. Keep the picker
-            // available when a malformed ID prevents creating a quest.
-            foreach (var goal in Objects(root["goals"]))
-            {
-                try { goals.Add(Hash(Text(goal, "id"))); }
-                catch (InvalidOperationException error) { goalError ??= error.Message; break; }
-            }
+            // Definition arrays are distinct from the numeric-keyed collections in saves.
+            // A missing ID is checked when a template actually references that goal.
+            foreach (var goal in (root["goals"] as JsonArray ?? []).OfType<JsonObject>())
+                if (ReadGoalId(goal["id"]) is { } name) goals.Add(Hash(name));
             foreach (var type in Objects(root["types"]))
             {
                 var id = Hash(Text(type, "id"));
@@ -42,17 +50,21 @@ internal sealed partial class TownEventInitializer
                     catch (InvalidOperationException) { return new GoalList(null, null); }
                     // Unused regional goals must not invalidate an unrelated quest.
                     var ids = new List<string>();
-                    foreach (var group in (list["goals"] as JsonArray ?? []).OfType<JsonArray>())
-                    foreach (var value in group)
+                    if (list["goals"] is not JsonArray groups) return new GoalList(dungeon, null);
+                    foreach (var group in groups)
                     {
-                        if (value is not JsonValue scalar || !scalar.TryGetValue<string>(out var name)) return new GoalList(dungeon, null);
-                        ids.Add(NativeJsonReader.CString(name));
+                        if (group is not JsonArray values) return new GoalList(dungeon, null);
+                        foreach (var value in values)
+                        {
+                            if (ReadGoalId(value) is not { } name) return new GoalList(dungeon, null);
+                            ids.Add(name);
+                        }
                     }
                     return new GoalList(dungeon, ids.ToArray());
                 }).ToArray();
             }
         }
-        return _boardTypes = new(types, goals, goalError);
+        return _boardTypes = new(types, goals);
     }
 
     internal QuestBoardEditCatalog ReadQuestBoardCatalog(QuestBoardSnapshotReader.ResourceCache? resources)
@@ -133,9 +145,8 @@ internal sealed partial class TownEventInitializer
             foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
             foreach (var row in Objects(table))
             {
-                var length = JsonSupport.ReadInt(row, "length");
                 rows.Add(new(Text(region, "dungeon"), Text(row, "type"), JsonSupport.ReadInt(row, "difficulty_override") ?? 0,
-                    length, length is null ? row["length"]?.ToJsonString() : null, Text(row, "torch_setting"), Text(row, "raid_rules_override")));
+                    JsonSupport.ReadInt(row, "length"), Text(row, "torch_setting"), Text(row, "raid_rules_override")));
             }
             // Only the write preview needs the reward tables. Detach that section
             // so its Parent cannot keep the whole resource alive.
@@ -148,7 +159,7 @@ internal sealed partial class TownEventInitializer
         var difficulties = levels.Distinct().ToArray();
         var types = ReadBoardTypes().Types;
         var ordinal = 0;
-        var seen = new HashSet<(string Template, string? InvalidLength)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             var type = row.Type;
@@ -168,14 +179,16 @@ internal sealed partial class TownEventInitializer
                 // and every matching region list; it does not randomly choose one.
                 if (types.TryGetValue(Hash(type), out var typeDefinition))
                 {
-                    var goals = typeDefinition
-                        .Where(list => list.Dungeon == "all" || Hash(list.Dungeon ??
-                            throw new InvalidDataException("Invalid quest goal dungeon.")) == Hash(dungeon))
-                        .OrderBy(list => list.Dungeon == "all" ? 0 : 1)
-                        .SelectMany(list => list.Goals ?? throw new InvalidDataException("Invalid quest goal list."));
-                    template["goal_ids"] = new JsonArray(goals.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+                    var lists = typeDefinition
+                        .Where(list => list.Dungeon is null or "all" || Hash(list.Dungeon) == Hash(dungeon))
+                        .OrderBy(list => list.Dungeon == "all" ? 0 : 1).ToArray();
+                    // Never turn a malformed list into a partially generated quest.
+                    // The normal no-goals check disables just this template.
+                    if (lists.All(list => list.Goals is not null))
+                        template["goal_ids"] = new JsonArray(lists.SelectMany(list => list.Goals!)
+                            .Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
                 }
-                if (!seen.Add((template.ToJsonString(), row.InvalidLength))) continue;
+                if (!seen.Add(template.ToJsonString())) continue;
                 var key = "generated:" + ordinal++.ToString(CultureInfo.InvariantCulture);
                 yield return new(key, new JsonObject { ["id"] = key, ["quest"] = template }, true);
             }
@@ -202,7 +215,6 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", value));
         if (TownEventSaveEditor.RequiredInt(template, "difficulty") < 0 || TownEventSaveEditor.RequiredInt(template, "length") < 0)
             throw new InvalidDataException("Negative quest difficulty or length.");
-        if (types.GoalError is { } error) throw new InvalidOperationException(error);
         var goals = types.Goals;
         if (!Strings(template["goal_ids"]).Any()) throw new InvalidDataException(EditorText.Get("QuestBoard_NoGoals"));
         foreach (var goal in Strings(template["goal_ids"]).Concat(Strings(template["progression_goal_ids"])))

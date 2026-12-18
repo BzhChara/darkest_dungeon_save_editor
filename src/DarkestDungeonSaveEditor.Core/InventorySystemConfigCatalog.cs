@@ -22,7 +22,8 @@ internal static class InventorySystemConfigCatalog
                 unresolved = true;
                 continue;
             }
-            candidates.AddRange(EnumerateFiles(source, prefixes, issues)
+            candidates.AddRange(ContentFileDiscovery.EnumerateDefinitions(source, prefixes, issues,
+                    "inventory", "darkest", "Inventory system config", NativeResourceFileRules.IsInventoryConfigFile, StringComparer.Ordinal)
                 .Select(path => new ContentFileCandidate(source, path)));
         }
 
@@ -81,42 +82,6 @@ internal static class InventorySystemConfigCatalog
                 : $"The final {type} max_slots assignment is invalid or non-positive; capacity editing is disabled instead of falling back to an earlier value: {lastAssignmentPath}");
         }
         return capacity;
-    }
-
-    private static IReadOnlyList<string> EnumerateFiles(
-        ActiveContentSource source, IReadOnlyList<string> enabledDlcPrefixes, List<string> issues)
-    {
-        if (source.Kind is not ("workshop" or "local"))
-        {
-            var directory = Path.Combine(source.Directory, "inventory");
-            return Directory.Exists(directory)
-                ? NativeDirectoryDiscovery.EnumerateFiles(directory, "*darkest", SearchOption.AllDirectories)
-                    .Where(path => NativeResourceFileRules.IsInventoryConfigFile(Path.GetRelativePath(source.Directory, path), []))
-                    .Order(StringComparer.Ordinal).ToArray()
-                : [];
-        }
-
-        var manifest = Path.Combine(source.Directory, "modfiles.txt");
-        ModManifestFile.Require(manifest);
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in ModManifestFile.ReadEntries(manifest, "darkest"))
-        {
-            var path = Path.GetFullPath(Path.Combine(source.Directory, entry.RelativePath));
-            var relative = Path.GetRelativePath(Path.GetFullPath(source.Directory), path);
-            if (Path.IsPathRooted(relative) || relative == ".." ||
-                relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                issues.Add($"Ignored inventory config manifest path outside its Mod directory: {entry.RawLine.Trim()}");
-                continue;
-            }
-            if (!NativeResourceFileRules.IsInventoryConfigFile(relative, enabledDlcPrefixes, manifestDirectory: true)) continue;
-            if (!File.Exists(path))
-                issues.Add($"Inventory system config listed by Mod is missing: {path}");
-            // Keep missing candidates until overlay resolution. A missing winner
-            // must fail its read, not expose the overridden lower-priority bytes.
-            result.Add(path);
-        }
-        return result.Order(StringComparer.Ordinal).ToArray();
     }
 
     private static uint HashType(string type)

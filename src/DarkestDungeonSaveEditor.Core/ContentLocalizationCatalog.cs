@@ -350,49 +350,12 @@ internal sealed class ContentLocalizationCatalog
             return EnumerateDirectory(Path.Combine(source.Directory, "localization"));
         }
 
-        var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-        ModManifestFile.Require(manifestPath);
-
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, ".string_table.xml", ".loc", ".loc2"))
-        {
-            var rawLine = entry.RawLine;
-            var relativePath = entry.RelativePath;
-
-            var path = Path.GetFullPath(Path.Combine(source.Directory, relativePath));
-            var relativeToRoot = Path.GetRelativePath(source.Directory, path);
-            if (Path.IsPathRooted(relativeToRoot) ||
-                relativeToRoot.Equals("..", StringComparison.Ordinal) ||
-                relativeToRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                issues.Add($"Ignored localization manifest path outside its Mod directory: {rawLine.Trim()}");
-                continue;
-            }
-
-            if (!ContentFileOverlay.IsRootOrEnabledDlcPath(
-                    relativeToRoot,
-                    "localization",
-                    enabledDlcPrefixes))
-            {
-                continue;
-            }
-
-            if (IsCompiledFile(path) &&
-                (TryGetCompiledLanguageId(path) is null ||
-                 !IsDirectLocalizationFile(relativeToRoot, enabledDlcPrefixes)))
-            {
-                continue;
-            }
-
-            if (!File.Exists(path))
-            {
-                issues.Add($"Localization file listed by Mod is missing: {path}");
-            }
-
-            result.Add(path);
-        }
-
-        return result.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        return ContentFileDiscovery.ManifestFiles(source.Directory, "Localization file", issues,
+                [".string_table.xml", ".loc", ".loc2"], relative =>
+                    ContentFileOverlay.IsRootOrEnabledDlcPath(relative, "localization", enabledDlcPrefixes) &&
+                    (!IsCompiledFile(relative) || (TryGetCompiledLanguageId(relative) is not null &&
+                        IsDirectLocalizationFile(relative, enabledDlcPrefixes))))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static IReadOnlyList<string> EnumerateDirectory(string directory)

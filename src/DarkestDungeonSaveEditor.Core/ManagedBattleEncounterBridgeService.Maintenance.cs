@@ -68,10 +68,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
     {
         var owner = ValidateBridgeSources(content.Profile, content, token, out var currentIssues);
         var unresolved = content.Issues.Concat(currentIssues).FirstOrDefault(issue =>
-            issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal) ||
-            issue.StartsWith("Ignored ", StringComparison.Ordinal));
+            CatalogIssueCode.Code(issue) == CatalogIssueCode.InvalidModeOrDlc);
         if (unresolved is not null)
-            throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_005") + unresolved);
+            throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_005") +
+                unresolved[CatalogIssueCode.InvalidModeOrDlc.Length..]);
         return owner;
     }
 
@@ -98,7 +98,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var key = Path.GetFullPath(profile.ProfileDirectory) + fingerprint + packageHash + journalStamp + string.Join('|', hashes.Values);
         if (_maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
 
-        var inRaid = QuantityItemSaveScene.Read(content).Context == QuantityItemSaveContext.Raid;
+        var inRaid = ProfileGameState.Read(content).InRaid;
         var finalContent = content;
         var reasons = new List<string>();
         var removed = 0;

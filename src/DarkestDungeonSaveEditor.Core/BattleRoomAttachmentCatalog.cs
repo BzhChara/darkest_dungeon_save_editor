@@ -481,14 +481,18 @@ public static partial class BattleRoomAttachmentCatalog
 
         if (source.Kind is "workshop" or "local")
         {
-            var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-            if (manifest is null) ModManifestFile.Require(manifestPath);
-            return EnumerateManifestPropFiles(
-                source,
-                manifestPath,
-                manifest,
-                enabledDlcPrefixes,
-                issues, contentDirectory, extension, eligible);
+            try
+            {
+                return ContentFileDiscovery.ManifestFiles(source.Directory, "Room prop file", issues, [extension],
+                        path => ContentFileOverlay.IsRootOrEnabledDlcPath(path, contentDirectory, enabledDlcPrefixes) &&
+                                (eligible is null || eligible(path)), manifest)
+                    .Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                issues.Add($"Room prop Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
+                return [];
+            }
         }
 
         try
@@ -511,60 +515,6 @@ public static partial class BattleRoomAttachmentCatalog
             issues.Add($"Room prop content source could not be scanned: {source.Directory} ({ex.Message})");
             return [];
         }
-    }
-
-    private static IReadOnlyList<string> EnumerateManifestPropFiles(
-        ActiveContentSource source,
-        string manifestPath,
-        ParsedModManifest? manifest,
-        IReadOnlyList<string> enabledDlcPrefixes,
-        List<string> issues,
-        string contentDirectory,
-        string extension,
-        Func<string, bool>? eligible)
-    {
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        try
-        {
-            foreach (var entry in manifest?.Matching(extension) ?? ModManifestFile.ReadEntries(manifestPath, extension))
-            {
-                var rawLine = entry.RawLine;
-                var relativePath = entry.RelativePath;
-
-                var path = Path.GetFullPath(Path.Combine(source.Directory, relativePath));
-                var relativeToRoot = Path.GetRelativePath(source.Directory, path);
-                if (Path.IsPathRooted(relativeToRoot) ||
-                    relativeToRoot.Equals("..", StringComparison.Ordinal) ||
-                    relativeToRoot.StartsWith(
-                        $"..{Path.DirectorySeparatorChar}",
-                        StringComparison.Ordinal))
-                {
-                    issues.Add(
-                        $"Ignored room prop manifest path outside its Mod directory: {rawLine.Trim()}");
-                    continue;
-                }
-                if (!ContentFileOverlay.IsRootOrEnabledDlcPath(
-                        relativeToRoot,
-                        contentDirectory,
-                        enabledDlcPrefixes) || (eligible is not null && !eligible(relativeToRoot)))
-                {
-                    continue;
-                }
-                if (!File.Exists(path))
-                {
-                    issues.Add($"Room prop file listed by Mod is missing: {path}");
-                    // Keep every eligible manifest request through consumer resolution.
-                }
-
-                result.Add(path);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            issues.Add($"Room prop Mod manifest could not be read: {manifestPath} ({ex.Message})");
-        }
-
-        return result.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static IEnumerable<ParsedAttachment> ParseFile(

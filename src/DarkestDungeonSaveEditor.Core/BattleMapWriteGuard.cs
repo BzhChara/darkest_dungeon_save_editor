@@ -10,6 +10,7 @@ internal sealed class BattleMapWriteGuard : IDisposable
     private FileStream? _gameLock;
     private FileStream? _mapLock;
     internal string GameSha256 { get; private set; } = string.Empty;
+    internal RaidSaveLocation Location { get; private set; } = null!;
     internal JsonObject MapDocument { get; private set; } = null!;
     internal JsonObject RaidDocument { get; private set; } = null!;
     internal BattleMapSnapshot Snapshot { get; private set; } = null!;
@@ -44,6 +45,7 @@ internal sealed class BattleMapWriteGuard : IDisposable
             var hashes = new Dictionary<string, string>();
             var location = new RaidSaveLocation(directory, string.Empty);
             var currentMap = false;
+            JsonObject game = null!;
             foreach (var name in new[] { "persist.game.json", "persist.map.json", "persist.raid.json" })
             {
                 var stream = new FileStream(location.GetPath(name), FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -58,7 +60,8 @@ internal sealed class BattleMapWriteGuard : IDisposable
                     .ConfigureAwait(false);
                 if (name == "persist.game.json")
                 {
-                    location = RaidSaveLocation.FromGame(directory, JsonSupport.ReadObject(Path.Combine(decodedDirectory, name)));
+                    game = JsonSupport.ReadObject(Path.Combine(decodedDirectory, name));
+                    location = RaidSaveLocation.FromGame(directory, game);
                     currentMap = location.MapPath.Equals(expected.MapSavePath, StringComparison.OrdinalIgnoreCase);
                     if (retainedDirectory is not null)
                         location = location with { RelativeDirectory = retainedDirectory };
@@ -76,11 +79,7 @@ internal sealed class BattleMapWriteGuard : IDisposable
             guard.RaidDocument = JsonSupport.ReadObject(Path.Combine(decodedDirectory, "persist.raid.json"));
             guard.Snapshot = BattleMapSnapshotReader.Parse(directory, location.MapPath, location.RaidPath,
                 hashes["persist.map.json"], hashes["persist.raid.json"], guard.MapDocument, guard.RaidDocument);
-            var game = JsonSupport.RequireObject(JsonSupport.ReadObject(Path.Combine(decodedDirectory, "persist.game.json")), "base_root");
-            if (game["inraid"] is not JsonValue inRaid || !inRaid.TryGetValue<bool>(out var isInRaid) ||
-                game["raiddungeon"] is not JsonValue dungeon || !dungeon.TryGetValue<string>(out var dungeonId) ||
-                string.IsNullOrWhiteSpace(dungeonId))
-                throw new InvalidDataException(EditorText.Get("BattleMapWriteGuard_003"));
+            var (isInRaid, dungeonId) = ProfileGameState.ReadFlags(game);
             if (retainedDirectory is not null && isInRaid && currentMap)
                 throw new InvalidOperationException(EditorText.Get("BattleMapWriteGuard_001"));
             if (retainedDirectory is null && (!isInRaid || dungeonId.Equals("none", StringComparison.Ordinal)))
@@ -88,6 +87,7 @@ internal sealed class BattleMapWriteGuard : IDisposable
             if (retainedDirectory is null && !dungeonId.Equals(guard.Snapshot.DungeonId, StringComparison.Ordinal))
                 throw new InvalidOperationException(EditorText.Get("BattleMapWriteGuard_005"));
             BattleMapSaveEditor.ValidateStationaryRaidState(guard.RaidDocument);
+            guard.Location = location;
             guard.GameSha256 = hashes["persist.game.json"];
             return guard;
         }

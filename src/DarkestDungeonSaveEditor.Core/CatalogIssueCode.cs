@@ -6,6 +6,28 @@ namespace DarkestDungeonSaveEditor.Core;
 // Keep these separate from translated text: log severity/grouping must not depend on UI language.
 internal static class CatalogIssueCode
 {
+    // Source diagnostics travel through the same string batches as catalog warnings.
+    // Match the invariant code only. Paths, titles and translated messages are payload.
+    internal const string MissingLocal = "[DDSE:MissingLocal]";
+    internal const string AmbiguousLocal = "[DDSE:AmbiguousLocal]";
+    internal const string MissingWorkshop = "[DDSE:MissingWorkshop]";
+    internal const string NoLocalRoot = "[DDSE:NoLocalRoot]";
+    internal const string NoWorkshopRoot = "[DDSE:NoWorkshopRoot]";
+    internal const string UnsupportedMod = "[DDSE:UnsupportedMod]";
+    internal const string InvalidModRecord = "[DDSE:InvalidModRecord]";
+    internal const string DuplicateMod = "[DDSE:DuplicateMod]";
+    internal const string InvalidModeOrDlc = "[DDSE:InvalidModeOrDlc]";
+
+    internal static string Code(string issue)
+    {
+        if (!issue.StartsWith("[DDSE:", StringComparison.Ordinal)) return string.Empty;
+        var end = issue.IndexOf(']');
+        return end < 0 ? string.Empty : issue[..(end + 1)];
+    }
+
+    internal static bool IsUnresolvedMod(string code) => code is MissingLocal or AmbiguousLocal
+        or MissingWorkshop or NoLocalRoot or NoWorkshopRoot or UnsupportedMod or InvalidModRecord;
+
     internal const string EncounterSlots = "[DDSE:EncounterSlots]";
     internal const string Record = ";record=";
     internal const string PartialLocalization = "[DDSE:PartialLocalization]'";

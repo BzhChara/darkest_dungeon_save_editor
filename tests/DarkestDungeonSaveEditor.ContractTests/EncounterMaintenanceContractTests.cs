@@ -124,7 +124,7 @@ internal static partial class ContractSuite
                     .ToDictionary(path => path, ComputeSha256);
                 File.WriteAllText(localProject, "<project><Title></Title></project>");
                 var unresolvedContent = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
-                Assert(unresolvedContent.Issues.Any(issue => issue.Contains("could not be mapped", StringComparison.OrdinalIgnoreCase)),
+                Assert(unresolvedContent.Issues.Any(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.MissingLocal),
                     "The real resolver must report the unmapped enabled local Mod despite its files remaining installed.");
                 var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(unresolvedContent, game, mods));
                 Assert(error is InvalidOperationException && error.Message.Contains(EditorText.Get("ActiveContentResolver_UnresolvedMods"), StringComparison.Ordinal) &&

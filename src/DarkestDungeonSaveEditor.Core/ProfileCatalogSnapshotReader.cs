@@ -139,8 +139,11 @@ public sealed partial class ProfileCatalogSnapshotReader
             StringComparison.OrdinalIgnoreCase)
             ? _content.DecodedGamePath
             : await DecodeCopyAsync(gameWorkspace, "persist.game.json", before, cancellationToken).ConfigureAwait(false);
-        var key = ProfileContentConfiguration.GetKey(JsonSupport.ReadObject(gamePath));
-        var profile = RaidSaveLocation.FromGame(_profile.ProfileDirectory, JsonSupport.ReadObject(gamePath)).Bind(_profile);
+        var game = JsonSupport.ReadObject(gamePath);
+        var configuration = ProfileContentConfiguration.Capture(game);
+        var key = ProfileContentConfiguration.GetCapturedKey(configuration);
+        var gameState = ProfileGameState.FromGame(_profile.ProfileDirectory, game);
+        var profile = gameState.Location.Bind(_profile);
         var routedHashes = CaptureHashes(profile);
         if (routedHashes["persist.game.json"] != before["persist.game.json"])
             throw new IOException(EditorText.Get("ProfileCatalogSnapshotReader_001"));
@@ -152,7 +155,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             DecodedGamePath = gamePath,
             SourceGameSha256 = before["persist.game.json"]!
         };
-        var scene = QuantityItemSaveScene.Read(content).Context;
+        var scene = gameState.Context;
         // Save-only quantity refreshes retain their definitions. Rebuilding a
         // town board also opens artwork, so check content before accepting any
         // newly discovered resource changes into that shared snapshot.
@@ -162,8 +165,8 @@ public sealed partial class ProfileCatalogSnapshotReader
         var checkContent = refreshContent || _lastSnapshot is null ||
             key != _configurationKey || !_quantityItems.HasScene(scene) || boardSaveChanged;
         content = checkContent
-            ? ActiveContentResolver.ResolveDecoded(profile, _gameDirectory, _workshopDirectory,
-                _localModDirectory, workspace, gamePath, before["persist.game.json"]!, cancellationToken)
+            ? ActiveContentResolver.ResolveConfigured(profile, _gameDirectory, _workshopDirectory,
+                _localModDirectory, workspace, gamePath, before["persist.game.json"]!, configuration, cancellationToken)
             : content;
         ActiveContentResolver.RequireResolvedModSources(content);
         using var buildScope = build.EnterRead();

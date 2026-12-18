@@ -100,7 +100,14 @@ internal static partial class ContractSuite
         Directory.CreateDirectory(Path.GetDirectoryName(other.MapPath)!);
         File.Copy(profile.MapSavePath, other.MapPath);
         File.Copy(profile.RaidSavePath, other.RaidPath);
-        File.WriteAllText(gamePath, game.ToJsonString());
+        var switching = content with
+        {
+            WorkspaceDirectory = Path.Combine(root, "route-during-load"),
+            Sources = new PreviewSources(content.Sources, () => File.WriteAllText(gamePath, game.ToJsonString()))
+        };
+        var staleLoad = await CaptureSaveFailureAsync(() => QuantityItemCatalog.LoadAsync(switching, codec));
+        Assert(staleLoad is InvalidOperationException && staleLoad.Message == EditorText.Get("ProfileGameState_001"),
+            "A route change during item discovery must be detected before returning the previous expedition's bag.");
         var switched = await sync.ReadAsync();
         Assert(switched.FileHashes["persist.map.json"] == syncedQuantity.FileHashes["persist.map.json"] &&
             switched.Content.Profile.MapSavePath == other.MapPath &&

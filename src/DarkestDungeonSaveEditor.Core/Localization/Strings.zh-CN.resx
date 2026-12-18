@@ -2446,10 +2446,6 @@
     <value>地图或副本存档在显示后已经变化，请等待地图刷新后重试。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapWriteGuard_003">
-    <value>persist.game.json 缺少有效的小镇／副本状态，不能修改地图。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_004">
     <value>所选档案已经不在副本中，不能修改残留地图。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
@@ -2988,14 +2984,6 @@
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_001">
     <value>副本目录在准备强制回城时发生变化，请重新加载。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_002">
-    <value>persist.game.json 缺少有效的 inraid 状态，无法安全设置回城。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_003">
-    <value>persist.game.json 缺少有效的 raiddungeon 状态，无法安全设置回城。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_004">
@@ -3830,10 +3818,6 @@
     <value>当前为小镇状态；残留副本文件已忽略，物品修改只作用于小镇库存。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemCatalog.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemCatalog_002">
-    <value>活动物品定义读取不完整，无法确认该条目仅存在于副本存档，暂不可修改</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemCatalog.cs</comment>
-  </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_JsonRoots_001">
     <value>有效资源的此结构尚未确认物品消费规则：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.JsonRoots.cs</comment>
@@ -3930,19 +3914,19 @@
     <value>未发现从活动事件、建筑、配给、任务、掉落或其他小镇持久化入口可达的引用</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_001">
+  <data xml:space="preserve" name="ProfileGameState_001">
     <value>档案状态或活动内容已变化，请重新加载内容目录。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_002">
+  <data xml:space="preserve" name="ProfileGameState_002">
     <value>无法确定当前档案的小镇／副本状态，请在游戏中正常保存后重新加载。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_003">
+  <data xml:space="preserve" name="ProfileGameState_003">
     <value>当前档案的小镇／副本状态不一致，请在游戏中完成过渡并保存后重新加载。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
-  <data xml:space="preserve" name="QuantityItemSaveScene_004">
+  <data xml:space="preserve" name="ProfileGameState_004">
     <value>档案仍标记为副本中，但副本背包数据缺失；请重新加载，不能改写小镇库存。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>

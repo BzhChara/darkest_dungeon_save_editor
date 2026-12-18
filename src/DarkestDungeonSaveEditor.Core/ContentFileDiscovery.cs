@@ -19,6 +19,61 @@ internal sealed record ContentFileRule(string Directory, string Pattern, bool Re
 // authoritative even when empty. Missing Mod manifests must be prepared before loading.
 internal static class ContentFileDiscovery
 {
+    // A manifest lists virtual requests. Consumers decide which mounted names are
+    // eligible and which requests share a slot. Never discard a missing winner.
+    internal static IEnumerable<(string Path, string Relative)> ManifestPaths(
+        string root, string label, List<string> issues, string[] suffixes, ParsedModManifest? manifest = null)
+    {
+        root = Path.GetFullPath(root);
+        var manifestPath = Path.Combine(root, "modfiles.txt");
+        if (manifest is null) ModManifestFile.Require(manifestPath);
+        foreach (var entry in manifest?.Matching(suffixes) ?? ModManifestFile.ReadEntries(manifestPath, suffixes))
+        {
+            var path = Path.GetFullPath(Path.Combine(root, entry.RelativePath));
+            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+            {
+                issues.Add($"Ignored {label} manifest path outside its Mod directory: {entry.RawLine.Trim()}");
+                continue;
+            }
+            yield return (path, relative);
+        }
+    }
+
+    internal static IEnumerable<string> ManifestFiles(
+        string root, string label, List<string> issues, string[] suffixes,
+        Func<string, bool> eligible, ParsedModManifest? manifest = null)
+    {
+        foreach (var (path, relative) in ManifestPaths(root, label, issues, suffixes, manifest))
+        {
+            if (!eligible(relative)) continue;
+            ReportMissing(path, label, issues);
+            yield return path;
+        }
+    }
+
+    internal static void ReportMissing(string path, string label, List<string> issues)
+    {
+        if (!File.Exists(path)) issues.Add($"{label} listed by Mod is missing: {path}");
+    }
+
+    internal static IReadOnlyList<string> EnumerateDefinitions(ActiveContentSource source,
+        IReadOnlyList<string> prefixes, List<string> issues, string directory, string suffix, string label,
+        Func<string, IReadOnlyList<string>, bool, bool> eligible, StringComparer order)
+    {
+        if (!Directory.Exists(source.Directory)) return [];
+        if (source.Kind is "local" or "workshop")
+            return ManifestFiles(source.Directory, label, issues, [suffix], path => eligible(path, prefixes, true))
+                .Distinct(StringComparer.Ordinal).OrderBy(path => path, order).ToArray();
+
+        var root = Path.Combine(source.Directory, directory);
+        return Directory.Exists(root)
+            ? NativeDirectoryDiscovery.EnumerateFiles(root, "*" + suffix, SearchOption.AllDirectories)
+                .Where(path => eligible(Path.GetRelativePath(source.Directory, path), [], false))
+                .OrderBy(path => path, order).ToArray()
+            : [];
+    }
+
     public static IReadOnlyList<string> Enumerate(ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, string label,
         params ContentFileRule[] rules)
@@ -40,30 +95,13 @@ internal static class ContentFileDiscovery
         }
         var isMod = source.Kind is "workshop" or "local";
         var prefixes = isMod ? enabledDlcPrefixes : [];
-        var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
         // Manifest keys are requests, even when Windows opens the same file.
         var result = new HashSet<string>(isMod ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         if (isMod)
         {
-            if (manifest is null) ModManifestFile.Require(manifestPath);
             var suffixes = rules.Select(rule => rule.Pattern.TrimStart('*')).Distinct().ToArray();
-            foreach (var entry in manifest?.Matching(suffixes) ?? ModManifestFile.ReadEntries(manifestPath, suffixes))
-            {
-                var path = Path.GetFullPath(Path.Combine(source.Directory, entry.RelativePath));
-                var relative = Path.GetRelativePath(Path.GetFullPath(source.Directory), path).Replace('\\', '/');
-                if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
-                {
-                    issues.Add($"Ignored {label} manifest path outside its Mod directory: {entry.RawLine.Trim()}");
-                    continue;
-                }
-                if (!Matches(relative, prefixes, rules) || (eligible is not null && !eligible(relative))) continue;
-                if (!File.Exists(path))
-                {
-                    issues.Add($"{label} file listed by Mod is missing: {path}");
-                }
-                // A missing winning provider must not expose an overridden file.
-                result.Add(path);
-            }
+            result.UnionWith(ManifestFiles(source.Directory, label + " file", issues, suffixes,
+                path => Matches(path, prefixes, rules) && (eligible is null || eligible(path)), manifest));
         }
         else
         {

@@ -35,12 +35,12 @@ public sealed partial class SaveEditService
         }
 
         ValidateActiveContentSnapshot(profile, activeContent);
-        profile = RaidSaveLocation.FromGame(profile.ProfileDirectory,
-            JsonSupport.ReadObject(activeContent.DecodedGamePath)).Bind(profile);
+        var scene = ProfileGameState.Read(activeContent);
+        profile = scene.Location.Bind(profile);
         var saveContext = item.StorageKind == QuantityItemStorageKind.RaidInventory
             ? QuantityItemSaveContext.Raid
             : QuantityItemSaveContext.Town;
-        if (QuantityItemSaveScene.Read(activeContent).Context != saveContext)
+        if (scene.Context != saveContext)
         {
             throw new InvalidOperationException(saveContext == QuantityItemSaveContext.Town
                 ? EditorText.Get("SaveEditService_QuantityItems_001")
@@ -108,7 +108,7 @@ public sealed partial class SaveEditService
         File.Copy(targetSavePath, sourceCopy, overwrite: false);
 
         var copyHash = ComputeSha256(sourceCopy);
-        _ = QuantityItemSaveScene.Read(activeContent);
+        _ = ProfileGameState.Read(activeContent);
         ValidateQuantityItemSaveContext(profile, saveContext);
         var currentHash = ComputeSha256(targetSavePath);
         if (!copyHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||

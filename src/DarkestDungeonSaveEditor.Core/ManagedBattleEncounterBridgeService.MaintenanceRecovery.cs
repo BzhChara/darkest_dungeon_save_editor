@@ -32,7 +32,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         // Only the selected active map and discovered, non-backup persistent pairs
         // are eligible. Every changed map needs its own locked raid dependency.
         var eligible = ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory).ToList();
-        if (QuantityItemSaveScene.Read(content).Context == QuantityItemSaveContext.Raid &&
+        if (ProfileGameState.Read(content).InRaid &&
             profile.RaidSaveRelativeDirectory.Length == 0) eligible.Add(profile.RaidLocation);
         InvalidDataException Invalid() => new(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
         if (manifest["Maps"] is not JsonArray maps || manifest["ReadOnlyFiles"] is not JsonArray dependencies ||

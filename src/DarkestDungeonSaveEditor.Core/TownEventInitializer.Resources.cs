@@ -52,10 +52,7 @@ internal sealed partial class TownEventInitializer
 
     private static JsonObject ReadResource(string path)
     {
-        using var document = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions
-        {
-            AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip
-        });
+        using var document = NativeJsonReader.OpenDefinition(path);
         return FirstMembers(document.RootElement) as JsonObject ?? throw new InvalidDataException($"Invalid resource: {path}.");
     }
 
