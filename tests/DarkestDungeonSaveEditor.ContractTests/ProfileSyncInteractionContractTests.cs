@@ -254,6 +254,48 @@ internal static partial class ContractSuite
                     "A quantity-only save change must publish amounts without inspecting unreadable, unrelated battle resources.");
             }
             File.Delete(battleProbe);
+            var townBytes = File.ReadAllBytes(f.TownSavePath);
+            try
+            {
+                var wallet = estate["base_root"]!["wallet"]!.AsObject();
+                var key = (wallet.Count + 100).ToString();
+                wallet[key] = new JsonObject { ["type"] = "gold", ["id"] = "", ["amount"] = false };
+                File.WriteAllText(f.EstatePath, estate.ToJsonString());
+                var diagnostics = new CatalogDiagnosticBatch();
+                Set("_loadingDiagnostics", diagnostics);
+                Call("RequestProfileSync", false); await Settled();
+                Assert(Flag("_syncReady") && diagnostics.Summarize() is [{ Level: DiagnosticLogLevel.Warning } entry] &&
+                       entry.Message.Contains($"$.base_root.wallet.{key}.amount", StringComparison.Ordinal),
+                    "A same-scene item reread must report only the new save error, without replaying definition warnings.");
+                var sameItems = Get("_allItems");
+                diagnostics = new CatalogDiagnosticBatch();
+                Set("_loadingDiagnostics", diagnostics);
+                File.WriteAllText(f.TownSavePath, File.ReadAllText(f.DecodedTownSeedPath));
+                Call("RequestProfileSync", false); await Settled();
+                Assert(Flag("_syncReady") && ReferenceEquals(sameItems, Get("_allItems")) && diagnostics.Summarize().Count == 0,
+                    "A town-only change must not replay a previous wallet diagnostic.");
+
+                async Task RefreshEstateCommit(bool trinketOnly)
+                {
+                    var priorHash = ComputeSha256(f.EstatePath);
+                    File.WriteAllText(f.EstatePath, estate.ToJsonString() + (trinketOnly ? " " : ""));
+                    var commit = new ProfileCatalogCommit(f.ProfileRoot,
+                        [new SaveFileCommitResult("persist.estate.json", f.EstatePath, priorHash, ComputeSha256(f.EstatePath))])
+                        { TrinketOnly = trinketOnly };
+                    Assert(await (Task<bool>)Call("TryRefreshCommitAsync", commit)!, "Expected a local estate refresh.");
+                }
+                await RefreshEstateCommit(trinketOnly: true);
+                Assert(diagnostics.Summarize().Count == 0, "A hash-only trinket update must not replay cached warnings.");
+                await RefreshEstateCommit(trinketOnly: false);
+                Assert(diagnostics.Summarize() is [{ Level: DiagnosticLogLevel.Warning } local] &&
+                       local.Message.Contains($"$.base_root.wallet.{key}.amount", StringComparison.Ordinal),
+                    "A local commit that rereads saved amounts must report that read's wallet error.");
+            }
+            finally
+            {
+                Set("_loadingDiagnostics", null);
+                File.WriteAllBytes(f.TownSavePath, townBytes);
+            }
             File.WriteAllBytes(f.EstatePath, estateBytes);
             Call("RequestProfileSync", false); await Settled();
             Assert(!Flag("_maintenanceRetryPending"), "Restoring quantity-only save bytes must also reuse battle state.");

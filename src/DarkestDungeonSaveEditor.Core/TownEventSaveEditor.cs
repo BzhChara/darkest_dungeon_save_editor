@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -67,8 +66,6 @@ internal static class TownEventSaveEditor
     {
         var value = (float)number;
         if (!float.IsFinite(value)) throw new InvalidDataException("Non-finite event value.");
-        var text = value.ToString("R", CultureInfo.InvariantCulture);
-        if (!text.Contains('.') && !text.Contains('E')) text += ".0";
-        return JsonNode.Parse(text)!;
+        return JsonSupport.Float(value);
     }
 }

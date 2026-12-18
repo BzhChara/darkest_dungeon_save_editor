@@ -1,7 +1,6 @@
 // DSON layout/type rules derived from robojumper/DarkestDungeonSaveEditor v0.0.70.
 // Copyright (c) 2018 robojumper. See LICENSE in this directory (MIT).
 using System.Buffers.Binary;
-using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -125,7 +124,7 @@ internal static class DsonReader
                     if (data.Length != 4) throw Error($"Invalid float length: {string.Join('/', path)}.");
                     var scalar = Single(data);
                     if (!float.IsFinite(scalar)) { Opaque(field); return; }
-                    field.Value = FloatJson(scalar);
+                    field.Value = JsonSupport.Float(scalar);
                     return;
                 case DsonKind.Floats:
                     if (data.Length % 4 != 0) throw Error("Invalid float array length.");
@@ -134,7 +133,7 @@ internal static class DsonReader
                         token.ThrowIfCancellationRequested();
                         var number = Single(data[position..]);
                         if (!float.IsFinite(number)) { Opaque(field); return; }
-                        values.Add(FloatJson(number));
+                        values.Add(JsonSupport.Float(number));
                     }
                     break;
                 case DsonKind.Integers:
@@ -214,13 +213,6 @@ internal static class DsonReader
     }
 
     private static float Single(ReadOnlySpan<byte> data) => BitConverter.Int32BitsToSingle(I32(data, 0));
-    // Existing editing workflows preserve decimal tokens for native float fields.
-    private static JsonNode FloatJson(float value)
-    {
-        var text = value.ToString("R", CultureInfo.InvariantCulture);
-        if (!text.Contains('.') && !text.Contains('E')) text += ".0";
-        return JsonNode.Parse(text)!;
-    }
     internal static int I32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadInt32LittleEndian(data[offset..]);
     internal static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
     internal static InvalidDataException Error(string message, Exception? inner = null) => new("DSON: " + message, inner);

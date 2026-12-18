@@ -4912,7 +4912,14 @@ Backup directory:
   <data name="QuestBoard_InvalidIdList" xml:space="preserve">
     <value>Quest field {0} must be an array of nonempty string IDs.</value>
   </data>
-  <data name="QuestBoard_InvalidExplorePercentage" xml:space="preserve"><value>The exploration percentage for quest objective {0} must be a number greater than 0 and at most 1.</value></data>
+  <data name="QuestBoard_InvalidGoalPercentage" xml:space="preserve"><value>The percentage for quest objective {0} must be a number greater than 0 and at most 1.</value></data>
+  <data name="QuestBoard_ExploreOneRoom" xml:space="preserve"><value>Explore {0} room.</value></data>
+  <data name="QuestBoard_ExploreRooms" xml:space="preserve"><value>Explore {0} rooms.</value></data>
+  <data name="QuestBoard_ExploreRoomPercentage" xml:space="preserve"><value>Explore {0}% of rooms.</value></data>
+  <data name="QuestBoard_RoomBattlePercentage" xml:space="preserve"><value>Complete {0}% of room battles.</value></data>
+  <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>Complete {0} room battle.</value></data>
+  <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>Complete {0} room battles.</value></data>
+  <data name="QuestBoard_InvalidGoalItem" xml:space="preserve"><value>Gather objective {0} requires an item with a nonempty type and a string id.</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>The count (amount) for quest objective {0} must be a nonnegative integer.</value>
   </data>
@@ -4923,6 +4930,7 @@ Backup directory:
   <data name="QuestBoard_MissingRarity" xml:space="preserve">
     <value>Quest reward rarity cannot be resolved: {0}.</value>
   </data>
+  <data name="QuestBoard_NullRewardTable" xml:space="preserve"><value>The generated reward field '{0}' is null and was skipped. Rewards from other sources still apply.</value></data>
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>The quest reward field '{0}' has an invalid format.</value>
   </data>
@@ -5096,7 +5104,6 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>combat completions</value></data>
   <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>quest completions</value></data>
   <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>The enabled Mod list (applied_ugcs_1_0) in persist.game.json has an invalid structure. Check the save before loading it again.</value></data>
-  <data name="QuestCompletion_InvalidBattlePercentage" xml:space="preserve"><value>Objective {0} requires a numeric percentage greater than 0 and at most 1. Room battles cannot be cleared.</value></data>
   <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>Expiring offers — {0}.</value></data>
   <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>, </value></data>
   <data name="TownEvent_RemovedCandidates" xml:space="preserve"><value>recruitment ×{0}</value></data>

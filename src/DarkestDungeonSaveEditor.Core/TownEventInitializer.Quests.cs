@@ -24,20 +24,20 @@ internal sealed partial class TownEventInitializer
             if (!definitions.Any(item => Hash(Text(item, "id")) == Hash(effect.StringData)))
                 throw new InvalidDataException($"Unresolved event quest: {effect.StringData}.");
         if (definitions.Any(quest => JsonSupport.ReadInt(quest, "trinket_retention_count") > 0))
-            ReserveExistingRecoveryQuests(saves);
+            ReserveExistingRecoveryQuests(saves, changes, warnings);
         // The native quest callback walks definitions, not effect rows. A
         // duplicate effect must not create a second copy or change precedence.
         foreach (var definition in definitions)
             AddPlotQuest(saves, definition, changes, warnings);
     }
 
-    private void ReserveExistingRecoveryQuests(IReadOnlyDictionary<string, JsonObject> saves)
+    private void ReserveExistingRecoveryQuests(IReadOnlyDictionary<string, JsonObject> saves,
+        List<string> changes, List<string> warnings)
     {
         // Preserve the board and report when manual generation bypasses the
         // native recovery slot limit. An ordinary trinket reward is not a recovery.
         foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
-            if (JsonSupport.SavedObjects(quest["completion_reward"]?["trinket_retention_ids"]?["items"])
-                .Any(item => JsonSupport.ReadInt(item, "amount") > 0))
+            if (SavedQuestTrinkets(quest, "trinket_retention_ids", changes, warnings).Count > 0)
                 _generatedRetentionDungeons.Add(Hash(Text(quest, "dungeon")));
     }
 
@@ -70,12 +70,12 @@ internal sealed partial class TownEventInitializer
         // Both entry points are explicit manual edits. Natural generation
         // predicates are advisory; identity and initialization guards still apply.
         var (template, goals, progressionGoals, requestedModifiers, retentionCount, threshold) = ValidateQuestTemplate(definition);
-        var losses = ReadRetainedTrinkets(saves, changes, warnings);
+        var losses = ReadTrinkets(RetainedTrinketItems(saves), () => RetentionInventory.MaxSlots, changes, warnings);
         var unavailable = source == QuestSource.TownEvent
             ? PlotQuestUnavailableReason(saves, definition, retentionCount, losses) : string.Empty;
         if (unavailable.Length > 0)
         {
-            var warning = EditorText.Format("TownEvent_QuestEligibilityBypassed", id, unavailable);
+            var warning = EditorText.Format("TownEvent_QuestEligibilityBypassed", id, unavailable.TrimEnd('.', '。'));
             changes.Add(warning);
             warnings.Add(warning);
         }
@@ -99,9 +99,9 @@ internal sealed partial class TownEventInitializer
             // for plots selected by the current event's generation predicate.
             ["is_from_town_event"] = false
         };
-        var owned = CountOwnedTrinkets(saves, losses);
+        var owned = CountOwnedTrinkets(saves, losses, changes, warnings);
         var rewardTemplate = source == QuestSource.BoardGenerated
-            ? BoardGeneratedReward(template, owned) : OptionalRewardObject(template, "completion_reward") ?? new JsonObject();
+            ? BoardGeneratedReward(template, owned, warnings) : OptionalRewardObject(template, "completion_reward") ?? new JsonObject();
         var omitted = new Dictionary<(string Type, string Id), long>();
         var reward = BuildQuestReward(rewardTemplate, owned, omitted);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
@@ -183,14 +183,14 @@ internal sealed partial class TownEventInitializer
         var requiredLevel = JsonSupport.ReadInt(definition, "dungeon_level") ?? 0;
         if (requiredLevel > 0)
         {
-            var dungeonState = QuestBoardSnapshotReader.SavedDungeon(progression["dungeon"] as JsonObject, dungeon);
-            var xp = dungeonState is null ? 0 : JsonSupport.ReadInt(dungeonState, "xp") ?? 0;
+            if (progression["dungeon"] is not JsonObject entries) return JsonSupport.InvalidField(progression, "dungeon");
+            if (QuestBoardSnapshotReader.ReadDungeonExperience(entries, dungeon, out var issue) is not uint xp) return issue;
             var thresholds = OpenResource("campaign/progression/progression.json")["dungeon"]?["level_threshold_table"] as JsonArray
                 ?? throw new InvalidDataException("Missing dungeon level thresholds.");
             if (thresholds.Count == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
             var levels = thresholds.Select(value => JsonSupport.ReadInt(value) is int threshold
                 ? unchecked((uint)threshold) : throw new InvalidDataException("Invalid dungeon progression threshold."));
-            var level = QuestBoardSnapshotReader.DungeonLevel(unchecked((uint)xp), levels.ToArray());
+            var level = QuestBoardSnapshotReader.DungeonLevel(xp, levels.ToArray());
             if (level < requiredLevel) return EditorText.Format("TownEvent_QuestDungeonLevel", dungeon, requiredLevel, level);
         }
         var requiredHeroLevel = JsonSupport.ReadInt(definition, "highest_hero_resolve_level_dependency") ?? 0;

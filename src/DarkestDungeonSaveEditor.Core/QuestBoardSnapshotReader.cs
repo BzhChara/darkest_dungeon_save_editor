@@ -21,7 +21,7 @@ public static partial class QuestBoardSnapshotReader
     // A committed edit binds the saved board and the picker to the same image
     // set after reading the new rewards. Avoid a separate lookup for the board.
     internal static QuestBoardSnapshot ReadData(ActiveContentSnapshot content, JsonObject document, string sourceSha256,
-        JsonObject? progression, ResourceCache? shared = null)
+        JsonObject? progression, ResourceCache? shared = null, QuestTrinketDefinitions? rewardDefinitions = null)
     {
         var issues = new List<string>();
         var board = JsonSupport.RequireObject(document, "base_root", "quests");
@@ -33,7 +33,12 @@ public static partial class QuestBoardSnapshotReader
         var goals = cache.Goals ??= resources.ReadGoals(QuestBoardResources.ReadBoardGoal, resourceIssues.Add);
         // Runtime provision lookup scans the entire plot vector and retains its last match.
         var plots = cache.Plots ??= resources.ReadPlots();
-        var trinkets = cache.Trinkets ??= resources.Trinkets();
+        var trinkets = cache.Trinkets ??= (rewardDefinitions ?? new QuestTrinketDefinitions(content)).ForDisplay(resourceIssues);
+        // A published board can gain its first reward during a local refresh.
+        // Bind its capacity to the checked definitions even when every slot is empty.
+        if (shared is not null) cache.RewardCapacity(content, resourceIssues);
+        var rewardsByQuest = entries.ToDictionary(pair => pair.Key,
+            pair => resources.RewardItems(pair.Value, cache, issues).ToArray());
         var monsterSharedHealth = resources.MonsterSharedHealth(entries.SelectMany(pair => SavedStrings(pair.Value, "goal_ids"))
             .Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)])
             .SelectMany(goal => goal.Monsters), cache);
@@ -49,12 +54,12 @@ public static partial class QuestBoardSnapshotReader
             (camp.IsRandom ? "_random" : camp.Count.ToString(CultureInfo.InvariantCulture));
         foreach (var camp in camping.Values) keys.Add(CampingKey(camp));
         foreach (var region in regions) keys.Add("dungeon_name_" + region.Id);
-        foreach (var (_, quest) in entries)
+        foreach (var (saveKey, quest) in entries)
         {
             var identity = LocalizationIdentity(quest);
             keys.Add("town_quest_name_" + identity);
             keys.Add("town_quest_description_" + identity);
-            foreach (var reward in RewardItems(quest))
+            foreach (var reward in rewardsByQuest[saveKey])
             {
                 var type = RequiredText(reward.Item, "type");
                 var id = JsonSupport.ReadRawString(reward.Item, "id");
@@ -87,7 +92,7 @@ public static partial class QuestBoardSnapshotReader
                 else return DescribeGoal(goalId, goal, localization, monsterSharedHealth);
                 return new BilingualContentName(goalId, goalId);
             }).ToArray();
-            var rewards = RewardItems(quest).Select(saved =>
+            var rewards = rewardsByQuest[key].Select(saved =>
             {
                 var rewardType = RequiredText(saved.Item, "type");
                 var rewardId = JsonSupport.ReadRawString(saved.Item, "id");
@@ -101,12 +106,11 @@ public static partial class QuestBoardSnapshotReader
                     }
                     else issues.Add(EditorText.Format("QuestBoard_MissingTrinket", rewardId));
                 }
-                var amount = RequiredInt(saved.Item, "amount");
                 var icon = $"panels/icons_equip/{rewardType}/inv_{rewardType}+{rewardId}.png";
                 if (rewardType == "gold" && rewardId.Length == 0) icon = "panels/icons_equip/gold/inv_gold+_3.png";
-                return new QuestBoardReward(rewardType, rewardId, amount, icon, rarity,
+                return new QuestBoardReward(rewardType, rewardId, saved.Amount, icon, rarity,
                     localization.GetInventoryItemName(rewardType, rewardId), saved.Recovery);
-            }).Where(reward => reward.Amount > 0).ToArray();
+            }).ToArray();
             var identity = LocalizationIdentity(quest);
             result.Add(new(key, id, type, dungeon, level, length, isPlot, goalIds,
                 localization.GetQuestText("town_quest_name_" + identity),
@@ -131,13 +135,6 @@ public static partial class QuestBoardSnapshotReader
         ? RequiredText(quest, "id")
         : string.Join("+", new[] { RequiredText(quest, "type"), RequiredInt(quest, "length").ToString(CultureInfo.InvariantCulture),
             RequiredText(quest, "dungeon") }.Concat(SavedStrings(quest, "goal_ids")));
-
-    private static IEnumerable<(JsonObject Item, bool Recovery)> RewardItems(JsonObject quest)
-    {
-        var reward = quest["completion_reward"] as JsonObject;
-        foreach (var item in JsonSupport.SavedObjects(reward?["items_definition"]?["items"])) yield return (item, false);
-        foreach (var item in JsonSupport.SavedObjects(reward?["trinket_retention_ids"]?["items"])) yield return (item, true);
-    }
 
     private static string RequiredText(JsonObject node, string name) => node[name]?.GetValue<string>()
         ?? throw new InvalidDataException($"Quest field '{name}' is missing.");
@@ -186,17 +183,38 @@ public static partial class QuestBoardSnapshotReader
         var single = type != "kill_monster" && (type == "survival" ? amount != 0 : amount == 1);
         var template = localization.GetQuestText($"town_quest_goal_start_{(single ? "single" : "plural")}_{type}");
         var plural = localization.GetQuestText("town_quest_goal_start_plural_" + type);
-        var number = type is "explore_room" or "battle_room" ? goal.Percentage * 100 : amount;
-        string Format(string text, string alternate, string targetText)
+        var roomGoal = type is "explore_room" or "battle_room";
+        var number = (roomGoal && amount == 0 ? goal.Percentage * 100 : amount).ToString("0", CultureInfo.InvariantCulture);
+        string Format(string text, string alternate, string targetText, string language)
         {
             if (text.Length == 0) text = alternate;
-            if (text.Length == 0) return id;
             text = Regex.Replace(text, @"\{\?[^}]*\}", string.Empty);
-            text = Regex.Replace(text, @"%%|%[-+0-9.]*[dfs]", match => match.Value == "%%" ? "%" :
-                match.Value.EndsWith('s') ? targetText : number.ToString("0", CultureInfo.InvariantCulture));
-            return text;
+            var hasNumber = false;
+            text = Regex.Replace(text, @"%%|%[-+0-9.]*[dfs]", match =>
+            {
+                if (match.Value == "%%") return "%";
+                if (match.Value.EndsWith('s')) return targetText;
+                hasNumber = true;
+                return number;
+            });
+            // Each language has one template per room goal, shared by counts and percentages.
+            if (roomGoal && (!hasNumber || (amount == 0) != (text.Contains('%') || text.Contains('％'))))
+            {
+                var key = (type, amount) switch
+                {
+                    ("explore_room", 0) => "QuestBoard_ExploreRoomPercentage",
+                    ("explore_room", 1) => "QuestBoard_ExploreOneRoom",
+                    ("explore_room", _) => "QuestBoard_ExploreRooms",
+                    (_, 0) => "QuestBoard_RoomBattlePercentage",
+                    (_, 1) => "QuestBoard_OneRoomBattle",
+                    _ => "QuestBoard_RoomBattles"
+                };
+                return EditorText.Format(CultureInfo.GetCultureInfo(language), key, number);
+            }
+            return text.Length == 0 ? id : text;
         }
-        return new(Format(template.Chinese, plural.Chinese, target.Chinese), Format(template.English, plural.English, target.English));
+        return new(Format(template.Chinese, plural.Chinese, target.Chinese, "zh-CN"),
+            Format(template.English, plural.English, target.English, "en"));
     }
 
     private static BilingualContentName WithFallback(BilingualContentName name, string id) =>

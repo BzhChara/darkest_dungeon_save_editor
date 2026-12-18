@@ -124,11 +124,8 @@ public static partial class BattleEncounterCatalog
         }
 
         var issues = new List<string>();
-        var effectiveFiles = ResolveEffectiveMashFiles(
-            activeContent.Sources,
-            snapshot.DungeonId,
-            snapshot.Difficulty,
-            issues);
+        var mashFiles = new MashFiles(activeContent.Sources);
+        var effectiveFiles = mashFiles.ForDungeon(snapshot.DungeonId, snapshot.Difficulty, issues);
         var gameSavePath = Path.Combine(snapshot.ProfileDirectory, "persist.game.json");
         if (!File.Exists(gameSavePath))
         {
@@ -223,9 +220,7 @@ public static partial class BattleEncounterCatalog
             });
         }
 
-        var globalRows = ResolveGlobalEffectiveMashFiles(
-                activeContent.Sources,
-                globalIssues)
+        var globalRows = mashFiles.Global(globalIssues)
             .Where(file => !otherBridges.Contains(file.Source))
             .SelectMany(file => ParseFile(file, activeContent.Sources, guard, globalIssues))
             .ToArray();
@@ -336,7 +331,7 @@ public static partial class BattleEncounterCatalog
                 guard.ActiveSources,
                 guard.DungeonId,
                 guard.Difficulty,
-                issues)
+                issues, checkOnly: true)
             .Select(file => CaptureMashFingerprint(file, issues))
             .ToArray();
         if (issues.Count > 0 ||
@@ -456,30 +451,8 @@ public static partial class BattleEncounterCatalog
         IReadOnlyList<ActiveContentSource> sources,
         string dungeonId,
         int difficulty,
-        List<string> issues)
-    {
-        var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
-        var candidates = new List<ContentFileCandidate>();
-        foreach (var source in sources)
-        {
-            var discoveryIssues = new List<string>();
-            foreach (var path in EnumerateMashFiles(source, enabledDlcPrefixes, discoveryIssues))
-            {
-                var relativePath = ContentFileOverlay.NormalizeRelativePath(source, path);
-                if (relativePath is not null)
-                {
-                    candidates.Add(new ContentFileCandidate(source, path));
-                }
-            }
-
-            // Only source failures affect every table. Individual entries are resolved for the requested dungeon below.
-            issues.AddRange(discoveryIssues.Where(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.EncounterSourceFailure)
-                .Select(CatalogIssueCode.DiscoveryMessage));
-        }
-
-        return Enum.GetValues<BattleEncounterSourceKind>().SelectMany(kind =>
-            ResolveMashQuery(candidates, sources, new MashQuery(dungeonId, difficulty, kind), issues)).ToArray();
-    }
+        List<string> issues,
+        bool checkOnly = false) => new MashFiles(sources, checkOnly).ForDungeon(dungeonId, difficulty, issues);
 
     internal static IReadOnlyList<BattleEncounterDefinition> ParseGuardedFiles(
         BattleEncounterTableGuard guard,
@@ -579,10 +552,12 @@ public static partial class BattleEncounterCatalog
         bool reportNativeAdjustments = true,
         int? onlyMashType = null)
     {
-        NativeDarkestReader.Record[] records;
+        MashDocument document;
+        IReadOnlyList<MashRecord> records;
         try
         {
-            records = NativeDarkestReader.ReadRecordsWithLocationsFromText(File.ReadAllText(file.Path)).ToArray();
+            document = file.Document;
+            records = document.Records;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -592,36 +567,18 @@ public static partial class BattleEncounterCatalog
         }
 
         var sourceKind = file.Query.SourceKind;
-        var sourceHash = ComputeSha256(file.Path);
         var sourceLabel = ContentSourceLabelFormatter.Create(
             file.Source.Id,
             file.ProviderSources,
             activeSources);
         foreach (var record in records)
         {
-            var mashType = record.Kind switch
-            {
-                "hall" => 0,
-                "room" => 1,
-                "boss" => 2,
-                _ => -1
-            };
-            if (mashType < 0 || onlyMashType is not null && mashType != onlyMashType)
-            {
-                continue;
-            }
-
-            var actorSlots = NativeDarkestReader.ReadRawStringSlots(record.Body, ".types", 5).ToArray();
-            // Empty quoted actors still occupy native slots. Limit the raw
-            // slots before removing empty actors from the displayed formation.
-            string[] monsters;
-            string? roamingId;
+            var mashType = record.MashType;
+            if (onlyMashType is not null && mashType != onlyMashType) continue;
+            Formation formation;
             try
             {
-                monsters = actorSlots.Take(4).Select(token => ReadEncounterString(token, 31))
-                    .Where(token => token.Length > 0).ToArray();
-                roamingId = NativeDarkestReader.ReadString(record.Body, ".random_dungeon_roaming_id") is { } value
-                    ? ReadEncounterString(value, 63) : null;
+                formation = record.Decode();
             }
             catch (DecoderFallbackException)
             {
@@ -629,30 +586,20 @@ public static partial class BattleEncounterCatalog
                 issues.Add(EditorText.Format("BattleEncounterCatalog_028", file.Path, record.SourceLine));
                 continue;
             }
-            // MashGuide zero-initializes all four actors before the optional
-            // .types read. Missing, bare and quoted-empty lists all retain a
-            // native slot for index/append/maintenance, but cannot be placed.
-            if (monsters.Length == 0 && reportNativeAdjustments)
+            if (formation.Monsters.Count == 0 && reportNativeAdjustments)
                 issues.Add(EditorText.Format("BattleEncounterCatalog_029", file.Path, record.SourceLine));
-            // MashGuide's .types parser copies exactly four 32-byte slots;
-            // fifth and later IDs never reach AddMashEntry.
-            if (actorSlots.Length > 4)
-            {
-                if (reportNativeAdjustments)
-                    issues.Add(CatalogIssueCode.FormatEncounterSlots(file.Path, record.SourceLine, record.RecordIndex));
-            }
-
-            double? weight = ReadNativeChance(record.Body);
+            if (formation.ExtraSlots && reportNativeAdjustments)
+                issues.Add(CatalogIssueCode.FormatEncounterSlots(file.Path, record.SourceLine, record.RecordIndex));
 
             yield return new BattleEncounterDefinition(
                 mashType,
                 null,
                 sourceKind,
-                monsters,
-                weight,
+                formation.Monsters,
+                formation.Weight,
                 sourceLabel.ToString(),
                 Path.GetFullPath(file.Path),
-                sourceHash,
+                document.Sha256,
                 record.SourceLine,
                 false,
                 string.Empty,
@@ -663,7 +610,7 @@ public static partial class BattleEncounterCatalog
                 OriginDifficulty = file.Query.Difficulty,
                 SourceRelativePath = file.RelativePath,
                 SourceRecordIndex = record.RecordIndex,
-                RoamingId = roamingId
+                RoamingId = formation.RoamingId
             };
         }
     }
@@ -681,7 +628,7 @@ public static partial class BattleEncounterCatalog
     private static BattleEncounterFileFingerprint CaptureMashFingerprint(EffectiveMashFile file, List<string> issues)
     {
         var hash = string.Empty;
-        try { hash = ComputeSha256(file.Path); }
+        try { hash = file.Document.Sha256; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             issues.Add($"Encounter mash could not be read: {file.Path} ({error.Message})");

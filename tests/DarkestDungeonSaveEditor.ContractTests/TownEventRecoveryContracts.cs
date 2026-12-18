@@ -281,6 +281,32 @@ internal static partial class ContractSuite
             "An explicit distinct recovery plot may bypass the native dungeon slot with a warning, preserving old rewards and the loss pool.");
         WriteMultiMash(game, "inventory/z.inventory.system_configs.darkest",
             """inventory_system_config: .type "quest_rewards" .max_slots 2 .use_stack_limits true""");
+        foreach (var (key, amount, protects) in new[] { ("1", 1, true), ("1", 0, false), ("2", 1, false), ("01", 1, false) })
+        {
+            var trial = Saves("very_rare", 1, 8);
+            var prior = alreadyGenerated.DeepClone();
+            Board(trial)["2"] = prior;
+            var normal = Board(trial)["1"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
+            normal[key] = Item();
+            normal[key]!["amount"] = amount;
+            var returned = prior["completion_reward"]!["trinket_retention_ids"]!["items"]!.AsObject();
+            returned.Clear();
+            returned[key] = normal[key]!.DeepClone();
+            var before = prior.DeepClone();
+            var trialPreview = TownEventSaveEditor.ReplaceCurrent(trial, theft with
+            {
+                Effects = [new TownEventEffect("trinket_retention_add_from_storage", "", 1),
+                    new TownEventEffect("plot_quest", "plot_trinket_retention_2", 1)]
+            }, new TownEventInitializer(f.Content, 9).Initialize);
+            var reserved = EditorText.Format("TownEvent_QuestEligibilityBypassed", "plot_trinket_retention_2",
+                EditorText.Format("TownEvent_QuestRecoveryReserved", prior["dungeon"]!.GetValue<string>()));
+            Assert(Storage(trial).Count == (protects ? 1 : 0) && trialPreview.Warnings.Contains(reserved) == protects &&
+                JsonNode.DeepEquals(prior, before), "Only live rewards protect storage or reserve a recovery dungeon.");
+            if (!protects && amount > 0)
+                foreach (var items in new[] { normal, returned })
+                    Assert(trialPreview.Warnings.Count(warning => warning == InventorySlots.InvalidSlot(items, key, 2)) == 1,
+                        "Theft and quest initialization must warn once per inaccessible reward slot.");
+        }
         var limited = Saves("very_rare", 0, 8);
         var poolBefore = Pool(limited).DeepClone();
         var limitedPreview = TownEventSaveEditor.ReplaceCurrent(limited, theft with

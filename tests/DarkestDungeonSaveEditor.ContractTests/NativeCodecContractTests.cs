@@ -88,6 +88,14 @@ internal static partial class ContractSuite
         expectedSeed["base_root"]!["current_hp"] = JsonNode.Parse("30.0");
         expectedSeed["base_root"]!["map"]!["bounds"] = JsonNode.Parse("[0.0,1.0,2.0,3.0]");
         Assert(JsonNode.DeepEquals(expectedSeed, read.ToJson(default)), "Native float views retain the existing decimal-token contract.");
+        foreach (var (value, token) in new[] { (4f, "4.0"), (-0f, "-0.0"), (0.2f, "0.2"), (1e-7f, "1.0E-07"), (1e11f, "1.0E+11") })
+        {
+            var floats = NativeScalarFixture(("current_hp", BitConverter.GetBytes(value), true));
+            var hp = DsonReader.Read(floats, default).ToJson(default)["base_root"]!["current_hp"]!;
+            Assert(hp.ToJsonString() == token && TownEventSaveEditor.Float(value).ToJsonString() == token &&
+                   BitConverter.SingleToInt32Bits(hp.GetValue<float>()) == BitConverter.SingleToInt32Bits(value),
+                "Hero and event floats retain decimal markers and exact single-precision values after decoding.");
+        }
         var changed = read.ToJson(default);
         changed["base_root"]!["goal_ids"]![0] = "longer string with \"quote\"\tand\\";
         changed["base_root"]!["requirement_code"] = "\"";

@@ -22,6 +22,7 @@ public static partial class QuantityItemCatalog
             Items = items,
             SourceSaveSha256 = sourceSha256,
             ResourceIssues = resources,
+            SaveIssues = saveIssues.ToArray(),
             Issues = CombineIssues(resources, saveIssues),
             RaidOccupiedSlots = occupiedSlots
         };

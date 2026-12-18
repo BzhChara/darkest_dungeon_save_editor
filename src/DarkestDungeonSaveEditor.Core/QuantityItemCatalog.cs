@@ -65,6 +65,7 @@ public static partial class QuantityItemCatalog
         return new QuantityItemCatalogResult(items, CombineIssues(resources, saveIssues), hash)
         {
             ResourceIssues = resources,
+            SaveIssues = saveIssues.ToArray(),
             SaveContext = scene,
             RaidStorage = storage,
             RaidOccupiedSlots = occupiedSlots,

@@ -76,8 +76,9 @@ public sealed partial class SaveEditService
         // The confirmation dialog uses text only. A replacement reads two versions
         // of this board against one set of definitions and never publishes the cache.
         var resources = request.Kind == QuestBoardEditKind.Replace ? new QuestBoardSnapshotReader.ResourceCache() : null;
+        var rewards = new QuestTrinketDefinitions(content);
         QuestBoardSnapshot ReadBoard(string hash) =>
-            QuestBoardSnapshotReader.ReadData(content, document, hash, null, resources);
+            QuestBoardSnapshotReader.ReadData(content, document, hash, null, resources, rewards);
         // Creation validates the entire board after appending. Deletion validates it before removal.
         QuestBoardQuest? previous = null;
         string[]? originalOrder = null;
@@ -92,7 +93,7 @@ public sealed partial class SaveEditService
         }
 
         var warnings = new List<string>();
-        var created = new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue))
+        var created = new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue), rewards)
             .CreateBoardQuest(saves, request.TemplateKey!, warnings);
         if (originalOrder is not null)
         {

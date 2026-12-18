@@ -4,6 +4,17 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class MainWindow
 {
+    private static void RecordQuantitySaveIssues(QuantityItemCatalogResult? previous, QuantityItemCatalogResult current,
+        CatalogDiagnosticBatch? batch)
+    {
+        // Only a saved-entry read replaces the warning list. Direct quantity and
+        // trinket commits can advance the file hash while retaining that list.
+        if (current.SaveIssues.Count == 0 || ReferenceEquals(previous?.SaveIssues, current.SaveIssues)) return;
+        var target = batch ?? new CatalogDiagnosticBatch();
+        target.Add(EditorText.Get("MainWindow_CatalogLoading_010"), current.SaveIssues);
+        if (batch is null) CrashDiagnostics.RecordCatalogDiagnostics(target);
+    }
+
     private static ContentFileInventorySnapshot? ScanContentFilesForDiagnostics(ActiveContentSnapshot activeContent, CancellationToken token)
     {
         try

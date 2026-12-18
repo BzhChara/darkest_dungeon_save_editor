@@ -8,6 +8,8 @@ This is an exceptional offline operation. It does not simulate skipped battles, 
 
 Targets come from the current expedition's `raid_instance.goal_ids`, resolved against effective Base/DLC/Mod definitions using the existing quest resource order and native identity rules. Display names and quest ID substrings do not determine behavior.
 
+The board, quest generation and completion read targets the same way. Kill, encounter, activation, trait and Death's Door counters require a nonnegative integer `data.amount`. Gathering requires `data.item` with a nonempty type, a string ID and an integer amount. Missing counts cannot complete an objective. For `explore_room`, `battle_room` and `battle`, a positive fixed count takes priority. A zero or omitted count needs a valid percentage. A malformed supplied count is always an error. Completion also checks whether the editor can safely perform the requested action.
+
 | Native objective | Offline operation |
 | --- | --- |
 | `explore_room` | Use a positive fixed `amount` when present. Otherwise the board and completion preview require a numeric `percentage` greater than zero and at most one. Multiply the eligible room count by the percentage using native float32 arithmetic and truncate. Exclude rooms with hidden doors. Raise `explored_room_count` without lowering existing progress. |

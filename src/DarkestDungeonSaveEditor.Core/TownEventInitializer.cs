@@ -3,7 +3,8 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-internal sealed partial class TownEventInitializer(ActiveContentSnapshot content, int seed)
+internal sealed partial class TownEventInitializer(ActiveContentSnapshot content, int seed,
+    QuestTrinketDefinitions? rewardDefinitions = null)
 {
     private readonly Random _random = new(seed);
     private HeroClassCatalogResult? _heroes;
@@ -29,6 +30,7 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
     internal IReadOnlyList<string> Initialize(IReadOnlyDictionary<string, JsonObject> saves, TownEventDefinition definition, List<string> changes)
     {
         var state = TownEventSaveEditor.Root(saves, "town_event");
+        var warnings = new List<string>();
         // 28385, RVA 0x471540: the paid buff is an interaction only when the
         // event also supplies an interaction texture. Zero costs still qualify.
         state["has_unclaimed_interaction"] = definition.Effects.Any(effect =>
@@ -69,7 +71,7 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
                     AddRevivalOffers(saves, effect, changes);
                     break;
                 case "trinket_retention_add_from_storage":
-                    RetainTrinkets(saves, effect, changes);
+                    RetainTrinkets(saves, effect, changes, warnings);
                     break;
                 case "districts_unlocked":
                     UnlockDistricts(saves, changes);
@@ -96,7 +98,6 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
         state["free_upgrade_tags"] = tags;
         // ApplyStart precedes the town callbacks. In particular, theft must
         // inspect the old quest board before new event rewards are generated.
-        var warnings = new List<string>();
         foreach (var effect in definition.Effects.Where(effect => EffectType(effect) == "bonus_currency"))
         {
             // 0x588104 skips just this grant if the estate has no registered currency.

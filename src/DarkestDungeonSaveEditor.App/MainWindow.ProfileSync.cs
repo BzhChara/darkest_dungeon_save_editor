@@ -368,10 +368,13 @@ public partial class MainWindow : Window
                     await Task.Run(() => read.Validate(token, checkDefinitions, checkBoard, checkMap), token);
                     if (!CanContinue()) continue;
 
+                    var previousQuantities = reader.CurrentSnapshot?.QuantityItems;
                     var snapshot = read.Commit(token);
                     map?.Publish();
                     var sceneChanged = _quantitySaveContext != snapshot.QuantityItems.SaveContext;
                     var itemsChanged = !ReferenceEquals(_allItems, snapshot.QuantityItems.Items);
+                    if (!contentChanged && !sceneChanged)
+                        RecordQuantitySaveIssues(previousQuantities, snapshot.QuantityItems, diagnosticBatch);
                     _activeContentSnapshot = snapshot.Content;
                     _catalogProfileDirectory = snapshot.Content.Profile.ProfileDirectory;
                     _quantitySaveContext = snapshot.QuantityItems.SaveContext;

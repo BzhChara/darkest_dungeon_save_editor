@@ -6,19 +6,17 @@ public static class TrinketSaveEditor
 {
     private static readonly uint TrinketTypeHash = NativeResourceIdentity.HashCString("trinket");
 
-    public static SaveProfileSummary Summarize(JsonObject estateRoot)
+    internal static bool IsHeldTrinket(JsonObject item) => JsonSupport.ReadInt(item, "amount") > 0 &&
+        NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) == TrinketTypeHash;
+
+    public static SaveProfileSummary Summarize(JsonObject estateRoot, int? storageCapacity = null)
     {
         var baseRoot = JsonSupport.RequireObject(estateRoot, "base_root");
         var items = JsonSupport.RequireObject(baseRoot, "trinkets", "items");
         var ids = new HashSet<uint>();
         var copies = 0;
-        foreach (var item in JsonSupport.SavedObjects(items))
+        foreach (var item in InventorySlots.Read(items, storageCapacity).Where(IsHeldTrinket))
         {
-            if (NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) != TrinketTypeHash)
-            {
-                continue;
-            }
-
             var id = JsonSupport.ReadRawString(item, "id");
             if (!string.IsNullOrWhiteSpace(id))
             {
@@ -50,7 +48,6 @@ public static class TrinketSaveEditor
         var baseRoot = JsonSupport.RequireObject(updated, "base_root");
         var items = JsonSupport.RequireObject(baseRoot, "trinkets", "items");
         var existingEntries = items.Count;
-        var existingCopies = CountCopiesInItems(items, definition.Id);
         if (storageCapacity <= 0)
         {
             throw new ArgumentOutOfRangeException(
@@ -58,6 +55,8 @@ public static class TrinketSaveEditor
                 "Trinket storage capacity must be positive.");
         }
 
+        var slots = new InventorySlots(items, storageCapacity);
+        var existingCopies = CountCopiesInItems(items, definition.Id, storageCapacity);
         if (existingEntries + copies > storageCapacity)
         {
             throw new InvalidOperationException(
@@ -65,7 +64,6 @@ public static class TrinketSaveEditor
                 $"{existingEntries} + {copies} > {storageCapacity}.");
         }
 
-        var slots = new InventorySlots(items, storageCapacity);
         for (var index = 0; index < copies; index++)
         {
             items[slots.NextFree()] = CreatePristineInstance(definition);
@@ -84,18 +82,17 @@ public static class TrinketSaveEditor
                 storageCapacity));
     }
 
-    public static int CountCopies(JsonObject estateRoot, string trinketId)
+    public static int CountCopies(JsonObject estateRoot, string trinketId, int? storageCapacity = null)
     {
         var baseRoot = JsonSupport.RequireObject(estateRoot, "base_root");
         var items = JsonSupport.RequireObject(baseRoot, "trinkets", "items");
-        return CountCopiesInItems(items, trinketId);
+        return CountCopiesInItems(items, trinketId, storageCapacity);
     }
 
-    private static int CountCopiesInItems(JsonObject items, string trinketId)
+    private static int CountCopiesInItems(JsonObject items, string trinketId, int? storageCapacity)
     {
         var hash = NativeResourceIdentity.HashCString(trinketId);
-        return JsonSupport.SavedObjects(items).Count(item =>
-            NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) == TrinketTypeHash &&
+        return InventorySlots.Read(items, storageCapacity).Count(item => IsHeldTrinket(item) &&
             NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "id")) == hash);
     }
 

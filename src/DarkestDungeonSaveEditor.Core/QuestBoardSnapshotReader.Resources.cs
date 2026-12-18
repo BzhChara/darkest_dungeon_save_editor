@@ -4,6 +4,23 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
+// One board build or preview. Keep only the display lookup in the published board.
+internal sealed class QuestTrinketDefinitions(ActiveContentSnapshot content)
+{
+    private readonly List<string> _issues = [];
+    private IReadOnlyList<TrinketDefinition>? _entries;
+    internal IReadOnlyList<TrinketDefinition> Entries => _entries ??= TrinketCatalog.LoadDefinitions(content, _issues);
+
+    internal IReadOnlyDictionary<uint, (string Id, string Rarity)> ForDisplay(List<string> issues)
+    {
+        var entries = Entries;
+        issues.AddRange(_issues);
+        return entries.Where(definition => !definition.HasProviderConflict && definition.Id[0] != '\0')
+            .ToDictionary(definition => NativeResourceIdentity.HashCString(definition.Id),
+                definition => (NativeJsonReader.CString(definition.Id), NativeJsonReader.CString(definition.Rarity)));
+    }
+}
+
 public static partial class QuestBoardSnapshotReader
 {
     // Browsing, manual edits and event quests must agree on the first definition
@@ -11,10 +28,21 @@ public static partial class QuestBoardSnapshotReader
     internal static void AddBoardGoals(JsonElement root, Dictionary<uint, BoardGoal> goals) =>
         QuestBoardResources.AddGoals(root, goals, QuestBoardResources.ReadBoardGoal);
 
-    internal static JsonObject? SavedDungeon(JsonObject? entries, string id)
+    internal static uint? ReadDungeonExperience(JsonObject entries, string id, out string issue)
     {
         var hash = HashSaved(id);
-        return entries?.LastOrDefault(pair => HashSaved(pair.Key) == hash).Value as JsonObject;
+        var (key, entry) = entries.LastOrDefault(pair => HashSaved(pair.Key) == hash);
+        issue = string.Empty;
+        // Only a missing region starts at zero. A saved entry must supply its own XP.
+        if (key is null) return 0;
+        if (entry is not JsonObject saved)
+        {
+            issue = JsonSupport.InvalidObjectEntry(entries, key);
+            return null;
+        }
+        if (JsonSupport.ReadInt(saved, "xp") is int xp) return unchecked((uint)xp);
+        issue = JsonSupport.InvalidField(saved, "xp");
+        return null;
     }
 
     // Native 0x140564F70 stops at the first greater threshold, in file order.
@@ -25,18 +53,32 @@ public static partial class QuestBoardSnapshotReader
         return level;
     }
 
-    // Both the board and completion use zero for an omitted count. A supplied
-    // count must fit the saved counter, including the item count for gather.
-    internal static int? ReadGoalCount(string type, JsonElement data, JsonElement item)
+    internal static (int? Count, float Percentage) ReadGoalTarget(string id, string type, JsonElement data, JsonElement item)
     {
-        if (!NativeJsonReader.TryGetProperty(type == "gather" ? item : data, "amount", out var value)) return 0;
-        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0
-            ? count : null;
-    }
+        if (string.IsNullOrWhiteSpace(type))
+            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", id));
+        var usesPercentage = type is "explore_room" or "battle_room" or "battle";
+        if (!usesPercentage && type is not ("kill_monster" or "activate" or "encounter_monster"
+            or "deaths_door" or "trait_applied" or "gather")) return (null, 0);
 
-    internal static float RequireExplorePercentage(string id, double? percentage) =>
-        percentage is > 0 and <= 1 ? (float)percentage.Value :
-            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidExplorePercentage", id));
+        if (type == "gather" && item.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalItem", id));
+        var count = 0;
+        var hasCount = NativeJsonReader.TryGetProperty(type == "gather" ? item : data, "amount", out var value);
+        if ((!hasCount && !usesPercentage) ||
+            (hasCount && (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out count) || count < 0)))
+            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalAmount", id));
+        if (type == "gather" && (string.IsNullOrWhiteSpace(Text(item, "type")) ||
+            Child(item, "id").ValueKind != JsonValueKind.String))
+            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalItem", id));
+
+        // Native startup uses a fixed count first. Only the zero-count branch
+        // multiplies by the room/battle percentage (0x140583BDE, 0x140584399).
+        var percentage = NativeJsonReader.ReadFloat(data, "percentage") ?? 0;
+        if (usesPercentage && count == 0 && percentage is not (> 0 and <= 1))
+            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalPercentage", id));
+        return (count, (float)percentage);
+    }
 
     internal static IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal> ReadGoalDefinitions(ActiveContentSnapshot content)
     {
@@ -65,6 +107,19 @@ public static partial class QuestBoardSnapshotReader
         // Goals, plots, trinkets and regions always exist on a published board.
         // Only the on-demand lookups below can extend it during a save-only read.
         internal bool Extended { get; set; }
+        private bool _rewardCapacityRead;
+        private int? _rewardCapacity;
+
+        internal int? RewardCapacity(ActiveContentSnapshot content, List<string> issues)
+        {
+            // An unresolved capacity is also a result for this set of definitions.
+            if (_rewardCapacityRead) return _rewardCapacity;
+            Extended = true;
+            _rewardCapacity = InventorySystemConfigCatalog.ReadCapacity(content.Sources, "quest_rewards", issues)?.MaxSlots;
+            _rewardCapacityRead = true;
+            return _rewardCapacity;
+        }
+
         private ContentLocalizationCatalog? _localization;
         private IReadOnlySet<string> _textKeys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -240,17 +295,10 @@ public static partial class QuestBoardSnapshotReader
         private static BoardGoal ReadBoardFields(JsonElement goal)
         {
             var type = DefinitionId(goal, "type");
-            if (string.IsNullOrWhiteSpace(type))
-                throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", DefinitionId(goal)));
             var data = Child(goal, "data");
             var item = Child(data, "item");
-            var amount = type switch
-            {
-                "kill_monster" or "activate" or "encounter_monster" or "deaths_door" or "trait_applied" or "gather"
-                    or "explore_room" or "battle_room" or "battle" => ReadGoalCount(type, data, item)
-                        ?? throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalAmount", DefinitionId(goal))),
-                _ => NativeJsonReader.ReadFloat(data, "amount") ?? 0
-            };
+            var (count, percentage) = ReadGoalTarget(DefinitionId(goal), type, data, item);
+            var amount = count ?? NativeJsonReader.ReadFloat(data, "amount") ?? 0;
             var starting = NativeJsonReader.Array(goal, "starting_items");
             string[] monsters = [];
             if (NativeJsonReader.TryGetProperty(data, "monster_class_ids", out var ids))
@@ -264,10 +312,7 @@ public static partial class QuestBoardSnapshotReader
                     return string.IsNullOrWhiteSpace(id) ? throw InvalidIds() : id;
                 }).ToArray();
             }
-            var percentage = NativeJsonReader.ReadFloat(data, "percentage");
-            if (type == "explore_room" && amount == 0)
-                RequireExplorePercentage(DefinitionId(goal), percentage);
-            return new(type, amount, percentage ?? 0,
+            return new(type, amount, percentage,
                 Text(item, "type"), Text(item, "id"), Text(data, "curio_name"), monsters,
                 starting.Any(entry => Text(entry, "type") == "quest_item" && ItemAmount(entry) > 0),
                 ExtraFirewood(starting), type == "survival" && ItemAmount(data) == 0);
@@ -295,11 +340,22 @@ public static partial class QuestBoardSnapshotReader
             return result;
         }
 
-        internal Dictionary<uint, (string Id, string Rarity)> Trinkets() =>
-            TrinketCatalog.LoadDefinitions(content, issues)
-                .Where(definition => !definition.HasProviderConflict && definition.Id[0] != '\0')
-                .ToDictionary(definition => NativeResourceIdentity.HashCString(definition.Id),
-                    definition => (NativeJsonReader.CString(definition.Id), NativeJsonReader.CString(definition.Rarity)));
+        internal IEnumerable<(JsonObject Item, int Amount, bool Recovery)> RewardItems(JsonObject quest,
+            ResourceCache cache, List<string> boardIssues)
+        {
+            var reward = quest["completion_reward"] as JsonObject;
+            foreach (var field in new[] { "items_definition", "trinket_retention_ids" })
+            {
+                var items = reward?[field]?["items"];
+                if (items is null or JsonObject { Count: 0 }) continue;
+                var capacity = cache.RewardCapacity(content, issues);
+                foreach (var item in InventorySlots.Read(items, capacity, boardIssues.Add))
+                {
+                    var amount = RequiredInt(item, "amount");
+                    if (amount > 0) yield return (item, amount, field == "trinket_retention_ids");
+                }
+            }
+        }
 
         internal IReadOnlyDictionary<uint, uint> MonsterSharedHealth(IEnumerable<string> requestedIds, ResourceCache cache)
         {
@@ -456,8 +512,11 @@ public static partial class QuestBoardSnapshotReader
                 return regions.Select(region =>
                 {
                     if (!region.HasVisibleProgression) return region;
-                    var entry = SavedDungeon(saved, region.Id);
-                    var xp = entry is null ? 0u : unchecked((uint)RequiredInt(entry, "xp"));
+                    if (ReadDungeonExperience(saved, region.Id, out var issue) is not uint xp)
+                    {
+                        boardIssues.Add(issue);
+                        return region;
+                    }
                     var level = DungeonLevel(xp, thresholds);
                     var span = level + 1 < thresholds.Length ? (double)thresholds[level + 1] - thresholds[level] : 0;
                     var fraction = span <= 0 ? 1 : Math.Clamp(((double)xp - thresholds[level]) / span, 0, 1);

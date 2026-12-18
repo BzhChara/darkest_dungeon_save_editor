@@ -90,20 +90,20 @@ public sealed partial class SaveEditService
         var sourceWasDson = DsonSaveCodec.IsDson(sourceCopy);
         await _codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
         var originalRoot = JsonSupport.ReadObject(decodedPath);
-        var originalSummary = TrinketSaveEditor.Summarize(originalRoot);
+        var originalSummary = TrinketSaveEditor.Summarize(originalRoot, currentStorage.MaxSlots);
         var (updatedRoot, preview) = TrinketSaveEditor.AddCopies(
             originalRoot,
             trinket,
             copies,
             currentStorage.MaxSlots);
-        var expectedSummary = TrinketSaveEditor.Summarize(updatedRoot);
+        var expectedSummary = TrinketSaveEditor.Summarize(updatedRoot, currentStorage.MaxSlots);
         JsonSupport.WriteObject(proposedPath, updatedRoot);
 
         await _codec.EncodeAsync(proposedPath, encodedPath, sourceCopy, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(encodedPath, roundTripPath, cancellationToken).ConfigureAwait(false);
         var roundTripRoot = JsonSupport.ReadObject(roundTripPath);
-        var resultSummary = TrinketSaveEditor.Summarize(roundTripRoot);
-        var roundTripCopies = TrinketSaveEditor.CountCopies(roundTripRoot, trinket.Id);
+        var resultSummary = TrinketSaveEditor.Summarize(roundTripRoot, currentStorage.MaxSlots);
+        var roundTripCopies = TrinketSaveEditor.CountCopies(roundTripRoot, trinket.Id, currentStorage.MaxSlots);
         if (roundTripCopies != preview.ResultingCopies ||
             resultSummary != expectedSummary ||
             !JsonNode.DeepEquals(updatedRoot, roundTripRoot))

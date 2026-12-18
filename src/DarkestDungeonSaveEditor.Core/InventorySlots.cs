@@ -26,6 +26,24 @@ internal sealed class InventorySlots
                 throw new InvalidDataException(InvalidSlot(items, key, capacity));
     }
 
+    // Native inventory loading skips unaddressable slots. Edits to that inventory
+    // still use Validate so they cannot silently move or overwrite those entries.
+    internal static IEnumerable<JsonObject> Read(JsonNode? node, int? capacity, Action<string>? report = null)
+    {
+        if (node is null) yield break;
+        if (node is not JsonObject items)
+            throw new InvalidDataException(EditorText.Format("Save_InvalidObjectCollection", node.GetPath()));
+        foreach (var (key, entry) in items)
+        {
+            if (!NativeJsonReader.IsSlotKey(key, capacity))
+            {
+                report?.Invoke(InvalidSlot(items, key, capacity));
+                continue;
+            }
+            yield return entry as JsonObject ?? throw new InvalidDataException(JsonSupport.InvalidObjectEntry(items, key));
+        }
+    }
+
     internal static string InvalidSlot(JsonObject items, string key, int? capacity) =>
         capacity is int limit
             ? EditorText.Format("Inventory_InvalidSlot", items.GetPath(), key, limit - 1)

@@ -104,13 +104,34 @@ internal static partial class ContractSuite
         // A region named 'conditional' legitimately asks for the same file in
         // two collections. Query identity must survive the effective-file open.
         var overlapRoot = Path.Combine(runRoot, "encounter-collection-overlap");
-        WriteMultiMash(overlapRoot, "dungeons/conditional/a.conditional.2.mash.darkest", QueryMashes("overlap_A"));
+        var overlapPath = WriteMultiMash(overlapRoot, "dungeons/conditional/a.conditional.2.mash.darkest",
+            QueryMashes("overlap_A") + "\0hall: .types ignored_A");
+        File.WriteAllText(overlapPath, File.ReadAllText(overlapPath), System.Text.Encoding.Unicode);
         CreateBattleMonsterDefinitions(overlapRoot, ["overlap_A"]);
         var overlapContent = QueryContent(overlapRoot, QuerySources(overlapRoot, "base"));
-        var overlap = BattleEncounterCatalog.Load(overlapContent, EncounterQueryMap(overlapContent, "conditional"));
+        var overlapMap = EncounterQueryMap(overlapContent, "conditional");
+        var overlap = BattleEncounterCatalog.Load(overlapContent, overlapMap);
         Assert(overlap.Encounters.Count == 6 && overlap.DirectEncounters.Count == 3 && overlap.SpecialEncounters.Count == 3,
             "Independent native queries can return the same file under different collection identities.");
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(overlapPath))).ToLowerInvariant();
+        var halls = overlap.Encounters.Concat(overlap.BridgeEncounters).Where(row => row.MashType == 0).ToArray();
+        Assert(overlap.TableGuard.EffectiveFiles.Count == 2 && overlap.TableGuard.EffectiveFiles.All(file => file.Sha256 == digest) &&
+            halls.Length == 4 && halls.All(row => row.SourceSha256 == digest && ReferenceEquals(row.MonsterIds, halls[0].MonsterIds)) &&
+            halls.Count(row => row.MashIndex == 0 && row.CanPlaceDirectly) == 1,
+            "Both collections and both catalogs share decoded actors and raw bytes, while only the standard table assigns an index.");
         foreach (var row in overlap.BridgeEncounters) BattleEncounterCatalog.ValidateBridgeEncounter(row);
+        File.AppendAllText(overlapPath, "!", System.Text.Encoding.Unicode);
+        Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ValidateGuard(overlap.TableGuard)) is InvalidOperationException &&
+            CaptureSaveFailure(() => BattleEncounterCatalog.ValidateBridgeEncounter(overlap.BridgeEncounters[0])) is InvalidOperationException,
+            "The next guard must detect changes even after the native text terminator.");
+        var fresh = BattleEncounterCatalog.Load(overlapContent, overlapMap);
+        Assert(fresh.Encounters[0].SourceSha256 != digest && fresh.DirectEncounters.Count == 3,
+            "A new load must fingerprint the current bytes without treating trailing data as more slots.");
+        File.WriteAllText(overlapPath, QueryMashes("overlap_A") + "room:bad:");
+        var malformed = BattleEncounterCatalog.Load(overlapContent, overlapMap);
+        Assert(malformed.Encounters.Count == 0 && malformed.BridgeEncounters.Count == 0 &&
+            malformed.Issues.Any(issue => issue.Contains(overlapPath)),
+            "A complete read that fails after an indexed declaration must never publish the valid prefix.");
 
         var aliasRoot = Path.Combine(runRoot, "encounter-special-directory-alias");
         WriteMultiMash(aliasRoot, "dungeons/Cove/a.conditional.2.mash.darkest", QueryMashes("alias_A"));

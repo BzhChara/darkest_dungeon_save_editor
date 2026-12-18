@@ -133,21 +133,46 @@ internal static partial class ContractSuite
                 $"Board and completion must reject {count} as a {type} counter.");
             Reject(CompletionTestRaid(["bad_count"]), new Dictionary<uint, QuestCompletionSaveEditor.Goal> { [key] = goal });
         }
+        foreach (var (type, data, reason) in new[]
+        {
+            ("kill_monster", "{}", "QuestBoard_InvalidGoalAmount"),
+            ("activate", "null", "QuestBoard_InvalidGoalAmount"),
+            ("encounter_monster", "false", "QuestBoard_InvalidGoalAmount"),
+            ("trait_applied", "{}", "QuestBoard_InvalidGoalAmount"),
+            ("deaths_door", "{}", "QuestBoard_InvalidGoalAmount"),
+            ("gather", """{"amount":3,"item":false}""", "QuestBoard_InvalidGoalItem"),
+            ("gather", """{"amount":3}""", "QuestBoard_InvalidGoalItem"),
+            ("gather", """{"item":{"type":"quest_item","id":"relic"}}""", "QuestBoard_InvalidGoalAmount"),
+            ("gather", """{"item":{"type":"quest_item","amount":2}}""", "QuestBoard_InvalidGoalItem"),
+            ("gather", """{"item":{"id":"relic","amount":2}}""", "QuestBoard_InvalidGoalItem")
+        })
+        {
+            using var invalid = JsonDocument.Parse($$"""{"goals":[{"id":"bad_goal","type":"{{type}}","data":{{data}}}]}""");
+            var board = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
+            QuestBoardSnapshotReader.AddBoardGoals(invalid.RootElement, board);
+            var goal = QuestCompletionSaveEditor.Goal.Read(invalid.RootElement.GetProperty("goals")[0]);
+            var key = NativeResourceIdentity.HashCString("bad_goal");
+            Assert(board[key].Error == EditorText.Format(reason, "bad_goal") && board[key].Error == goal.Error,
+                $"The board and completion must reject the same incomplete {type} definition.");
+            Reject(CompletionTestRaid(["bad_goal"]), new Dictionary<uint, QuestCompletionSaveEditor.Goal> { [key] = goal });
+        }
+        foreach (var type in new[] { "explore_room", "battle_room", "battle" })
         foreach (var value in new[] { null, "null", "\"bad\"", "-0.5", "0", "1.1", "1e100" })
         {
             var data = value is null ? "{}" : $$"""{"percentage":{{value}}}""";
             using var invalid = JsonDocument.Parse($$"""
-                {"goals":[{"id":"bad_explore","type":"explore_room","data":{{data}}}]}
+                {"goals":[{"id":"bad_explore","type":"{{type}}","data":{{data}}}]}
                 """);
             var board = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
             QuestBoardSnapshotReader.AddBoardGoals(invalid.RootElement, board);
             var key = NativeResourceIdentity.HashCString("bad_explore");
-            Assert(board[key].Error == EditorText.Format("QuestBoard_InvalidExplorePercentage", "bad_explore"),
-                "An exploration goal without a usable percentage must not be advertised as a zero-room goal.");
+            var goal = QuestCompletionSaveEditor.Goal.Read(invalid.RootElement.GetProperty("goals")[0]);
+            Assert(board[key].Error == EditorText.Format("QuestBoard_InvalidGoalPercentage", "bad_explore") &&
+                goal.Error == board[key].Error, $"An invalid percentage must not result in a zero target for {type}.");
             var raid = CompletionTestRaid(["bad_explore"]);
             raid["base_root"]!["raid_instance"]!["bad_explore"] = new JsonObject { ["target_room_count"] = 9 };
             Reject(raid, new Dictionary<uint, QuestCompletionSaveEditor.Goal>
-                { [key] = QuestCompletionSaveEditor.Goal.Read(invalid.RootElement.GetProperty("goals")[0]) });
+                { [key] = goal });
         }
         var fixedGoal = JsonSerializer.SerializeToElement(new
             { id = "fixed_explore", type = "explore_room", data = new { amount = 3, percentage = "unused" } });

@@ -13,8 +13,9 @@ public static partial class BattleEncounterCatalog
 
     // Keep the native query identity even when IO_FindFiles reopens a different
     // provider or returns the same physical file in multiple result slots.
-    private sealed record EffectiveMashFile(EffectiveContentFile File, MashQuery Query)
+    private sealed record EffectiveMashFile(EffectiveContentFile File, MashQuery Query, MashFiles Files)
     {
+        public MashDocument Document => Files.Read(Path);
         public ActiveContentSource Source => File.Source;
         public string Path => File.Path;
         public string RelativePath => File.RelativePath;
@@ -22,38 +23,51 @@ public static partial class BattleEncounterCatalog
         public IReadOnlyList<string> ProviderPaths => File.ProviderPaths;
     }
 
-    private static IReadOnlyList<EffectiveMashFile> ResolveGlobalEffectiveMashFiles(
-        IReadOnlyList<ActiveContentSource> sources,
-        List<string> issues)
+    // Share physical files inside one load. Each query still resolves its own
+    // overlay slots, ordering and collection kind. Guards get a fresh set.
+    private sealed class MashFiles
     {
-        var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
-        var candidates = new List<ContentFileCandidate>();
-        foreach (var source in sources)
+        private readonly IReadOnlyList<ActiveContentSource> _sources;
+        private readonly List<(ContentFileCandidate File, string RelativePath, bool Manifest)> _candidates = [];
+        private readonly List<string> _discoveryIssues = [];
+        private readonly CatalogBuild.FileCache<MashDocument> _documents = new();
+        private readonly bool _checkOnly;
+
+        internal MashFiles(IReadOnlyList<ActiveContentSource> sources, bool checkOnly = false)
         {
-            foreach (var path in EnumerateMashFiles(source, enabledDlcPrefixes, issues))
-            {
-                var relativePath = ContentFileOverlay.NormalizeRelativePath(source, path);
-                if (relativePath is not null)
-                {
-                    candidates.Add(new ContentFileCandidate(source, path));
-                }
-            }
+            _sources = sources;
+            _checkOnly = checkOnly;
+            var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
+            foreach (var source in sources)
+            foreach (var path in EnumerateMashFiles(source, prefixes, _discoveryIssues))
+                if (ContentFileOverlay.NormalizeRelativePath(source, path) is { } relative)
+                    _candidates.Add((new ContentFileCandidate(source, path), relative, source.Kind is "local" or "workshop"));
         }
 
-        var queries = candidates.SelectMany(candidate => DescribeMashQueries(
-                ContentFileOverlay.NormalizeRelativePath(candidate.Source, candidate.Path)!,
-                candidate.Source.Kind is "local" or "workshop"))
-            .Distinct();
-        return queries.SelectMany(query => ResolveMashQuery(candidates, sources, query, issues)).ToArray();
-    }
+        internal MashDocument Read(string path) => _documents.Read(path, Open);
+        private MashDocument Open(string path) => new(path, _checkOnly);
 
-    private static IReadOnlyList<EffectiveMashFile> ResolveMashQuery(
-        IReadOnlyList<ContentFileCandidate> candidates,
-        IReadOnlyList<ActiveContentSource> sources,
-        MashQuery query,
-        List<string> issues) => ResolveRuntimeFileOrder(candidates.Where(candidate => MatchesMashQuery(
-                ContentFileOverlay.NormalizeRelativePath(candidate.Source, candidate.Path)!, query,
-                candidate.Source.Kind is "local" or "workshop")).ToArray(), sources, query, issues);
+        internal IReadOnlyList<EffectiveMashFile> ForDungeon(string dungeonId, int difficulty, List<string> issues)
+        {
+            // Only source failures affect every table. Other entries are checked by the requested query.
+            issues.AddRange(_discoveryIssues.Where(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.EncounterSourceFailure)
+                .Select(CatalogIssueCode.DiscoveryMessage));
+            return Enum.GetValues<BattleEncounterSourceKind>().SelectMany(kind =>
+                Resolve(new MashQuery(dungeonId, difficulty, kind), issues)).ToArray();
+        }
+
+        internal IReadOnlyList<EffectiveMashFile> Global(List<string> issues)
+        {
+            issues.AddRange(_discoveryIssues);
+            var queries = _candidates.SelectMany(candidate => DescribeMashQueries(candidate.RelativePath, candidate.Manifest))
+                .Distinct();
+            return queries.SelectMany(query => Resolve(query, issues)).ToArray();
+        }
+
+        private IReadOnlyList<EffectiveMashFile> Resolve(MashQuery query, List<string> issues) =>
+            ResolveRuntimeFileOrder(_candidates.Where(candidate => MatchesMashQuery(candidate.RelativePath, query, candidate.Manifest))
+                .Select(candidate => candidate.File).ToArray(), _sources, query, issues, this);
+    }
 
     private static IReadOnlyList<string> EnumerateMashFiles(
         ActiveContentSource source,

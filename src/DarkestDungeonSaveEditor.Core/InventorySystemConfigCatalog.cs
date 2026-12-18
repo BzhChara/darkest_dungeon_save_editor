@@ -90,15 +90,5 @@ internal static class InventorySystemConfigCatalog
         return capacity with { UseStackLimits = useStackLimits };
     }
 
-    private static uint HashType(string type)
-    {
-        // The native type reader writes a 64-byte, NUL-terminated UTF-8 buffer.
-        uint hash = 0;
-        foreach (var value in Encoding.UTF8.GetBytes(type).Take(63))
-        {
-            if (value == 0) break;
-            hash = unchecked(hash * 53 + value);
-        }
-        return hash;
-    }
+    private static uint HashType(string type) => NativeInventoryIdentity.HashField(type, Encoding.UTF8);
 }

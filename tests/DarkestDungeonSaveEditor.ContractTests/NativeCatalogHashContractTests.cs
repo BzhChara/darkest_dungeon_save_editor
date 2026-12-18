@@ -94,9 +94,10 @@ internal static partial class ContractSuite
         // Saved inventory fields are restored through 64-byte C buffers.
         var prefix = new string('x', 63);
         items.Clear();
-        items["0"] = new JsonObject { ["type"] = "trinket", ["id"] = prefix + "suffix" };
-        items["1"] = new JsonObject { ["type"] = "trinket\0suffix", ["id"] = "BE\0suffix" };
-        items["2"] = new JsonObject { ["type"] = "u=inket", ["id"] = "BE" };
+        items["0"] = new JsonObject { ["type"] = "trinket", ["id"] = prefix + "suffix", ["amount"] = 1 };
+        items["1"] = new JsonObject { ["type"] = "trinket\0suffix", ["id"] = "BE\0suffix", ["amount"] = 1 };
+        items["2"] = new JsonObject { ["type"] = "u=inket", ["id"] = "BE", ["amount"] = 1 };
+        items["3"] = new JsonObject { ["type"] = "trinket", ["id"] = "BE" }; // No positive amount to count.
         Assert(HashLoc2Key("u=inket") == HashLoc2Key("trinket") &&
             TrinketSaveEditor.CountCopies(t.Estate, prefix) == 1 && TrinketSaveEditor.CountCopies(t.Estate, "Az") == 2,
             "Saved type/ID lookup uses the native buffer and C-string identities, including a type alias.");

@@ -14,6 +14,18 @@ internal static class JsonSupport
         WriteIndented = true
     };
 
+    // Keep a decimal marker for DSON floats, including whole numbers and exponent notation.
+    internal static JsonNode Float(float value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);
+        if (!text.Contains('.'))
+        {
+            var exponent = text.IndexOf('E');
+            text = exponent < 0 ? text + ".0" : text.Insert(exponent, ".0");
+        }
+        return JsonNode.Parse(text)!;
+    }
+
     internal static JsonObject ReadObject(string path)
     {
         var node = JsonNode.Parse(

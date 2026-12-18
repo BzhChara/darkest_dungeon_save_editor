@@ -37,7 +37,8 @@ internal sealed class ProfileQuestBoard
 
         var resources = !contentChanged && _resources is not null
             ? _resources with { Extended = false } : new QuestBoardSnapshotReader.ResourceCache();
-        var board = await ReadBoardAsync(files, questHash, resources).ConfigureAwait(false);
+        var rewards = new QuestTrinketDefinitions(files.Content);
+        var board = await ReadBoardAsync(files, questHash, resources, rewards).ConfigureAwait(false);
         // The saved rows determine which images are needed, not the available templates.
         var catalog = contentChanged ? null : prior?.QuestBoardCatalog;
         if (catalog is not null && QuestBoardArtwork.TryBindExisting(board, catalog, _townArtwork, out _) is { } bound)
@@ -45,7 +46,7 @@ internal sealed class ProfileQuestBoard
 
         // A different set of requested images can still use the same definitions.
         var readDefinitions = catalog is null || resources.Extended;
-        catalog ??= QuestBoardEditCatalog.Load(files.Content, resources);
+        catalog ??= QuestBoardEditCatalog.Load(files.Content, resources, rewards);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
         // Restoring a missing quest file in town still requires a full refresh.
@@ -72,8 +73,8 @@ internal sealed class ProfileQuestBoard
     }
 
     private static async Task<QuestBoardSnapshot> ReadBoardAsync(ProfileCatalogFiles files, string questHash,
-        QuestBoardSnapshotReader.ResourceCache resources) =>
+        QuestBoardSnapshotReader.ResourceCache resources, QuestTrinketDefinitions? rewards = null) =>
         QuestBoardSnapshotReader.ReadData(files.Content, await files.ReadAsync("persist.quest.json").ConfigureAwait(false),
             questHash, files.Hashes["persist.progression.json"] is null ? null :
-                await files.ReadAsync("persist.progression.json").ConfigureAwait(false), resources);
+            await files.ReadAsync("persist.progression.json").ConfigureAwait(false), resources, rewards);
 }

@@ -90,7 +90,12 @@ internal static partial class ContractSuite
             resource["goals"]!.AsArray().Add(new JsonObject
             {
                 ["id"] = row.Goal, ["type"] = row.GoalType,
-                ["data"] = row.GoalType == "explore_room" ? new JsonObject { ["percentage"] = 0.9 } : new JsonObject(),
+                ["data"] = row.GoalType switch
+                {
+                    "explore_room" or "battle_room" => new JsonObject { ["amount"] = 0, ["percentage"] = 0.9 },
+                    "gather" => new JsonObject { ["item"] = new JsonObject { ["type"] = "quest_item", ["id"] = "sample", ["amount"] = 1 } },
+                    _ => new JsonObject { ["amount"] = 1 }
+                },
                 ["starting_items"] = row.Item.Length == 0 ? new JsonArray() : new JsonArray(new JsonObject
                 { ["type"] = "quest_item", ["id"] = row.Item, ["amount"] = row.Item == "aqua_regia" ? 1 : 3 })
             });

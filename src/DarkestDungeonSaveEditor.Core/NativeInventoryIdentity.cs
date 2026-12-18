@@ -15,9 +15,11 @@ internal static class NativeInventoryIdentity
         GetFieldIssue(type, "type") is { Length: > 0 } typeIssue
             ? typeIssue : GetFieldIssue(id, "id");
 
-    internal static uint HashSavedField(string value)
+    internal static uint HashSavedField(string value) => HashField(value, Utf8);
+
+    internal static uint HashField(string value, Encoding encoding)
     {
-        var bytes = Utf8.GetBytes(NativeJsonReader.CString(value));
+        var bytes = encoding.GetBytes(NativeJsonReader.CString(value));
         var hash = 0u;
         // Hash the retained bytes directly, even if truncation splits a UTF-8 character.
         for (var index = 0; index < Math.Min(bytes.Length, MaximumSaveBytes); index++)

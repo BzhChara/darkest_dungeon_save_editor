@@ -394,6 +394,7 @@ public sealed record QuantityItemCatalogResult(
     public int RaidOccupiedSlots { get; init; }
     public IReadOnlyList<string> DefinitionReadFailures { get; init; } = [];
     internal IReadOnlyList<string> ResourceIssues { get; init; } = [];
+    public IReadOnlyList<string> SaveIssues { get; init; } = [];
 }
 
 public sealed record QuantityItemMutationPreview(

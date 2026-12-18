@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -37,7 +36,7 @@ public static partial class StagecoachHeroCandidateFactory
             ["actor"] = new JsonObject
             {
                 ["name"] = name,
-                ["current_hp"] = CreateFloat(currentHp),
+                ["current_hp"] = JsonSupport.Float((float)currentHp),
                 ["stunned"] = 0,
                 ["combat_ready"] = false,
                 ["damage_source_data"] = 0,
@@ -59,7 +58,7 @@ public static partial class StagecoachHeroCandidateFactory
             },
             ["heroClass"] = heroClass,
             ["resolveXp"] = resolveXp,
-            ["m_Stress"] = CreateFloat(0),
+            ["m_Stress"] = JsonSupport.Float(0),
             ["is_death_heart_attack_completed"] = false,
             ["visited_deaths_door"] = false,
             ["deaths_door_enter_effect_round_cooldown"] = 0,
@@ -97,19 +96,6 @@ public static partial class StagecoachHeroCandidateFactory
         }
 
         return result;
-    }
-
-    private static JsonNode CreateFloat(double value)
-    {
-        // DSON stores these fields as float. Keep a decimal marker even for
-        // whole values, so the codec cannot infer an integer field instead.
-        var text = ((float)value).ToString("R", CultureInfo.InvariantCulture);
-        if (!text.Contains('.'))
-        {
-            var exponent = text.IndexOf('E');
-            text = exponent < 0 ? text + ".0" : text.Insert(exponent, ".0");
-        }
-        return JsonNode.Parse(text)!;
     }
 
     private static IReadOnlyList<string> TakeRandom(

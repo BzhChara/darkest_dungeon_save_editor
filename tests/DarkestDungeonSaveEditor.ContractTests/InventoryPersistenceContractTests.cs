@@ -55,6 +55,21 @@ internal static partial class ContractSuite
         var trinkets = town["base_root"]!["trinkets"]!["items"]!.AsObject();
         Reject(() => TrinketSaveEditor.Summarize(town), trinkets, "0");
         Reject(() => TrinketSaveEditor.AddCopies(town, trinket, 1, 100), trinkets, "0");
+        trinkets["0"] = TrinketSaveEditor.CreatePristineInstance(trinket);
+        trinkets["0"]!["amount"] = 0;
+        trinkets["2"] = TrinketSaveEditor.CreatePristineInstance(trinket);
+        trinkets["3"] = trinkets["2"]!.DeepClone();
+        trinkets["01"] = trinkets["2"]!.DeepClone();
+        Assert(TrinketSaveEditor.Summarize(town, 3) is { TrinketCopies: 1, UniqueTrinketIds: 1 } &&
+            TrinketSaveEditor.CountCopies(town, trinket.Id, 3) == 1 && trinkets.Count == 4 &&
+            CaptureSaveFailure(() => TrinketSaveEditor.AddCopies(town, trinket, 1, 3)) is InvalidDataException,
+            "Trinket counts ignore empty and inaccessible slots, while a write still checks the entire storage.");
+        trinkets.Remove("3");
+        trinkets.Remove("01");
+        var addition = TrinketSaveEditor.AddCopies(town, trinket, 1, 3);
+        Assert(addition.Preview is { ExistingCopies: 1, ResultingCopies: 2, ExistingInventoryEntries: 2 } &&
+            JsonNode.DeepEquals(addition.UpdatedRoot["base_root"]!["trinkets"]!["items"]!["0"], trinkets["0"]),
+            "A zero amount does not count as a copy and remains physically occupied when adding trinkets.");
         wallet.Remove("1");
         var refreshed = QuantityItemCatalog.RefreshSavedAmounts(content, estate, town, "repaired");
         Assert(!refreshed.Issues.Contains(JsonSupport.InvalidObjectEntry(wallet, "1")) &&
@@ -88,6 +103,11 @@ internal static partial class ContractSuite
             "An invalid amount on a matched wallet entry must identify that field even without a type error.");
         bag["1"]!["id"] = id;
         bag["1"]!["amount"] = -1;
+        var reloadedBag = QuantityItemCatalog.RefreshSavedAmounts(content, carriedItems, raid, "invalid-amount");
+        Assert(carriedItems.SaveIssues.Contains(badId) &&
+               reloadedBag.SaveIssues.SequenceEqual([JsonSupport.InvalidField(bag["1"]!.AsObject(), "amount")]) &&
+               reloadedBag.ResourceIssues.All(reloadedBag.Issues.Contains),
+            "Rereading the backpack must replace saved-entry warnings and keep resource diagnostics separate.");
         Assert(CaptureSaveFailure(() => RaidInventorySaveEditor.CountAmount(raid, carried, 40)) is InvalidDataException raidError &&
                raidError.Message == JsonSupport.InvalidField(bag["1"]!.AsObject(), "amount"),
             "Raid totals must report the same amount path as catalog reads.");

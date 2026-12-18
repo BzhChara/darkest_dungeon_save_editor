@@ -4912,7 +4912,14 @@
   <data name="QuestBoard_InvalidIdList" xml:space="preserve">
     <value>任务字段 {0} 应为数组，每个 ID 都必须是非空字符串。</value>
   </data>
-  <data name="QuestBoard_InvalidExplorePercentage" xml:space="preserve"><value>任务目标 {0} 的探索比例（percentage）必须是大于 0 且不超过 1 的数值。</value></data>
+  <data name="QuestBoard_InvalidGoalPercentage" xml:space="preserve"><value>任务目标 {0} 的比例（percentage）必须是大于 0 且不超过 1 的数值。</value></data>
+  <data name="QuestBoard_ExploreOneRoom" xml:space="preserve"><value>探索 {0} 个房间。</value></data>
+  <data name="QuestBoard_ExploreRooms" xml:space="preserve"><value>探索 {0} 个房间。</value></data>
+  <data name="QuestBoard_ExploreRoomPercentage" xml:space="preserve"><value>探索 {0}% 的房间。</value></data>
+  <data name="QuestBoard_RoomBattlePercentage" xml:space="preserve"><value>完成 {0}% 的房间战斗。</value></data>
+  <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>
+  <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>
+  <data name="QuestBoard_InvalidGoalItem" xml:space="preserve"><value>收集目标 {0} 的物品必须有非空类型（type）和字符串标识（id）。</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>任务目标 {0} 的数量（amount）必须是非负整数。</value>
   </data>
@@ -4923,6 +4930,7 @@
   <data name="QuestBoard_MissingRarity" xml:space="preserve">
     <value>无法解析任务奖励稀有度：{0}。</value>
   </data>
+  <data name="QuestBoard_NullRewardTable" xml:space="preserve"><value>随机任务奖励字段“{0}”为 null，已跳过该字段。其他来源的奖励仍会生效。</value></data>
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>任务奖励字段“{0}”的格式不正确。</value>
   </data>
@@ -5096,7 +5104,6 @@
   <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>次战斗结束</value></data>
   <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>次任务结束</value></data>
   <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>persist.game.json 中的启用 Mod 列表（applied_ugcs_1_0）结构异常。请检查存档后重新载入。</value></data>
-  <data name="QuestCompletion_InvalidBattlePercentage" xml:space="preserve"><value>任务目标 {0} 的清房比例必须为大于 0 且不超过 1 的数值，无法清除房间战斗。</value></data>
   <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>将撤销旧事件的{0}。</value></data>
   <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>、</value></data>
   <data name="TownEvent_RemovedCandidates" xml:space="preserve"><value>招募候选 {0} 人</value></data>

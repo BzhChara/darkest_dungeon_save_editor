@@ -10,7 +10,8 @@ public static partial class BattleEncounterCatalog
         IReadOnlyList<ContentFileCandidate> candidates,
         IReadOnlyList<ActiveContentSource> activeSources,
         MashQuery query,
-        List<string> issues)
+        List<string> issues,
+        MashFiles inputs)
     {
         var sources = candidates.Select(candidate => candidate.Source)
             .DistinctBy(source => source.Id, StringComparer.OrdinalIgnoreCase)
@@ -22,7 +23,7 @@ public static partial class BattleEncounterCatalog
         string ProviderPath(ContentFileProvider provider) => ContentFileOverlay.NormalizeRelativePath(
             sources[provider.SourceId], provider.Path)!;
         var indexedFiles = files.Where(file => query.SourceKind == BattleEncounterSourceKind.Standard &&
-            HasIndexedTableDeclarations(file.Path)).ToArray();
+            HasIndexedTableDeclarations(inputs, file.Path)).ToArray();
         foreach (var file in indexedFiles)
         {
             if (file.Providers.Select(ProviderPath).Distinct(StringComparer.Ordinal).Skip(1).Any())
@@ -37,13 +38,13 @@ public static partial class BattleEncounterCatalog
         // Each native region/difficulty/collection query starts with its own
         // result list. Global Bridge discovery must not merge different queries.
         return NativeContentFileResolver.Resolve(candidates, activeSources, "Encounter mash", issues)
-            .Select(file => new EffectiveMashFile(file, query))
+            .Select(file => new EffectiveMashFile(file, query, inputs))
             .ToArray();
     }
 
-    private static bool HasIndexedTableDeclarations(string path)
+    private static bool HasIndexedTableDeclarations(MashFiles inputs, string path)
     {
-        try { return NativeDarkestReader.ReadRecords(path).Any(record => record.Kind is "hall" or "room" or "boss"); }
+        try { return inputs.Read(path).HasIndexedRows; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // An unreadable candidate may contain indexed rows. Keep its slot;
@@ -148,7 +149,7 @@ public static partial class BattleEncounterCatalog
         var expectedPath = managedPackageDirectory is null ? null :
             Path.GetFullPath(Path.Combine(managedPackageDirectory, relativePath));
         var aliases = ResolveEffectiveMashFiles(catalog.TableGuard.ActiveSources, catalog.DungeonId,
-            catalog.Difficulty, []).Where(file =>
+            catalog.Difficulty, [], checkOnly: true).Where(file =>
             file.RelativePath.Equals(relativePath, StringComparison.OrdinalIgnoreCase) ||
             file.RelativePath.EndsWith("/" + relativePath, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (aliases.Any(file => expectedPath is null ||

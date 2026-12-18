@@ -5,18 +5,17 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal sealed partial class TownEventInitializer
 {
-    private void RetainTrinkets(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect, List<string> changes)
+    private void RetainTrinkets(IReadOnlyDictionary<string, JsonObject> saves, TownEventEffect effect,
+        List<string> changes, List<string> warnings)
     {
         var quest = Root(saves, "quest");
         var protectedIds = JsonSupport.SavedObjects(quest["quests"])
-            .SelectMany(item => JsonSupport.SavedObjects(item["completion_reward"]?["items_definition"]?["items"]))
-            .Where(item => NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"))
+            .SelectMany(item => SavedQuestTrinkets(item, "items_definition", changes, warnings))
             .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToHashSet();
         var storage = JsonSupport.RequireObject(Root(saves, "estate"), "trinkets", "items");
-        var candidates = JsonSupport.SavedObjects(storage).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
-                NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket") &&
-                !protectedIds.Contains(NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
-            .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id"))).ToList();
+        var candidates = ReadTrinkets(storage, () => StorageCapacity, changes, warnings)
+            .Select(item => NativeInventoryIdentity.HashSavedField(Text(item, "id")))
+            .Where(id => !protectedIds.Contains(id)).ToList();
         var retained = JsonSupport.RequireObjectCollection(RetainedTrinketItems(saves));
         var count = Math.Min(Integer(effect.NumberData), candidates.Count);
         if (count < 0) throw new InvalidDataException("Negative trinket retention count.");
@@ -28,9 +27,7 @@ internal sealed partial class TownEventInitializer
     private void TransferStolenTrinkets(JsonObject storage, JsonObject retained, List<uint> candidates, int count)
     {
         var inventory = RetentionInventory;
-        var capacity = ActiveTrinkets.Storage?.MaxSlots
-            ?? throw new InvalidDataException(EditorText.Get("TownEvent_StorageUnavailable"));
-        InventorySlots.Validate(storage, capacity);
+        InventorySlots.Validate(storage, StorageCapacity);
         var slots = new InventorySlots(retained, inventory.MaxSlots);
 
         // Native theft removes first (0x140598BC4) and ignores the overflow result

@@ -23,8 +23,10 @@ public partial class MainWindow
         _syncReady = false;
         try
         {
+            var previousQuantities = reader.CurrentSnapshot?.QuantityItems;
             var snapshot = await Task.Run(() => reader.RefreshCommittedAsync(commit, published, token), token);
             if (snapshot is null || Interrupted()) return false;
+            RecordQuantitySaveIssues(previousQuantities, snapshot.QuantityItems, _loadingDiagnostics);
 
             // Map commands already rendered their readback. A backpack write
             // also changes persist.raid.json, so the map needs a fresh guard.

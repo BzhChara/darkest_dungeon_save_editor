@@ -92,6 +92,10 @@ internal static partial class ContractSuite
                     d => d["plot_quest_dependency"] = "previous_plot");
                 Check("区域 weald 的进度等级不足（需要 2，当前 1）", "the progression level of weald is too low (requires 2, current 1)",
                     d => d["dungeon_level"] = 2, s => Root(s, "progression")["dungeon"]!["weald"] = new JsonObject { ["xp"] = 4 });
+                Check("存档字段 $.base_root.dungeon.weald.xp 的格式错误", "Invalid save field at $.base_root.dungeon.weald.xp",
+                    d => d["dungeon_level"] = 2, s => Root(s, "progression")["dungeon"]!["weald"] = new JsonObject { ["xp"] = false });
+                Check("区域 weald 的进度等级不足（需要 2，当前 0）", "the progression level of weald is too low (requires 2, current 0)",
+                    d => d["dungeon_level"] = 2, s => Root(s, "progression")["dungeon"] = new JsonObject());
                 Check("存档记录的英雄最高意志等级不足（需要 2，记录为 1）", "the saved highest hero resolve level is too low (requires 2, recorded 1)",
                     d => d["highest_hero_resolve_level_dependency"] = 2);
                 Check("丢失饰品数量不足（需要 2，当前 1）", "not enough lost trinkets (requires 2, current 1)",

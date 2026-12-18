@@ -38,7 +38,11 @@ internal static partial class ContractSuite
         }
         // Reduced native resource/save shapes, used only to test reading, never quest generation.
         Write(game, "campaign/quest/quest.types.json", """
-        {"goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"amount":0,"percentage":0.9}}]}
+        {"goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"amount":0,"percentage":0.9}},
+          {"id":"town_progression_explore","type":"explore_room","data":{"amount":3,"percentage":0}},
+          {"id":"one_room","type":"explore_room","data":{"amount":1,"percentage":0.9}},
+          {"id":"percentage_battles","type":"battle_room","data":{"amount":0,"percentage":0.9}},
+          {"id":"two_battles","type":"battle_room","data":{"amount":2,"percentage":1}}]}
         """);
         Write(game, "campaign/town/quest_select/quest_select.layout.darkest", """
         quest_select_dungeon_layout_crypts: .quest_map_pos 940 220 .quest_number_of_quests_in_row 4 .has_visible_progression 1
@@ -125,12 +129,16 @@ internal static partial class ContractSuite
         <entry id="town_quest_description_explore+1+crypts+explore_all_rooms">Explore the ruins.</entry>
         <entry id="town_quest_name_plot_tutorial_crypts">Scout</entry>
         <entry id="town_quest_goal_start_plural_explore_room">Explore %.0f%% of rooms.</entry>
+        <entry id="town_quest_goal_start_single_explore_room">Explore all rooms.</entry>
+        <entry id="town_quest_goal_start_plural_battle_room">Win %d room battles.</entry>
         <entry id="dungeon_name_crypts">Ruins</entry><entry id="str_inventory_title_trinketbleed_stone">Bleed Stone</entry>
         </language><language id="schinese">
         <entry id="town_quest_name_explore+1+crypts+explore_all_rooms">探索</entry>
         <entry id="town_quest_description_explore+1+crypts+explore_all_rooms">探索遗迹。</entry>
         <entry id="town_quest_name_plot_tutorial_crypts">探索</entry>
         <entry id="town_quest_goal_start_plural_explore_room">探索 %.0f%% 的房间。</entry>
+        <entry id="town_quest_goal_start_single_explore_room">探索全部房间。</entry>
+        <entry id="town_quest_goal_start_plural_battle_room">完成 %.0f%% 的房间战斗。</entry>
         <entry id="dungeon_name_crypts">遗迹</entry><entry id="str_inventory_title_trinketbleed_stone">出血石</entry>
         </language></root>
         """);
@@ -177,6 +185,13 @@ internal static partial class ContractSuite
         Assert(generated.Difficulty == 3 && generated.Length == 1 && generated.LocalizedName.English == "Scout" &&
                generated.LocalizedObjective.English == "Explore 90% of rooms.",
             "Generated text uses saved type/length/dungeon/goals, not difficulty or unlisted Mod resources.");
+        var fixedRooms = document.DeepClone().AsObject();
+        fixedRooms["base_root"]!["quests"]!["0"]!["goal_ids"] =
+            new JsonArray("town_progression_explore", "one_room", "two_battles", "percentage_battles");
+        var fixedText = QuestBoardSnapshotReader.Read(content, fixedRooms, "fixed-rooms").Quests[0].LocalizedObjective;
+        Assert(fixedText.Chinese == "探索 3 个房间。\n探索 1 个房间。\n完成 2 场房间战斗。\n完成 90% 的房间战斗。" &&
+               fixedText.English == "Explore 3 rooms.\nExplore 1 room.\nWin 2 room battles.\nComplete 90% of room battles.",
+            "Show the requested count or percentage in each language, retaining only templates that can express that target.");
         Assert(generated.Rewards[0].Amount == 3000 && generated.Rewards[1].Rarity == "rare" && generated.Firewood == 0 &&
                board.Quests[1].Rewards.Count == 0,
             "Keep saved rewards/empty inventories; rarity uses the effective file's first native identity.");
@@ -213,6 +228,23 @@ internal static partial class ContractSuite
                board.Regions.Single(region => region.Id == "vmt_mine") is { ProgressionLevel: 0, ProgressionFraction: 0 } &&
                board.Regions.Single(region => region.Id == "farm") is { HasVisibleProgression: false, ProgressionLevel: null },
             "Skull levels use saved dungeon XP, native thresholds, zero for absent entries and each region's progression flag.");
+        var badProgress = progression.DeepClone().AsObject();
+        var dungeons = badProgress["base_root"]!["dungeon"]!.AsObject();
+        var regionCache = new QuestBoardSnapshotReader.ResourceCache();
+        foreach (var invalid in new[] { """{"xp":false}""", """{"xp":"4"}""", """{"xp":null}""", "{}", "null", "false" })
+        {
+            dungeons["crypts"] = JsonNode.Parse(invalid);
+            var partial = QuestBoardSnapshotReader.ReadData(content, document, "quest-hash", badProgress, regionCache);
+            var issue = dungeons["crypts"] is JsonObject entry
+                ? JsonSupport.InvalidField(entry, "xp") : JsonSupport.InvalidObjectEntry(dungeons, "crypts");
+            Assert(partial.Regions.Single(region => region.Id == "crypts").ProgressionLevel is null &&
+                   partial.Regions.Single(region => region.Id == "town").ProgressionLevel == 7 && partial.Issues.Contains(issue),
+                "Invalid XP must identify just the affected region and leave other levels readable.");
+        }
+        var recovered = QuestBoardSnapshotReader.ReadData(content, document, "quest-hash", progression, regionCache);
+        Assert(recovered.Regions.Single(region => region.Id == "crypts").ProgressionLevel == 1 &&
+               recovered.Issues.SequenceEqual(board.Issues),
+            "Reusing region definitions must not retain a repaired progression error.");
         Assert(QuestBoardSnapshotReader.Read(content, document, "no-progression").Regions
                 .Where(region => region.HasVisibleProgression).All(region => region.ProgressionLevel is null),
             "Unavailable progression data must not be presented as a known zero level.");
@@ -257,6 +289,22 @@ internal static partial class ContractSuite
         Assert(malformed.Quests.Count == board.Quests.Count && !malformed.Regions.Any(region => region.Id == "vmt_mine") &&
                malformed.Issues.Any(issue => issue.Contains("vmt_mine.dungeon.json", StringComparison.Ordinal)),
             "Unreadable empty-region metadata must produce a diagnostic without discarding saved quests.");
+
+        const string capacityFile = "inventory/board.inventory.system_configs.darkest";
+        Write(game, capacityFile, """inventory_system_config: .type "quest_rewards" .max_slots 1""");
+        var emptyRewards = document.DeepClone().AsObject();
+        emptyRewards["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"] = new JsonObject();
+        var cache = new QuestBoardSnapshotReader.ResourceCache();
+        var emptyBoard = QuestBoardSnapshotReader.ReadData(content, emptyRewards, "empty", null, cache);
+        Assert(emptyBoard.Quests.All(quest => quest.Rewards.Count == 0), "The initial board has no reward entries.");
+        using (File.Open(Path.Combine(game, capacityFile), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var local = QuestBoardSnapshotReader.ReadData(content, document, "first-reward", null, cache with { });
+            Assert(local.Quests[0].Rewards is [{ Type: "gold" }] &&
+                local.Issues.Contains(InventorySlots.InvalidSlot(
+                    document["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject(), "1", 1)),
+                "First-time rewards must use the previously checked capacity without reopening inventory files.");
+        }
         return (board, document);
     }
 

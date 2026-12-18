@@ -5,8 +5,7 @@ namespace DarkestDungeonSaveEditor.Core;
 internal sealed partial class TownEventInitializer
 {
     private sealed record EventTrinket(TrinketDefinition Definition, string Dungeon, IReadOnlyList<uint> Transforms);
-    private TrinketCatalogResult? _trinketCatalog;
-    private TrinketCatalogResult ActiveTrinkets => _trinketCatalog ??= TrinketCatalog.Load(content);
+    private readonly QuestTrinketDefinitions _rewardDefinitions = rewardDefinitions ?? new(content);
     private Dictionary<uint, EventTrinket>? _eventTrinkets;
     private Dictionary<uint, EventTrinket> EventTrinkets => _eventTrinkets ??= LoadEventTrinkets();
     private Dictionary<uint, int>? _rarityRanks;
@@ -33,34 +32,26 @@ internal sealed partial class TownEventInitializer
     private EffectiveInventoryCapacity RetentionInventory => _retentionInventory ??=
         ReadQuestInventory("loot", "TownEvent_RetentionUnavailable");
 
-    private static bool IsHeldTrinket(JsonObject item) => JsonSupport.ReadInt(item, "amount") > 0 &&
-        NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket");
+    private int? _storageCapacity;
+    private int StorageCapacity => _storageCapacity ??=
+        TrinketStorageCatalog.Load(content).Storage?.MaxSlots
+        ?? throw new InvalidDataException(EditorText.Get("TownEvent_StorageUnavailable"));
 
-    private List<JsonObject> ReadRetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves,
+    private static List<JsonObject> ReadTrinkets(JsonNode? items, Func<int> capacity,
         List<string> changes, List<string> warnings)
     {
-        var items = RetainedTrinketItems(saves);
-        if (items.Count == 0) return [];
-        var capacity = RetentionInventory.MaxSlots;
-        var retained = new List<JsonObject>();
-        foreach (var (key, entry) in items)
+        if (items is null or JsonObject { Count: 0 }) return [];
+        return InventorySlots.Read(items, capacity(), message =>
         {
-            // The game skips out-of-range slots on load. Leave the original pool untouched.
-            if (!NativeJsonReader.IsSlotKey(key, capacity))
-            {
-                var message = InventorySlots.InvalidSlot(items, key, capacity);
-                if (!warnings.Contains(message))
-                {
-                    warnings.Add(message);
-                    changes.Add(message);
-                }
-                continue;
-            }
-            if (entry is not JsonObject item) throw new InvalidDataException(JsonSupport.InvalidObjectEntry(items, key));
-            if (IsHeldTrinket(item)) retained.Add(item);
-        }
-        return retained;
+            if (warnings.Contains(message)) return;
+            warnings.Add(message);
+            changes.Add(message);
+        }).Where(TrinketSaveEditor.IsHeldTrinket).ToList();
     }
+
+    private List<JsonObject> SavedQuestTrinkets(JsonObject quest, string inventory,
+        List<string> changes, List<string> warnings) =>
+        ReadTrinkets(quest["completion_reward"]?[inventory]?["items"], () => RewardInventory.MaxSlots, changes, warnings);
 
     private IEnumerable<JsonObject> OrderedRetainedTrinkets(IEnumerable<JsonObject> retained) =>
         retained.OrderBy(RetainedTrinketRarity)
@@ -70,10 +61,12 @@ internal sealed partial class TownEventInitializer
     private int RetainedTrinketRarity(JsonObject item) =>
         RarityRank(RequireEventTrinket(NativeInventoryIdentity.HashSavedField(Text(item, "id"))).Rarity);
 
+    // Preserve the catalog order used for seeded reward draws.
     private Dictionary<uint, EventTrinket> LoadEventTrinkets() =>
-        ActiveTrinkets.Trinkets.ToDictionary(definition => Hash(definition.Id),
-            definition => new EventTrinket(definition, definition.OriginDungeon,
-                definition.TransformTargetIds.Select(Hash).Where(hash => hash != 0).ToArray()));
+        _rewardDefinitions.Entries.OrderBy(definition => definition.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(definition => Hash(definition.Id),
+                definition => new EventTrinket(definition, definition.OriginDungeon,
+                    definition.TransformTargetIds.Select(Hash).Where(hash => hash != 0).ToArray()));
 
     private TrinketDefinition RequireEventTrinket(uint id)
     {
@@ -104,7 +97,7 @@ internal sealed partial class TownEventInitializer
     }
 
     private Dictionary<uint, int> CountOwnedTrinkets(IReadOnlyDictionary<string, JsonObject> saves,
-        IEnumerable<JsonObject> retained)
+        IEnumerable<JsonObject> retained, List<string> changes, List<string> warnings)
     {
         var counts = new Dictionary<uint, int>();
         void CountTrinkets(IEnumerable<JsonObject> trinkets)
@@ -115,13 +108,13 @@ internal sealed partial class TownEventInitializer
                 counts[id] = checked(counts.GetValueOrDefault(id) + 1);
             }
         }
-        void Inventory(JsonNode? items) => CountTrinkets(JsonSupport.SavedObjects(items).Where(IsHeldTrinket));
-        Inventory(Root(saves, "estate")["trinkets"]?["items"]);
+        void Inventory(JsonNode? items) => CountTrinkets(JsonSupport.SavedObjects(items).Where(TrinketSaveEditor.IsHeldTrinket));
+        CountTrinkets(ReadTrinkets(Root(saves, "estate")["trinkets"]?["items"], () => StorageCapacity, changes, warnings));
         foreach (var hero in RosterHeroes(saves).Where(hero => JsonSupport.ReadInt(hero, "roster.status") != 3))
             Inventory(hero["trinkets"]?["items"]);
         CountTrinkets(retained);
         foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
-            Inventory(quest["completion_reward"]?["items_definition"]?["items"]);
+            CountTrinkets(SavedQuestTrinkets(quest, "items_definition", changes, warnings));
         // Native includes the ordinary Nomad Wagon stock, not shard stock.
         if (Root(saves, "town")["buildings"]?["nomad_wagon"]?["store"] is { } storeNode)
         {

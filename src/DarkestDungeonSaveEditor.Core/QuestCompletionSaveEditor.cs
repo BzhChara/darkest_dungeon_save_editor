@@ -15,8 +15,7 @@ public sealed record PreparedQuestCompletionEdit(string SessionId, SaveProfile P
 
 internal static class QuestCompletionSaveEditor
 {
-    // Preserve invalid amounts until the selected goal is checked. A missing amount means zero.
-    internal sealed record Goal(string Id, string Type, int? Amount, double? Percentage, string ItemType, string ItemId,
+    internal sealed record Goal(string Id, string Type, int? Amount, float Percentage, string ItemType, string ItemId,
         string? Error = null)
     {
         internal static Goal Read(JsonElement node)
@@ -24,17 +23,18 @@ internal static class QuestCompletionSaveEditor
             // Other quests can contain ill-formed escaped strings. Only a
             // selected goal can block this edit.
             try { return ReadFields(node); }
-            catch (InvalidOperationException error) { return new("", "", null, null, "", "", error.Message); }
+            catch (InvalidOperationException error) { return new("", "", null, 0, "", "", error.Message); }
         }
 
         private static Goal ReadFields(JsonElement node)
         {
+            var id = NativeJsonReader.ReadCString(node, "id");
             var type = NativeJsonReader.ReadCString(node, "type");
             NativeJsonReader.TryGetProperty(node, "data", out var data);
             NativeJsonReader.TryGetProperty(data, "item", out var item);
-            var amount = QuestBoardSnapshotReader.ReadGoalCount(type, data, item);
+            var (amount, percentage) = QuestBoardSnapshotReader.ReadGoalTarget(id, type, data, item);
             var gathering = type == "gather" && amount > 0;
-            return new(NativeJsonReader.ReadCString(node, "id"), type, amount, NativeJsonReader.ReadFloat(data, "percentage"),
+            return new(id, type, amount, percentage,
                 gathering ? NativeJsonReader.ReadCString(item, "type") : "", gathering ? NativeJsonReader.ReadCString(item, "id") : "");
         }
 
@@ -102,10 +102,6 @@ internal static class QuestCompletionSaveEditor
                     // so the percentage-based target recomputes to zero. Fixed amounts do not.
                     if (definition.RequireAmount() != 0)
                         throw new InvalidOperationException(EditorText.Format("QuestCompletion_FixedBattle", goal.Id));
-                    // Multiplication by zero hides malformed percentages. Validate
-                    // the objective itself before removing any room contents.
-                    if (definition.Percentage is not (> 0 and <= 1))
-                        throw new InvalidDataException(EditorText.Format("QuestCompletion_InvalidBattlePercentage", goal.Id));
                     foreach (var area in snapshot.Areas.Where(OrdinaryRoom))
                     foreach (var tile in area.Tiles.Where(tile => tile.StaticType == 3 &&
                                  tile.RawContent is 1 or 2 or 6 or 10 or 11 or 12))
@@ -165,8 +161,7 @@ internal static class QuestCompletionSaveEditor
     {
         var amount = definition.RequireAmount();
         if (amount != 0) return amount;
-        var percentage = QuestBoardSnapshotReader.RequireExplorePercentage(definition.Id, definition.Percentage);
-        var target = (float)count * percentage;
+        var target = (float)count * definition.Percentage;
         if (!float.IsFinite(target) || target < 0 || target >= int.MaxValue)
             throw new InvalidDataException("Invalid quest goal percentage.");
         return (int)target; // Native float32 multiplication followed by truncation.

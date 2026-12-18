@@ -41,6 +41,18 @@ internal static partial class ContractSuite
         WriteMultiMash(baseRoot, lastPath, Both(".max_slots 4"));
         Expect(content, 4, "Swapping capacity declarations must swap the effective result.", last);
 
+        var prefix = new string('a', 62);
+        WriteMultiMash(baseRoot, lastPath, $"inventory_system_config: .type \"{prefix}中\" .max_slots 7\n");
+        var collisions = new List<string>();
+        Assert(InventorySystemConfigCatalog.ReadCapacity(content.Sources, prefix + "中", [])?.MaxSlots == 7 &&
+               InventorySystemConfigCatalog.ReadCapacity(content.Sources, prefix + "主", collisions) is null &&
+               NativeInventoryIdentity.HashSavedField(prefix + "中") == NativeInventoryIdentity.HashSavedField(prefix + "主") &&
+               NativeInventoryIdentity.HashSavedField(prefix + "中") != NativeInventoryIdentity.HashSavedField(prefix) &&
+               InventorySystemConfigCatalog.ReadCapacity(content.Sources, "raid\0ignored", collisions) is null &&
+               collisions.Count == 2 && collisions.All(issue => issue.Contains("collides", StringComparison.Ordinal)) &&
+               NativeInventoryIdentity.HashSavedField("raid\0ignored") == NativeInventoryIdentity.HashSavedField("raid"),
+            "Hash the first 63 bytes up to NUL, even a partial UTF-8 character, while rejecting distinct config names that collide.");
+
         foreach (var (fields, expected) in new (string, int?)[]
         {
             (".max_slots 3 .max_slots 1", 1),

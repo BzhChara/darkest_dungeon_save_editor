@@ -293,6 +293,12 @@ internal static partial class ContractSuite
         Assert(CaptureSaveFailure(() => Apply()) is InvalidDataException invalid &&
                invalid.Message == EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event"),
             "An attached event quest must reject the same broken goal as a manual preview.");
+        badGoal["goals"]![0]!["type"] = "battle_room";
+        badGoal["goals"]![0]!["data"] = JsonNode.Parse("""{"amount":0,"percentage":"bad"}""");
+        File.WriteAllText(typesPath, badGoal.ToJsonString());
+        Assert(CaptureSaveFailure(() => Apply()) is InvalidDataException invalidTarget &&
+            invalidTarget.Message == EditorText.Format("QuestBoard_InvalidGoalPercentage", "kill_event"),
+            "An event must not create a quest with a malformed battle objective.");
         File.WriteAllText(typesPath, originalTypes);
         definition["dungeon_level"] = 2;
         File.WriteAllText(path, template.ToJsonString());

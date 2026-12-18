@@ -14,12 +14,13 @@ public sealed record QuestBoardEditCatalog(IReadOnlyList<QuestBoardTemplate> Tem
     // Rebinding artwork replaces the previous image diagnostics.
     internal IReadOnlyList<string> DefinitionIssues { get; } = Issues;
 
-    public static QuestBoardEditCatalog Load(ActiveContentSnapshot content) => Load(content, null);
+    public static QuestBoardEditCatalog Load(ActiveContentSnapshot content) => Load(content, null, new(content));
 
-    internal static QuestBoardEditCatalog Load(ActiveContentSnapshot content, QuestBoardSnapshotReader.ResourceCache? resources)
+    internal static QuestBoardEditCatalog Load(ActiveContentSnapshot content, QuestBoardSnapshotReader.ResourceCache? resources,
+        QuestTrinketDefinitions rewards)
     {
         using var buildScope = CatalogBuild.BeginIfNeeded();
-        try { return new TownEventInitializer(content, 0).ReadQuestBoardCatalog(resources); }
+        try { return new TownEventInitializer(content, 0, rewards).ReadQuestBoardCatalog(resources); }
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
         {
             return new([], new Dictionary<string, string>(), [error.Message]);
