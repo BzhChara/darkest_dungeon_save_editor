@@ -53,11 +53,13 @@ public static partial class QuestBoardSnapshotReader
         return level;
     }
 
+    private static bool SupportsPercentage(string type) => type is "explore_room" or "battle_room" or "battle";
+
     internal static (int? Count, float Percentage) ReadGoalTarget(string id, string type, JsonElement data, JsonElement item)
     {
         if (string.IsNullOrWhiteSpace(type))
             throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", id));
-        var usesPercentage = type is "explore_room" or "battle_room" or "battle";
+        var usesPercentage = SupportsPercentage(type);
         if (!usesPercentage && type is not ("kill_monster" or "activate" or "encounter_monster"
             or "deaths_door" or "trait_applied" or "gather")) return (null, 0);
 

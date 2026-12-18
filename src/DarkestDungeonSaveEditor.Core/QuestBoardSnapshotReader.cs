@@ -183,8 +183,8 @@ public static partial class QuestBoardSnapshotReader
         var single = type != "kill_monster" && (type == "survival" ? amount != 0 : amount == 1);
         var template = localization.GetQuestText($"town_quest_goal_start_{(single ? "single" : "plural")}_{type}");
         var plural = localization.GetQuestText("town_quest_goal_start_plural_" + type);
-        var roomGoal = type is "explore_room" or "battle_room";
-        var number = (roomGoal && amount == 0 ? goal.Percentage * 100 : amount).ToString("0", CultureInfo.InvariantCulture);
+        var supportsPercentage = SupportsPercentage(type);
+        var number = (supportsPercentage && amount == 0 ? goal.Percentage * 100 : amount).ToString("0", CultureInfo.InvariantCulture);
         string Format(string text, string alternate, string targetText, string language)
         {
             if (text.Length == 0) text = alternate;
@@ -197,14 +197,17 @@ public static partial class QuestBoardSnapshotReader
                 hasNumber = true;
                 return number;
             });
-            // Each language has one template per room goal, shared by counts and percentages.
-            if (roomGoal && (!hasNumber || (amount == 0) != (text.Contains('%') || text.Contains('％'))))
+            // A localized template can express either a count or a percentage for the same goal type.
+            if (supportsPercentage && (!hasNumber || (amount == 0) != (text.Contains('%') || text.Contains('％'))))
             {
                 var key = (type, amount) switch
                 {
                     ("explore_room", 0) => "QuestBoard_ExploreRoomPercentage",
                     ("explore_room", 1) => "QuestBoard_ExploreOneRoom",
                     ("explore_room", _) => "QuestBoard_ExploreRooms",
+                    ("battle", 0) => "QuestBoard_BattlePercentage",
+                    ("battle", 1) => "QuestBoard_OneBattle",
+                    ("battle", _) => "QuestBoard_Battles",
                     (_, 0) => "QuestBoard_RoomBattlePercentage",
                     (_, 1) => "QuestBoard_OneRoomBattle",
                     _ => "QuestBoard_RoomBattles"

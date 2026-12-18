@@ -52,6 +52,8 @@ The board has an independent detail pane on the left and the native map backgrou
 
 The toolbar shows the saved task count. Interaction requires a loaded profile and the same ready, idle, game-stopped state used by the battle view. Game exit alone does not unlock the board: synchronization must finish first. Scene changes switch between the real town board and the battle map. Opening menus and browsing choices do not scan resource hashes; the guarded preview and commit perform the expensive checks.
 
+The board displays a fixed count for `explore_room`, `battle_room` and `battle` when the goal has a positive amount. Otherwise it displays the percentage. Each language uses the game template if it can express the target. The built-in wording distinguishes ordinary battles from room battles.
+
 The current reward area shows the saved completion and recovery inventories; wave threshold reward schedules are not displayed as immediate rewards. Missing localization falls back to the other language or the saved ID; unknown saved goal definitions retain their IDs and emit a diagnostic. Camping follows the native quest-select display rules below; multiple provision files do not make the count unknown.
 
 ## Effective map layout and icon geometry
