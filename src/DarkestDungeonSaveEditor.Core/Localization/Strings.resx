@@ -4938,6 +4938,15 @@ Backup directory:
   <data name="QuestBoard_MissingTrinket" xml:space="preserve">
     <value>Quest reward trinket cannot be resolved: {0}.</value>
   </data>
+  <data name="QuestBoard_RewardInventoryUnavailable" xml:space="preserve">
+    <value>Cannot determine the active quest_rewards capacity. {0}</value>
+  </data>
+  <data name="QuestBoard_RewardStackUnavailable" xml:space="preserve">
+    <value>Quest rewards use stack limits, but the stack size for type “{0}” and ID “{1}” is missing or invalid.</value>
+  </data>
+  <data name="QuestBoard_RewardOverflow" xml:space="preserve">
+    <value>Quest “{0}” filled all {1} reward slots. The reward omits {3} units of “{2}”.</value>
+  </data>
   <data name="QuestBoard_NoGoals" xml:space="preserve">
     <value>This quest has no objective that the game can load.</value>
   </data>

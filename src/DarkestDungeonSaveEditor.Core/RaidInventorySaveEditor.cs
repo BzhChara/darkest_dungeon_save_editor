@@ -103,6 +103,7 @@ public static class RaidInventorySaveEditor
                 }
             }
 
+            var slots = new InventorySlots(items, inventoryCapacity);
             while (remainingIncrease > 0)
             {
                 if (items.Count >= inventoryCapacity)
@@ -112,7 +113,7 @@ public static class RaidInventorySaveEditor
                         EditorText.Format("RaidInventorySaveEditor_002", items.Count, inventoryCapacity));
                 }
 
-                var slot = FindFirstFreeSlot(items, inventoryCapacity);
+                var slot = slots.NextFree();
                 var stackAmount = Math.Min(stackLimit.Value, remainingIncrease);
                 items[slot] = CreateItem(definition, stackAmount);
                 remainingIncrease -= stackAmount;
@@ -194,20 +195,6 @@ public static class RaidInventorySaveEditor
         }
 
         return amount.Value;
-    }
-
-    private static string FindFirstFreeSlot(JsonObject items, int inventoryCapacity)
-    {
-        for (var slot = 0; slot < inventoryCapacity; slot++)
-        {
-            var key = slot.ToString(CultureInfo.InvariantCulture);
-            if (!items.ContainsKey(key))
-            {
-                return key;
-            }
-        }
-
-        throw new InvalidOperationException("The expedition inventory has no addressable empty slot.");
     }
 
     private static JsonObject CreateItem(QuantityItemDefinition definition, int amount) => new()

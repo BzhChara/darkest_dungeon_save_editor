@@ -66,13 +66,10 @@ public static class TrinketSaveEditor
                 $"{existingEntries} + {copies} > {storageCapacity}.");
         }
 
-        var nextNumericKey = FindHighestNumericKey(items);
-
+        var slots = new InventorySlots(items, storageCapacity);
         for (var index = 0; index < copies; index++)
         {
-            nextNumericKey++;
-            items[nextNumericKey.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
-                CreatePristineInstance(definition);
+            items[slots.NextFree()] = CreatePristineInstance(definition);
         }
 
         return (
@@ -102,20 +99,6 @@ public static class TrinketSaveEditor
             pair.Value is JsonObject item &&
             NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) == TrinketTypeHash &&
             NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "id")) == hash);
-    }
-
-    private static int FindHighestNumericKey(JsonObject items)
-    {
-        var highest = -1;
-        foreach (var key in items.Select(pair => pair.Key))
-        {
-            if (int.TryParse(key, out var value))
-            {
-                highest = Math.Max(highest, value);
-            }
-        }
-
-        return highest;
     }
 
     internal static JsonObject CreatePristineInstance(TrinketDefinition definition)

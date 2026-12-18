@@ -4938,6 +4938,15 @@
   <data name="QuestBoard_MissingTrinket" xml:space="preserve">
     <value>无法解析任务奖励饰品：{0}。</value>
   </data>
+  <data name="QuestBoard_RewardInventoryUnavailable" xml:space="preserve">
+    <value>无法确定当前生效的任务奖励容量（quest_rewards）。{0}</value>
+  </data>
+  <data name="QuestBoard_RewardStackUnavailable" xml:space="preserve">
+    <value>任务奖励启用了堆叠限制，类型为“{0}”、ID 为“{1}”的物品缺少有效的堆叠上限。</value>
+  </data>
+  <data name="QuestBoard_RewardOverflow" xml:space="preserve">
+    <value>任务“{0}”的 {1} 个奖励格已满，有 {3} 件“{2}”无法放入奖励。</value>
+  </data>
   <data name="QuestBoard_NoGoals" xml:space="preserve">
     <value>该任务没有游戏能够载入的任务目标。</value>
   </data>

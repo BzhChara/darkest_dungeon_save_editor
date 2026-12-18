@@ -56,6 +56,8 @@ internal static partial class ContractSuite
                        {"id":"vampire","is_positive":false,"random_chance":0,"buffs":[]},
                        {"id":"singleton","is_positive":false,"random_chance":0,"buffs":[]}]}
             """);
+        Write("inventory/base.inventory.system_configs.darkest",
+            """inventory_system_config: .type "quest_rewards" .max_slots 16 .use_stack_limits false""");
         Write("inventory/event.inventory.items.darkest", """
             inventory_item: .type "gold" .id "" .base_stack_limit 1750
             inventory_item: .type "heirloom" .id "crest" .base_stack_limit 12

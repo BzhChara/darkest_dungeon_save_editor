@@ -4,7 +4,10 @@ using System.Text;
 namespace DarkestDungeonSaveEditor.Core;
 
 internal sealed record EffectiveInventoryCapacity(
-    int MaxSlots, ActiveContentSource Source, string SourcePath, string SourceSha256);
+    int MaxSlots, ActiveContentSource Source, string SourcePath, string SourceSha256)
+{
+    internal bool UseStackLimits { get; init; }
+}
 
 internal static class InventorySystemConfigCatalog
 {
@@ -34,6 +37,7 @@ internal static class InventorySystemConfigCatalog
 
         var targetHash = HashType(type);
         EffectiveInventoryCapacity? capacity = null;
+        var useStackLimits = false;
         var lastAssignmentPath = string.Empty;
         foreach (var file in files)
         {
@@ -56,9 +60,10 @@ internal static class InventorySystemConfigCatalog
                         continue;
                     }
 
-                    // Build 27890: 0x1404C81C0 reuses the hash-keyed config object.
-                    // 0x1404C83EF finds the last max_slots field; omission skips
-                    // assignment, otherwise atoi replaces node+0x64 in file order.
+                    // Native 0x1404D3A14 and 0x1404D3A4F assign these fields independently.
+                    // A later declaration may override just one field of the same inventory.
+                    if (NativeDarkestReader.ReadBoolean(body, ".use_stack_limits") is { } enabled)
+                        useStackLimits = enabled;
                     if (NativeDarkestReader.FindValue(body, ".max_slots") < 0) continue;
                     lastAssignmentPath = file.Path;
                     var slots = NativeDarkestReader.ReadInt(body, ".max_slots");
@@ -80,8 +85,9 @@ internal static class InventorySystemConfigCatalog
             issues.Add(lastAssignmentPath.Length == 0
                 ? $"No active positive {type} max_slots assignment was found; capacity editing is disabled."
                 : $"The final {type} max_slots assignment is invalid or non-positive; capacity editing is disabled instead of falling back to an earlier value: {lastAssignmentPath}");
+            return null;
         }
-        return capacity;
+        return capacity with { UseStackLimits = useStackLimits };
     }
 
     private static uint HashType(string type)

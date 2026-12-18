@@ -340,7 +340,7 @@ Real game loading after a deliberate raid edit remains a separate authorized smo
 | Limit | Editor behavior |
 | --- | --- |
 | Per-trinket definition `limit` | Count existing inventory copies plus the requested addition. Exceeding it produces a prominent warning, but console mode allows the explicit write. |
-| Total `trinket_storage.max_slots` | Count current and resulting inventory occupancy. Exceeding effective capacity is a hard stop. |
+| Total `trinket_storage.max_slots` | Reject additions exceeding effective capacity. As in the raid bag, fill the lowest numbered free slots within capacity and leave occupied slots in place. |
 
 Total capacity uses the same native config loader as the raid bag, with exact type `trinket_storage`. After same-path file overrides, the last assigned `.max_slots` wins; later records without that field retain it. Repeated fields use the last field and native integer-prefix conversion. A final non-positive or out-of-range result, an unreadable effective config, a native type-hash collision, or unresolved file order disables writes. A later known valid assignment can replace an earlier invalid numeric value. Different values in different ordered files are not inherently a conflict. The editor must not silently revive an earlier capacity after an invalid final assignment. See [inventory config semantics](resource-duplicate-semantics.md#7-inventory-system-capacity).
 

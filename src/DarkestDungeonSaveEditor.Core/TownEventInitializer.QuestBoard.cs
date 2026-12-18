@@ -130,7 +130,7 @@ internal sealed partial class TownEventInitializer
         { Regions = snapshot.Regions };
     }
 
-    internal JsonObject CreateBoardQuest(IReadOnlyDictionary<string, JsonObject> saves, string key)
+    internal JsonObject CreateBoardQuest(IReadOnlyDictionary<string, JsonObject> saves, string key, List<string> warnings)
     {
         var entry = BoardTemplates(prepareRewards: key.StartsWith("generated:", StringComparison.Ordinal))
             .Where(item => item.Key == key)
@@ -151,7 +151,7 @@ internal sealed partial class TownEventInitializer
         if (SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
             throw new InvalidOperationException(EditorText.Format("QuestBoard_Duplicate", id));
         var slot = NextKey(board);
-        AddPlotQuest(saves, definition, [], [], entry.Generated ? QuestSource.BoardGenerated : QuestSource.BoardPlot);
+        AddPlotQuest(saves, definition, [], warnings, entry.Generated ? QuestSource.BoardGenerated : QuestSource.BoardPlot);
         return board[slot]?.AsObject() ?? throw new InvalidDataException("Quest initialization produced no entry.");
     }
 

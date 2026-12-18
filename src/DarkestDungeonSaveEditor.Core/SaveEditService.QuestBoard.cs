@@ -83,8 +83,9 @@ public sealed partial class SaveEditService
             if (request.Kind == QuestBoardEditKind.Delete) return new(request.Kind, previous, null, []);
         }
 
+        var warnings = new List<string>();
         var created = new TownEventInitializer(content, RandomNumberGenerator.GetInt32(int.MaxValue))
-            .CreateBoardQuest(saves, request.TemplateKey!);
+            .CreateBoardQuest(saves, request.TemplateKey!, warnings);
         if (originalOrder is not null)
         {
             // Replace in place as one mutation. No ignored/failed-quest callback,
@@ -97,7 +98,7 @@ public sealed partial class SaveEditService
         var after = QuestBoardSnapshotReader.Read(content, document, "");
         var result = request.Kind == QuestBoardEditKind.Replace
             ? after.Quests.Single(item => item.SaveKey == request.SaveKey) : after.Quests.Last();
-        return new(request.Kind, previous, result, []);
+        return new(request.Kind, previous, result, warnings);
     }
 
     public async Task<SaveCommitResult> CommitAsync(PreparedQuestBoardEdit prepared, CancellationToken cancellationToken = default)

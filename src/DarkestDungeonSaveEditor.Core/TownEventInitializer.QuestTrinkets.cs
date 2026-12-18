@@ -32,7 +32,9 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"));
 
     private IEnumerable<JsonObject> OrderedRetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves) =>
-        RetainedTrinkets(saves).OrderBy(item => RetainedTrinketRarity(item));
+        RetainedTrinkets(saves).OrderBy(RetainedTrinketRarity)
+            // Native 0x140580E30 visits occupied slots in numeric order, regardless of JSON member order.
+            .ThenBy(item => int.Parse(item.GetPropertyName(), System.Globalization.CultureInfo.InvariantCulture));
 
     private int RetainedTrinketRarity(JsonObject item) =>
         RarityRank(RequireEventTrinket(NativeInventoryIdentity.HashSavedField(Text(item, "id"))).Rarity);

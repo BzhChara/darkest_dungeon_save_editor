@@ -85,7 +85,8 @@ internal sealed partial class TownEventInitializer
         var owned = CountOwnedTrinkets(saves);
         var rewardTemplate = source == QuestSource.BoardGenerated
             ? BoardGeneratedReward(template, owned) : template["completion_reward"]?.AsObject() ?? new JsonObject();
-        var reward = BuildQuestReward(rewardTemplate, owned, isCompletion: true);
+        var omitted = new Dictionary<(string Type, string Id), long>();
+        var reward = BuildQuestReward(rewardTemplate, owned, omitted);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
         foreach (var additional in AdditionalTrinketRewards(definition))
         {
@@ -100,26 +101,23 @@ internal sealed partial class TownEventInitializer
             // quest is outside the native ownership count until all draws finish.
             var chosen = eligible[_random.Next(eligible.Length)].Definition;
             NativeInventoryIdentity.RequireWritable(chosen.SaveIdentityIssue);
-            AddCompletionReward(items, TrinketSaveEditor.CreatePristineInstance(chosen));
+            AddCompletionReward(items, TrinketSaveEditor.CreatePristineInstance(chosen), omitted);
         }
         var retentionCount = JsonSupport.ReadInt(definition, "trinket_retention_count") ?? 0;
         if (retentionCount < 0) throw new InvalidDataException("Negative quest trinket retention count.");
         if (retentionCount > 0)
         {
             var rewards = new JsonObject();
+            // Native 0x140580DD4 initializes a separate quest_rewards inventory.
             foreach (var retained in OrderedRetainedTrinkets(saves).Take(retentionCount))
-            {
-                // Native 0x14057726C-0x140577280 copies the existing inventory
-                // instance, preserving counters and other saved item state.
-                rewards[NextKey(rewards)] = retained.DeepClone();
-            }
+                AddCompletionReward(rewards, retained, omitted);
             // The top-level retention list remains unchanged until settlement.
             if (rewards.Count > 0) reward["trinket_retention_ids"] = new JsonObject { ["items"] = rewards };
         }
         quest["completion_reward"] = reward;
         var thresholds = new JsonObject();
         foreach (var pair in RewardSlots(template["threshold_rewards"], "threshold_rewards"))
-            thresholds[pair.Key] = BuildQuestReward(pair.Value, owned, isCompletion: false);
+            thresholds[pair.Key] = BuildQuestReward(pair.Value, owned, completionOverflow: null);
         quest["threshold_rewards"] = thresholds;
         if (requestedModifiers.Length > 0)
         {
@@ -138,6 +136,13 @@ internal sealed partial class TownEventInitializer
         if (Flag(definition, "is_progression", false)) _generatedProgressionDungeons.Add(dungeonHash);
         if (retentionCount > 0) _generatedRetentionDungeons.Add(dungeonHash);
         changes.Add(EditorText.Format("TownEvent_QuestCreated", id));
+        foreach (var (item, amount) in omitted)
+        {
+            var name = item.Id.Length == 0 ? item.Type : $"{item.Type}/{item.Id}";
+            var warning = EditorText.Format("QuestBoard_RewardOverflow", id, RewardInventory.MaxSlots, name, amount);
+            changes.Add(warning);
+            warnings.Add(warning);
+        }
     }
 
     private string PlotQuestUnavailableReason(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition)
@@ -232,7 +237,15 @@ internal sealed partial class TownEventInitializer
         .GroupBy(item => (NativeInventoryIdentity.HashSavedField(Text(item, "type")), NativeInventoryIdentity.HashSavedField(Text(item, "id"))))
         .ToDictionary(group => group.Key, group => group.Sum(item => (long)TownEventSaveEditor.RequiredInt(item, "amount")));
 
-    private HashSet<NativeQuantityItemIdentity>? _rewardItems;
+    private EffectiveInventoryCapacity? _rewardInventory;
+    private EffectiveInventoryCapacity RewardInventory => _rewardInventory ??= ReadRewardInventory();
+    private Dictionary<NativeQuantityItemIdentity, int?>? _rewardItems;
+
+    // The town wallet would merge typed IDs and omit supplies and expedition-only definitions.
+    private Dictionary<NativeQuantityItemIdentity, int?> RewardItemLimits => _rewardItems ??=
+        QuantityItemCatalog.LoadDefinitions(content, QuantityItemSaveContext.Raid)
+            .Where(item => !item.HasProviderConflict && item.SaveIdentityIssue.Length == 0)
+            .ToDictionary(NativeQuantityItemIdentity.FromDefinition, item => item.BaseStackLimit);
 
     private TrinketDefinition? RequireQuestRewardItem(string type, string id)
     {
@@ -249,35 +262,64 @@ internal sealed partial class TownEventInitializer
             return typeHash == Hash("trinket") ? trinket.Definition : null;
         }
 
-        // Quest rewards are inventory instances. The town wallet would merge
-        // typed IDs and omit supplies and other expedition-only definitions.
-        _rewardItems ??= QuantityItemCatalog.LoadDefinitions(content, QuantityItemSaveContext.Raid)
-            .Where(item => !item.HasProviderConflict && item.SaveIdentityIssue.Length == 0)
-            .Select(NativeQuantityItemIdentity.FromDefinition).ToHashSet();
-        if (!_rewardItems.Contains(NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id)))
+        if (!RewardItemLimits.ContainsKey(NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id)))
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingItem", type, id));
         return null;
     }
 
-    // Native quest_rewards stacks fixed and rolled items by type and ID.
-    // With .use_stack_limits false only the signed amount field bounds a stack.
-    private static void AddCompletionReward(JsonObject items, JsonObject item)
+    private EffectiveInventoryCapacity ReadRewardInventory()
     {
-        var identity = NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, Text(item, "type"), Text(item, "id"));
+        var issues = new List<string>();
+        return InventorySystemConfigCatalog.ReadCapacity(content.Sources, "quest_rewards", issues)
+            ?? throw new InvalidDataException(EditorText.Format("QuestBoard_RewardInventoryUnavailable", string.Join(" ", issues)));
+    }
+
+    private void AddCompletionReward(JsonObject items, JsonObject item, Dictionary<(string Type, string Id), long> omitted)
+    {
+        var inventory = RewardInventory;
+        var type = Text(item, "type");
+        var id = Text(item, "id");
+        var identity = NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id);
+        var limit = int.MaxValue;
+        if (inventory.UseStackLimits)
+        {
+            // The game creates trinket and unlock inventory definitions with a stack size of one.
+            if (identity.Type == Hash("trinket") || identity.Type == Hash("trinket_unlock")) limit = 1;
+            else if (RewardItemLimits[identity] is > 0 and int size) limit = size;
+            else throw new InvalidDataException(EditorText.Format("QuestBoard_RewardStackUnavailable", type, id));
+        }
+
+        // 0x1405DFD9B matches type and ID. 0x1405E1496 adds units to the existing
+        // instance, retaining its owner, counters, buffs and transformation state.
         var remaining = TownEventSaveEditor.RequiredInt(item, "amount");
+        // The per-unit unlock flag travels with the first unit transferred (0x1405E14A7).
+        var unlocked = item["unlocked"]?.GetValue<bool>() == true;
         foreach (var slot in SavedObjects(items).Where(identity.Matches))
         {
             var amount = TownEventSaveEditor.RequiredInt(slot, "amount");
-            var added = Math.Min(remaining, int.MaxValue - amount);
+            if (amount >= limit) continue;
+            var added = Math.Min(remaining, limit - amount);
             slot["amount"] = amount + added;
+            if (unlocked) slot["unlocked"] = true;
+            unlocked = false;
             remaining -= added;
             if (remaining == 0) return;
         }
-        item["amount"] = remaining;
-        items[NextKey(items)] = item;
+        while (remaining > 0 && items.Count < inventory.MaxSlots)
+        {
+            var stack = item.DeepClone().AsObject();
+            var added = Math.Min(remaining, limit);
+            stack["amount"] = added;
+            if (!unlocked) stack.Remove("unlocked");
+            unlocked = false;
+            items[items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)] = stack;
+            remaining -= added;
+        }
+        if (remaining > 0) omitted[(type, id)] = omitted.GetValueOrDefault((type, id)) + remaining;
     }
 
-    private JsonObject BuildQuestReward(JsonObject template, IReadOnlyDictionary<uint, int> owned, bool isCompletion)
+    private JsonObject BuildQuestReward(JsonObject template, IReadOnlyDictionary<uint, int> owned,
+        Dictionary<(string Type, string Id), long>? completionOverflow)
     {
         var items = new JsonObject();
         foreach (var item in RewardItems(template))
@@ -299,8 +341,8 @@ internal sealed partial class TownEventInitializer
                     ["hero_name"] = "", ["previous_trinket_id"] = "", ["did_transform"] = false, ["trinkets_gained_count"] = 0 };
             }
             saved["amount"] = amount;
-            if (isCompletion) AddCompletionReward(items, saved);
-            else items[NextKey(items)] = saved;
+            if (completionOverflow is null) items[NextKey(items)] = saved; // Authored threshold slots.
+            else AddCompletionReward(items, saved, completionOverflow);
         }
         return CreateQuestRewardRecord(template, items);
     }

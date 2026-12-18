@@ -80,6 +80,7 @@ internal static partial class ContractSuite
         await VerifyQuestDefinitionIsolationAsync(fixture.Content, fixture.Service, catalog, original["persist.quest.json"]);
         var locked = catalog.Templates.Single(item => item.Quest.Id == "locked_board_plot");
         await VerifyBoardPreviewReadsAsync(fixture, locked.Key, original["persist.quest.json"]);
+        await VerifyQuestRewardInventoryAsync(fixture, ordinary.Key, locked.Key, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
         Assert(deleted.Preview is { Previous.Id: "generated_1", Result: null }, "Deletion previews only the previous quest.");
         var staleHashes = new Dictionary<string, string?>(deleted.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
@@ -135,13 +136,13 @@ internal static partial class ContractSuite
         var limited = JsonNode.Parse(generation)!;
         limited["generation"]!["rewards"]!["trinket_chance_table"]![0]!["rarity"] = "event_rarity";
         File.WriteAllText(generationPath, limited.ToJsonString());
-        bool RollPrize() => initializer.CreateBoardQuest(copies, ordinary.Key)["completion_reward"]!["items_definition"]!["items"]!
+        bool RollPrize() => initializer.CreateBoardQuest(copies, ordinary.Key, [])["completion_reward"]!["items_definition"]!["items"]!
             .AsObject().Any(item => item.Value!["id"]!.GetValue<string>() == "quest_prize");
         Assert(RollPrize() && !RollPrize(), "A new quest roll must count the previous quest's limited trinket reward.");
         File.WriteAllText(generationPath, generation);
         copies["persist.quest.json"]["base_root"]!["trinket_retention_ids"]!["items"]!["0"] =
             new JsonObject { ["type"] = "trinket", ["id"] = "old_owned", ["amount"] = 1, ["added_buffs"] = 7 };
-        var recovery = initializer.CreateBoardQuest(copies, catalog.Templates.Single(item => item.Quest.Id == "recover_board_plot").Key);
+        var recovery = initializer.CreateBoardQuest(copies, catalog.Templates.Single(item => item.Quest.Id == "recover_board_plot").Key, []);
         Assert(recovery["completion_reward"]!["trinket_retention_ids"]!["items"]!.AsObject().Count == 1 &&
             recovery["completion_reward"]!["trinket_retention_ids"]!["items"]!["0"]!["added_buffs"]!.GetValue<int>() == 7 &&
             copies["persist.quest.json"]["base_root"]!["trinket_retention_ids"]!["items"]!.AsObject().Count == 1,
@@ -196,6 +197,60 @@ internal static partial class ContractSuite
         });
         Console.WriteLine("PASS: Quest board catalog, native-shaped generation, manual eligibility, deletion/replacement, DSON, backup and guarded recovery.");
         Console.WriteLine("Artifacts: " + root);
+    }
+
+    private static async Task VerifyQuestRewardInventoryAsync(TownEventFixture fixture,
+        string generatedKey, string plotKey, string questHash)
+    {
+        var mod = new ActiveContentSource("reward-inventory", "Quest rewards", "local",
+            Path.Combine(fixture.Root, "reward-mod"), 1000);
+        var content = fixture.Content with { Sources = [.. fixture.Content.Sources, mod], Resolution = null };
+        const string config = "inventory_system_config: .type \"quest_rewards\" ";
+        var path = WriteMultiMash(mod.Directory, "inventory/rewards.inventory.system_configs.darkest",
+            config + ".use_stack_limits true\n" + config + ".max_slots 16");
+        WriteFixtureManifest(mod.Directory);
+        Task<PreparedQuestBoardEdit> Preview(string key) => fixture.Service.PrepareQuestBoardEditAsync(content.Profile,
+            new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        var generated = await Preview(generatedKey);
+        Assert(generated.Preview.Result!.Rewards.Where(item => item.Type == "gold").Select(item => item.Amount)
+                .SequenceEqual([1750, 1250]) && generated.Preview.Warnings.Count == 0,
+            "With stack limits, generated gold fills existing stacks before opening another slot.");
+        var plot = await Preview(plotKey);
+        var stacks = plot.Preview.Result!.Rewards;
+        Assert(stacks.Count == 16 && stacks.Where(item => item.Type == "gold").Sum(item => item.Amount) == 15000 &&
+            stacks.Count(item => item.Type == "trinket_unlock" && item.Amount == 1) == 3 &&
+            stacks.Count(item => item.Type == "trinket" && item.Id == "quest_prize" && item.Amount == 1) == 3 &&
+            plot.Preview.Warnings.Count == 0, "Trinkets, repeated draws and unlocks occupy individual slots when stacking is limited.");
+
+        File.WriteAllText(path, config + ".max_slots 1 .use_stack_limits true");
+        var limited = await Preview(generatedKey);
+        Assert(limited.Preview.Result!.Rewards is [{ Type: "gold", Amount: 1750 }] &&
+            limited.Preview.Warnings.Count(line => line == EditorText.Format("QuestBoard_RewardOverflow",
+                limited.Preview.Result.Id, 1, "gold", 1250)) == 1,
+            "Overflow reports the total omitted amount for each reward after binary roundtrip.");
+        File.WriteAllText(path, config + ".max_slots 2");
+        await AssertBoardRejectedAsync(() => fixture.Service.CommitAsync(limited),
+            "A changed quest inventory config must invalidate an existing preview.");
+        var full = await Preview(plotKey);
+        Assert(full.Preview.Result!.Rewards is [{ Type: "gold", Amount: 15000 }, { Id: "quest_prize", Amount: 3 }] &&
+            full.Preview.Warnings.Count == 2, "A full inventory still accepts additional units in an existing stack.");
+
+        File.WriteAllText(path, config + ".max_slots 1");
+        var recover = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+        var pool = recover["persist.quest.json"]["base_root"]!["trinket_retention_ids"]!["items"]!.AsObject();
+        pool["0"] = new JsonObject { ["id"] = "old_owned", ["type"] = "trinket", ["amount"] = 1, ["hero_name"] = "Dismas" };
+        pool["1"] = new JsonObject { ["id"] = "old_owned", ["type"] = "trinket", ["amount"] = 1, ["hero_name"] = "Reynauld" };
+        var recoverKey = QuestBoardEditCatalog.Load(content).Templates.Single(t => t.Quest.Id == "recover_board_plot").Key;
+        var preview = SaveEditService.BuildQuestBoardPreview(content,
+            new(QuestBoardEditKind.Create, questHash, TemplateKey: recoverKey), recover, new CatalogBuild());
+        Assert(preview.Result!.Rewards is [{ IsRecovery: true, Amount: 2, Id: "old_owned" }] &&
+            preview.Warnings.Count == 0 && pool.Count == 2, "Manual recovery displays a single stack for two lost owners.");
+
+        File.WriteAllText(path, config + ".max_slots 0");
+        var invalid = await CaptureSaveFailureAsync(() => Preview(plotKey));
+        Assert(invalid is InvalidDataException && invalid.Message.Contains("quest_rewards") &&
+            ProfileFilesHash(content.Profile.ProfileDirectory)["persist.quest.json"] == questHash,
+            "An invalid effective reward capacity rejects generation without changing the board.");
     }
 
     private static async Task VerifyBoardPreviewReadsAsync(TownEventFixture fixture, string templateKey, string questHash)
@@ -708,7 +763,7 @@ internal static partial class ContractSuite
             copy["persist.quest.json"]["base_root"]!["quests"] = new JsonObject();
             try
             {
-                var quest = initializer.CreateBoardQuest(copy, template.Key);
+                var quest = initializer.CreateBoardQuest(copy, template.Key, []);
                 var questDocument = copy["persist.quest.json"];
                 var source = Path.Combine(root, "native-proposed.json");
                 JsonSupport.WriteObject(source, questDocument);
