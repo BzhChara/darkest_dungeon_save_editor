@@ -29,6 +29,12 @@ internal static partial class ContractSuite
         JsonObject RosterHeroesSeed,
         DsonSaveCodec Codec);
 
+    private static void CreateBaseGameResources(string game)
+    {
+        WriteMultiMash(game, "dungeons/crypts/crypts.dungeon.json", """{"requires_quest_to_display":true}""");
+        WriteMultiMash(game, "monsters/skeleton_common/skeleton_common_A/skeleton_common_A.info.darkest", "display: .size 1\n");
+    }
+
     private static ContractFixture BuildContractFixture(string repositoryRoot)
     {
         var jarPath = Path.Combine(
@@ -66,6 +72,7 @@ internal static partial class ContractSuite
                 .Equals(Path.Combine(standaloneApplicationDirectory, "logs"), StringComparison.OrdinalIgnoreCase),
             "Standalone logging should fall back to a logs directory beside the application.");
         var gameRoot = Path.Combine(runRoot, "game");
+        CreateBaseGameResources(gameRoot);
         var workshopRoot = Path.Combine(runRoot, "workshop");
         var activeWorkshopRoot = Path.Combine(workshopRoot, "111");
         var disabledWorkshopRoot = Path.Combine(workshopRoot, "222");

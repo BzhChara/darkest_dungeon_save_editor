@@ -66,6 +66,7 @@ internal static partial class ContractSuite
             var nativeMash = WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest",
                 "hall: .chance 1 .types native\nroom: .chance 1 .types native\nboss: .chance 1 .types native\n");
             WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types lost\nhall: .chance 1 .types valid\n");
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, ["native", "valid", "added"]);
             var localProject = Path.Combine(mods, "monster-provider", "project.xml");
             if (scenario == "unmapped-local")
@@ -151,6 +152,38 @@ internal static partial class ContractSuite
             var nativeTile = originalMap["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooC"]!.DeepClone();
             var stable = await bridge.ReconcileAsync(content, game, mods);
             Assert(!stable.Changed && !stable.Deferred, "Placing valid direct/Bridge encounters must not invalidate their own history.");
+            if (scenario == "direct-only")
+            {
+                foreach (var wrong in new[] { Path.Combine(game, "dungeons"), mods })
+                {
+                    var wrongMods = Path.Combine(wrong, "mods");
+                    var misplaced = await ActiveContentResolver.ResolveAsync(profile, wrong, null, wrongMods, codec, locations.WorkspaceDirectory);
+                    var expected = EditorText.Format("ActiveContentResolver_InvalidGameRoot", wrong, "dungeons/crypts/crypts.dungeon.json");
+                    Assert(ModLoadFailure(misplaced) == expected &&
+                        (await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(misplaced, wrong, wrongMods))).Message == expected &&
+                        ComputeSha256(mapPath) == beforeMap, "A game subdirectory must never turn a recorded battle into an empty encounter table.");
+                }
+            }
+            if (scenario == "cleanup")
+            {
+                var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
+                var prior = File.ReadAllBytes(gamePath);
+                var doc = JsonSupport.ReadObject(gamePath);
+                Directory.CreateDirectory(Path.Combine(game, "dlc/580100_crimson_court/shared"));
+                doc["base_root"]!["dlc"] = JsonNode.Parse("""{"0":{"name":"crimson_court"}}""");
+                JsonSupport.WriteObject(gamePath, doc);
+                var missingDlc = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+                var files = Directory.EnumerateFiles(installed!.PackageDirectory, "*", SearchOption.AllDirectories)
+                    .ToDictionary(path => path, ComputeSha256);
+                foreach (var inspect in new[] { true, false })
+                {
+                    var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(missingDlc, game, mods, inspectOnly: inspect));
+                    Assert(error.Message.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "crimson_court")) &&
+                        ComputeSha256(mapPath) == beforeMap && files.All(file => ComputeSha256(file.Key) == file.Value),
+                        "An enabled missing DLC must block inspection and maintenance without changing the map or package.");
+                }
+                File.WriteAllBytes(gamePath, prior);
+            }
             if (scenario == "cleanup") VerifyBattleHistoryScope(locations, profile, snapshot, localCommit);
             if (scenario == "unmapped-local")
             {
@@ -161,7 +194,7 @@ internal static partial class ContractSuite
                 Assert(unresolvedContent.Issues.Any(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.MissingLocal),
                     "The real resolver must report the unmapped enabled local Mod despite its files remaining installed.");
                 var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(unresolvedContent, game, mods));
-                Assert(error is InvalidOperationException && error.Message.Contains(EditorText.Get("ActiveContentResolver_UnresolvedMods"), StringComparison.Ordinal) &&
+                Assert(error is InvalidOperationException && error.Message.Contains(EditorText.Get("ActiveContentResolver_UnresolvedSources"), StringComparison.Ordinal) &&
                     ComputeSha256(mapPath) == beforeMap && packageHashes.All(pair => ComputeSha256(pair.Key) == pair.Value),
                     "An unresolved project title must not turn installed monsters into missing formations or clear any placement.");
                 File.WriteAllText(localProject, "<project><Title>Monster Provider</Title></project>");

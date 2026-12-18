@@ -183,7 +183,7 @@ public static partial class HeroClassCatalog
                 issues.Add($"Failed to read buff definitions '{file.Path}': {ex.Message}");
             }
         }
-        if (buffResolutionIssues.Count > 0 || ActiveContentResolver.HasUnresolvedModSources(activeContent) ||
+        if (buffResolutionIssues.Count > 0 || ActiveContentResolver.HasUnresolvedSources(activeContent) ||
             activeContent.Sources.Any(source => !Directory.Exists(source.Directory)))
         {
             // Unknown providers have no provable slot relative to the files above.
@@ -265,7 +265,7 @@ public static partial class HeroClassCatalog
                     .Select(ContentLocalizationCatalog.GetQuirkKey)));
         issues.AddRange(localization.Issues);
         var effectLinksComplete = effectReads.CanProveAbsence &&
-            !ActiveContentResolver.HasUnresolvedModSources(activeContent) &&
+            !ActiveContentResolver.HasUnresolvedSources(activeContent) &&
             activeContent.Sources.All(source => Directory.Exists(source.Directory));
         var effectiveEffects = ResolveEffectDefinitions(effectCandidates, effectReads, effectLinksComplete, issues);
         var effectiveQuirks = ResolveQuirkDefinitions(quirkCandidates, quirkReads, issues);
@@ -355,7 +355,7 @@ public static partial class HeroClassCatalog
             RandomInitialQuirks = quirkCandidates.Select(quirk => BuildInitialQuirk(
                 quirk with { Id = NativeJsonReader.CString(quirk.Id) }, verifiedQuirks, buffsByHash, knownBuffHashes)).ToArray(),
             RandomInitialQuirksComplete = quirkReads.CanProveAbsence &&
-                !ActiveContentResolver.HasUnresolvedModSources(activeContent) &&
+                !ActiveContentResolver.HasUnresolvedSources(activeContent) &&
                 activeContent.Sources.All(source => Directory.Exists(source.Directory))
         };
         var validatedHeroes = heroClasses.Select(hero => hero with

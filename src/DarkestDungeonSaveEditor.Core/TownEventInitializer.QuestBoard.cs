@@ -9,7 +9,7 @@ internal sealed partial class TownEventInitializer
 {
     private sealed record BoardTemplate(string Key, JsonObject Definition, bool Generated);
     private sealed record GoalList(string? Dungeon, string[]? Goals);
-    private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, HashSet<uint> Goals);
+    private sealed record BoardTypes(Dictionary<uint, GoalList[]> Types, Dictionary<uint, QuestBoardSnapshotReader.BoardGoal> Goals);
     private sealed record GeneratedRow(string Dungeon, string Type, int Override, int? Length,
         string Torch, string Rules);
     private BoardTypes? _boardTypes;
@@ -37,9 +37,9 @@ internal sealed partial class TownEventInitializer
         return [];
     }
 
-    private IEnumerable<JsonObject> IdentifiedQuestRows(JsonObject root, string field)
+    private IEnumerable<JsonObject> IdentifiedQuestRows(JsonNode? rows, string field)
     {
-        foreach (var row in QuestRows(root[field], field))
+        foreach (var row in QuestRows(rows, field))
         {
             if (ReadQuestId(row["id"]) is not null) yield return row;
             else _questIssues.Add(EditorText.Format("QuestBoard_InvalidId", field));
@@ -50,13 +50,16 @@ internal sealed partial class TownEventInitializer
     {
         if (_boardTypes is not null) return _boardTypes;
         var types = new Dictionary<uint, GoalList[]>();
-        var goals = new HashSet<uint>();
-        foreach (var root in ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes))
+        var goals = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
+        foreach (var file in ResourceFiles("campaign/quest", NativeReferenceJsonKind.QuestTypes))
         {
-            // A missing ID is checked when a template actually references that goal.
-            foreach (var goal in (root["goals"] as JsonArray ?? []).OfType<JsonObject>())
-                if (ReadQuestId(goal["id"]) is { } name) goals.Add(Hash(name));
-            foreach (var type in IdentifiedQuestRows(root, "types"))
+            using var document = NativeJsonReader.OpenDefinition(file.Path);
+            var root = document.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+                throw new InvalidDataException($"Invalid resource: {file.Path}.");
+            QuestBoardSnapshotReader.AddBoardGoals(root, goals);
+            if (!NativeJsonReader.TryGetProperty(root, "types", out var rows)) continue;
+            foreach (var type in IdentifiedQuestRows(FirstMembers(rows), "types"))
             {
                 var id = Hash(Text(type, "id"));
                 if (types.ContainsKey(id)) continue;
@@ -249,7 +252,9 @@ internal sealed partial class TownEventInitializer
         foreach (var goal in Strings(template["goal_ids"]).Concat(Strings(template["progression_goal_ids"])))
         {
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", goal));
-            if (!goals.Contains(Hash(goal))) throw new InvalidDataException(EditorText.Format("QuestBoard_MissingGoal", goal));
+            if (!goals.TryGetValue(Hash(goal), out var target))
+                throw new InvalidDataException(EditorText.Format("QuestBoard_MissingGoal", goal));
+            if (target.Error is { } error) throw new InvalidDataException(error);
         }
         _ = AdditionalTrinketRewards(definition);
         var completionReward = template["completion_reward"];

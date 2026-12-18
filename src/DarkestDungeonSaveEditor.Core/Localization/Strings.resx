@@ -4609,8 +4609,12 @@ Backup directory:
   <data name="Codec_JavaReferenceTitle" xml:space="preserve">
     <value>JAR reference build</value>
   </data>
-  <data name="ActiveContentResolver_UnresolvedMods" xml:space="preserve">
-    <value>Loading stopped: the following enabled Mods could not be found or uniquely identified. Check their installation and the configured Mod directories, then reload. Moving or deleting a Mod does not disable it in the save.</value>
+  <data name="ActiveContentResolver_InvalidGameRoot" xml:space="preserve"><value>The game folder {0} is missing the base game file {1}. Check your installation, select the Darkest Dungeon installation folder and reload.</value></data>
+  <data name="ActiveContentResolver_InvalidDlcList" xml:space="preserve"><value>The enabled DLC list (dlc) in persist.game.json has an invalid structure. Check the save and reload.</value></data>
+  <data name="ActiveContentResolver_InvalidDlcRecord" xml:space="preserve"><value>Invalid entry {0} in the enabled DLC list.</value></data>
+  <data name="ActiveContentResolver_MissingDlc" xml:space="preserve"><value>Could not find the installed files for DLC or feature {0}.</value></data>
+  <data name="ActiveContentResolver_UnresolvedSources" xml:space="preserve">
+    <value>Loading stopped because the editor could not resolve the following enabled Mods or DLC. Check the installation and configured folders, then reload. Moving or deleting a Mod does not disable it in the save.</value>
   </data>
   <data name="ActiveContentResolver_MissingWorkshopMod" xml:space="preserve">
     <value>Workshop Mod ID {0}: its installation directory was not found. Check its subscription, installation and the Workshop directory.</value>
@@ -4872,6 +4876,7 @@ Backup directory:
   <data name="QuestBoard_MissingDungeon" xml:space="preserve">
     <value>Quest region cannot be resolved: {0}.</value>
   </data>
+  <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>Quest objective {0} has an invalid monster ID list (monster_class_ids).</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">
     <value>Quest objective cannot be resolved: {0}.</value>
   </data>

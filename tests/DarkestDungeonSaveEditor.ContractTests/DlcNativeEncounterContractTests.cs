@@ -36,6 +36,7 @@ internal static partial class ContractSuite
         const string unsupported = prefix + "/dungeons/unsupported/unsupported.2.mash.darkest";
         WriteMultiMash(mod, unsupported, "hall: .chance 1 .types root_hall\n");
         File.WriteAllLines(Path.Combine(mod, "modfiles.txt"), [tail + " 1", common + " 1", unsupported + " 1"]);
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game,
             ["shadowed", "dlc_unique", "dlc_boss", "root_hall", "root_room", "root_boss", "repeated", "glued", "large", "last",
              "foreign_hall", "foreign_room", "foreign_boss"], ["dlc_boss", "root_boss", "foreign_boss"]);

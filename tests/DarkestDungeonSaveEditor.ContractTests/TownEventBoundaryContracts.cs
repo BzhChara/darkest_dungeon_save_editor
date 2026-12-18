@@ -221,6 +221,15 @@ internal static partial class ContractSuite
             return saves;
         }
         int Count(Dictionary<string, JsonObject> saves) => saves["persist.quest.json"]["base_root"]!["quests"]!.AsObject().Count;
+        var typesPath = Path.Combine(game, "campaign", "quest", "event.quest.types.json");
+        var originalTypes = File.ReadAllText(typesPath);
+        var badGoal = JsonNode.Parse(originalTypes)!;
+        badGoal["goals"]![0]!["data"]!["monster_class_ids"] = JsonNode.Parse("[null]");
+        File.WriteAllText(typesPath, badGoal.ToJsonString());
+        Assert(CaptureSaveFailure(() => Apply()) is InvalidDataException invalid &&
+               invalid.Message == EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event"),
+            "An attached event quest must reject the same broken goal as a manual preview.");
+        File.WriteAllText(typesPath, originalTypes);
         // Native quest generation reads Roster.highest_resolve_xp (+0x18)
         // at 0x14057661C, rather than recomputing it from current heroes.
         definition["highest_hero_resolve_level_dependency"] = 2;

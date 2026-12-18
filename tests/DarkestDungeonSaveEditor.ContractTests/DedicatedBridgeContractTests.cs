@@ -24,6 +24,7 @@ internal static partial class ContractSuite
         Directory.CreateDirectory(mods);
         WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\n");
         WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types valid\n");
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "valid"]);
         var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
         // An inactive directory left by the retired naming scheme is not an
@@ -146,6 +147,7 @@ internal static partial class ContractSuite
         const string relativePath = "dungeons/cove/cove.2.mash.darkest";
         WriteMultiMash(game, relativePath, "hall: .chance 1 .types native\nroom: .chance 1 .types native\n");
         WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types valid\n");
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "valid"]);
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
         var service = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
@@ -194,6 +196,7 @@ internal static partial class ContractSuite
         var foreignPath = WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest",
             "hall: .chance 1 .types historical lost\nhall: .chance 1 .types valid\n" +
             "room: .chance 1 .types valid\nboss: .chance 1 .types valid\n");
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "historical", "lost", "valid", "mod_added"]);
         var nativeHash = ComputeSha256(nativePath);
         var foreignHash = ComputeSha256(foreignPath);

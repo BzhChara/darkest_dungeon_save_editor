@@ -92,6 +92,7 @@ internal static partial class ContractSuite
             WriteMultiMash(game, "dungeons/Cove/a.coveX2.mash.darkest", QueryMashes(unregisteredActor ? "alpha alpha" : "alpha"));
             WriteMultiMash(game, "dungeons/Cove/b.cove.2.mashXdarkest", QueryMashes("bravo"));
             WriteMultiMash(game, "dungeons/Ruins/a.ruinsX2.mash.darkest", QueryMashes("foreign"));
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, unregisteredActor ? ["bravo", "foreign"] : ["alpha", "bravo", "foreign"]);
             if (unregisteredActor) WriteMultiMash(game, "monsters/alp/alpha/alpha.info.DARKEST", "display: .size 3\n");
             var locations = new SaveEditorLocations(root, Path.Combine(root, "workspace"), Path.Combine(root, "backups"));

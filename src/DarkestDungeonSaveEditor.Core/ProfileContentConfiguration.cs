@@ -23,17 +23,23 @@ public static class ProfileContentConfiguration
         return new JsonObject
         {
             ["game_mode"] = string.IsNullOrWhiteSpace(mode) ? "base" : mode,
-            ["dlc"] = Canonicalize(root["dlc"]),
+            ["dlc"] = Canonicalize(ReadDlc(root)),
             ["applied_ugcs_1_0"] = Canonicalize(ReadAppliedMods(root))
         };
     }
 
     // Since beta.1, an absent list means no enabled Mods. Validate any present value
     // as an object on both load and recheck.
-    internal static JsonObject ReadAppliedMods(JsonObject root)
+    internal static JsonObject ReadAppliedMods(JsonObject root) =>
+        ReadList(root, "applied_ugcs_1_0", "ActiveContentResolver_InvalidModList");
+
+    internal static JsonObject ReadDlc(JsonObject root) =>
+        ReadList(root, "dlc", "ActiveContentResolver_InvalidDlcList");
+
+    private static JsonObject ReadList(JsonObject root, string field, string errorKey)
     {
-        if (!root.TryGetPropertyValue("applied_ugcs_1_0", out var node)) return new JsonObject();
-        return node as JsonObject ?? throw new InvalidDataException(EditorText.Get("ActiveContentResolver_InvalidModList"));
+        if (!root.TryGetPropertyValue(field, out var node)) return new JsonObject();
+        return node as JsonObject ?? throw new InvalidDataException(EditorText.Get(errorKey));
     }
 
     private static JsonNode? Canonicalize(JsonNode? node) => node switch

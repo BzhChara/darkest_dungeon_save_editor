@@ -303,6 +303,7 @@ internal static partial class ContractSuite
             WriteMultiMash(mod, "dungeons/cove/z.cove.2.mash.darkest", QueryMashes("zulu_A"));
             WriteFixtureManifest(mod);
             WriteMultiMash(game, "dungeons/ruins/a.ruins.2.mash.darkest", QueryMashes("foreign_A"));
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, ["alpha_A", "bravo_A", "zulu_A", "foreign_A"]);
             var gameSave = Path.Combine(profile.ProfileDirectory, "persist.game.json");
             var config = JsonNode.Parse(File.ReadAllText(gameSave))!;

@@ -41,6 +41,7 @@ internal static partial class ContractSuite
     {
         var template = HeroProgressionQueryContent(Path.Combine(root, "resources"), "mode");
         var game = template.Sources[0].Directory;
+        CreateBaseGameResources(game);
         string Write(string path, string value) => WriteMultiMash(game, path, value);
         var info = Path.Combine(game, "heroes", "progression", "progression.info.darkest");
         File.AppendAllText(info, "\ngeneration: .number_of_cards_in_deck 3 .card_chance 1\n");

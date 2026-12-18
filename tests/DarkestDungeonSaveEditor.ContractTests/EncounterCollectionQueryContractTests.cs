@@ -243,6 +243,7 @@ internal static partial class ContractSuite
                 WriteMultiMash(game, "dungeons/ruins/archive/" + foreignPath, QueryMashes("alpha_A"));
                 WriteMultiMash(mod, foreignPath, QueryMashes("foreign_A"));
             }
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, ["alpha_A", "bravo_A", "foreign_A"]);
             var gameSave = Path.Combine(profile.ProfileDirectory, "persist.game.json");
             if (scenario is "mod-query" or "repeated")

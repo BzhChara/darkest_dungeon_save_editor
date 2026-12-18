@@ -435,6 +435,7 @@ internal static partial class ContractSuite
         raid["base_root"]!["party"]!["inventory"] = JsonNode.Parse("{\"items\":{\"0\":{\"id\":\"\",\"type\":\"gold\",\"amount\":100}}}");
         File.WriteAllText(profile.RaidSavePath, raid.ToJsonString());
         WriteMultiMash(game, "inventory/base.inventory.items.darkest", "inventory_item: .type gold .id \"\" .base_stack_limit 1750\n");
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "added"]);
         var table = WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "room: .chance 1 .types native\n");
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));

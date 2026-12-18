@@ -16,6 +16,8 @@ internal static class CatalogIssueCode
     internal const string UnsupportedMod = "[DDSE:UnsupportedMod]";
     internal const string InvalidModRecord = "[DDSE:InvalidModRecord]";
     internal const string DuplicateMod = "[DDSE:DuplicateMod]";
+    internal const string MissingDlc = "[DDSE:MissingDlc]";
+    internal const string InvalidDlcRecord = "[DDSE:InvalidDlcRecord]";
     internal const string InvalidModeOrDlc = "[DDSE:InvalidModeOrDlc]";
 
     internal static string Code(string issue)
@@ -27,6 +29,8 @@ internal static class CatalogIssueCode
 
     internal static bool IsUnresolvedMod(string code) => code is MissingLocal or AmbiguousLocal
         or MissingWorkshop or NoLocalRoot or NoWorkshopRoot or UnsupportedMod or InvalidModRecord;
+
+    internal static bool IsUnresolvedSource(string code) => code is MissingDlc or InvalidDlcRecord || IsUnresolvedMod(code);
 
     internal const string MissingContent = "[DDSE:MissingContent]";
     internal const string EncounterSourceFailure = "[DDSE:EncounterSourceFailure]";

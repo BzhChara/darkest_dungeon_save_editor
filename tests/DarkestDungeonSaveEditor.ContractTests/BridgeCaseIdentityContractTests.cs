@@ -29,6 +29,7 @@ internal static partial class ContractSuite
                 File.WriteAllText(gamePath, config.ToJsonString());
             }
             WriteMultiMash(game, "dungeons/ruins/a.ruins.2.mash.darkest", string.Concat(foreignIds.Select(QueryMashes)));
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, foreignIds.Prepend("alpha_A").ToArray());
             foreach (var source in new[] { gamePath, profile.MapSavePath, profile.RaidSavePath })
             {

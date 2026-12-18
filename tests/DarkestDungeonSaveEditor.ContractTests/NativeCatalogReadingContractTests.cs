@@ -9,6 +9,7 @@ internal static partial class ContractSuite
     private static async Task VerifyCaseSensitiveMonsterContractsAsync(string root, DsonSaveCodec codec)
     {
         var game = Path.Combine(root, "game");
+        CreateBaseGameResources(game);
         var mod = Path.Combine(game, "mods", "lowercase-provider");
         var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
         var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");

@@ -29,6 +29,7 @@ internal static partial class ContractSuite
         ]}
         """;
         var gameDirectory = Path.Combine(root, "game");
+        CreateBaseGameResources(gameDirectory);
         var definitionPath = WriteMultiMash(gameDirectory, "campaign/quest/quest.types.json", definitionsJson);
         var source = new ActiveContentSource("base", "Base game", "base", gameDirectory, 0);
         var profileRoot = Path.Combine(root, "profile_0");

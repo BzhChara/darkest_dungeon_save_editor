@@ -42,12 +42,12 @@ internal static class ContentFileDiscovery
 
     internal static IEnumerable<string> ManifestFiles(
         string root, string label, List<string> issues, string[] suffixes,
-        Func<string, bool> eligible, ParsedModManifest? manifest = null)
+        Func<string, bool> eligible, ParsedModManifest? manifest = null, bool reportMissing = true)
     {
         foreach (var (path, relative) in ManifestPaths(root, label, issues, suffixes, manifest))
         {
             if (!eligible(relative)) continue;
-            ReportMissing(path, label, issues);
+            if (reportMissing) ReportMissing(path, label, issues);
             yield return path;
         }
     }
@@ -87,6 +87,24 @@ internal static class ContentFileDiscovery
     internal static IReadOnlyList<string> EnumerateQuery(ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, string label,
         Func<string, bool>? eligible, ParsedModManifest? manifest, params ContentFileRule[] rules)
+        => EnumerateQuery(source, enabledDlcPrefixes, issues, label, eligible, manifest, rules, reportMissing: true);
+
+    // A listed path still occupies its slot when the file is missing. Only the
+    // winner will be opened. Source and manifest errors remain unconditional.
+    internal static IReadOnlyList<EffectiveContentFile> ResolveFiles(IReadOnlyList<ActiveContentSource> sources,
+        ContentFileRule rule, Func<string, bool, IReadOnlyList<string>, bool> accepts, string label, List<string> issues)
+    {
+        var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
+        var candidates = sources.OrderBy(source => source.LoadOrder).SelectMany(source =>
+            EnumerateQuery(source, prefixes, issues, label,
+                path => accepts(path, source.Kind is "local" or "workshop", prefixes), null, [rule], reportMissing: false)
+                .Select(path => new ContentFileCandidate(source, path))).ToArray();
+        return NativeContentFileResolver.Resolve(candidates, sources, label, issues);
+    }
+
+    private static IReadOnlyList<string> EnumerateQuery(ActiveContentSource source,
+        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, string label,
+        Func<string, bool>? eligible, ParsedModManifest? manifest, ContentFileRule[] rules, bool reportMissing)
     {
         if (!Directory.Exists(source.Directory))
         {
@@ -101,7 +119,7 @@ internal static class ContentFileDiscovery
         {
             var suffixes = rules.Select(rule => rule.Pattern.TrimStart('*')).Distinct().ToArray();
             result.UnionWith(ManifestFiles(source.Directory, label + " file", issues, suffixes,
-                path => Matches(path, prefixes, rules) && (eligible is null || eligible(path)), manifest));
+                path => Matches(path, prefixes, rules) && (eligible is null || eligible(path)), manifest, reportMissing));
         }
         else
         {

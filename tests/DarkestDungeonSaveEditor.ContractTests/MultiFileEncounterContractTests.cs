@@ -51,6 +51,7 @@ internal static partial class ContractSuite
         // Deliberately differs from native depth/strcmp enumeration.
         File.WriteAllLines(Path.Combine(low, "modfiles.txt"), [zPath + " 1", aPath + " 1", nestedPath + " 1"]);
         File.WriteAllLines(Path.Combine(high, "modfiles.txt"), [zPath + " 1", lastPath + " 1", basePath + " 1"]);
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game,
             ["overwritten", "base_hall", "base_second", "base_room", "base_boss", "nested", "low_a",
              "low_room", "high_z", "tail_boss", "last_hall", "last_room", "foreign_hall", "foreign_room", "foreign_boss"],

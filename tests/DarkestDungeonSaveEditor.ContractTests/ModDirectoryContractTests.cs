@@ -8,6 +8,7 @@ internal static partial class ContractSuite
         RunDlcModeContracts(Path.Combine(root, "dlc-modes"));
         await RunModModeContractsAsync(Path.Combine(root, "mod-modes"));
         var game = Path.Combine(root, "game");
+        CreateBaseGameResources(game);
         var mods = Path.Combine(game, "mods");
         var workshop = Path.Combine(root, "workshop");
         var profileDirectory = Path.Combine(root, "profile_0");
@@ -30,10 +31,52 @@ internal static partial class ContractSuite
         }
 
         var vanilla = Resolve(null, null);
-        ActiveContentResolver.RequireResolvedModSources(vanilla);
+        ActiveContentResolver.RequireResolvedSources(vanilla);
         Assert(vanilla.Sources.Count == 1 && vanilla.Resolution!.LocalModDirectory is null,
             "Read-only source resolution must not discover an implicit local root when none is supplied.");
         var savedRoot = document["base_root"]!.AsObject();
+        foreach (var malformed in new[] { "null", "[]", "false", "42", "\"dlc\"" })
+        {
+            savedRoot["dlc"] = JsonNode.Parse(malformed);
+            Assert(CaptureSaveFailure(() => Resolve(null, null)).Message == EditorText.Get("ActiveContentResolver_InvalidDlcList") &&
+                CaptureSaveFailure(() => ProfileContentConfiguration.GetKey(document)).Message == EditorText.Get("ActiveContentResolver_InvalidDlcList") &&
+                CaptureSaveFailure(() => ActiveContentResolver.ValidateSourceBindings(
+                    vanilla.Resolution! with { ConfigurationJson = savedRoot.ToJsonString() }, vanilla.Sources)).Message ==
+                    EditorText.Get("ActiveContentResolver_InvalidDlcList"),
+                "A present non-object DLC list must fail loading, fingerprinting and revalidation.");
+        }
+        savedRoot["dlc"] = JsonNode.Parse("""{"0":{"name":"arena_mp"},"1":{"name":"test_dlc"},"2":{"name":"TEST_DLC"}}""");
+        var duplicateDlc = Resolve(null, null);
+        ActiveContentResolver.RequireResolvedSources(duplicateDlc);
+        Assert(duplicateDlc.Sources.Count == 2, "Arena is excluded and a repeated DLC is loaded once.");
+        foreach (var (package, feature) in new[] { ("580100_crimson_court", "crimson_court"), ("4964110_fires_edge", "fires_edge") })
+        {
+            var packageRoot = Path.Combine(game, "dlc", package);
+            Directory.CreateDirectory(Path.Combine(packageRoot, "shared"));
+            savedRoot["dlc"] = new JsonObject { ["0"] = new JsonObject { ["name"] = feature } };
+            Assert(ModLoadFailure(Resolve(null, null)).Contains(EditorText.Format("ActiveContentResolver_MissingDlc", feature)),
+                "The shared package cannot replace its namesake feature when the entire features directory is missing.");
+            Directory.CreateDirectory(Path.Combine(packageRoot, "features", feature));
+            var repaired = Resolve(null, null);
+            ActiveContentResolver.RequireResolvedSources(repaired);
+            Assert(repaired.Sources.Select(s => s.Kind).SequenceEqual(["base", "dlc-package", "dlc-feature"]),
+                "Restoring the selected feature must mount both the package and its feature.");
+        }
+        Directory.CreateDirectory(Path.Combine(game, "dlc/999_pack/features/installed"));
+        savedRoot["dlc"] = JsonNode.Parse("""
+            {"0":{"name":"installed"},"1":{"name":"pack"},"2":{"name":"absent"},"3":{"name":12},"4":{"name":"other_arena"}}
+            """);
+        applied["0"] = ModLoadEntry("123456", "Steam");
+        var incomplete = Resolve(workshop, mods);
+        var message = ModLoadFailure(incomplete);
+        Assert(message.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "pack")) &&
+            message.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "absent")) &&
+            message.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "other_arena")) &&
+            message.Contains(EditorText.Format("ActiveContentResolver_InvalidDlcRecord", "3")) &&
+            message.Contains("123456") && !message.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "installed")),
+            "A sibling feature must not satisfy another enabled feature. List all unresolved Mods and DLC together.");
+        applied.Clear();
+        savedRoot.Remove("dlc");
         savedRoot.Remove("applied_ugcs_1_0");
         var legacy = Resolve(null, null);
         ActiveContentResolver.ValidateSourceBindings(legacy.Resolution, legacy.Sources);
@@ -57,11 +100,22 @@ internal static partial class ContractSuite
         _ = Resolve(null, null);
         var emptyGame = Path.Combine(root, "empty-game");
         var unusedMods = Path.Combine(emptyGame, "mods");
-        Directory.CreateDirectory(emptyGame);
         var emptyDecodedGame = WriteMultiMash(root, "empty-game.decoded.json", document.ToJsonString());
         ActiveContentSnapshot ResolveUnusedMods() => ActiveContentResolver.ResolveDecoded(profile, emptyGame, null,
             unusedMods, root, emptyDecodedGame, ComputeSha256(emptyDecodedGame));
-        ActiveContentResolver.RequireResolvedModSources(ResolveUnusedMods());
+        WriteMultiMash(emptyGame, "dungeons/crypts/other.crypts.1.mash.darkest", "hall: .chance 1 .types other_A\n");
+        WriteMultiMash(emptyGame, "monsters/other/other_A/other_A.info.darkest", "display: .size 1\n");
+        Assert(ModLoadFailure(ResolveUnusedMods()).Contains("crypts.dungeon.json"),
+            "A DLC or Mod with both content directories is not the base game.");
+        WriteMultiMash(emptyGame, "dungeons/crypts/crypts.dungeon.json", "{}");
+        Assert(ModLoadFailure(ResolveUnusedMods()).Contains("skeleton_common_A.info.darkest"),
+            "The game folder must also have the base monster definitions.");
+        CreateBaseGameResources(emptyGame);
+        ActiveContentResolver.RequireResolvedSources(ResolveUnusedMods());
+        File.WriteAllText(emptyDecodedGame, """{"base_root":{"dlc":{"0":{"name":"missing_pack"}}}}""");
+        Assert(ModLoadFailure(ResolveUnusedMods()).Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "missing_pack")),
+            "A missing dlc root must not silently drop all enabled DLC.");
+        File.WriteAllText(emptyDecodedGame, document.ToJsonString());
         Assert(!Directory.Exists(unusedMods) && !File.Exists(unusedMods),
             "An unused game-local root need not exist yet; source resolution must not create it.");
         File.WriteAllText(unusedMods, "not a directory");
@@ -73,7 +127,7 @@ internal static partial class ContractSuite
             "A regular file occupying the expected local root must be rejected without altering it.");
         document["base_root"]!["dlc"] = new JsonObject { ["0"] = new JsonObject { ["name"] = "test_dlc" } };
         var dlc = Resolve(null, null);
-        ActiveContentResolver.RequireResolvedModSources(dlc);
+        ActiveContentResolver.RequireResolvedSources(dlc);
         Assert(dlc.Sources.Any(source => source.Id == "dlc:test_dlc") && dlc.Sources.All(source => source.Kind != "local"),
             "Official DLC resolution must remain independent of local Mod paths.");
         document["base_root"]!.AsObject().Remove("dlc");
@@ -84,7 +138,7 @@ internal static partial class ContractSuite
         Assert(missingLocal.Contains(EditorText.Format("CatalogLogDiagnostics_UnavailableLocalDirectory", "Local One")),
             "An enabled local Mod requires the selected directory even when game/mods contains it.");
         var local = Resolve(null, mods + Path.DirectorySeparatorChar);
-        ActiveContentResolver.RequireResolvedModSources(local);
+        ActiveContentResolver.RequireResolvedSources(local);
         Assert(local.Sources.Count == 2 && local.Sources.Single(source => source.Kind == "local").Directory == Path.Combine(mods, "one"),
             "Only the selected local root contributes; DLC/external same-title copies must not create ambiguity.");
         ActiveContentResolver.ValidateSourceBindings(local.Resolution, local.Sources);
@@ -94,10 +148,10 @@ internal static partial class ContractSuite
         Assert(missingWorkshop.Contains(EditorText.Format("CatalogLogDiagnostics_UnavailableWorkshopDirectory", "123")),
             "A Workshop directory is required only when an enabled Workshop entry needs it.");
         var both = Resolve(workshop, mods);
-        ActiveContentResolver.RequireResolvedModSources(both);
+        ActiveContentResolver.RequireResolvedSources(both);
         Assert(both.Sources.Count == 3, "Configured local and Workshop sources resolve together.");
         applied.Remove("0");
-        ActiveContentResolver.RequireResolvedModSources(Resolve(workshop, null));
+        ActiveContentResolver.RequireResolvedSources(Resolve(workshop, null));
         applied.Clear();
 
         foreach (var wrongRoot in new[] { Path.Combine(root, "external"), Path.Combine(mods, "one"), Path.Combine(root, "other-game", "mods") })
@@ -121,7 +175,7 @@ internal static partial class ContractSuite
         await codec.EncodeAsync(decodedGame, binaryGame, null);
         var sourceHash = ComputeSha256(binaryGame);
         var resolved = await ActiveContentResolver.ResolveAsync(profile, game, null, null, codec, Path.Combine(root, "work"));
-        ActiveContentResolver.RequireResolvedModSources(resolved);
+        ActiveContentResolver.RequireResolvedSources(resolved);
         var maintenance = new ManagedBattleEncounterBridgeService(codec,
             new SaveEditorLocations(root, Path.Combine(root, "work"), Path.Combine(root, "backups")), () => false);
         var missingMaintenanceRoot = await CaptureSaveFailureAsync(() => maintenance.ReconcileAsync(resolved, game, null));

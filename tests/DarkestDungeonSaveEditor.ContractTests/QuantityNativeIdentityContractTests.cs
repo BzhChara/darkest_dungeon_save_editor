@@ -56,6 +56,7 @@ internal static partial class ContractSuite
         string root, string scene, string definitions, JsonObject save, DsonSaveCodec codec)
     {
         var game = Path.Combine(root, "game");
+        CreateBaseGameResources(game);
         var definitionPath = WriteMultiMash(game, "inventory/a.inventory.items.darkest", definitions);
         WriteMultiMash(game, "inventory/a.inventory.system_configs.darkest",
             "inventory_system_config: .type raid .max_slots 2\n");
@@ -76,7 +77,7 @@ internal static partial class ContractSuite
         if (scene == "raid")
             await codec.EncodeAsync(WriteMultiMash(root, "raid.json", save.ToJsonString()), profile.RaidSavePath, null);
         var content = await ActiveContentResolver.ResolveAsync(profile, game, null, codec, Path.Combine(root, "resolve"));
-        ActiveContentResolver.RequireResolvedModSources(content);
+        ActiveContentResolver.RequireResolvedSources(content);
         return new(content, new SaveEditService(codec,
             new SaveEditorLocations(root, Path.Combine(root, "work"), Path.Combine(root, "backups"))), save, definitionPath);
     }
@@ -266,6 +267,7 @@ internal static partial class ContractSuite
         var f = await BuildQuantityNativeFixtureAsync(root, "estate",
             "inventory_item: .type estate .id token .base_stack_limit 2\n", QuantityNativeSave("estate"), codec);
         var game = Path.Combine(root, "game");
+        CreateBaseGameResources(game);
         var mod = Path.Combine(game, "mods", "High");
         WriteMultiMash(mod, "project.xml", "<project><Title>Higher priority Mod</Title></project>");
         var modFile = WriteMultiMash(mod, "inventory/z.inventory.items.darkest",
@@ -275,7 +277,7 @@ internal static partial class ContractSuite
         await codec.EncodeAsync(WriteMultiMash(root, "enabled.json", gameJson.ToJsonString()),
             Path.Combine(f.Content.Profile.ProfileDirectory, "persist.game.json"), null);
         var content = await ActiveContentResolver.ResolveAsync(f.Content.Profile, game, null, Path.Combine(game, "mods"), codec, Path.Combine(root, "enabled"));
-        ActiveContentResolver.RequireResolvedModSources(content);
+        ActiveContentResolver.RequireResolvedSources(content);
         foreach (var samePath in new[] { false, true })
         {
             if (samePath)

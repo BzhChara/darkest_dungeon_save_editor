@@ -233,7 +233,7 @@ public sealed partial class SaveEditService
     private static void RequireVerifiedTrinket(TrinketDefinition trinket, ActiveContentSnapshot? content)
     {
         if (!trinket.HasProviderConflict) return;
-        var sourceIssues = CatalogLogDiagnostics.FormatUnresolvedModSources(content?.Resolution is not null ? content.Issues : []);
+        var sourceIssues = CatalogLogDiagnostics.FormatUnresolvedSources(content?.Resolution is not null ? content.Issues : []);
         throw new InvalidOperationException(sourceIssues.Length > 0
             ? EditorText.Format("SaveEditService_Trinkets_UnresolvedMods", trinket.Id, sourceIssues)
             : EditorText.Format("SaveEditService_Trinkets_Unverified", trinket.Id));

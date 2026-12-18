@@ -23,31 +23,26 @@ internal sealed partial class TownEventInitializer
     }
 
     private IEnumerable<JsonObject> ReadResources(string directory, NativeReferenceJsonKind kind)
-        => ReadMatchingResources(directory, (path, isMod, prefixes) =>
+        => ResourceFiles(directory, kind).Select(file => ReadResource(file.Path));
+
+    private IReadOnlyList<EffectiveContentFile> ResourceFiles(string directory, NativeReferenceJsonKind kind)
+        => ResourceFiles(directory, (path, isMod, prefixes) =>
             NativeResourceFileRules.ReferenceJsonKind(path, isMod ? prefixes : [], isMod) == kind);
 
     private IEnumerable<JsonObject> ReadMatchingResources(string directory, string nativeNamePattern)
-        => ReadMatchingResources(directory, (path, isMod, prefixes) =>
+        => ResourceFiles(directory, (path, isMod, prefixes) =>
             NativeResourceFileRules.IsInDirectory(path, directory, isMod ? prefixes : [], isMod) &&
             System.Text.RegularExpressions.Regex.IsMatch(path.Replace('\\', '/'), nativeNamePattern + "\\z",
-                System.Text.RegularExpressions.RegexOptions.CultureInvariant));
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant)).Select(file => ReadResource(file.Path));
 
-    private IEnumerable<JsonObject> ReadMatchingResources(string directory,
+    private IReadOnlyList<EffectiveContentFile> ResourceFiles(string directory,
         Func<string, bool, IReadOnlyList<string>, bool> matches)
     {
         var issues = new List<string>();
-        var candidates = new List<ContentFileCandidate>();
-        var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
-        foreach (var source in content.Sources)
-        {
-            var isMod = source.Kind is "workshop" or "local";
-            candidates.AddRange(ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Town event dependency",
-                path => matches(path, isMod, prefixes),
-                new ContentFileRule(directory, "*json")).Select(path => new ContentFileCandidate(source, path)));
-        }
-        var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Town event dependency", issues);
+        var files = ContentFileDiscovery.ResolveFiles(content.Sources, new(directory, "*json"), matches,
+            "Town event dependency", issues);
         if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues.Select(CatalogIssueCode.DiscoveryMessage)));
-        return files.Select(file => ReadResource(file.Path));
+        return files;
     }
 
     private static JsonObject ReadResource(string path)

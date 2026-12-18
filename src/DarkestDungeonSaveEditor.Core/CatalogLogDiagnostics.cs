@@ -22,7 +22,7 @@ public static partial class CatalogLogDiagnostics
                 {
                     group = new LogGroup(parsed.Level, parsed.Message)
                     {
-                        IsModSourceIssue = CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(raw))
+                        IsSourceIssue = CatalogIssueCode.IsUnresolvedSource(CatalogIssueCode.Code(raw))
                     };
                     groups.Add(parsed.Key, group);
                 }
@@ -39,7 +39,7 @@ public static partial class CatalogLogDiagnostics
             }
         }
 
-        return groups.Values.Select(group => (group.IsModSourceIssue, Entry: new DiagnosticLogEntry(group.Level,
+        return groups.Values.Select(group => (group.IsSourceIssue, Entry: new DiagnosticLogEntry(group.Level,
                 (group.Level == DiagnosticLogLevel.Information ? EditorText.Get("CatalogLogDiagnostics_001") : EditorText.Get("CatalogLogDiagnostics_002")) +
                 group.Message + FormatLocations(group) + EditorText.Get("CatalogLogDiagnostics_003") + string.Join("、", group.Modules.Order(StringComparer.Ordinal)) +
                 (group.Evidence.Count == 0 ? string.Empty : "；" + string.Join("；", group.Evidence.OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -47,7 +47,7 @@ public static partial class CatalogLogDiagnostics
             .OrderByDescending(item => item.Entry.Level)
             // The UI shows only the first 30 entries. Keep source failures ahead
             // of the per-item dependency warnings they can cause in either language.
-            .ThenByDescending(item => item.IsModSourceIssue)
+            .ThenByDescending(item => item.IsSourceIssue)
             .ThenBy(item => item.Entry.Message, StringComparer.Ordinal)
             .Select(item => item.Entry)
             .ToArray();
@@ -121,20 +121,22 @@ public static partial class CatalogLogDiagnostics
                 "Enabled content directory appears more than once and was scanned once: " + Clean(raw[code.Length..]), null);
         if (code == CatalogIssueCode.InvalidModeOrDlc)
             return (raw, DiagnosticLogLevel.Warning, Clean(raw[code.Length..]), null);
-        return (raw, DiagnosticLogLevel.Warning, DescribeModSourceIssue(raw, code, forLoading: false), null);
+        return (raw, DiagnosticLogLevel.Warning, DescribeSourceIssue(raw, code, forLoading: false), null);
     }
 
-    internal static string FormatUnresolvedModSources(IEnumerable<string> issues, bool forLoading = false) =>
+    internal static string FormatUnresolvedSources(IEnumerable<string> issues, bool forLoading = false) =>
         string.Join(forLoading ? Environment.NewLine : " ", issues.Distinct(StringComparer.Ordinal)
             .Select(raw => (raw, code: CatalogIssueCode.Code(raw)))
-            .Where(issue => CatalogIssueCode.IsUnresolvedMod(issue.code))
-            .Select(issue => DescribeModSourceIssue(issue.raw, issue.code, forLoading)));
+            .Where(issue => CatalogIssueCode.IsUnresolvedSource(issue.code))
+            .Select(issue => DescribeSourceIssue(issue.raw, issue.code, forLoading)));
 
-    private static string DescribeModSourceIssue(string raw, string code, bool forLoading)
+    private static string DescribeSourceIssue(string raw, string code, bool forLoading)
     {
         var value = Clean(raw[code.Length..]);
         return code switch
         {
+            CatalogIssueCode.MissingDlc => EditorText.Format("ActiveContentResolver_MissingDlc", value),
+            CatalogIssueCode.InvalidDlcRecord => EditorText.Format("ActiveContentResolver_InvalidDlcRecord", value),
             CatalogIssueCode.NoLocalRoot => EditorText.Format("CatalogLogDiagnostics_UnavailableLocalDirectory", value),
             CatalogIssueCode.MissingLocal => EditorText.Format("CatalogLogDiagnostics_MissingLocalMod", value),
             CatalogIssueCode.AmbiguousLocal => EditorText.Format("CatalogLogDiagnostics_AmbiguousLocalMod", value),
@@ -154,7 +156,7 @@ public static partial class CatalogLogDiagnostics
     {
         public DiagnosticLogLevel Level { get; } = level;
         public string Message { get; } = message;
-        public bool IsModSourceIssue { get; init; }
+        public bool IsSourceIssue { get; init; }
         public HashSet<string> Modules { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, HashSet<string>> Evidence { get; } = new(StringComparer.Ordinal);
         public SortedSet<(int Line, int Record)> Locations { get; } = [];

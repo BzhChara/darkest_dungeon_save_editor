@@ -19,6 +19,7 @@ internal static partial class ContractSuite
             "hall: .chance 0 .types authored_zero_probe\n" +
             "hall: .chance 1 .random_dungeon_roaming_id roaming_test .types roaming_probe\n",
             new UTF8Encoding(false));
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game,
             ["native_probe", "ordinary_probe", "authored_zero_probe", "roaming_probe"], ["roaming_probe"]);
         var gamePath = Path.Combine(profileRoot, "persist.game.json");

@@ -485,6 +485,7 @@ internal static partial class ContractSuite
             Path.Combine(noManifestPropDungeonRoot, "ruins.props.darkest"),
             "room_curios: .chance 1 .types fallback_curio\n",
             new UTF8Encoding(false));
+        CreateBaseGameResources(encounterGameRoot);
         CreateBattleMonsterDefinitions(
             encounterGameRoot,
             [

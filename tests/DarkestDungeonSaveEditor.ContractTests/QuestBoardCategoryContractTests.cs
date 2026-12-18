@@ -25,7 +25,7 @@ internal static partial class ContractSuite
                 @"E:\Steam\steamapps\common\DarkestDungeon", @"E:\Steam\steamapps\workshop\content\262060",
                 @"E:\Steam\steamapps\common\DarkestDungeon\mods",
                 codec, Path.Combine(root, "resolve"));
-            ActiveContentResolver.RequireResolvedModSources(content);
+            ActiveContentResolver.RequireResolvedSources(content);
             native = QuestBoardEditCatalog.Load(content);
             Assert(native.Templates.Count > 0, "Native catalog must contain actual quest templates.");
             File.WriteAllText(Path.Combine(root, "native-catalog.json"), JsonSerializer.Serialize(native, new JsonSerializerOptions { WriteIndented = true }));

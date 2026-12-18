@@ -80,7 +80,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         string? workspaceRoot = null,
         string? initialContentFingerprint = null)
     {
-        ActiveContentResolver.RequireResolvedModSources(initialContent);
+        ActiveContentResolver.RequireResolvedSources(initialContent);
         _content = initialContent;
         _profile = initialContent.Profile;
         _codec = codec;
@@ -172,7 +172,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             ? ActiveContentResolver.ResolveConfigured(profile, _gameDirectory, _workshopDirectory,
                 _localModDirectory, workspace, gamePath, before["persist.game.json"]!, configuration, cancellationToken)
             : content;
-        ActiveContentResolver.RequireResolvedModSources(content);
+        ActiveContentResolver.RequireResolvedSources(content);
         using var buildScope = build.EnterRead();
         var manifests = checkContent ? build.StartCheck() : null;
         var contentFingerprint = manifests is not null

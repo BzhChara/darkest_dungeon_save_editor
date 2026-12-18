@@ -36,7 +36,7 @@ internal static partial class ContractSuite
 
     private static string ModLoadFailure(ActiveContentSnapshot content)
     {
-        try { ActiveContentResolver.RequireResolvedModSources(content); }
+        try { ActiveContentResolver.RequireResolvedSources(content); }
         catch (InvalidOperationException error) { return error.Message; }
         throw new InvalidOperationException("An unresolved enabled Mod was accepted for loading.");
     }
@@ -61,12 +61,12 @@ internal static partial class ContractSuite
         var complete = Resolve(f.WorkshopRoot, f.LocalModDirectory);
         Assert(complete.Issues.Any(issue => issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal)) &&
                complete.Issues.Any(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.DuplicateMod) &&
-               !ActiveContentResolver.HasUnresolvedModSources(complete),
+               !ActiveContentResolver.HasUnresolvedSources(complete),
             "The guard fixture must exercise unrelated discovery warnings and duplicate resolved entries.");
-        ActiveContentResolver.RequireResolvedModSources(complete);
+        ActiveContentResolver.RequireResolvedSources(complete);
         var untrustedText = complete with { Issues = ["Enabled Workshop item is not installed: example"] };
-        ActiveContentResolver.RequireResolvedModSources(untrustedText);
-        Assert(!ActiveContentResolver.HasUnresolvedModSources(untrustedText),
+        ActiveContentResolver.RequireResolvedSources(untrustedText);
+        Assert(!ActiveContentResolver.HasUnresolvedSources(untrustedText),
             "An arbitrary display message must not change the resolution result.");
         applied.Remove("20");
         Console.WriteLine("PASS: load preflight accepts resolved Mods, duplicate references and unrelated disabled-project warnings.");
@@ -75,7 +75,7 @@ internal static partial class ContractSuite
         applied["31"] = ModLoadEntry("Missing Local B");
         applied["32"] = ModLoadEntry("999999", "Steam");
         var missing = Resolve(f.WorkshopRoot, f.LocalModDirectory);
-        Assert(ActiveContentResolver.HasUnresolvedModSources(missing),
+        Assert(ActiveContentResolver.HasUnresolvedSources(missing),
             "Duplicate references must not hide a truly unresolved provider.");
         var previousCulture = EditorText.Culture;
         try
@@ -84,7 +84,7 @@ internal static partial class ContractSuite
             {
                 EditorText.Initialize(language, CultureInfo.GetCultureInfo(language));
                 var message = ModLoadFailure(missing);
-                Assert(message.StartsWith(EditorText.Get("ActiveContentResolver_UnresolvedMods"), StringComparison.Ordinal) &&
+                Assert(message.StartsWith(EditorText.Get("ActiveContentResolver_UnresolvedSources"), StringComparison.Ordinal) &&
                     message.Contains("Missing Local A") && message.Contains("Missing Local B") && message.Contains("999999") &&
                     message.Split(Environment.NewLine).Length == 4 &&
                     !message.Contains(EditorText.Get("CatalogLogDiagnostics_012")),
@@ -126,6 +126,7 @@ internal static partial class ContractSuite
         var pendingProject = WriteMultiMash(f.LocalModDirectory, "pending-manifest/project.xml",
             "<project><Title>Pending Manifest Mod</Title></project>");
         applied["32"] = ModLoadEntry("Pending Manifest Mod");
+        game["base_root"]!["dlc"] = JsonNode.Parse("""{"0":{"name":"uninstalled_feature"}}""");
         await WriteModLoadGameAsync(f, game);
         var manifest = Path.Combine(Path.GetDirectoryName(pendingProject)!, "modfiles.txt");
         var resource = Path.Combine(f.GameRoot, "trinkets", "fixture.entries.trinkets.json");
@@ -223,7 +224,8 @@ internal static partial class ContractSuite
             // or absent official manifest generator will fail for a different reason.
             using (File.Open(resource, FileMode.Open, FileAccess.Read, FileShare.None)) await Load();
             AssertBlocked(log.Text);
-            Assert(!File.Exists(manifest) && Get("_activeContentSnapshot") is null &&
+            Assert(log.Text.Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "uninstalled_feature")) &&
+                !File.Exists(manifest) && Get("_activeContentSnapshot") is null &&
                 ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Count == 0 &&
                 !log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")) &&
                 ProfileCatalogSnapshotReader.HashesEqual(before,

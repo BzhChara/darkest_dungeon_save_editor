@@ -428,9 +428,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
     {
         // Equal source lists can both omit an enabled Mod. Check the resolution
         // diagnostics from the snapshot and the fresh lookup.
-        ActiveContentResolver.RequireResolvedModSources(content);
+        ActiveContentResolver.RequireResolvedSources(content);
         var localMods = ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, out currentIssues, token);
-        ActiveContentResolver.RequireResolvedModSources(currentIssues);
+        ActiveContentResolver.RequireResolvedSources(currentIssues);
 
         // Reuse the fresh project.xml lookup for inactive packages too. Never
         // redirect a write to an arbitrary directory with a matching title.

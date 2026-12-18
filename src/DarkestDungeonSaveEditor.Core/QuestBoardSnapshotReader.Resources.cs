@@ -6,6 +6,11 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class QuestBoardSnapshotReader
 {
+    // Browsing, manual edits and event quests must agree on the first definition
+    // of each goal, including an error that affects only its users.
+    internal static void AddBoardGoals(JsonElement root, Dictionary<uint, BoardGoal> goals) =>
+        QuestBoardResources.AddGoals(root, goals, QuestBoardResources.ReadBoardGoal);
+
     internal static IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal> ReadGoalDefinitions(ActiveContentSnapshot content)
     {
         var issues = new List<string>();
@@ -131,14 +136,7 @@ public static partial class QuestBoardSnapshotReader
         }
 
         private IReadOnlyList<EffectiveContentFile> Files(string directory, Func<string, bool, IReadOnlyList<string>, bool> accepts)
-        {
-            var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
-            var candidates = content.Sources.OrderBy(source => source.LoadOrder).SelectMany(source =>
-                ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Quest board",
-                    path => accepts(path, source.Kind is "local" or "workshop", prefixes),
-                    new ContentFileRule(directory, "*")).Select(path => new ContentFileCandidate(source, path))).ToArray();
-            return NativeContentFileResolver.Resolve(candidates, content.Sources, "Quest board", issues);
-        }
+            => ContentFileDiscovery.ResolveFiles(content.Sources, new(directory, "*"), accepts, "Quest board", issues);
 
         private void ReadJson(IEnumerable<EffectiveContentFile> files, Action<JsonElement> read)
         {
@@ -176,27 +174,30 @@ public static partial class QuestBoardSnapshotReader
         internal Dictionary<uint, T> ReadGoals<T>(Func<JsonElement, T> read, Action<string>? warn = null)
         {
             var result = new Dictionary<uint, T>();
-            ReadJson(NativeReferenceJsonKind.QuestTypes, root =>
-            {
-                if (!NativeJsonReader.TryGetProperty(root, "goals", out var goals)) return;
-                if (goals.ValueKind != JsonValueKind.Array)
-                {
-                    warn?.Invoke("Ignored quest goals outside an array.");
-                    return;
-                }
-                foreach (var goal in goals.EnumerateArray())
-                {
-                    var id = DefinitionId(goal);
-                    if (id.Length == 0)
-                    {
-                        warn?.Invoke("Ignored quest goal without a valid string id.");
-                        continue;
-                    }
-                    var hash = NativeResourceIdentity.HashCString(id);
-                    if (!result.ContainsKey(hash)) result.Add(hash, read(goal));
-                }
-            });
+            ReadJson(NativeReferenceJsonKind.QuestTypes, root => AddGoals(root, result, read, warn));
             return result;
+        }
+
+        internal static void AddGoals<T>(JsonElement root, Dictionary<uint, T> result,
+            Func<JsonElement, T> read, Action<string>? warn = null)
+        {
+            if (!NativeJsonReader.TryGetProperty(root, "goals", out var goals)) return;
+            if (goals.ValueKind != JsonValueKind.Array)
+            {
+                warn?.Invoke("Ignored quest goals outside an array.");
+                return;
+            }
+            foreach (var goal in goals.EnumerateArray())
+            {
+                var id = DefinitionId(goal);
+                if (id.Length == 0)
+                {
+                    warn?.Invoke("Ignored quest goal without a valid string id.");
+                    continue;
+                }
+                var hash = NativeResourceIdentity.HashCString(id);
+                if (!result.ContainsKey(hash)) result.Add(hash, read(goal));
+            }
         }
 
         internal static BoardGoal ReadBoardGoal(JsonElement goal)
@@ -212,7 +213,18 @@ public static partial class QuestBoardSnapshotReader
             var item = Child(data, "item");
             var amount = NativeJsonReader.ReadFloat(type == "gather" ? item : data, "amount") ?? 0;
             var starting = NativeJsonReader.Array(goal, "starting_items");
-            var monsters = NativeJsonReader.Array(data, "monster_class_ids").Select(value => value.GetString()!).ToArray();
+            string[] monsters = [];
+            if (NativeJsonReader.TryGetProperty(data, "monster_class_ids", out var ids))
+            {
+                InvalidOperationException InvalidIds() => new(EditorText.Format("QuestBoard_InvalidMonsterIds", DefinitionId(goal)));
+                if (ids.ValueKind != JsonValueKind.Array) throw InvalidIds();
+                monsters = ids.EnumerateArray().Select(value =>
+                {
+                    if (value.ValueKind != JsonValueKind.String) throw InvalidIds();
+                    var id = NativeJsonReader.CString(value.GetString()!);
+                    return string.IsNullOrWhiteSpace(id) ? throw InvalidIds() : id;
+                }).ToArray();
+            }
             return new(type, amount, NativeJsonReader.ReadFloat(data, "percentage") ?? 0,
                 Text(item, "type"), Text(item, "id"), Text(data, "curio_name"), monsters,
                 starting.Any(entry => Text(entry, "type") == "quest_item" && ItemAmount(entry) > 0),

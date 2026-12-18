@@ -36,7 +36,7 @@ public static partial class QuestBoardSnapshotReader
         var trinkets = cache.Trinkets ??= resources.Trinkets();
         var monsterSharedHealth = resources.MonsterSharedHealth(entries.SelectMany(pair => SavedStrings(pair.Value, "goal_ids"))
             .Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)])
-            .SelectMany(goal => goal.Error is { } error ? throw new InvalidOperationException(error) : goal.Monsters), cache);
+            .SelectMany(goal => goal.Monsters), cache);
         var savedRegions = entries.Select(pair => RequiredText(pair.Value, "dungeon")).ToHashSet(StringComparer.Ordinal);
         var definitions = cache.Regions ??= resources.ReadRegions(shared is null ? savedRegions : null, plots.Values);
         var regions = resources.Progression(QuestBoardResources.Regions(definitions, savedRegions, issues), progression, cache, issues);
@@ -79,11 +79,14 @@ public static partial class QuestBoardSnapshotReader
             var length = RequiredInt(quest, "length");
             var isPlot = RequiredBool(quest, "is_plot_quest");
             var goalIds = SavedStrings(quest, "goal_ids");
-            var objectives = goalIds.Select(goalId => goals.TryGetValue(HashSaved(goalId), out var goal)
-                ? DescribeGoal(goalId, goal, localization, monsterSharedHealth)
-                : new BilingualContentName(goalId, goalId)).ToArray();
-            foreach (var missing in goalIds.Where(goalId => !goals.ContainsKey(HashSaved(goalId))))
-                issues.Add($"Quest '{id}' has an unresolved goal definition: {missing}.");
+            var objectives = goalIds.Select(goalId =>
+            {
+                if (!goals.TryGetValue(HashSaved(goalId), out var goal))
+                    issues.Add($"Quest '{id}' has an unresolved goal definition: {goalId}.");
+                else if (goal.Error is { } error) issues.Add(error);
+                else return DescribeGoal(goalId, goal, localization, monsterSharedHealth);
+                return new BilingualContentName(goalId, goalId);
+            }).ToArray();
             var rewards = RewardItems(quest).Select(saved =>
             {
                 var rewardType = RequiredText(saved.Item, "type");

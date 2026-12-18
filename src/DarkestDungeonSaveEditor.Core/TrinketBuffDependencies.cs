@@ -16,7 +16,7 @@ internal sealed record TrinketBuffDependencies(
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
         var candidates = new List<ContentFileCandidate>();
         var complete = true;
-        var unresolvedProviders = ActiveContentResolver.HasUnresolvedModSources(content);
+        var unresolvedProviders = ActiveContentResolver.HasUnresolvedSources(content);
         if (unresolvedProviders)
             issues.Add("Trinket Buff provider discovery is incomplete: enabled Mods could not all be resolved.");
         foreach (var source in content.Sources)

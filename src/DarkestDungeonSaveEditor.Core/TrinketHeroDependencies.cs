@@ -10,7 +10,7 @@ internal sealed record TrinketHeroDependencies(IReadOnlySet<uint> Ids, bool IsCo
     internal static TrinketHeroDependencies Load(ActiveContentSnapshot content, List<string> issues)
     {
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
-        var complete = !ActiveContentResolver.HasUnresolvedModSources(content);
+        var complete = !ActiveContentResolver.HasUnresolvedSources(content);
         var ids = new HashSet<uint>();
         foreach (var source in content.Sources)
         {

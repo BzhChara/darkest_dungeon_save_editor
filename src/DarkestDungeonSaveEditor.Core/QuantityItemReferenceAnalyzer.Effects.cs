@@ -139,7 +139,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             // Preserve the existing quantity policy when no effective gain_loot
             // participates. An unresolved Mod can invalidate an observed graph,
             // but must not change unrelated legacy-only catalogs.
-            complete &= !ActiveContentResolver.HasUnresolvedModSources(content);
+            complete &= !ActiveContentResolver.HasUnresolvedSources(content);
             var buffs = JsonLibrary("shared/buffs", NativeResourceFileRules.IsBuffFile, "buffs",
                 entry => ReadReferences(NativeEffectReferences.BuffTriggers(entry)), first: false, out var buffsComplete);
             var sharedComplete = complete;

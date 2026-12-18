@@ -9,7 +9,7 @@ internal sealed partial class TownEventInitializer
     private enum QuestSource { TownEvent, BoardPlot, BoardGenerated }
 
     private IEnumerable<JsonObject> ReadPlotQuestDefinitions() => ReadResources("campaign/quest", NativeReferenceJsonKind.PlotQuests)
-        .SelectMany(root => IdentifiedQuestRows(root, "plot_quests"))
+        .SelectMany(root => IdentifiedQuestRows(root["plot_quests"], "plot_quests"))
         .DistinctBy(item => Hash(Text(item, "id")));
 
     private void AddPlotQuests(IReadOnlyDictionary<string, JsonObject> saves, IReadOnlyList<TownEventEffect> effects,

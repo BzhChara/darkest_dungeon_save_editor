@@ -268,6 +268,7 @@ internal static partial class ContractSuite
         {
             var root = Path.Combine(runRoot, "canonical-persistence", type.ToString());
             var game = Path.Combine(root, "game"); var mods = Path.Combine(game, "mods"); var mod = Path.Combine(mods, "case-probe");
+            CreateBaseGameResources(game);
             WriteMultiMash(game, "monsters/alpha/alpha_A/alpha_A.info.darkest", "display: .size 1\n");
             foreach (var id in new[] { "bravo_A", "foreign_A" }) WriteMultiMash(game, $"monsters/{id[..^2]}/{id}/{id}.info.darkest", "display: .size 1\n");
             WriteMultiMash(game, "dungeons/cove/a.cove.2.mash.darkest", QueryMashes("alpha_A alpha_A") + QueryMashes("bravo_A"));

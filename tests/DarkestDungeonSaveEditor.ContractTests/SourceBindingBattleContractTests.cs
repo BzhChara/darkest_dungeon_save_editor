@@ -44,6 +44,7 @@ internal static partial class ContractSuite
             var binary = Path.Combine(root, "map.binary.json");
             await codec.EncodeAsync(profile.MapSavePath, binary, null);
             File.Copy(binary, profile.MapSavePath, true);
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, ["native", "mod_unit"]);
             WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\n");
             WriteMultiMash(mod, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types mod_unit\n");

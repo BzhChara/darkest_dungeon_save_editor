@@ -177,6 +177,27 @@ internal static partial class ContractSuite
         Console.WriteLine("Artifacts: " + root);
     }
 
+    private static void VerifyQuestFilePriority(ActiveContentSnapshot content, QuestBoardEditCatalog baseline)
+    {
+        const string file = "campaign/quest/overlay.quest.types.json";
+        var missing = new ActiveContentSource("missing", "Missing", "local", Path.Combine(content.WorkspaceDirectory, "missing"), 1001);
+        var present = new ActiveContentSource("present", "Present", "workshop", Path.Combine(content.WorkspaceDirectory, "present"), 1000);
+        WriteMultiMash(missing.Directory, "modfiles.txt", file + " 99\n");
+        WriteMultiMash(present.Directory, file, """{"goals":[{"id":"extra_room","type":"explore_room","data":{"percentage":1}}]}""");
+        WriteFixtureManifest(present.Directory);
+        var covered = content with { Sources = [.. content.Sources, missing, present] };
+        var usable = QuestBoardEditCatalog.Load(covered);
+        Assert(usable.Templates.Select(t => (t.Key, t.UnavailableReason)).SequenceEqual(
+                   baseline.Templates.Select(t => (t.Key, t.UnavailableReason))) &&
+               QuestBoardSnapshotReader.ReadGoalDefinitions(covered).Count == QuestBoardSnapshotReader.ReadGoalDefinitions(content).Count + 1,
+            "An overridden absent file must not block the picker or forced completion. Use the higher-priority goals.");
+        var exposed = content with { Sources = [.. content.Sources, missing with { LoadOrder = 999 }, present] };
+        var blocked = QuestBoardEditCatalog.Load(exposed);
+        Assert(blocked.Templates.Count == 0 && blocked.Issues.Any(issue => issue.Contains("overlay.quest.types.json")) &&
+               CaptureSaveFailure(() => QuestBoardSnapshotReader.ReadGoalDefinitions(exposed)) is InvalidDataException,
+            "A missing effective file must not fall back to a lower-priority copy.");
+    }
+
     private static async Task VerifyQuestDefinitionIsolationAsync(ActiveContentSnapshot content, SaveEditService service,
         QuestBoardEditCatalog baseline, string questHash)
     {
@@ -188,8 +209,31 @@ internal static partial class ContractSuite
         var original = new[] { generationPath, typesPath, plotPath, levelsPath }.ToDictionary(path => path, File.ReadAllText);
         var shortKey = baseline.Templates.Single(t => !t.Quest.IsPlotQuest && t.Quest.Length == 1).Key;
         var longKey = baseline.Templates.Single(t => !t.Quest.IsPlotQuest && t.Quest.Length == 2).Key;
+        var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        VerifyQuestFilePriority(content, baseline);
+        var invalidMonsters = EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event");
+        var affected = BoardTestQuest("affected");
+        affected["goal_ids"] = new JsonArray("kill_event");
+        var saved = new JsonObject { ["base_root"] = new JsonObject
+            { ["quests"] = new JsonObject { ["0"] = affected, ["1"] = BoardTestQuest("unaffected") } } };
+        foreach (var ids in new[] { "[123]", "[null]", """["event_boss",123]""", "{}", "null", """[""]""" })
+        {
+            var bad = JsonSupport.ReadObject(typesPath);
+            bad["goals"]![2]!["data"]!["monster_class_ids"] = JsonNode.Parse(ids);
+            JsonSupport.WriteObject(typesPath, bad);
+            var savedBoard = QuestBoardSnapshotReader.Read(content, saved, "");
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(savedBoard.Quests.Count == 2 && savedBoard.Issues.Contains(invalidMonsters) &&
+                   picker.Templates.Select(t => t.Key).SequenceEqual(baseline.Templates.Select(t => t.Key)) &&
+                   picker.Templates.Single(t => t.Key == badPlotKey).UnavailableReason == invalidMonsters &&
+                   picker.Templates.Single(t => t.Key == longKey).UnavailableReason.Length == 0 &&
+                   await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException error && error.Message == invalidMonsters &&
+                   (await Preview(longKey)).Preview.Result?.Length == 2,
+                $"Bad monster_class_ids {ids} must affect only quests using that goal, including direct preview by key.");
+        }
+        File.WriteAllText(typesPath, original[typesPath]);
         var types = JsonSupport.ReadObject(typesPath);
         types["types"]!.AsArray().Insert(0, new JsonObject { ["id"] = 23 });
         JsonSupport.WriteObject(typesPath, types);
@@ -210,7 +254,6 @@ internal static partial class ContractSuite
         plots["plot_quests"]![0]!["quest"]!["type"] = 23;
         JsonSupport.WriteObject(plotPath, plots);
         var damaged = QuestBoardEditCatalog.Load(content);
-        var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Assert(damaged.Templates.Select(t => t.Key).SequenceEqual(baseline.Templates.Select(t => t.Key)) &&
             damaged.Templates.Single(t => t.Key == longKey).UnavailableReason.Length == 0 &&
             (await Preview(longKey)).Preview.Result is { Length: 2, Type: "explore" },

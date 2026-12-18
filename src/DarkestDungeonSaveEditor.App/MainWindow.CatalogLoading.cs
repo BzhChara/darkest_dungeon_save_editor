@@ -69,7 +69,7 @@ public partial class MainWindow : Window
                 localModDirectory,
                 codec, workspaceRoot: locations?.WorkspaceDirectory, cancellationToken: loadCancellation.Token);
             if (generation != _catalogGeneration) return;
-            ActiveContentResolver.RequireResolvedModSources(activeContent);
+            ActiveContentResolver.RequireResolvedSources(activeContent);
             CrashDiagnostics.SetStage("LoadCatalog: preparing missing Mod manifests");
             RequireGameStopped();
             var manifestProgress = new Progress<string>(message =>

@@ -36,6 +36,7 @@ internal static partial class ContractSuite
         WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest",
             string.Join('\n', new[] { "hall", "room", "boss" }.Select(kind =>
                 $"{kind}: .chance 1 .types foreign\n{kind}: .chance 1 .types \"\"")));
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "foreign", "large"]);
         var largeInfo = Directory.EnumerateFiles(Path.Combine(game, "monsters"), "large.info.darkest", SearchOption.AllDirectories).Single();
         File.AppendAllText(largeInfo, "\ndisplay: .size 5\n");

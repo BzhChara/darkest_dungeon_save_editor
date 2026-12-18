@@ -107,7 +107,7 @@ public static class ActiveContentResolver
                 string.IsNullOrWhiteSpace(workshopDirectory) ? null : Path.GetFullPath(workshopDirectory),
                 normalizedLocalModDirectory, configuration.ToJsonString())
             {
-                HasUnresolvedMods = resolved.Issues.Any(issue => CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(issue)))
+                HasUnresolvedSources = resolved.Issues.Any(issue => CatalogIssueCode.IsUnresolvedSource(CatalogIssueCode.Code(issue)))
             }
         };
     }
@@ -132,7 +132,7 @@ public static class ActiveContentResolver
             current.Sources.Where((source, index) => !SameBinding(source, expectedSources[index])).Any() ||
             current.Sources.Any(source => !Directory.Exists(source.Directory)))
         {
-            var sourceIssues = CatalogLogDiagnostics.FormatUnresolvedModSources(current.Issues);
+            var sourceIssues = CatalogLogDiagnostics.FormatUnresolvedSources(current.Issues);
             throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_001") +
                 (sourceIssues.Length == 0 ? string.Empty : " " + sourceIssues));
         }
@@ -144,20 +144,33 @@ public static class ActiveContentResolver
         Path.GetFullPath(left.Directory).Equals(Path.GetFullPath(right.Directory), StringComparison.OrdinalIgnoreCase) &&
         left.VirtualPathPrefix.Equals(right.VirtualPathPrefix, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Reject incomplete saved Mod bindings before preparing manifests or reading resource catalogs.</summary>
-    public static void RequireResolvedModSources(ActiveContentSnapshot content) =>
-        RequireResolvedModSources(content.Issues);
-
-    internal static void RequireResolvedModSources(IReadOnlyList<string> issues)
+    /// <summary>Check the installation and enabled sources before loading or maintaining a profile.</summary>
+    public static void RequireResolvedSources(ActiveContentSnapshot content)
     {
-        if (!issues.Any(issue => CatalogIssueCode.IsUnresolvedMod(CatalogIssueCode.Code(issue)))) return;
-        var details = CatalogLogDiagnostics.FormatUnresolvedModSources(issues, forLoading: true);
-        throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_UnresolvedMods") +
+        var game = content.Sources.First(source => source.Kind == "base").Directory;
+        // DLC and Mod roots can contain both directories too. Check two base game
+        // definitions directly, independently of overlays and the distribution.
+        RequireBaseFile("dungeons/crypts/crypts.dungeon.json");
+        RequireBaseFile("monsters/skeleton_common/skeleton_common_A/skeleton_common_A.info.darkest");
+        RequireResolvedSources(content.Issues);
+
+        void RequireBaseFile(string relative)
+        {
+            if (!File.Exists(Path.Combine(game, relative)))
+                throw new InvalidOperationException(EditorText.Format("ActiveContentResolver_InvalidGameRoot", game, relative));
+        }
+    }
+
+    internal static void RequireResolvedSources(IReadOnlyList<string> issues)
+    {
+        if (!issues.Any(issue => CatalogIssueCode.IsUnresolvedSource(CatalogIssueCode.Code(issue)))) return;
+        var details = CatalogLogDiagnostics.FormatUnresolvedSources(issues, forLoading: true);
+        throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_UnresolvedSources") +
             Environment.NewLine + details);
     }
 
-    internal static bool HasUnresolvedModSources(ActiveContentSnapshot content) =>
-        content.Resolution?.HasUnresolvedMods == true;
+    internal static bool HasUnresolvedSources(ActiveContentSnapshot content) =>
+        content.Resolution?.HasUnresolvedSources == true;
 
     private static (string GameMode, IReadOnlyList<ActiveContentSource> Sources,
         IReadOnlyList<string> Issues, int AppliedModCount,
@@ -320,32 +333,24 @@ public static class ActiveContentResolver
         HashSet<string> seenDirectories,
         List<string> issues)
     {
-        var enabledEntries = ReadOrderedNamedEntries(baseRoot["dlc"] as JsonObject, issues);
-        var dlcDirectory = Path.Combine(gameDirectory, "dlc");
-        if (enabledEntries.Count == 0 || !Directory.Exists(dlcDirectory))
-        {
-            return;
-        }
-
-        var enabledOrder = enabledEntries
+        var enabledOrder = ReadOrderedNamedEntries(ProfileContentConfiguration.ReadDlc(baseRoot), issues)
+            .Where(entry => !entry.Name.Equals("arena_mp", StringComparison.OrdinalIgnoreCase))
             .GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Min(entry => entry.Order), StringComparer.OrdinalIgnoreCase);
-        foreach (var directory in Directory.EnumerateDirectories(dlcDirectory)
-                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+        if (enabledOrder.Count == 0) return;
+        var dlcDirectory = Path.Combine(gameDirectory, "dlc");
+        var directories = Directory.Exists(dlcDirectory) ? Directory.EnumerateDirectories(dlcDirectory) : [];
+        foreach (var directory in directories.OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
         {
             var packageName = NormalizeDlcDirectoryName(Path.GetFileName(directory));
             var featureRoot = Path.Combine(directory, "features");
-            var featureDirectories = Directory.Exists(featureRoot)
-                ? Directory.EnumerateDirectories(featureRoot)
-                    .Select(path => new DlcFeatureDirectory(Path.GetFileName(path), Path.GetFullPath(path)))
-                    .Where(feature => enabledOrder.ContainsKey(feature.Name) &&
-                                      !feature.Name.Contains("arena", StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(feature => enabledOrder[feature.Name])
-                    .ToArray()
-                : [];
-
             if (Directory.Exists(featureRoot))
             {
+                var featureDirectories = Directory.EnumerateDirectories(featureRoot)
+                    .Select(path => new DlcFeatureDirectory(Path.GetFileName(path), Path.GetFullPath(path)))
+                    .Where(feature => enabledOrder.ContainsKey(feature.Name))
+                    .OrderBy(feature => enabledOrder[feature.Name])
+                    .ToArray();
                 if (featureDirectories.Length > 0)
                 {
                     var packageOrder = featureDirectories.Min(feature => enabledOrder[feature.Name]);
@@ -384,8 +389,11 @@ public static class ActiveContentResolver
                 continue;
             }
 
+            // These official packages share a name with one of their features.
+            // Losing the entire features tree cannot turn them into standalone DLC.
             if (!enabledOrder.TryGetValue(packageName, out var order) ||
-                packageName.Contains("arena", StringComparison.OrdinalIgnoreCase))
+                packageName.Equals("crimson_court", StringComparison.OrdinalIgnoreCase) ||
+                packageName.Equals("fires_edge", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -404,6 +412,11 @@ public static class ActiveContentResolver
                 seenDirectories,
                 issues);
         }
+
+        // A package mounted for one feature does not prove that its siblings are installed.
+        var resolved = sources.Where(source => source.Kind is "dlc" or "dlc-feature").Select(source => source.DisplayName);
+        foreach (var missing in enabledOrder.Keys.Except(resolved, StringComparer.OrdinalIgnoreCase))
+            issues.Add(CatalogIssueCode.MissingDlc + missing);
     }
 
     private static void AddDlcSource(
@@ -428,31 +441,20 @@ public static class ActiveContentResolver
             .Replace(Path.AltDirectorySeparatorChar, '/');
     }
 
-    private static IReadOnlyList<NamedContentEntry> ReadOrderedNamedEntries(JsonObject? entries, List<string> issues)
+    private static IReadOnlyList<NamedContentEntry> ReadOrderedNamedEntries(JsonObject entries, List<string> issues)
     {
-        if (entries is null)
-        {
-            return [];
-        }
-
         var result = new List<NamedContentEntry>();
         foreach (var pair in entries)
         {
             if (!int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var order) ||
-                pair.Value is not JsonObject entry)
+                pair.Value is not JsonObject entry || entry["name"] is not JsonValue value ||
+                !value.TryGetValue<string>(out var name) || string.IsNullOrWhiteSpace(name))
             {
-                issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored malformed DLC entry: {pair.Key}");
+                issues.Add(CatalogIssueCode.InvalidDlcRecord + pair.Key);
                 continue;
             }
 
-            var name = JsonSupport.ReadString(entry, "name");
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored incomplete DLC entry: {pair.Key}");
-                continue;
-            }
-
-            result.Add(new NamedContentEntry(order, name));
+            result.Add(new NamedContentEntry(order, name.Trim()));
         }
 
         return result.OrderBy(entry => entry.Order).ToArray();

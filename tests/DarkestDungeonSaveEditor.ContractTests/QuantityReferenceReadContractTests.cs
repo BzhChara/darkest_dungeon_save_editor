@@ -112,6 +112,7 @@ internal static partial class ContractSuite
     private static async Task VerifyQuantityReferenceReadSyncAsync(string root, DsonSaveCodec codec)
     {
         var gameRoot = Path.Combine(root, "game");
+        CreateBaseGameResources(gameRoot);
         var mod = Path.Combine(gameRoot, "mods", "reference");
         WriteMultiMash(mod, "project.xml", "<project><Title>Reference Sync</Title></project>");
         WriteMultiMash(mod, "inventory/a.inventory.items.darkest", "inventory_item: .type heirloom .id sync_token .base_stack_limit 2 .estate_can_be_provision false\n");

@@ -36,6 +36,7 @@ internal static partial class ContractSuite
             WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", text);
             WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest",
                 $"{kind}: .chance 1 .types foreign {kind}: .chance 1 .types foreign\n");
+            CreateBaseGameResources(game);
             CreateBattleMonsterDefinitions(game, ["alpha", "bravo", "charlie", "foreign"]);
             var locations = new SaveEditorLocations(root, Path.Combine(root, "workspace"), Path.Combine(root, "backups"));
             var reader = new BattleMapSnapshotReader(codec);
@@ -150,6 +151,7 @@ internal static partial class ContractSuite
         File.WriteAllText(raidPath, raid.ToJsonString());
         WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\nroom: .chance 1 .types native\n");
         WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest", "hall: .chance 1 .types foreign\n");
+        CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "foreign"]);
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspace"), Path.Combine(root, "backups"));
         var reader = new BattleMapSnapshotReader(codec);

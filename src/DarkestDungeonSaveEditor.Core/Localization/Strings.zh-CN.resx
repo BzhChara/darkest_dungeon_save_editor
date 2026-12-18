@@ -4609,8 +4609,12 @@
   <data name="Codec_JavaReferenceTitle" xml:space="preserve">
     <value>JAR 对照版</value>
   </data>
-  <data name="ActiveContentResolver_UnresolvedMods" xml:space="preserve">
-    <value>已停止载入：以下已启用的 Mod 找不到或无法唯一识别。请检查安装状态和 Mod 目录设置，然后重新载入。移动或删除 Mod 不会清除存档中的启用记录。</value>
+  <data name="ActiveContentResolver_InvalidGameRoot" xml:space="preserve"><value>游戏目录 {0} 中找不到原版文件 {1}。请检查安装是否完整，并选择暗黑地牢的安装根目录后重新载入。</value></data>
+  <data name="ActiveContentResolver_InvalidDlcList" xml:space="preserve"><value>persist.game.json 中的启用 DLC 列表（dlc）结构异常。请检查存档后重新载入。</value></data>
+  <data name="ActiveContentResolver_InvalidDlcRecord" xml:space="preserve"><value>启用 DLC 列表中的第 {0} 项格式异常。</value></data>
+  <data name="ActiveContentResolver_MissingDlc" xml:space="preserve"><value>找不到已启用的 DLC 或功能 {0} 的安装文件。</value></data>
+  <data name="ActiveContentResolver_UnresolvedSources" xml:space="preserve">
+    <value>以下已启用的 Mod 或 DLC 无法识别，已停止载入。请检查安装状态和目录设置，然后重新载入。移动或删除 Mod 不会清除存档中的启用记录。</value>
   </data>
   <data name="ActiveContentResolver_MissingWorkshopMod" xml:space="preserve">
     <value>创意工坊 Mod ID {0}：未找到安装目录。请检查订阅、安装状态及创意工坊目录。</value>
@@ -4872,6 +4876,7 @@
   <data name="QuestBoard_MissingDungeon" xml:space="preserve">
     <value>无法解析任务地区：{0}。</value>
   </data>
+  <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>任务目标 {0} 的怪物 ID 列表（monster_class_ids）格式异常。</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">
     <value>无法解析任务目标：{0}。</value>
   </data>
