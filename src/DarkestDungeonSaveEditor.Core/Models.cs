@@ -508,7 +508,7 @@ public sealed record GeneratedStagecoachHeroCandidate(
 {
     // Event offers retain initial random unlocks even when forced skills leave
     // fewer equipment slots. Manual generation keeps its full purchase policy.
-    internal IReadOnlyList<string>? InitiallyUnlockedCombatSkills { get; init; }
+    internal IReadOnlyList<string> InitiallyUnlockedCombatSkills { get; init; } = [];
 }
 
 public sealed record PreparedSaveFile(

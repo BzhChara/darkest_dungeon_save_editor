@@ -3340,10 +3340,6 @@ Backup directory:
     <value>The editor preserved changes made after maintenance was interrupted.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_005">
-    <value>The maintenance record lacks dependency versions. The old map cannot be restored automatically.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
-  </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
     <value>The interrupted maintenance plan contains an invalid file record.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
@@ -4881,6 +4877,12 @@ Backup directory:
   </data>
   <data name="QuestBoard_MissingDungeon" xml:space="preserve">
     <value>Quest region cannot be resolved: {0}.</value>
+  </data>
+  <data name="QuestBoard_InvalidDungeon" xml:space="preserve">
+    <value>The quest region must be a nonempty string.</value>
+  </data>
+  <data name="QuestBoard_InvalidGoalType" xml:space="preserve">
+    <value>The type of quest objective {0} must be a nonempty string.</value>
   </data>
   <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>Quest objective {0} has an invalid monster ID list (monster_class_ids).</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">

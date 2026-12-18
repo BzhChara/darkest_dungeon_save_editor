@@ -28,9 +28,10 @@ public partial class BattleMapView : UserControl
         ShowUnavailableState("BattleMapView_ProfileLifecycle_004");
     }
 
-    internal void InitializeProfile(SaveProfile profile, DsonSaveCodec codec, string? gameDirectory,
-        ActiveContentSnapshot? activeContent, string? workshopDirectory, string? localModDirectory)
+    internal void InitializeProfile(ActiveContentSnapshot activeContent, DsonSaveCodec codec, string? gameDirectory,
+        string? workshopDirectory, string? localModDirectory, ManagedBattleEncounterBridgeService maintenance)
     {
+        var profile = activeContent.Profile;
         var profileDirectory = Path.GetFullPath(profile.ProfileDirectory);
         unchecked { _profileGeneration++; }
         DismissProfileMenu();
@@ -50,7 +51,7 @@ public partial class BattleMapView : UserControl
         _snapshotReader = new BattleMapSnapshotReader(codec);
         _editService = new BattleMapEditService(codec, SaveLocations, GameRunningProbe);
         _forceTownSaveService = new ForceTownSaveService(codec, SaveLocations, GameRunningProbe);
-        _managedEncounterBridgeService = new ManagedBattleEncounterBridgeService(codec, SaveLocations, GameRunningProbe);
+        _managedEncounterBridgeService = maintenance;
         _encounterCatalog = null;
         _roomAttachmentCatalog = null;
         _currentSnapshot = null;

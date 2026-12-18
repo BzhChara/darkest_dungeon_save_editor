@@ -54,6 +54,8 @@ internal static partial class ContractSuite
                 index < args.Length ? args[index] : parameter.DefaultValue).ToArray());
         }
         bool Flag(string name) => (bool)Get(name)!;
+        object? MapMaintenance() => typeof(BattleMapView).GetField("_managedEncounterBridgeService", flags)!
+            .GetValue(Get("BattleMapPanel"));
         async Task Settled()
         {
             var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -74,6 +76,9 @@ internal static partial class ContractSuite
         {
             await (Task)Call("StartProfileSyncAsync", content, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             await Settled();
+            var maintenance = Get("_battleMaintenance");
+            Assert(maintenance is not null && ReferenceEquals(maintenance, MapMaintenance()),
+                "Synchronization and map commands must share the loaded profile's maintenance service.");
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
             Task<SaveProfile> CheckPreview() =>
                 (Task<SaveProfile>)Call("GetPreviewProfileAsync", f.ProfileRoot, CancellationToken.None)!;
@@ -375,6 +380,8 @@ internal static partial class ContractSuite
             Call("StopProfileSync");
             var restart = (Task)Call("StartProfileSyncAsync", latest, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             gate.Release(); gate = null; await restart; await Settled();
+            Assert(Get("_battleMaintenance") is { } restarted && !ReferenceEquals(maintenance, restarted) &&
+                ReferenceEquals(restarted, MapMaintenance()), "Reloading must replace the service for both maintenance callers.");
             Assert(Flag("_syncReady") && !Flag("_syncApplying"), "Cancelled older generations must not lock a newly loaded profile.");
             Console.WriteLine("PASS: WPF partial-save recovery and cancellation discard old checks without leaving controls locked.");
             await VerifyMissingResourceSyncAsync(f);

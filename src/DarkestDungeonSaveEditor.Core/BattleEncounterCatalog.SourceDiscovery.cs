@@ -119,16 +119,12 @@ public static partial class BattleEncounterCatalog
         IReadOnlyList<ActiveContentSource> sources,
         List<string> issues)
     {
-        var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
-        var candidates = sources.SelectMany(source => EnumerateMonsterInfoFiles(source, prefixes, issues)
-            .Select(path => new ContentFileCandidate(source, path))).ToArray();
-        var ids = candidates.Select(file => NativeContentFileResolver.ReadDiscoveredActorId(Path.GetRelativePath(file.Source.Directory, file.Path)))
-            .ToHashSet(StringComparer.Ordinal);
+        var ids = NativeContentFileResolver.DiscoverActorIds(sources, "monsters", issues);
         var bossIds = new HashSet<string>(StringComparer.Ordinal);
         var usableIds = new HashSet<string>(StringComparer.Ordinal);
         var hashCollisions = NativeResourceIdentity.FindCollisions(ids);
         var sizes = new Dictionary<string, int?>(StringComparer.Ordinal);
-        var actorFiles = NativeContentFileResolver.ResolveActorFiles(sources, "monsters", issues);
+        var actorFiles = NativeContentFileResolver.ResolveActorFiles(sources, "monsters", ids, issues);
         foreach (var id in ids)
         {
             // MonsterClass::Create copies the ID, removes its final TWO bytes

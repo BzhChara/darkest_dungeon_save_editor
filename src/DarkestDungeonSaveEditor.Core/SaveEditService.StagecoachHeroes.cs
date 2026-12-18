@@ -21,8 +21,7 @@ public sealed partial class SaveEditService
         ArgumentNullException.ThrowIfNull(activeContent);
         _codec.ValidateAvailability();
         ValidateProfile(profile);
-        ValidateActiveContentSnapshot(profile, activeContent);
-        TownSceneGuard.RequireTown(activeContent);
+        ValidateTownSnapshot(profile, activeContent);
         var manifestFingerprints = CaptureManifestFingerprints(activeContent.Sources);
         var expectedCatalogSha256 = ComputeHeroCatalogSha256(expectedCatalog);
         var currentCatalog = HeroClassCatalog.Load(activeContent);

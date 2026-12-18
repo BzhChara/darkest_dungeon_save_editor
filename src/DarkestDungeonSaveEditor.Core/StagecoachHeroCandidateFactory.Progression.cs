@@ -157,9 +157,8 @@ public static partial class StagecoachHeroCandidateFactory
         Random random,
         List<string> warnings,
         IReadOnlyList<HeroUpgradePurchase> purchases,
-        out IReadOnlyList<string>? initiallyUnlocked)
+        out IReadOnlyList<string> initiallyUnlocked)
     {
-        initiallyUnlocked = null;
         if (heroClass.CombatSkillIds.Count == 0)
         {
             throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_Progression_014", heroClass.Id));

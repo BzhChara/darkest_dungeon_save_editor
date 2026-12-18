@@ -18,8 +18,7 @@ public sealed partial class SaveEditService
         RequireGameStopped();
         _codec.ValidateAvailability();
         ValidateProfile(profile);
-        ValidateActiveContentSnapshot(profile, content);
-        TownSceneGuard.RequireTown(content);
+        var gameHash = ValidateTownSnapshot(profile, content);
         var unavailable = TownEventAvailability.UnavailableReason(selectedEvent);
         if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
@@ -28,8 +27,7 @@ public sealed partial class SaveEditService
             !current.Effects.SequenceEqual(selectedEvent.Effects))
             throw new InvalidOperationException(EditorText.Get("TownEvent_Unresolved"));
 
-        var hashes = TownEventSaveNames.ToDictionary(name => name, name =>
-            File.Exists(GetProfileSavePath(profile, name)) ? ComputeSha256(GetProfileSavePath(profile, name)) : null);
+        var hashes = TownEventSaveNames.ToDictionary(name => name, name => ReadTownSaveHash(profile, name, gameHash));
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
         var workspace = Path.Combine(_locations.WorkspaceDirectory, session);
         foreach (var directory in new[] { "source", "decoded", "proposed", "encoded", "roundtrip" })
@@ -108,15 +106,13 @@ public sealed partial class SaveEditService
     {
         token.ThrowIfCancellationRequested();
         RequireGameStopped();
-        ValidateActiveContentSnapshot(prepared.Profile, prepared.Content);
-        TownSceneGuard.RequireTown(prepared.Content);
+        var gameHash = ValidateTownSnapshot(prepared.Profile, prepared.Content);
         foreach (var name in TownEventSaveNames)
         {
             if (!prepared.SourceHashes.TryGetValue(name, out var original))
                 throw new InvalidDataException("Incomplete town event save guard.");
             var expected = replaced.SingleOrDefault(file => file.FileName == name)?.EncodedSha256 ?? original;
-            var path = GetProfileSavePath(prepared.Profile, name);
-            var actual = File.Exists(path) ? ComputeSha256(path) : null;
+            var actual = ReadTownSaveHash(prepared.Profile, name, gameHash);
             if (actual != expected) throw new InvalidOperationException($"{name} changed after preview; preview again.");
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)

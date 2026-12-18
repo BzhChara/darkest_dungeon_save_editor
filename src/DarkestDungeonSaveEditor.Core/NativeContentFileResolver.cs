@@ -19,13 +19,16 @@ internal static class NativeContentFileResolver
     }
 
     internal static IReadOnlyDictionary<string, EffectiveContentFile> ResolveActorFiles(
-        IReadOnlyList<ActiveContentSource> sources, string directory, List<string> issues)
+        IReadOnlyList<ActiveContentSource> sources, string directory, List<string> issues) =>
+        ResolveActorFiles(sources, directory, DiscoverActorIds(sources, directory, issues), issues);
+
+    internal static IReadOnlyDictionary<string, EffectiveContentFile> ResolveActorFiles(
+        IReadOnlyList<ActiveContentSource> sources, string directory, IEnumerable<string> ids, List<string> issues)
     {
         // ActorClass opens a constructed path, not the path that discovered its
         // ID. A manifest still limits eligible Mod providers for that lookup
         // (also verified by the existing-hero manifest A/B game experiment).
-        var requests = DiscoverActorIds(sources, directory, issues)
-            .SelectMany(id => ActorOpenPaths(directory, id)).ToArray();
+        var requests = ids.SelectMany(id => ActorOpenPaths(directory, id));
         return ResolveOpenRequests(sources, requests, "Actor definition", issues);
     }
 

@@ -18,6 +18,14 @@ public sealed class CatalogBuild
     internal IDisposable EnterRead() => new Scope(this);
     internal static IDisposable? Suspend() => Current is null ? null : new Scope(null);
 
+    // A maintenance check must not inherit a catalog's manifests, even on the same async flow.
+    internal static IDisposable BeginManifestCheck(out ModManifestBatch manifests)
+    {
+        var build = new CatalogBuild();
+        manifests = build.StartCheck();
+        return build.EnterRead();
+    }
+
     public TrinketCatalogResult LoadTrinkets(ActiveContentSnapshot content) =>
         Read(() => TrinketCatalog.Load(content));
 

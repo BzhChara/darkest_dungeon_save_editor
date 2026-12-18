@@ -66,7 +66,7 @@ internal sealed partial class TownEventInitializer
             ["map_name"] = Text(template, "map_name"),
             ["torch_setting"] = Text(template, "torch_setting"),
             ["raid_rules_override"] = Text(template, "raid_rules_override"),
-            ["is_plot_quest"] = Flag(template, "is_plot_quest", true),
+            ["is_plot_quest"] = IsPlotQuest(template),
             ["type"] = Text(template, "type"),
             ["dungeon"] = Text(template, "dungeon"),
             ["difficulty"] = TownEventSaveEditor.RequiredInt(template, "difficulty"),
@@ -311,6 +311,8 @@ internal sealed partial class TownEventInitializer
         return reward;
     }
 
+    // A fixed-ID quest can explicitly request the same presentation as a generated quest.
+    private static bool IsPlotQuest(JsonObject template) => Flag(template, "is_plot_quest", true);
     private static bool Flag(JsonObject node, string key, bool fallback) => node[key]?.GetValue<bool>() ?? fallback;
     private static string Text(JsonObject node, string key) => NativeJsonReader.CString(JsonSupport.ReadRawString(node, key));
     private static IEnumerable<string> Strings(JsonNode? node) => node is JsonArray array

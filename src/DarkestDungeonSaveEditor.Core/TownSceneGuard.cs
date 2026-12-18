@@ -4,9 +4,9 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal static class TownSceneGuard
 {
-    internal static void RequireTown(ActiveContentSnapshot content)
+    internal static void RequireTown(ProfileGameState scene)
     {
-        if (ProfileGameState.Read(content).InRaid)
+        if (scene.InRaid)
             throw new InvalidOperationException(EditorText.Get("TownOnlyOperation"));
     }
 

@@ -121,6 +121,7 @@ public partial class MainWindow : Window
         _catalogSnapshotReader = new(content, codec, gameDirectory, workshopDirectory, localModDirectory,
             workspaceRoot: locations?.WorkspaceDirectory);
         _battleMaintenance = new ManagedBattleEncounterBridgeService(codec, locations, _gameRunningProbe);
+        BattleMapPanel.InitializeProfile(content, codec, gameDirectory, workshopDirectory, localModDirectory, _battleMaintenance);
         _maintenanceGameDirectory = gameDirectory;
         _maintenanceLocalModDirectory = localModDirectory;
         _catalogSyncCancellation = new CancellationTokenSource();

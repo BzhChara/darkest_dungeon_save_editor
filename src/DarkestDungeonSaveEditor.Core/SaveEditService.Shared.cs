@@ -90,7 +90,7 @@ public sealed partial class SaveEditService
         }
     }
 
-    private static void ValidateActiveContentSnapshot(
+    private static string ValidateActiveContentSnapshot(
         SaveProfile profile,
         ActiveContentSnapshot activeContent)
     {
@@ -102,12 +102,28 @@ public sealed partial class SaveEditService
         }
 
         var gameSavePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
-        if (!File.Exists(gameSavePath) ||
-            !ComputeSha256(gameSavePath).Equals(activeContent.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
+        var hash = File.Exists(gameSavePath) ? ComputeSha256(gameSavePath) : null;
+        if (hash is null || !hash.Equals(activeContent.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
                 "The active Mod/DLC configuration changed after the content catalog was loaded; reload the catalog.");
         }
+        return hash;
+    }
+
+    private static string ValidateTownSnapshot(SaveProfile profile, ActiveContentSnapshot content)
+    {
+        var gameHash = ValidateActiveContentSnapshot(profile, content);
+        TownSceneGuard.RequireTown(ProfileGameState.FromVerifiedSnapshot(content));
+        return gameHash;
+    }
+
+    // Reuse the observed hash only within this guard. The next guard starts from disk again.
+    private static string? ReadTownSaveHash(SaveProfile profile, string name, string gameHash)
+    {
+        if (name == "persist.game.json") return gameHash;
+        var path = GetProfileSavePath(profile, name);
+        return File.Exists(path) ? ComputeSha256(path) : null;
     }
 
     private static IReadOnlyList<PreparedContentFileFingerprint> CaptureManifestFingerprints(

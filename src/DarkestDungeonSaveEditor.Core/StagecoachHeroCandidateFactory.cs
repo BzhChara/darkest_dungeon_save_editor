@@ -208,7 +208,7 @@ public static partial class StagecoachHeroCandidateFactory
                 combatSkills,
                 campingSkills,
                 warnings),
-            upgradePurchases) { InitiallyUnlockedCombatSkills = initiallyUnlocked ?? combatSkills };
+            upgradePurchases) { InitiallyUnlockedCombatSkills = initiallyUnlocked };
     }
 
 }

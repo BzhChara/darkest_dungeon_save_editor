@@ -299,6 +299,10 @@ internal static partial class ContractSuite
         var selected = catalog.Events.Single(row => row.Id == "test_quirked_recruit");
         var before = fixture.Saves.Keys.ToDictionary(name => name, name => ComputeSha256(Path.Combine(fixture.Content.Profile.ProfileDirectory, name)));
         var prepared = await fixture.Service.PrepareTownEventEditAsync(fixture.Content.Profile, selected, fixture.Content);
+        var staleHashes = new Dictionary<string, string?>(prepared.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
+        var staleEvent = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(prepared with { SourceHashes = staleHashes }));
+        Assert(staleEvent is InvalidOperationException && staleEvent.Message.Contains("persist.game.json", StringComparison.Ordinal),
+            "A matching content snapshot cannot override an event guard's main save hash.");
         Assert(before.All(pair => ComputeSha256(Path.Combine(fixture.Content.Profile.ProfileDirectory, pair.Key)) == pair.Value), "Preview must not alter any profile file.");
         Assert(prepared.Files.Count >= 4 && prepared.Files[^1].FileName == "persist.town_event.json", "Publish event identity after its dependent files.");
         foreach (var failureIndex in Enumerable.Range(1, prepared.Files.Count))

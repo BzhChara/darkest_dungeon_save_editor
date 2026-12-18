@@ -9,20 +9,33 @@ public static partial class BattleEncounterCatalog
     // change when Steam updates an already enabled Mod in place.
     public static string CaptureContentFingerprint(IReadOnlyList<ActiveContentSource> sources)
     {
+        using var check = CatalogBuild.BeginManifestCheck(out var manifests);
+        return CaptureContentFingerprint(sources, manifests);
+    }
+
+    internal static string CaptureContentFingerprint(IReadOnlyList<ActiveContentSource> sources, ModManifestBatch manifests)
+    {
         var issues = new List<string>();
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
         var parts = new List<string>();
         foreach (var source in sources)
         {
             parts.Add($"{source.Id}|{source.Kind}|{source.LoadOrder}|{Path.GetFullPath(source.Directory)}|{source.VirtualPathPrefix}");
+            var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
+            var manifest = (source.Kind is "local" or "workshop") && Directory.Exists(source.Directory)
+                ? manifests.Read(manifestPath) : null;
             var mashFiles = EnumerateMashFiles(source, prefixes, issues);
-            var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, mashFiles, issues)
+            var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, mashFiles, issues, manifests)
                 .Concat(EnumerateMonsterInfoFiles(source, prefixes, issues))
-                .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues))
-                .Concat(new[] { "modfiles.txt", "project.xml", ManagedBattleEncounterBridgeService.ManifestFileName }
-                    .Select(name => Path.Combine(source.Directory, name)).Where(File.Exists));
+                .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues, manifest))
+                .Concat(new[] { manifestPath, Path.Combine(source.Directory, "project.xml"),
+                    Path.Combine(source.Directory, ManagedBattleEncounterBridgeService.ManifestFileName) }.Where(File.Exists));
             foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
-                parts.Add($"{Path.GetFullPath(path)}|{(File.Exists(path) ? ComputeSha256(path) : "missing")}");
+            {
+                var digest = manifest is not null && path == manifestPath
+                    ? manifest.Sha256.ToLowerInvariant() : File.Exists(path) ? ComputeSha256(path) : "missing";
+                parts.Add($"{Path.GetFullPath(path)}|{digest}");
+            }
         }
         // Missing files affect the fingerprint, internal diagnostic codes do not.
         parts.AddRange(issues.Select(CatalogIssueCode.DiscoveryMessage).Order(StringComparer.Ordinal));

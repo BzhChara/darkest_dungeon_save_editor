@@ -158,6 +158,10 @@ internal static partial class ContractSuite
         var originals = ProfileFilesHash(profileRoot);
         var snapshot = await new BattleMapSnapshotReader(codec).LoadAsync(profileRoot);
         var prepared = await service.PrepareQuestCompletionAsync(profile, snapshot, content);
+        var staleHashes = new Dictionary<string, string>(prepared.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
+        var staleGame = await CaptureSaveFailureAsync(() => service.CommitAsync(prepared with { SourceHashes = staleHashes }));
+        Assert(staleGame is InvalidOperationException && staleGame.Message == EditorText.Get("QuestCompletion_Changed"),
+            "A matching content snapshot cannot override the quest completion guard's main save hash.");
         Assert(prepared.Files.Count == 2 && prepared.Files.All(file => DsonSaveCodec.IsDson(file.EncodedPath)) &&
                ProfileFilesHash(profileRoot).OrderBy(p => p.Key).SequenceEqual(originals.OrderBy(p => p.Key)),
             "Preview produces a native DSON roundtrip without touching the profile.");

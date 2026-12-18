@@ -308,8 +308,19 @@ internal static partial class ContractSuite
             Assert(!ReferenceEquals(resourceRefresh.QuestBoard, refreshed.QuestBoard), "Definition changes must invalidate board metadata.");
             await RunQuestBoardArtworkRefreshAsync(f, reader);
             // Removing only the synthetic file exercises unavailable-board handling without touching user data.
+            var savedBoard = File.ReadAllBytes(questPath);
             File.Delete(questPath);
-            Assert((await reader.ReadAsync()).QuestBoard is null, "A missing quest file must not retain another board.");
+            var absent = await reader.ReadAsync();
+            Assert(absent.QuestBoard is null && absent.QuestBoardCatalog is null,
+                "A missing quest file must not retain a board or picker.");
+            File.WriteAllBytes(questPath, savedBoard);
+            var restored = await reader.ReadAsync();
+            Assert(restored.QuestBoard is not null && restored.QuestBoardCatalog is not null &&
+                restored.ContentFingerprint == absent.ContentFingerprint &&
+                restored.QuestBoardArtworkFingerprint != absent.QuestBoardArtworkFingerprint &&
+                !ReferenceEquals(restored.QuantityItems, absent.QuantityItems) &&
+                ReferenceEquals(restored.QuestBoardCatalog, (await reader.ReadAsync(refreshContent: true)).QuestBoardCatalog),
+                "A fresh picker must propagate newly visible artwork to other pages and survive the next resource check.");
         }
         finally { UseNativeCodec = previousCodec; }
     }

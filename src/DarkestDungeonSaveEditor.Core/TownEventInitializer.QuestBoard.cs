@@ -30,12 +30,15 @@ internal sealed partial class TownEventInitializer
     }
 
     // Ignore a malformed discovery list without hiding unrelated templates.
-    private IEnumerable<JsonObject> QuestRows(JsonNode? node, string field)
+    private IEnumerable<JsonNode?> QuestEntries(JsonNode? node, string field)
     {
-        if (node is JsonArray array) return array.OfType<JsonObject>();
+        if (node is JsonArray array) return array;
         if (node is not null) _questIssues.Add(EditorText.Format("QuestBoard_ExpectedArray", field));
         return [];
     }
+
+    private IEnumerable<JsonObject> QuestRows(JsonNode? node, string field) =>
+        QuestEntries(node, field).OfType<JsonObject>();
 
     private IEnumerable<JsonObject> IdentifiedQuestRows(JsonNode? rows, string field)
     {
@@ -63,11 +66,12 @@ internal sealed partial class TownEventInitializer
             {
                 var id = Hash(Text(type, "id"));
                 if (types.ContainsKey(id)) continue;
-                types[id] = QuestRows(type["goal_lists"], "goal_lists").Select(list =>
+                types[id] = QuestEntries(type["goal_lists"], "goal_lists").Select(list =>
                 {
-                    string dungeon;
-                    try { dungeon = Text(list, "dungeon"); }
-                    catch (InvalidOperationException) { return new GoalList(null, null); }
+                    // Without a region we cannot rule out this list for any roll of this type.
+                    if (list is not JsonObject) return new GoalList(null, null);
+                    var dungeon = ReadQuestId(list["dungeon"]);
+                    if (string.IsNullOrWhiteSpace(dungeon)) return new GoalList(null, null);
                     // Unused regional goals must not invalidate an unrelated quest.
                     var ids = new List<string>();
                     if (list["goals"] is not JsonArray groups) return new GoalList(dungeon, null);
@@ -95,12 +99,17 @@ internal sealed partial class TownEventInitializer
         foreach (var entry in templates)
         {
             var template = entry.Definition["quest"]!.AsObject();
-            try { ValidateQuestTemplate(entry.Definition); }
+            var isPlotQuest = false;
+            try
+            {
+                isPlotQuest = IsPlotQuest(template);
+                ValidateQuestTemplate(entry.Definition);
+            }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             { errors[entry.Key] = error.Message; }
             var display = new JsonObject();
             display["id"] = Text(entry.Definition, "id");
-            display["is_plot_quest"] = !entry.Generated;
+            display["is_plot_quest"] = isPlotQuest;
             // Invalid definitions stay inspectable, but these display fallbacks
             // are never used by the initializer or written to a save.
             display["type"] = ReadQuestId(template["type"]) ?? "";
@@ -171,10 +180,10 @@ internal sealed partial class TownEventInitializer
             foreach (var table in region["generated_quest_table"] as JsonArray ?? [])
             foreach (var row in QuestRows(table, "generated_quest_table"))
             {
-                // Retain the ordinal of a row with an invalid type. Validation rejects it in both the picker and preview.
+                // Keep the slot for an unreadable region or type so its key cannot select the next quest.
                 try
                 {
-                    rows.Add(new(Text(region, "dungeon"), ReadQuestId(row["type"]) ?? "",
+                    rows.Add(new(ReadQuestId(region["dungeon"]) ?? "", ReadQuestId(row["type"]) ?? "",
                         JsonSupport.ReadInt(row, "difficulty_override") ?? 0, JsonSupport.ReadInt(row, "length"),
                         Text(row, "torch_setting"), Text(row, "raid_rules_override")));
                 }
@@ -232,11 +241,11 @@ internal sealed partial class TownEventInitializer
         var template = definition["quest"] as JsonObject
             ?? throw new InvalidDataException($"Missing quest template: {Text(definition, "id")}.");
         var type = ReadQuestId(template["type"]) ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidType"));
-        var dungeon = Text(template, "dungeon");
+        var dungeon = ReadQuestId(template["dungeon"]) ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidDungeon"));
         var types = ReadBoardTypes();
         if (!types.Types.ContainsKey(Hash(type)))
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingType", type));
-        if (dungeon.Length == 0 || dungeon.IndexOfAny(['/', '\\', ':']) >= 0 || dungeon is "." or "..")
+        if (dungeon.IndexOfAny(['/', '\\', ':']) >= 0 || dungeon is "." or "..")
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingDungeon", dungeon));
         if (!_validatedDungeons.Contains(dungeon))
         {

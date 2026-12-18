@@ -35,7 +35,7 @@ public sealed partial class SaveEditService
         }
 
         ValidateActiveContentSnapshot(profile, activeContent);
-        var scene = ProfileGameState.Read(activeContent);
+        var scene = ProfileGameState.FromVerifiedSnapshot(activeContent);
         profile = scene.Location.Bind(profile);
         var saveContext = item.StorageKind == QuantityItemStorageKind.RaidInventory
             ? QuantityItemSaveContext.Raid

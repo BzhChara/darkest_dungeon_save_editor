@@ -14,15 +14,13 @@ public sealed partial class SaveEditService
         RequireGameStopped();
         _codec.ValidateAvailability();
         ValidateProfile(profile);
-        ValidateActiveContentSnapshot(profile, content);
-        TownSceneGuard.RequireTown(content);
+        var gameHash = ValidateTownSnapshot(profile, content);
         if (!Enum.IsDefined(request.Kind) ||
             (request.Kind == QuestBoardEditKind.Create) != (request.SaveKey is null) ||
             (request.Kind == QuestBoardEditKind.Delete) != (request.TemplateKey is null))
             throw new ArgumentException("Invalid quest board operation.");
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken);
-        var hashes = QuestBoardSaveNames.ToDictionary(name => name, name =>
-            File.Exists(GetProfileSavePath(profile, name)) ? ComputeSha256(GetProfileSavePath(profile, name)) : null);
+        var hashes = QuestBoardSaveNames.ToDictionary(name => name, name => ReadTownSaveHash(profile, name, gameHash));
         if (!string.Equals(hashes["persist.quest.json"], request.SourceSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
         var session = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
@@ -112,14 +110,12 @@ public sealed partial class SaveEditService
     {
         token.ThrowIfCancellationRequested();
         RequireGameStopped();
-        ValidateActiveContentSnapshot(prepared.Profile, prepared.Content);
-        TownSceneGuard.RequireTown(prepared.Content);
+        var gameHash = ValidateTownSnapshot(prepared.Profile, prepared.Content);
         foreach (var name in QuestBoardSaveNames)
         {
             if (!prepared.SourceHashes.TryGetValue(name, out var original)) throw new InvalidDataException("Incomplete quest board save guard.");
             var expected = replaced && name == prepared.File.FileName ? prepared.File.EncodedSha256 : original;
-            var path = GetProfileSavePath(prepared.Profile, name);
-            if ((File.Exists(path) ? ComputeSha256(path) : null) != expected)
+            if (ReadTownSaveHash(prepared.Profile, name, gameHash) != expected)
                 throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)

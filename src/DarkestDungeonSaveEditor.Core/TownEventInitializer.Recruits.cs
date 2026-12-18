@@ -36,8 +36,7 @@ internal sealed partial class TownEventInitializer
             var generated = StagecoachHeroCandidateFactory.GenerateWithQuirkDefinitions(Heroes, hero, _random.Next(), recruitLevel, quirks);
             generated.Candidate["is_from_town_event"] = !ordinary;
             var skills = JsonSupport.RequireObject(generated.Candidate, "skills");
-            var unlocked = generated.InitiallyUnlockedCombatSkills ??
-                JsonSupport.RequireObject(skills, "selected_combat_skills").Select(pair => pair.Key).ToArray();
+            var unlocked = generated.InitiallyUnlockedCombatSkills;
             var extraPurchases = AddExtraRecruitSkills(hero, skills, upgrade, unlocked);
             var allowedTrees = HeroSkillPurchaseTargets.Equipment(hero.Id).Values
                 .Concat(HeroSkillPurchaseTargets.Combat(hero.Id,

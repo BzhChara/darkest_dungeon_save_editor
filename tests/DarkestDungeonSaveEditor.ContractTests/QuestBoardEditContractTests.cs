@@ -77,6 +77,10 @@ internal static partial class ContractSuite
             "Use levels across files and concatenate all and regional goals from the first matching type.");
         await VerifyQuestDefinitionIsolationAsync(fixture.Content, fixture.Service, catalog, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
+        var staleHashes = new Dictionary<string, string?>(deleted.SourceHashes) { ["persist.game.json"] = new string('0', 64) };
+        var staleBoard = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(deleted with { SourceHashes = staleHashes }));
+        Assert(staleBoard is InvalidOperationException && staleBoard.Message == EditorText.Get("QuestBoard_SaveChanged"),
+            "The main save must match both the active content and the prepared board guard.");
         Assert(ProfileFilesHash(profile.ProfileDirectory).OrderBy(pair => pair.Key).SequenceEqual(original.OrderBy(pair => pair.Key)), "Preparing a deletion never changes the profile.");
         var proposal = JsonSupport.ReadObject(deleted.File.ProposedDecodedPath);
         Assert(proposal["base_root"]!["quests"]!.AsObject().Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }) &&
@@ -197,6 +201,50 @@ internal static partial class ContractSuite
             "A missing effective file must not fall back to a lower-priority copy.");
     }
 
+    private static async Task VerifyPlotQuestPresentationAsync(ActiveContentSnapshot content, string plotPath,
+        string plotKey, string ordinaryKey, Func<string, Task<PreparedQuestBoardEdit>> preview)
+    {
+        var original = File.ReadAllText(plotPath);
+        var plots = JsonNode.Parse(original)!.AsObject();
+        var quest = plots["plot_quests"]![0]!["quest"]!.AsObject();
+        // A repeatable Mod quest can keep its fixed ID while using ordinary quest text and art.
+        foreach (var flag in new bool?[] { false, true, null })
+        {
+            if (flag.HasValue) quest["is_plot_quest"] = flag.Value;
+            else quest.Remove("is_plot_quest");
+            JsonSupport.WriteObject(plotPath, plots);
+            var choice = QuestBoardEditCatalog.Load(content).Templates.Single(t => t.Key == plotKey);
+            var result = (await preview(plotKey)).Preview.Result!;
+            Assert(choice.UnavailableReason.Length == 0 && choice.Quest.IsPlotQuest == (flag ?? true) &&
+                result.IsPlotQuest == choice.Quest.IsPlotQuest && result.Id == "locked_board_plot" &&
+                result.Name == choice.Quest.Name && result.Description == choice.Quest.Description &&
+                result.LengthIconPath == choice.Quest.LengthIconPath && result.Rewards.Any(item => item.Amount == 15000),
+                "The picker and preview must use the authored plot flag without changing fixed IDs or rewards.");
+        }
+
+        quest["is_plot_quest"] = 42;
+        JsonSupport.WriteObject(plotPath, plots);
+        var invalidFlag = QuestBoardEditCatalog.Load(content);
+        Assert(invalidFlag.Templates.Single(t => t.Key == plotKey).UnavailableReason.Length > 0 &&
+            invalidFlag.Templates.Single(t => t.Key == ordinaryKey).UnavailableReason.Length == 0,
+            "A malformed plot flag cannot hide other quests.");
+
+        quest["is_plot_quest"] = true;
+        quest["dungeon"] = "invalid_utf16";
+        File.WriteAllText(plotPath, plots.ToJsonString().Replace("invalid_utf16", @"\ud800", StringComparison.Ordinal));
+        var reader = new ProfileCatalogSnapshotReader(content, DsonSaveCodec.CreateNative(), content.Sources[0].Directory,
+            null, null, content.WorkspaceDirectory);
+        var profile = await reader.ReadAsync();
+        var message = EditorText.Get("QuestBoard_InvalidDungeon");
+        Assert(profile.QuestBoard?.Quests.Count == 3 &&
+            profile.QuestBoardCatalog!.Templates.Single(t => t.Key == plotKey).UnavailableReason == message &&
+            profile.QuestBoardCatalog.Templates.Single(t => t.Key == ordinaryKey).UnavailableReason.Length == 0 &&
+            await CaptureSaveFailureAsync(() => preview(plotKey)) is InvalidDataException error && error.Message == message &&
+            (await preview(ordinaryKey)).Preview.Result?.Length == 1,
+            "An undecodable plot destination must affect only its own template, including during full profile sync.");
+        File.WriteAllText(plotPath, original);
+    }
+
     private static async Task VerifyQuestDefinitionIsolationAsync(ActiveContentSnapshot content, SaveEditService service,
         QuestBoardEditCatalog baseline, string questHash)
     {
@@ -212,11 +260,65 @@ internal static partial class ContractSuite
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
         VerifyQuestFilePriority(content, baseline);
+        await VerifyPlotQuestPresentationAsync(content, plotPath, badPlotKey, shortKey, Preview);
+        foreach (var invalid in new[] { "42", "null", """{"goals":[["regional_goal"]]}""",
+                     """{"dungeon":"  ","goals":[["regional_goal"]]}""" })
+        {
+            var definition = JsonNode.Parse(original[typesPath])!;
+            definition["types"]![0]!["goal_lists"]![1] = JsonNode.Parse(invalid);
+            JsonSupport.WriteObject(typesPath, definition.AsObject());
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Templates.Single(t => t.Key == shortKey).UnavailableReason == EditorText.Get("QuestBoard_NoGoals") &&
+                await CaptureSaveFailureAsync(() => Preview(shortKey)) is InvalidDataException &&
+                (await Preview(badPlotKey)).Preview.Result?.Id == "locked_board_plot",
+                "An unreadable regional list must not produce a partial quest with just its universal goals.");
+        }
+        var otherRegion = JsonNode.Parse(original[typesPath])!.AsObject();
+        otherRegion["types"]![0]!["goal_lists"]!.AsArray().Add(JsonNode.Parse("""{"dungeon":"cove","goals":[42]}"""));
+        JsonSupport.WriteObject(typesPath, otherRegion);
+        Assert((await Preview(shortKey)).Preview.Result!.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
+            "A malformed goal group for another known region must not block this region.");
+        File.WriteAllText(typesPath, original[typesPath]);
         var invalidMonsters = EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event");
         var affected = BoardTestQuest("affected");
         affected["goal_ids"] = new JsonArray("kill_event");
         var saved = new JsonObject { ["base_root"] = new JsonObject
             { ["quests"] = new JsonObject { ["0"] = affected, ["1"] = BoardTestQuest("unaffected") } } };
+        File.WriteAllText(generationPath, """
+            {"generation":{"type":{"available_quests_table":[
+              {"dungeon":"\ud800","generated_quest_table":[[{"type":"explore","length":1}]]},
+              {"dungeon":"weald","generated_quest_table":[[{"type":"explore","length":2}]]},
+              {"dungeon":"weald","generated_quest_table":[[{"type":"\ud800","length":3}]]}]}}}
+            """);
+        Assert(QuestBoardSnapshotReader.Read(content, saved, "").Quests.Count == 2,
+            "Unreadable generated destinations and types must not prevent loading the saved board.");
+        var damagedRegion = QuestBoardEditCatalog.Load(content);
+        var invalidDungeon = EditorText.Get("QuestBoard_InvalidDungeon");
+        Assert(damagedRegion.Templates.Single(t => t.Key == shortKey).UnavailableReason == invalidDungeon &&
+            await CaptureSaveFailureAsync(() => Preview(shortKey)) is InvalidDataException regionError && regionError.Message == invalidDungeon &&
+            (await Preview(longKey)).Preview.Result is { Dungeon: "weald", Length: 2 },
+            "A broken destination must not shift another region's template onto the old preview key.");
+        File.WriteAllText(generationPath, original[generationPath]);
+        var invalidType = EditorText.Format("QuestBoard_InvalidGoalType", "kill_event");
+        foreach (var value in new JsonNode?[] { null, 234, "", "   " })
+        {
+            var definition = JsonNode.Parse(original[typesPath])!.AsObject();
+            var goal = definition["goals"]![2]!.AsObject();
+            if (value is null) goal.Remove("type");
+            else goal["type"] = value;
+            JsonSupport.WriteObject(typesPath, definition);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(QuestBoardSnapshotReader.Read(content, saved, "").Issues.Contains(invalidType) &&
+                picker.Templates.Single(t => t.Key == badPlotKey).UnavailableReason == invalidType &&
+                picker.Templates.Single(t => t.Key == shortKey).UnavailableReason.Length == 0 &&
+                await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException error && error.Message == invalidType,
+                "Only quests using the malformed goal type must be disabled, including direct previews.");
+        }
+        var custom = JsonNode.Parse(original[typesPath])!.AsObject();
+        custom["goals"]![2]!["type"] = "mod_goal_type";
+        JsonSupport.WriteObject(typesPath, custom);
+        Assert((await Preview(badPlotKey)).Preview.Result?.Id == "locked_board_plot",
+            "A nonempty custom objective type needs no editor whitelist.");
         foreach (var ids in new[] { "[123]", "[null]", """["event_boss",123]""", "{}", "null", """[""]""" })
         {
             var bad = JsonSupport.ReadObject(typesPath);

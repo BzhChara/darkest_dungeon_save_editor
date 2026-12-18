@@ -8,8 +8,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
         SaveEditorLocations locations, SaveProfile profile) =>
         ProfileBackupPaths.PendingRecords(locations, profile, maintenance: true);
 
-    private static HashSet<string> RecoveryMapTargets(SaveProfile profile, ActiveContentSnapshot content,
-        JsonObject manifest)
+    private static (HashSet<string> Maps, JsonArray Files, JsonArray Dependencies) ReadRecoveryTargets(
+        SaveProfile profile, ActiveContentSnapshot content, JsonObject manifest)
     {
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (JsonSupport.ReadInt(manifest, "version") != 3)
@@ -20,7 +20,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         // Only the selected active map and discovered, non-backup persistent pairs
         // are eligible. Every changed map needs its own locked raid dependency.
         var eligible = ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory).ToList();
-        if (ProfileGameState.Read(content).InRaid &&
+        if (ProfileGameState.FromVerifiedSnapshot(content).InRaid &&
             profile.RaidSaveRelativeDirectory.Length == 0) eligible.Add(profile.RaidLocation);
         if (manifest["Maps"] is not JsonArray maps || manifest["ReadOnlyFiles"] is not JsonArray dependencies) throw Invalid();
         foreach (var node in maps)
@@ -38,7 +38,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     ProfileBackupPaths.SameDirectory(JsonSupport.ReadString(file, "TargetPath"), location.MapPath)))
                 throw Invalid();
         }
-        return targets;
+        return (targets, files, dependencies);
     }
 
     private async Task<bool> RecoverInterruptedMaintenanceAsync(ActiveContentSnapshot content, string gameDirectory,
@@ -91,9 +91,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 (File.Exists(raidPath) ? ComputeSha256(raidPath) : null) != manifest["RaidSha256"]?.GetValue<string>())
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_001"));
             var plan = new List<(string Target, string Original, string OriginalHash, string FinalHash)>();
-            var maps = RecoveryMapTargets(profile, content, manifest);
+            var (maps, files, dependencies) = ReadRecoveryTargets(profile, content, manifest);
             var writtenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in manifest["Files"]!.AsArray().Cast<JsonObject>())
+            foreach (var file in files.Cast<JsonObject>())
             {
                 var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(file, "TargetPath"));
                 var isMap = maps.Contains(target);
@@ -121,8 +121,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 // Process-exit recovery has lost the original transaction's read locks.
                 // Revalidate and lock every unchanged package/retained-raid dependency
                 // before restoring any old map references.
-                if (manifest["ReadOnlyFiles"] is not JsonArray dependencies)
-                    throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_005"));
                 var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
                     Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) ||
                     Path.GetFileName(path).Equals("persist.raid.json", StringComparison.OrdinalIgnoreCase))

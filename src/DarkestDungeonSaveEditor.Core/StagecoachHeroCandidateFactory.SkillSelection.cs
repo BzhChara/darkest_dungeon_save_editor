@@ -4,14 +4,17 @@ public static partial class StagecoachHeroCandidateFactory
 {
     private static IReadOnlyList<string> SelectInitialCombatSkills(HeroClassDefinition hero,
         HeroGenerationDefinition generation, Random random, IReadOnlyList<HeroUpgradePurchase> purchases, List<string> warnings,
-        out IReadOnlyList<string>? initiallyUnlocked)
+        out IReadOnlyList<string> initiallyUnlocked)
     {
         HeroCombatSkillSelection Flags(string id) => hero.CombatSkillSelection.GetValueOrDefault(id) ?? new();
         var targets = HeroSkillPurchaseTargets.Combat(hero.Id, hero.CombatSkillIds);
         var purchased = purchases.Select(p => p.TreeId).ToHashSet(StringComparer.Ordinal);
         var owned = hero.CombatSkillIds.Where(id => purchased.Contains(targets[id])).ToArray();
-        initiallyUnlocked = owned;
-        if (hero.CanSelectCombatSkills == false) return owned;
+        if (hero.CanSelectCombatSkills == false)
+        {
+            initiallyUnlocked = owned;
+            return owned;
+        }
 
         // Native initial draw (0x5D5C40) also applies to ordinary templates:
         // unlock the generation count before imposing any equipment cap.

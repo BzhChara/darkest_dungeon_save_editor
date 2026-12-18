@@ -96,7 +96,7 @@ internal static partial class ContractSuite
         {
             var generated = GenerateSelectionHero(catalog, seed);
             var equipped = generated.Preview.CombatSkills;
-            Assert(generated.InitiallyUnlockedCombatSkills!.Count == 5,
+            Assert(generated.InitiallyUnlockedCombatSkills.Count == 5,
                 "Random unlocks remain distinct from the smaller equipment set after forced selection.");
             Assert(generated.UpgradePurchases.Where(p => p.TreeId == "selection.s2").Select(p => p.RequirementCode).SequenceEqual(["0", "1"]),
                 "Hidden base unlock ignores resolve requirements, and missing numeric codes stop later auto-upgrades.");
@@ -108,7 +108,7 @@ internal static partial class ContractSuite
         var beforeZeroDraw = File.ReadAllText(info);
         File.AppendAllText(info, "\ngeneration: .number_of_random_combat_skills 0\ncombat_skill: .id s4 .level 0 .generation_guaranteed true\n");
         var guaranteedAtZero = GenerateSelectionHero(HeroClassCatalog.Load(f.Content), 42);
-        Assert(guaranteedAtZero.Preview.CombatSkills.Contains("s4") && guaranteedAtZero.InitiallyUnlockedCombatSkills!.Contains("s4"),
+        Assert(guaranteedAtZero.Preview.CombatSkills.Contains("s4") && guaranteedAtZero.InitiallyUnlockedCombatSkills.Contains("s4"),
             "A zero random-count request still unlocks one eligible generation-guaranteed skill.");
         File.WriteAllText(info, beforeZeroDraw);
         SelectionResource(f, "heroes/selection/selection.override.darkest", "combat_skill: .id s1 .level 0 .force_selection false .counts_towards_skill_limit true\ncombat_skill: .id s3 .level 0 .skill_visible true\n");

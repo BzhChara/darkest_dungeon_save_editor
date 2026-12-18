@@ -163,9 +163,9 @@ public static partial class QuestBoardSnapshotReader
                 NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read);
         }
 
-        private static string DefinitionId(JsonElement row)
+        private static string DefinitionId(JsonElement row, string field = "id")
         {
-            try { return Text(row, "id"); }
+            try { return Text(row, field); }
             catch (InvalidOperationException) { return string.Empty; }
         }
 
@@ -208,7 +208,9 @@ public static partial class QuestBoardSnapshotReader
 
         private static BoardGoal ReadBoardFields(JsonElement goal)
         {
-            var type = Text(goal, "type");
+            var type = DefinitionId(goal, "type");
+            if (string.IsNullOrWhiteSpace(type))
+                throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", DefinitionId(goal)));
             var data = Child(goal, "data");
             var item = Child(data, "item");
             var amount = NativeJsonReader.ReadFloat(type == "gather" ? item : data, "amount") ?? 0;
@@ -242,7 +244,7 @@ public static partial class QuestBoardSnapshotReader
                     if (id.Length == 0) continue;
                     var hash = NativeResourceIdentity.HashCString(id);
                     // The quest constructor uses the first dungeon. Runtime provisions use the last plot.
-                    var dungeon = result.TryGetValue(hash, out var prior) ? prior.Dungeon : Text(Child(plot, "quest"), "dungeon");
+                    var dungeon = result.TryGetValue(hash, out var prior) ? prior.Dungeon : DefinitionId(Child(plot, "quest"), "dungeon");
                     var disabled = NativeJsonReader.Array(plot, "disabled_provisions")
                         .Any(entry => IsFirewood(entry, "item_type", "item_id"));
                     var items = Child(Child(plot, "additional_provisions"), "items");
@@ -382,8 +384,8 @@ public static partial class QuestBoardSnapshotReader
                 {
                     if (!NativeJsonReader.Array(region, "generated_quest_table")
                         .Where(table => table.ValueKind == JsonValueKind.Array)
-                        .SelectMany(table => table.EnumerateArray()).Any(quest => Text(quest, "type").Length > 0)) continue;
-                    var id = Text(region, "dungeon");
+                        .SelectMany(table => table.EnumerateArray()).Any(quest => DefinitionId(quest, "type").Length > 0)) continue;
+                    var id = DefinitionId(region, "dungeon");
                     if (id.Length > 0) result.Add(NativeResourceIdentity.HashCString(id));
                 }
             });

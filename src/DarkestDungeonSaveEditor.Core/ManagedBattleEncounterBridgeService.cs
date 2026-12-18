@@ -410,8 +410,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         ArgumentNullException.ThrowIfNull(profile);
         // Both fields remain readable and keep different Steam accounts' profile_1
         // packages distinct. Reject lossy/overlong names instead of creating aliases.
-        if (SanitizeSegment(profile.ProfileId, 64) != profile.ProfileId ||
-            SanitizeSegment(profile.SteamUserId, 32) != profile.SteamUserId)
+        if (!IsValidTitleSegment(profile.ProfileId, 64) || !IsValidTitleSegment(profile.SteamUserId, 32))
             throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_011"));
         var title = FormatProjectTitle(profile);
         if (Utf8NoBom.GetByteCount(title) >= 128)
@@ -972,15 +971,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
         return leftRevision.SequenceEqual(rightRevision);
     }
 
-    private static string SanitizeSegment(string value, int maximumLength)
-    {
-        var normalized = string.IsNullOrWhiteSpace(value) ? "unknown" : value.Trim();
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-        {
-            normalized = normalized.Replace(invalid, '_');
-        }
-        return normalized.Length <= maximumLength ? normalized : normalized[..maximumLength];
-    }
+    private static bool IsValidTitleSegment(string value, int maximumLength) =>
+        !string.IsNullOrEmpty(value) && value.Length <= maximumLength &&
+        !char.IsWhiteSpace(value[0]) && !char.IsWhiteSpace(value[^1]) &&
+        value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
     private static string ComputeSha256(string path)
     {

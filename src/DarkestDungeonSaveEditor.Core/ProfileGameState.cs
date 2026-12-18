@@ -16,8 +16,12 @@ internal sealed record ProfileGameState(bool InRaid, RaidSaveLocation Location)
         if (!Convert.ToHexString(SHA256.HashData(stream)).Equals(content.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(EditorText.Get("ProfileGameState_001"));
 
-        return FromGame(content.Profile.ProfileDirectory, JsonSupport.ReadObject(content.DecodedGamePath));
+        return FromVerifiedSnapshot(content);
     }
+
+    // The caller has just checked persist.game.json against this snapshot.
+    internal static ProfileGameState FromVerifiedSnapshot(ActiveContentSnapshot content) =>
+        FromGame(content.Profile.ProfileDirectory, JsonSupport.ReadObject(content.DecodedGamePath));
 
     internal static ProfileGameState FromGame(string directory, JsonObject game)
     {

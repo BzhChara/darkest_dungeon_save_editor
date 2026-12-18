@@ -94,14 +94,16 @@ public sealed partial class SaveEditService
     {
         token.ThrowIfCancellationRequested();
         RequireGameStopped();
-        ValidateActiveContentSnapshot(prepared.Profile, prepared.Content);
+        var gameHash = ValidateActiveContentSnapshot(prepared.Profile, prepared.Content);
         var location = new RaidSaveLocation(prepared.Profile.ProfileDirectory, prepared.Profile.RaidSaveRelativeDirectory);
         foreach (var name in QuestCompletionSaveNames)
         {
             if (!prepared.SourceHashes.TryGetValue(name, out var original))
                 throw new InvalidDataException("Incomplete quest completion save guard.");
             var expected = replaced.SingleOrDefault(file => file.FileName == name)?.EncodedSha256 ?? original;
-            if (ComputeSha256(location.GetPath(name)) != expected)
+            var path = location.GetPath(name);
+            var actual = name == "persist.game.json" ? gameHash : ComputeSha256(path);
+            if (actual != expected)
                 throw new InvalidOperationException(EditorText.Get("QuestCompletion_Changed"));
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)

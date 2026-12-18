@@ -34,19 +34,19 @@ internal sealed class ProfileQuestBoard
 
         var resources = !contentChanged && _resources is not null ? _resources with { } : new QuestBoardSnapshotReader.ResourceCache();
         var board = await ReadBoardAsync(files, questHash, resources).ConfigureAwait(false);
-        QuestBoardEditCatalog? catalog = !contentChanged && prior?.QuestBoardCatalog is { } cached
-            ? cached : QuestBoardEditCatalog.Load(files.Content, resources);
+        var cached = contentChanged ? null : prior?.QuestBoardCatalog;
+        QuestBoardEditCatalog? catalog = cached ?? QuestBoardEditCatalog.Load(files.Content, resources);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
-        // Newly requested artwork can change the decision for all pages during inspection.
-        if (!contentChanged && artwork.Fingerprint != Artwork.Fingerprint)
+        // New artwork invalidates other pages too, but only a reused picker needs rebuilding.
+        var artworkChanged = artwork.Fingerprint != Artwork.Fingerprint;
+        if (cached is not null && artworkChanged)
         {
-            contentChanged = true;
             catalog = QuestBoardEditCatalog.Load(files.Content, resources);
             (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
             artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
         }
-        return new(board, catalog, resources, artwork, true, contentChanged);
+        return new(board, catalog, resources, artwork, true, contentChanged || artworkChanged);
     }
 
     internal async Task<Result?> RefreshCommittedAsync(ProfileCatalogFiles files,

@@ -179,7 +179,6 @@ internal static partial class ContractSuite
             ((TextBox)Get("GameDirectoryTextBox")!).Text = f.GameRoot;
             ((TextBox)Get("LocalModDirectoryTextBox")!).Text = f.LocalModDirectory;
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, null, f.LocalModDirectory, codec, locations.WorkspaceDirectory);
-            panel.InitializeProfile(profile, codec, f.GameRoot, content, null, f.LocalModDirectory);
             await (Task)Call("StartProfileSyncAsync", content, codec, f.GameRoot, null, f.LocalModDirectory, locations)!;
             var heroes = HeroClassCatalog.Load(content);
             Set("_heroCatalog", heroes); Set("_allHeroes", heroes.HeroClasses);

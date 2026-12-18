@@ -85,17 +85,18 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var hashes = ProfileCatalogSnapshotReader.CaptureHashes(profile);
         if (hashes["persist.game.json"] != content.SourceGameSha256)
             throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006"));
-        var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(content.Sources);
+        using var check = CatalogBuild.BeginManifestCheck(out var manifests);
+        var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(content.Sources, manifests);
         var externalSources = content.Sources.Where(source => !Path.GetFullPath(source.Directory)
             .Equals(package, StringComparison.OrdinalIgnoreCase)).ToArray();
         var bridgeEnabled = externalSources.Length != content.Sources.Count;
-        var externalFingerprint = bridgeEnabled
-            ? BattleEncounterCatalog.CaptureContentFingerprint(externalSources) : fingerprint;
         var locations = MaintenanceMaps(profile, ProfileGameState.Read(content).InRaid).ToArray();
         var history = locations.Length == 0 ? null : new EditorBattleHistory(_locations, profile, token);
-        var packageHash = File.Exists(manifestPath) ? ComputeSha256(manifestPath) : string.Empty;
-        var key = Path.GetFullPath(profile.ProfileDirectory) + fingerprint + packageHash + history?.Stamp + string.Join('|', hashes.Values);
-        if (_maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
+        var hasPackage = Directory.Exists(package);
+        // The fingerprint includes the enabled Bridge's manifest and tables, but no files from a disabled package.
+        var key = hasPackage && !bridgeEnabled ? null :
+            Path.GetFullPath(profile.ProfileDirectory) + fingerprint + history?.Stamp + string.Join('|', hashes.Values);
+        if (key is not null && _maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
 
         var finalContent = content;
         var reasons = new List<string>();
@@ -110,7 +111,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         string Workspace() => workspace ??= _maintenanceScratch = Path.Combine(_locations.WorkspaceDirectory, "encounter_maintenance",
             $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
 
-        if (Directory.Exists(package))
+        if (hasPackage)
         {
             RejectReparsePoint(installRoot, EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_008"));
             RejectReparsePoint(package, EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_009"));
@@ -224,7 +225,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
         }
 
-        var maps = history is not null && (history.HasRecords || Directory.Exists(package))
+        var maps = history is not null && (history.HasRecords || hasPackage)
             ? await PlanMapsAsync(finalContent, profile, history, locations, allBridgeBindings, affectedBridgeTables,
                 originalFiles, reasons, token).ConfigureAwait(false)
             : [];
@@ -266,11 +267,16 @@ public sealed partial class ManagedBattleEncounterBridgeService
             return new(false, false, removed, reindexed, 0, null, reasons) { RequiresWrite = true };
         }
         token.ThrowIfCancellationRequested();
+        // Only the post-write check needs a baseline that excludes the Bridge we may replace.
+        var externalFingerprint = bridgeEnabled
+            ? BattleEncounterCatalog.CaptureContentFingerprint(externalSources, manifests) : fingerprint;
         Directory.CreateDirectory(Workspace());
         using var gameLock = new FileStream(Path.Combine(profile.ProfileDirectory, "persist.game.json"),
             FileMode.Open, FileAccess.Read, FileShare.Read);
         if (ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist.game.json")) != content.SourceGameSha256)
             throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_020"));
+        // All write guards, including the pre- and post-replacement scans, read fresh inputs.
+        using var writing = CatalogBuild.Suspend();
         var mapGuards = new List<BattleMapWriteGuard>();
         var targets = maps.Select(map => map.Snapshot.MapSavePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var replacements = new List<GuardedSaveReplacement>();

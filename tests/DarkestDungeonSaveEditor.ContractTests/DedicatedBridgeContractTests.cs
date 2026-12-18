@@ -27,6 +27,28 @@ internal static partial class ContractSuite
         CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "valid"]);
         var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
+        foreach (var valid in new[]
+                 {
+                     profile with { ProfileId = new string('p', 64), SteamUserId = "user " + new string('a', 24) },
+                     profile with { ProfileId = "profile 7", SteamUserId = new string('1', 32) }
+                 })
+            Assert(ManagedBattleEncounterBridgeService.GetProjectTitle(valid) ==
+                $"DDSE_Managed_Encounter_Bridge({valid.ProfileId} - {valid.SteamUserId})",
+                "Valid identifiers, including internal spaces and a 127-byte title, must be preserved verbatim.");
+        foreach (var invalid in new[]
+                 {
+                     profile with { ProfileId = "" }, profile with { SteamUserId = " " },
+                     profile with { ProfileId = " profile" }, profile with { SteamUserId = "user\u3000" },
+                     profile with { ProfileId = "bad/name" }, profile with { SteamUserId = "bad:name" },
+                     profile with { ProfileId = new string('p', 65) }, profile with { SteamUserId = new string('1', 33) }
+                 })
+            Assert(CaptureSaveFailure(() => ManagedBattleEncounterBridgeService.GetProjectTitle(invalid)) is InvalidOperationException error &&
+                error.Message == EditorText.Get("ManagedBattleEncounterBridgeService_011"),
+                "An invalid Bridge identifier must be rejected without generating a substitute name.");
+        var tooLong = profile with { ProfileId = new string('界', 31), SteamUserId = "1" };
+        Assert(CaptureSaveFailure(() => ManagedBattleEncounterBridgeService.GetProjectTitle(tooLong)) is InvalidOperationException lengthError &&
+            lengthError.Message == EditorText.Get("ManagedBattleEncounterBridgeService_012"),
+            "The complete Bridge title must still fit in fewer than 128 UTF-8 bytes.");
         // An inactive directory left by the retired naming scheme is not an
         // active provider and must not control creation of the current package.
         var oldHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(

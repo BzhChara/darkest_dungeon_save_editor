@@ -14,7 +14,7 @@ internal static partial class ContractSuite
             var candidate = GenerateSelectionHero(catalog, seed);
             // Native 0x5D5C40 purchases the six draws; 0x5D5190 subsequently
             // equips the first four in class order, independently of draw order.
-            Assert(candidate.InitiallyUnlockedCombatSkills!.SequenceEqual(all) &&
+            Assert(candidate.InitiallyUnlockedCombatSkills.SequenceEqual(all) &&
                 candidate.Preview.CombatSkills.SequenceEqual(all.Take(4)),
                 "Ordinary heroes unlock six skills before equipping the first four in class order.");
             Assert(candidate.UpgradePurchases.Count(p => all.Any(id => p.TreeId == "selection." + id)) == 6,
@@ -24,7 +24,7 @@ internal static partial class ContractSuite
             {
                 Generation = hero.Generation! with { RandomCombatSkills = 5 }, GuaranteedCombatSkillIds = ["s5"]
             }, seed);
-            Assert(lateGuaranteed.InitiallyUnlockedCombatSkills!.Count == 5 &&
+            Assert(lateGuaranteed.InitiallyUnlockedCombatSkills.Count == 5 &&
                 lateGuaranteed.InitiallyUnlockedCombatSkills.Contains("s5") &&
                 lateGuaranteed.Preview.CombatSkills.SequenceEqual(lateGuaranteed.InitiallyUnlockedCombatSkills.Take(4)) &&
                 !lateGuaranteed.Preview.CombatSkills.Contains("s5"),
@@ -37,7 +37,7 @@ internal static partial class ContractSuite
         Assert(zeroCatalog.HeroClasses.Single().GenerationAvailability.All(level => level.CanGenerate),
             "An ordinary zero-draw hero with a guaranteed skill passes all generation-level preflights.");
         var zero = GenerateSelectionHero(zeroCatalog);
-        Assert(zero.InitiallyUnlockedCombatSkills!.SequenceEqual(["s5"]) && zero.Preview.CombatSkills.SequenceEqual(["s5"]),
+        Assert(zero.InitiallyUnlockedCombatSkills.SequenceEqual(["s5"]) && zero.Preview.CombatSkills.SequenceEqual(["s5"]),
             "Native zero-draw guarantee still unlocks and equips one eligible skill.");
         var zeroDirectory = Directory.CreateDirectory(Path.Combine(f.Root, "zero")).FullName;
         await VerifyHeroSelectionPersistenceAsync(zeroDirectory, zero, DsonSaveCodec.CreateNative());

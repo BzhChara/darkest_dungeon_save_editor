@@ -3340,10 +3340,6 @@
     <value>检测到维护中断后的外部修改，已保留该版本。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_005">
-    <value>维护记录缺少依赖版本，无法自动恢复旧地图。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
-  </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
     <value>中断的维护计划包含无效的文件记录。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
@@ -4881,6 +4877,12 @@
   </data>
   <data name="QuestBoard_MissingDungeon" xml:space="preserve">
     <value>无法解析任务地区：{0}。</value>
+  </data>
+  <data name="QuestBoard_InvalidDungeon" xml:space="preserve">
+    <value>任务地区必须是非空字符串。</value>
+  </data>
+  <data name="QuestBoard_InvalidGoalType" xml:space="preserve">
+    <value>任务目标 {0} 的类型必须是非空字符串。</value>
   </data>
   <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>任务目标 {0} 的怪物 ID 列表（monster_class_ids）格式异常。</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">

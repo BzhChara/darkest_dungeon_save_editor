@@ -90,7 +90,6 @@ public partial class MainWindow : Window
             await RecordContentFileDiagnosticsAsync(inventory, token);
             CrashDiagnostics.SetStage("LoadCatalog: waiting for initial profile sync");
             _loadingDiagnostics = diagnosticBatch;
-            BattleMapPanel.InitializeProfile(profile, codec, gameDirectory, activeContent, workshopDirectory, localModDirectory);
             await StartProfileSyncAsync(activeContent, codec, gameDirectory, workshopDirectory, localModDirectory, locations);
             token.ThrowIfCancellationRequested();
             CrashDiagnostics.SetStage("LoadCatalog: initial profile sync completed");

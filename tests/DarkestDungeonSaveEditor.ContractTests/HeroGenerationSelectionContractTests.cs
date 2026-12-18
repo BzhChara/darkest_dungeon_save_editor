@@ -59,7 +59,7 @@ internal static partial class ContractSuite
                 $"{kind}/{test}: all seven generation levels must be available.");
             var generated = Enumerable.Range(0, 512).Select(seed => GenerateSelectionHero(catalog, seed)).ToArray();
             var actualSets = generated.Select(g => string.Join(',', g.Preview.CombatSkills.Order(StringComparer.Ordinal))).ToHashSet();
-            var actualUnlocks = generated.Select(g => string.Join(',', g.InitiallyUnlockedCombatSkills!)).ToHashSet();
+            var actualUnlocks = generated.Select(g => string.Join(',', g.InitiallyUnlockedCombatSkills)).ToHashSet();
             var count = Math.Min(target, skills);
             // Enumerate valid unlock subsets independently of the shuffle.
             // The current native equip pass takes class order after unlocking;
@@ -70,7 +70,7 @@ internal static partial class ContractSuite
                 .ToArray();
             var expectedSets = expectedUnlocks.Select(set => string.Join(',', set.Take(4).Select(i => "s" + i))).ToHashSet();
             Assert(actualUnlocks.SetEquals(expectedUnlocks.Select(set => string.Join(',', set.Select(i => "s" + i)))) &&
-                actualSets.SetEquals(expectedSets) && generated.All(g => g.Preview.CombatSkills.SequenceEqual(g.InitiallyUnlockedCombatSkills!.Take(4))),
+                actualSets.SetEquals(expectedSets) && generated.All(g => g.Preview.CombatSkills.SequenceEqual(g.InitiallyUnlockedCombatSkills.Take(4))),
                 $"{kind}/{test}: native unlock subsets and subsequent class-order equipment must both match.");
             Assert(generated.All(g => g.Preview.Warnings.Any(w => w.StartsWith("战斗技能要求", StringComparison.Ordinal)) == (test == "shortage")),
                 "Skill-pool exhaustion warns with the actual count; the separate selection cap is preserved.");
@@ -129,7 +129,9 @@ internal static partial class ContractSuite
         }
         var allSkills = StagecoachHeroCandidateFactory.Generate(guards,
             hero with { CanSelectCombatSkills = false, SelectedCombatSkillsMax = 1 }, 0, 0, []);
-        Assert(allSkills.Preview.CombatSkills.SequenceEqual(hero.CombatSkillIds), "Non-selectable classes retain all skills.");
+        Assert(allSkills.InitiallyUnlockedCombatSkills.SequenceEqual(hero.CombatSkillIds) &&
+            allSkills.Preview.CombatSkills.SequenceEqual(hero.CombatSkillIds),
+            "Non-selectable classes unlock and equip all skills.");
         var cappedShortage = StagecoachHeroCandidateFactory.Generate(guards, hero with
         {
             SelectedCombatSkillsMax = 2, Generation = hero.Generation! with { RandomCombatSkills = 4 }

@@ -20,7 +20,8 @@ internal static partial class ContractSuite
         var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
         content ??= new ActiveContentSnapshot(profile, "base", [], [], profile.ProfileDirectory,
             gamePath, 0, ComputeSha256(gamePath));
-        view.InitializeProfile(profile, codec, null, content, null, null);
+        view.InitializeProfile(content, codec, null, null, null,
+            new ManagedBattleEncounterBridgeService(codec, view.SaveLocations, view.GameRunningProbe));
         var snapshot = new ProfileCatalogSnapshot(content, "fixture",
             new QuantityItemCatalogResult([], [], "raid") { SaveContext = QuantityItemSaveContext.Raid },
             ProfileCatalogSnapshotReader.CaptureHashes(profile), DateTime.UtcNow)

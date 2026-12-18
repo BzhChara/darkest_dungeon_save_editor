@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
 internal static partial class ContractSuite
 {
     public static async Task RunMaintenanceOnlyAsync(string repositoryRoot)
@@ -6,6 +9,10 @@ internal static partial class ContractSuite
         await RunEncounterMaintenanceContractsAsync(fixture.RunRoot, fixture.Codec);
         Console.WriteLine($"Artifacts: {fixture.RunRoot}");
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share,
+        IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     private static void VerifyMaintenanceDiscovery(string root, ActiveContentSnapshot content)
     {
@@ -35,6 +42,26 @@ internal static partial class ContractSuite
         Assert(CatalogIssueCode.Code(issue) == CatalogIssueCode.MissingContent &&
             !CatalogLogDiagnostics.Summarize([("test", diagnostics)]).Single().Message.Contains("[DDSE:"),
             "Missing-file classification is independent of the displayed text.");
+
+        WriteMultiMash(directory, "dungeons/cove/cove.2.mash.darkest", "hall: .chance 1 .types native\n");
+        WriteFixtureManifest(directory);
+        var mod = source with { Kind = "local" };
+        var active = content with { Sources = [mod] };
+        var path = Path.Combine(directory, "modfiles.txt");
+        using var check = CatalogBuild.BeginManifestCheck(out var manifests);
+        var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(active.Sources, manifests);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert(BattleEncounterCatalog.CaptureContentFingerprint(active.Sources, manifests) == fingerprint &&
+                BattleEncounterCatalog.ReadMaintenanceMonsterSizes(active.Sources, usableOnly: true).ContainsKey("native") &&
+                BattleEncounterCatalog.ReadMaintenanceTable(active, "cove", 2, 0).Single().MonsterIds.SequenceEqual(["native"]),
+                "Both the encounter table and the monster checks must reuse the fingerprint's manifest.");
+            Assert(CaptureSaveFailure(() => BattleEncounterCatalog.CaptureContentFingerprint(active.Sources)) is InvalidDataException,
+                "A separate maintenance guard must reopen the manifest even inside a previous read scope.");
+        }
+        File.AppendAllText(path, "\n");
+        Assert(BattleEncounterCatalog.CaptureContentFingerprint(active.Sources) != fingerprint,
+            "A later guard must fingerprint the current raw manifest bytes even when the file list is unchanged.");
     }
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)
@@ -116,6 +143,17 @@ internal static partial class ContractSuite
             var direct = BattleEncounterCatalog.Load(content, snapshot).DirectEncounters.Single(row => row.MashType == 1 && row.MashIndex == 0);
             if (scenario == "direct-only")
             {
+                // File.OpenHandle in .NET 8 rejects FILE_FLAG_BACKUP_SEMANTICS for directories.
+                const uint listDirectory = 1, backupSemantics = 0x02000000;
+                using (var locked = CreateFileW(Path.Combine(game, "monsters"), listDirectory, FileShare.None,
+                           IntPtr.Zero, FileMode.Open, backupSemantics, IntPtr.Zero))
+                {
+                    if (locked.IsInvalid) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                    Assert(CaptureSaveFailure(() => BattleEncounterCatalog.Load(content, snapshot)) is IOException &&
+                        CaptureSaveFailure(() => BattleEncounterCatalog.ValidateDirectEncounter(direct)) is IOException,
+                        "A failed monster scan must block both encounter numbering and validation of a prior selection.");
+                }
+                BattleEncounterCatalog.ValidateDirectEncounter(direct);
                 var originalRaid = File.ReadAllBytes(raidPath);
                 var seedMapHash = ComputeSha256(seedMapPath);
                 raid["base_root"]!.AsObject().Remove("start_elapsed_time");
@@ -557,8 +595,26 @@ internal static partial class ContractSuite
                 var error = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods));
                 Assert(error is not null && calls == 2 && ComputeSha256(mapPath) == beforeMap &&
                     bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value), "Failure after map and package replacement must roll both back.");
-                bridge.AfterMaintenanceReplace = null;
                 var priorHistory = History().Stamp;
+                var originalMash = File.ReadAllBytes(nativeMash);
+                bridge.AfterMaintenanceReplace = path =>
+                {
+                    if (path == mapPath) File.AppendAllText(nativeMash, "\n");
+                };
+                try
+                {
+                    var changed = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods));
+                    Assert(changed.InnerException is IOException cause &&
+                        cause.Message == EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_024") &&
+                        History().Stamp == priorHistory && ComputeSha256(mapPath) == beforeMap &&
+                        bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
+                        "The independent source check must roll back both the map and Bridge if a non-Bridge table changes.");
+                }
+                finally
+                {
+                    bridge.AfterMaintenanceReplace = null;
+                    File.WriteAllBytes(nativeMash, originalMash);
+                }
                 string? blocked = null;
                 bridge.AfterMaintenanceReplace = _ =>
                 {
@@ -707,7 +763,7 @@ internal static partial class ContractSuite
                     }
                     var changedMap = File.ReadAllBytes(mapPath);
                     var savedMap = Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, mapPath));
-                    foreach (var defect in new[] { "empty", "read-only", "null-entry", "missing-hash" })
+                    foreach (var defect in new[] { "empty", "read-only", "null-entry", "missing-dependencies", "invalid-dependencies", "missing-hash" })
                     {
                         var damaged = JsonNode.Parse(supported)!.AsObject();
                         var files = damaged["Files"]!.AsArray();
@@ -718,6 +774,8 @@ internal static partial class ContractSuite
                             if (defect == "empty") damaged["ReadOnlyFiles"]!.AsArray().Clear();
                         }
                         else if (defect == "null-entry") files.Add((JsonNode?)null);
+                        else if (defect == "missing-dependencies") damaged.Remove("ReadOnlyFiles");
+                        else if (defect == "invalid-dependencies") damaged["ReadOnlyFiles"] = new JsonObject();
                         else
                         {
                             // This target was never replaced. Other targets still need recovery.
@@ -944,7 +1002,7 @@ internal static partial class ContractSuite
         }
         foreach (var account in new[] { "standalone", "测试standalone" })
         {
-            async Task<ManagedBattleEncounterBridgeResult> Activate(string owner, string folder)
+            async Task<ManagedBattleEncounterBridgeResult> Activate(string owner, string folder, string? inactiveMash = null)
             {
                 var save = WriteBattleSafetyProfile(Path.Combine(locations.ApplicationDataDirectory, owner, folder, "saves", "profile_7"));
                 var profile = SteamDiscovery.OpenProfile(save.ProfileDirectory + "\\");
@@ -953,13 +1011,25 @@ internal static partial class ContractSuite
                 Assert(!content.Sources.Any(item => item.Kind == "local") &&
                     !(await service.ReconcileAsync(content, game, mods)).Changed,
                     "A matching inactive Bridge must remain discoverable and unchanged before activation.");
+                if (inactiveMash is not null)
+                {
+                    var original = File.ReadAllBytes(inactiveMash);
+                    try
+                    {
+                        File.AppendAllText(inactiveMash, "\n");
+                        var failure = await CaptureSaveFailureAsync(() => service.ReconcileAsync(content, game, mods));
+                        Assert(failure is InvalidDataException,
+                            "An unchanged active content fingerprint cannot certify a disabled Bridge's generated table.");
+                    }
+                    finally { File.WriteAllBytes(inactiveMash, original); }
+                }
                 var catalog = BattleEncounterCatalog.Load(content, snapshot);
                 var source = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MonsterIds.SequenceEqual(["lost"]));
                 return await service.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
             }
             var existing = account == "standalone" ? previous : await Activate(account, "initial");
             var packages = Directory.GetDirectories(mods);
-            var reactivated = await Activate(account.ToUpperInvariant(), "inactive");
+            var reactivated = await Activate(account.ToUpperInvariant(), "inactive", existing.MashFilePath);
             Assert(reactivated.ProfileConfigurationChanged && !reactivated.EncounterWasAdded &&
                 reactivated.ProjectTitle == existing.ProjectTitle && reactivated.PackageDirectory == existing.PackageDirectory &&
                 reactivated.MashIndex == existing.MashIndex && packages.ToHashSet().SetEquals(Directory.GetDirectories(mods)),
