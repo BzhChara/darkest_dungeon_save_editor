@@ -83,8 +83,7 @@ internal static partial class ContractSuite
             JsonNode.DeepEquals(proposal["base_root"]!["quests"]!["2"], document["base_root"]!["quests"]!["2"]) &&
             proposal["base_root"]!["plot_quest_total"]!.GetValue<int>() == 77,
             "Deletion preserves other entries, slot identities and plot definition bookkeeping.");
-        var items = await LoadQuantityCatalogAsync(fixture.Content, codec);
-        var reader = new ProfileCatalogSnapshotReader(fixture.Content, items, codec, game, null, null, root);
+        var reader = new ProfileCatalogSnapshotReader(fixture.Content, codec, game, null, null, root);
         var initial = await reader.ReadAsync();
         var result = await fixture.Service.CommitAsync(deleted);
         VerifySaveJournal(result.BackupDirectory, "edit-quest-board");

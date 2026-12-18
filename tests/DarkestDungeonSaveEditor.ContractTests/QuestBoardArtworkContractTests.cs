@@ -326,7 +326,6 @@ internal static partial class ContractSuite
         { Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
-        void Set(string name, object? value) => typeof(MainWindow).GetField(name, flags)!.SetValue(window, value);
         object? Call(string name, params object?[] args)
         {
             var method = typeof(MainWindow).GetMethod(name, flags)!;
@@ -336,11 +335,7 @@ internal static partial class ContractSuite
         {
             window.Show();
             ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
-            Set("_activeContentSnapshot", initial.Content);
-            Set("_allItems", initial.QuantityItems.Items);
-            Set("_quantitySaveContext", initial.QuantityItems.SaveContext);
-            await (Task)Call("StartProfileSyncAsync", initial.Content, initial.QuantityItems, f.Codec, f.GameRoot,
-                f.WorkshopRoot, f.LocalModDirectory, initial.ContentFingerprint, locations)!;
+            await (Task)Call("StartProfileSyncAsync", initial.Content, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
             QuestBoardTaskButton Selected() => ((Canvas)board.FindName("MapCanvas")).Children.OfType<Canvas>()

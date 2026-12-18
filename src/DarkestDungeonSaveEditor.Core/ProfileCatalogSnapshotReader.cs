@@ -63,8 +63,6 @@ public sealed partial class ProfileCatalogSnapshotReader
     private readonly string _workspace;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ActiveContentSnapshot _content;
-    private string _configurationKey;
-    private string _contentFingerprint;
     private readonly ProfileQuantityItems _quantityItems = new();
     private readonly ProfileQuestBoard _questBoard = new();
     private ProfileCatalogSnapshot? _lastSnapshot;
@@ -72,13 +70,11 @@ public sealed partial class ProfileCatalogSnapshotReader
 
     public ProfileCatalogSnapshotReader(
         ActiveContentSnapshot initialContent,
-        QuantityItemCatalogResult? initialItems,
         DsonSaveCodec codec,
         string gameDirectory,
         string? workshopDirectory,
         string? localModDirectory,
-        string? workspaceRoot = null,
-        string? initialContentFingerprint = null)
+        string? workspaceRoot = null)
     {
         ActiveContentResolver.RequireResolvedSources(initialContent);
         _content = initialContent;
@@ -87,10 +83,6 @@ public sealed partial class ProfileCatalogSnapshotReader
         _gameDirectory = gameDirectory;
         _workshopDirectory = workshopDirectory;
         _localModDirectory = localModDirectory;
-        _configurationKey = ProfileContentConfiguration.GetKey(JsonSupport.ReadObject(initialContent.DecodedGamePath));
-        _contentFingerprint = initialContentFingerprint ?? (initialItems is null
-            ? string.Empty : ProfileCatalogContentFingerprint.Capture(initialContent.Sources));
-        if (initialItems is not null) _quantityItems.Publish(initialItems);
         _workspace = Path.Combine(workspaceRoot ?? SaveEditorLocations.CreateDefault().WorkspaceDirectory,
             "profile_sync", Guid.NewGuid().ToString("N"));
     }
@@ -166,8 +158,8 @@ public sealed partial class ProfileCatalogSnapshotReader
         var boardSaveChanged = scene == QuantityItemSaveContext.Town && _lastSnapshot is not null &&
             new[] { "persist.quest.json", "persist.progression.json" }
                 .Any(name => before[name] != _lastSnapshot.FileHashes[name]);
-        var checkContent = refreshContent || _lastSnapshot is null ||
-            key != _configurationKey || !_quantityItems.HasScene(scene) || boardSaveChanged;
+        var configurationChanged = _lastSnapshot is null || key != _lastSnapshot.ConfigurationKey;
+        var checkContent = refreshContent || configurationChanged || !_quantityItems.HasScene(scene) || boardSaveChanged;
         content = checkContent
             ? ActiveContentResolver.ResolveConfigured(profile, _gameDirectory, _workshopDirectory,
                 _localModDirectory, workspace, gamePath, before["persist.game.json"]!, configuration, cancellationToken)
@@ -177,8 +169,8 @@ public sealed partial class ProfileCatalogSnapshotReader
         var manifests = checkContent ? build.StartCheck() : null;
         var contentFingerprint = manifests is not null
             ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, manifests)
-            : _contentFingerprint;
-        var definitionsChanged = _lastSnapshot is null || key != _configurationKey || contentFingerprint != _contentFingerprint;
+            : _lastSnapshot!.ContentFingerprint;
+        var definitionsChanged = configurationChanged || contentFingerprint != _lastSnapshot!.ContentFingerprint;
         var boardFingerprint = checkContent && !definitionsChanged && _lastSnapshot is not null
             ? QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken, manifests)
             : _questBoard.Artwork.Fingerprint;

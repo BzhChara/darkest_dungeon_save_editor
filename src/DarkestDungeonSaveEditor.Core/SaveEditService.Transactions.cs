@@ -134,16 +134,11 @@ public sealed partial class SaveEditService
             if (failures.Count > 0)
             {
                 TryState("restore_failed", failures[0]);
-                throw new AggregateException(EditorText.Format("SaveTransaction_RecoveryFailed", operation, backup.Directory),
+                throw new AggregateException(EditorText.Format("SaveTransaction_RecoveryFailed", operation, backup.Directory, backup.PendingPath),
                     new[] { error }.Concat(failures));
             }
-            var message = "SaveTransaction_Restored";
-            try { File.Delete(backup.PendingPath); }
-            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-            {
-                message = "SaveTransaction_RestoredPending";
-            }
-            throw new InvalidOperationException(EditorText.Format(message, operation, backup.Directory), error);
+            backup.ClearPendingAfterRollback(error);
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Restored", operation, backup.Directory), error);
         }
         finally
         {

@@ -12,7 +12,7 @@ internal static class TownSceneGuard
 
     internal static void RequireTown(JsonObject game)
     {
-        if (ProfileGameState.ReadScene(game).InRaid)
+        if (ProfileGameState.IsInRaid(game))
             throw new InvalidOperationException(EditorText.Get("TownOnlyOperation"));
     }
 }

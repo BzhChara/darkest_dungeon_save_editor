@@ -2918,12 +2918,18 @@
     <value>历史写入提交记录不完整，不能据此删除地图战斗：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
+  <data xml:space="preserve" name="EditorBattleHistory_MissingRaidIdentity">
+    <value>当前远征缺少有效的开始时间，无法记录战斗位置。已停止本次编辑，地图和桥接包均未更改。</value>
+  </data>
   <data xml:space="preserve" name="EditorBattleHistory_004">
-    <value>战斗自动清理暂缓，历史写入记录缺少可核对的副本实例标识。</value>
+    <value>战斗自动维护暂缓，无法核对战斗记录与当前远征的标识。已保留地图和桥接包。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
-    <value>{0} 中的战斗维护记录必须注明版本号为 3。</value>
+    <value>战斗维护记录必须注明版本号为 3。</value>
+  </data>
+  <data xml:space="preserve" name="Maintenance_RecoveryFailed">
+    <value>{0} 备份位于 {1}，待处理的维护记录位于 {2}。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
@@ -3279,7 +3285,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_017">
-    <value>但缺少当前副本的成功放置记录，无法确认归属。请恢复对应记录后重试。已保留地图和桥接包。</value>
+    <value>但缺少当前副本的成功放置记录，无法确认战斗归属。旧版备份中的记录不参与自动维护。地图和桥接包均未更改。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_020">
@@ -3303,7 +3309,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_025">
-    <value>战斗维护未能完整恢复，已保留外部版本及备份：{0}</value>
+    <value>战斗维护未能完整恢复。请核对备份 {0} 和待处理的事务记录 {1}。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_026">
@@ -3319,7 +3325,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_001">
-    <value>存档在清理中断后已变化，不能自动恢复旧地图；请检查备份：{0}</value>
+    <value>维护中断后存档已变化，无法自动恢复旧地图。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_002">
@@ -3327,19 +3333,19 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_003">
-    <value>中断清理的文件或备份不完整，需检查备份后恢复：{0}</value>
+    <value>恢复战斗维护所需的文件缺失或不完整。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_004">
-    <value>检测到清理中断后的外部修改，已保留该版本；请检查备份：{0}</value>
+    <value>检测到维护中断后的外部修改，已保留该版本。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_005">
-    <value>中断清理缺少依赖版本记录，不能自动恢复旧地图：{0}</value>
+    <value>维护记录缺少依赖版本，无法自动恢复旧地图。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
-    <value>中断清理包含无效的文件记录：{0}</value>
+    <value>中断的维护计划包含无效的文件记录。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_007">
@@ -3347,7 +3353,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_008">
-    <value>Bridge 或保留副本在清理中断后已变化，已保留当前状态并暂缓恢复；请检查备份：{0}</value>
+    <value>维护中断后桥接包或持久地图已变化，已暂缓恢复。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_002">
@@ -4893,13 +4899,13 @@
     <value>操作 {0} 写入 {1} 失败，自动恢复未完成。请检查完整备份 {2} 和替换时移出的文件 {3}。</value>
   </data>
   <data name="SaveTransaction_RecoveryFailed" xml:space="preserve">
-    <value>操作 {0} 失败，自动恢复未完成。请检查备份 {1}。</value>
+    <value>操作 {0} 失败，自动恢复未完成。请核对备份 {1} 和待处理的事务记录 {2}。</value>
   </data>
   <data name="SaveTransaction_Restored" xml:space="preserve">
     <value>操作 {0} 失败，已恢复所有被替换的文件。备份位于 {1}。</value>
   </data>
   <data name="SaveTransaction_RestoredPending" xml:space="preserve">
-    <value>操作 {0} 失败，已恢复所有被替换的文件，但未能更新事务记录。未完成的事务仍会阻止后续编辑，请核对备份目录 {1}。</value>
+    <value>操作 {0} 失败，已恢复所有被替换的文件，但未能清除事务记录 {2}。该记录仍会阻止后续编辑。备份位于 {1}。</value>
   </data>
   <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
     <value>未能完整恢复 {0}。替换时移出的文件位于 {1}。</value>
@@ -4911,7 +4917,7 @@
     <value>存档操作 {0} 尚未完成（{1}）。请先检查或恢复备份 {2} 再编辑。待处理记录位于 {3}。</value>
   </data>
   <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
-    <value>战斗地图维护中断。请关闭游戏并重新加载存档以继续恢复。备份位于 {0}。</value>
+    <value>战斗地图维护中断。请关闭游戏并重新加载存档以继续恢复。备份位于 {0}，待处理的事务记录位于 {1}。</value>
   </data>
   <data name="QuestBoard_MissingItem" xml:space="preserve">
     <value>无法解析类型为“{0}”、ID 为“{1}”的任务奖励物品。</value>

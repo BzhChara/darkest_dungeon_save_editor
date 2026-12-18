@@ -13,6 +13,16 @@ internal sealed record SaveBackup(string Directory, SaveEditorLocations Location
     internal string HistoryPath => ProfileBackupPaths.RecordPath(ProfileBackupPaths.History(Locations, Profile), Directory);
     internal JsonObject? BattleData { get; init; }
 
+    internal void ClearPendingAfterRollback(Exception failure)
+    {
+        try { File.Delete(PendingPath); }
+        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_RestoredPending",
+                Operation, Directory, PendingPath), new AggregateException(failure, cleanup));
+        }
+    }
+
     internal JsonObject Record(object details, int version = 1)
     {
         var record = JsonSerializer.SerializeToNode(details, JsonSupport.SerializerOptions)!.AsObject();

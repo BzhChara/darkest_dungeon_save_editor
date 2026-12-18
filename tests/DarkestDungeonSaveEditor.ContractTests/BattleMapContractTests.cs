@@ -99,6 +99,7 @@ internal static partial class ContractSuite
             """
     {
       "base_root": {
+        "start_elapsed_time": 100,
         "raid_instance": { "dungeon": "cove", "difficulty": 2, "length": 3 },
         "in_area": 150,
         "areatile": 1,

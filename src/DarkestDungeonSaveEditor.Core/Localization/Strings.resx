@@ -2918,12 +2918,18 @@ Backup directory:
     <value>Historical commit record is incomplete and cannot justify removing a map battle: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
+  <data xml:space="preserve" name="EditorBattleHistory_MissingRaidIdentity">
+    <value>The expedition has no valid start time. Battle positions cannot be recorded. The edit was stopped before changing the map or Bridge.</value>
+  </data>
   <data xml:space="preserve" name="EditorBattleHistory_004">
-    <value>Automatic battle cleanup deferred; historical writes lack a verifiable expedition instance identifier.</value>
+    <value>Battle maintenance was deferred because the expedition identity could not be verified. The maps and Bridge are unchanged.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
-    <value>The battle maintenance record in {0} must specify version 3.</value>
+    <value>The battle maintenance record must specify version 3.</value>
+  </data>
+  <data xml:space="preserve" name="Maintenance_RecoveryFailed">
+    <value>{0} The backup is at {1}. The pending maintenance record is at {2}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
@@ -3279,7 +3285,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_017">
-    <value> but the placement record is missing. Restore the record and retry. The maps and Bridge are unchanged.</value>
+    <value> but the placement record is missing. Ownership cannot be verified. Automatic maintenance does not use records from older backups. The maps and Bridge are unchanged.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_020">
@@ -3303,7 +3309,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_025">
-    <value>Battle maintenance recovery was incomplete. External versions and backups were preserved: {0}</value>
+    <value>Battle maintenance recovery was incomplete. Check the backup at {0} and the pending transaction record at {1}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_026">
@@ -3319,7 +3325,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_001">
-    <value>The save changed after interrupted cleanup. The old map cannot be restored automatically; inspect the backup: {0}</value>
+    <value>The save changed after maintenance was interrupted. The old map cannot be restored automatically.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_002">
@@ -3327,19 +3333,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_003">
-    <value>Interrupted cleanup files or backups are incomplete. Inspect the backup before recovery: {0}</value>
+    <value>Files needed for maintenance recovery are missing or incomplete.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_004">
-    <value>An external modification after interrupted cleanup was preserved. Inspect the backup: {0}</value>
+    <value>The editor preserved changes made after maintenance was interrupted.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_005">
-    <value>Interrupted cleanup lacks dependency version records. The old map cannot be restored automatically: {0}</value>
+    <value>The maintenance record lacks dependency versions. The old map cannot be restored automatically.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_006">
-    <value>Interrupted cleanup contains an invalid file record: {0}</value>
+    <value>The interrupted maintenance plan contains an invalid file record.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_007">
@@ -3347,7 +3353,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_008">
-    <value>The Bridge or retained expedition changed after interrupted cleanup. Current state was preserved and recovery deferred; inspect the backup: {0}</value>
+    <value>The Bridge or retained expedition changed after maintenance was interrupted. Recovery has been deferred.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_002">
@@ -4893,13 +4899,13 @@ Backup directory:
     <value>Operation {0} failed while writing {1} and recovery was incomplete. Check the full backup at {2} and the displaced file at {3}.</value>
   </data>
   <data name="SaveTransaction_RecoveryFailed" xml:space="preserve">
-    <value>Operation {0} failed and automatic recovery was incomplete. Check the backup at {1}.</value>
+    <value>Operation {0} failed and automatic recovery was incomplete. Check the backup at {1} and the pending transaction record at {2}.</value>
   </data>
   <data name="SaveTransaction_Restored" xml:space="preserve">
     <value>Operation {0} failed. All replaced files were restored. The backup is at {1}.</value>
   </data>
   <data name="SaveTransaction_RestoredPending" xml:space="preserve">
-    <value>Operation {0} failed. All replaced files were restored, but the transaction record could not be updated. Further edits are blocked until the pending transaction is resolved. Check the backup at {1}.</value>
+    <value>Operation {0} failed. All replaced files were restored, but the transaction record at {2} could not be removed. It still blocks further edits. The backup is at {1}.</value>
   </data>
   <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
     <value>Could not fully restore {0}. The displaced file is at {1}.</value>
@@ -4911,7 +4917,7 @@ Backup directory:
     <value>Save operation {0} is unfinished ({1}). Inspect or restore the backup at {2} before editing. The pending record is at {3}.</value>
   </data>
   <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
-    <value>Battle map maintenance was interrupted. Close the game and reload the profile to resume recovery. Backup at {0}.</value>
+    <value>Battle map maintenance was interrupted. Close the game and reload the profile to resume recovery. The backup is at {0} and the pending transaction record is at {1}.</value>
   </data>
   <data name="QuestBoard_MissingItem" xml:space="preserve">
     <value>Cannot resolve quest reward item with type “{0}” and ID “{1}”.</value>

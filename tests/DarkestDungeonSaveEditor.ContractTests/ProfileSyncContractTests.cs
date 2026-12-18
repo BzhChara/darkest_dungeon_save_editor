@@ -19,8 +19,7 @@ internal static partial class ContractSuite
             "contract", DateTime.UtcNow);
         var content = await ActiveContentResolver.ResolveAsync(profile, fixture.GameRoot, fixture.WorkshopRoot,
             fixture.LocalModDirectory, fixture.Codec, root);
-        var initial = await LoadQuantityCatalogAsync(content, fixture.Codec);
-        var reader = new ProfileCatalogSnapshotReader(content, initial, fixture.Codec,
+        var reader = new ProfileCatalogSnapshotReader(content, fixture.Codec,
             fixture.GameRoot, fixture.WorkshopRoot, fixture.LocalModDirectory, root);
         var build = new CatalogBuild();
         ProfileCatalogSnapshot first;
@@ -170,7 +169,7 @@ internal static partial class ContractSuite
             "Ordinary game progress must update the game guard without rescanning item definitions.");
 
         var estate = (JsonObject)JsonNode.Parse(File.ReadAllText(fixture.DecodedSeedPath))!;
-        var gold = initial.Items.Single(item => item.DisplayId == "gold");
+        var gold = progress.QuantityItems.Items.Single(item => item.DisplayId == "gold");
         estate = QuantityItemSaveEditor.SetAmount(estate, gold, 5432).UpdatedRoot;
         File.WriteAllText(profile.EstateSavePath, estate.ToJsonString());
         var quantities = await reader.ReadAsync();
@@ -201,7 +200,7 @@ internal static partial class ContractSuite
         Assert(restoredGame.Content.SourceGameSha256 == quantities.Content.SourceGameSha256 &&
             restoredGame.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 5432,
             "Restoring the prior game bytes after a failed speculative decode must recover without reloading the profile.");
-        var orphan = initial.Items.Single(item => item.DisplayId == "orphan_mod_essence");
+        var orphan = restoredGame.QuantityItems.Items.Single(item => item.DisplayId == "orphan_mod_essence");
         estate = QuantityItemSaveEditor.SetAmount(estate, orphan, 1).UpdatedRoot;
         File.WriteAllText(profile.EstateSavePath, estate.ToJsonString());
         var residue = await reader.ReadAsync();

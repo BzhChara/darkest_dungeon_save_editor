@@ -114,7 +114,44 @@ internal static partial class ContractSuite
             }
             var mapService = new BattleMapEditService(codec, locations);
             var direct = BattleEncounterCatalog.Load(content, snapshot).DirectEncounters.Single(row => row.MashType == 1 && row.MashIndex == 0);
+            if (scenario == "direct-only")
+            {
+                var originalRaid = File.ReadAllBytes(raidPath);
+                var seedMapHash = ComputeSha256(seedMapPath);
+                raid["base_root"]!.AsObject().Remove("start_elapsed_time");
+                File.WriteAllText(raidPath, raid.ToJsonString());
+                try
+                {
+                    var unidentified = await snapshotReader.LoadAsync(profile.ProfileDirectory);
+                    var catalog = BattleEncounterCatalog.Load(content, unidentified);
+                    var source = catalog.BridgeEncounters.First(row => row.OriginDungeonId == "ruins");
+                    foreach (var attempt in new Func<Task>[]
+                    {
+                        () => mapService.PreparePlaceBattleAsync(profile, unidentified, "rooB", "tile0", direct),
+                        () => mapService.PrepareDeleteContentAsync(profile, unidentified, "coAB", "tile1"),
+                        () => bridge.EnsureEncounterAsync(profile, unidentified, content, catalog, source, game, null, mods,
+                            placementTarget: new BattleMapPlacementTarget("coAB", "tile1"))
+                    })
+                    {
+                        var failure = await CaptureSaveFailureAsync(attempt);
+                        Assert(failure is InvalidOperationException &&
+                            failure.Message == EditorText.Get("EditorBattleHistory_MissingRaidIdentity"),
+                            "A placement without a raid identity must stop before changing the map or installing a Bridge.");
+                    }
+                    _ = await mapService.PrepareMovePartyAsync(profile, unidentified, "rooB", "tile0");
+                    Assert(!History().HasRecords && ComputeSha256(seedMapPath) == seedMapHash &&
+                        !Directory.EnumerateFileSystemEntries(mods).Any(),
+                        "An unidentified raid allows party movement without creating placement records or a package.");
+                }
+                finally { File.WriteAllBytes(raidPath, originalRaid); }
+            }
             var localPlacement = await mapService.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0", direct);
+            if (scenario == "direct-only")
+            {
+                var failure = await CaptureSaveFailureAsync(() => mapService.CommitAsync(localPlacement with { RaidIdentity = "" }));
+                Assert(failure is InvalidOperationException && failure.Message == EditorText.Get("EditorBattleHistory_MissingRaidIdentity")
+                    && !History().HasRecords, "A prepared edit with a missing identity must not publish a placement.");
+            }
             if (scenario == "cleanup")
                 await VerifyUnfinishedSaveBlocksAsync(locations, profile, "complete-quest-objectives",
                     () => mapService.PreparePlaceBattleAsync(profile, snapshot, "rooB", "tile0", direct),
@@ -122,7 +159,7 @@ internal static partial class ContractSuite
                     () => bridge.ReconcileAsync(content, game, mods, inspectOnly: true));
             var localCommit = await mapService.CommitAsync(localPlacement);
             VerifySaveJournal(localCommit.BackupDirectory, "PlaceBattle");
-            Assert(SaveCommitMarker.IsComplete(JsonSupport.ReadObject(BattleRecordPath(locations, profile, localCommit.BackupDirectory)), profile.ProfileDirectory),
+            Assert(History().HasRecords,
                 "A successful map placement publishes a complete ownership marker.");
             snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
             SaveCommitResult? bridgeCommit = null;
@@ -246,6 +283,15 @@ internal static partial class ContractSuite
                     ComputeSha256(mapPath) == beforeMap && bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value),
                     "A missing placement identity must stop maintenance even with an intact map and raid backup.");
                 File.WriteAllText(manifestPath, originalRecord);
+                if (nested)
+                {
+                    damaged["RaidSaveRelativeDirectory"] = "";
+                    damaged["TargetPath"] = Path.Combine(profile.ProfileDirectory, "persist.map.json");
+                    JsonSupport.WriteObject(Path.Combine(Path.GetDirectoryName(manifestPath)!, "retired-root.json"), damaged);
+                    var check = await bridge.ReconcileAsync(content, game, mods, inspectOnly: true);
+                    Assert(check.RequiresWrite && ComputeSha256(mapPath) == beforeMap,
+                        "An unidentifiable record for an inactive root expedition must not block the active nested map.");
+                }
             }
             if (sharedPersistent || scenario is "town-only" or "town-persistent" or "town-reset-route" or "town-other-raid")
             {
@@ -264,8 +310,29 @@ internal static partial class ContractSuite
                 {
                     using var held = File.Open(BattleRecordPath(locations, profile, localCommit.BackupDirectory),
                         FileMode.Open, FileAccess.Read, FileShare.None);
+                    // Hold the journal across rollback to leave a real package-only transaction pending.
+                    FileStream? heldJournal = null;
+                    bridge.AfterMaintenanceReplace = _ =>
+                    {
+                        var transaction = ManagedBattleEncounterBridgeService.PendingMaintenance(locations, profile).Single();
+                        heldJournal = File.OpenRead(transaction.Path);
+                        throw new IOException("injected package write failure");
+                    };
+                    Exception failure;
+                    try { failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(townContent, game, mods)); }
+                    finally
+                    {
+                        bridge.AfterMaintenanceReplace = null;
+                        heldJournal?.Dispose();
+                    }
+                    var pending = ManagedBattleEncounterBridgeService.PendingMaintenance(locations, profile).Single();
+                    Assert(failure is InvalidOperationException && failure.Message == EditorText.Format(
+                            "SaveTransaction_RestoredPending", EditorBattleHistory.CleanupOperation, pending.Backup, pending.Path) &&
+                        bridgeBefore!.All(pair => ComputeSha256(pair.Key) == pair.Value) &&
+                        (await bridge.ReconcileAsync(townContent, game, mods, inspectOnly: true)).RequiresWrite && File.Exists(pending.Path),
+                        "A restored package with a locked journal must identify both paths and remain recoverable without a map.");
                     var packageOnly = await bridge.ReconcileAsync(townContent, game, mods);
-                    Assert(packageOnly.Changed && packageOnly.RemovedCombinations == 1 &&
+                    Assert(packageOnly.RecoveryPerformed && packageOnly.Changed && packageOnly.RemovedCombinations == 1 &&
                         !File.Exists(BattleRecordPath(locations, profile, packageOnly.BackupDirectory!)) &&
                         !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, profile).Any() &&
                         packageOnly.ClearedBattles == 0 && packageOnly.ReindexedBattles == 0 && ComputeSha256(mapPath) == beforeMap,
@@ -608,7 +675,7 @@ internal static partial class ContractSuite
                 {
                     var blocked = await CaptureSaveFailureAsync(() => mapService.CommitAsync(localPlacement));
                     Assert(blocked is InvalidOperationException &&
-                        blocked.Message == EditorText.Format("SaveTransaction_PendingMaintenance", cleaned.BackupDirectory!),
+                        blocked.Message == EditorText.Format("SaveTransaction_PendingMaintenance", cleaned.BackupDirectory!, interrupted),
                         "An unrecovered maintenance journal blocks ordinary map writes before stale preview checks.");
                     var workshop = Directory.CreateDirectory(Path.Combine(root, "workshop")).FullName;
                     var configuration = JsonSupport.ReadObject(content.DecodedGamePath);
@@ -620,6 +687,8 @@ internal static partial class ContractSuite
                     var packageHash = ComputeSha256(installed!.MashFilePath);
                     var pendingPath = Path.Combine(cleaned.BackupDirectory!, "backup-manifest.json");
                     var supported = File.ReadAllText(pendingPath);
+                    string RecoveryError(string key) => EditorText.Format("Maintenance_RecoveryFailed",
+                        EditorText.Get(key), cleaned.BackupDirectory!, interrupted);
                     foreach (var version in new int?[] { null, 1, 2, 4 })
                     {
                         var invalid = JsonNode.Parse(supported)!.AsObject();
@@ -630,7 +699,7 @@ internal static partial class ContractSuite
                         {
                             var rejected = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods, inspectOnly: inspectOnly));
                             Assert(rejected is InvalidDataException &&
-                                rejected.Message == EditorText.Format("Maintenance_UnsupportedVersion", cleaned.BackupDirectory!) &&
+                                rejected.Message == RecoveryError("Maintenance_UnsupportedVersion") &&
                                 File.Exists(interrupted) &&
                                 ComputeSha256(mapPath) == mapHash && ComputeSha256(installed.MashFilePath) == packageHash,
                                 "Unknown maintenance journals must never restore files as a supported version.");
@@ -638,11 +707,17 @@ internal static partial class ContractSuite
                     }
                     var changedMap = File.ReadAllBytes(mapPath);
                     var savedMap = Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, mapPath));
-                    foreach (var defect in new[] { "null-entry", "missing-hash" })
+                    foreach (var defect in new[] { "empty", "read-only", "null-entry", "missing-hash" })
                     {
                         var damaged = JsonNode.Parse(supported)!.AsObject();
                         var files = damaged["Files"]!.AsArray();
-                        if (defect == "null-entry") files.Add((JsonNode?)null);
+                        if (defect is "empty" or "read-only")
+                        {
+                            files.Clear();
+                            damaged["Maps"]!.AsArray().Clear();
+                            if (defect == "empty") damaged["ReadOnlyFiles"]!.AsArray().Clear();
+                        }
+                        else if (defect == "null-entry") files.Add((JsonNode?)null);
                         else
                         {
                             // This target was never replaced. Other targets still need recovery.
@@ -655,7 +730,7 @@ internal static partial class ContractSuite
                         {
                             var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(content, game, mods, inspectOnly: inspectOnly));
                             Assert(failure is InvalidDataException &&
-                                failure.Message == EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", cleaned.BackupDirectory!) &&
+                                failure.Message == RecoveryError("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006") &&
                                 File.Exists(interrupted) &&
                                 ComputeSha256(mapPath) == currentMap && ComputeSha256(installed.MashFilePath) == packageHash,
                                 $"An invalid recovery entry ({defect}) must block the entire plan and leave it pending.");
@@ -667,7 +742,7 @@ internal static partial class ContractSuite
                     foreach (var inspect in new[] { true, false })
                     {
                         var failure = await CaptureSaveFailureAsync(() => bridge.ReconcileAsync(stale, game, mods, inspectOnly: inspect));
-                        Assert(failure is IOException && failure.Message == EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006") &&
+                        Assert(failure is IOException && failure.Message == RecoveryError("ManagedBattleEncounterBridgeService_Maintenance_006") &&
                             File.Exists(interrupted) &&
                             ComputeSha256(mapPath) == mapHash && ComputeSha256(installed.MashFilePath) == packageHash,
                             "Recovery must reject stale configuration before changing the map or package.");
@@ -749,6 +824,28 @@ internal static partial class ContractSuite
                 history.ForMap(snapshot).Count == (operation == "PlaceBattle" ? 1 : 0),
                 "Only a confirmed battle placement can claim a tile.");
         }
+        foreach (var (field, json) in new (string, string?)[]
+        {
+            ("AreaId", "\" \""), ("TileId", null), ("MashType", null), ("MashType", "3"),
+            ("MashIndex", null), ("MashIndex", "-1"), ("MonsterIds", "[]"), ("MonsterIds", "[null]"),
+            ("MonsterIds", "[\" \"]"), ("MonsterIds", "[123]"), ("MonsterIds", "[\"a\",\"b\",\"c\",\"d\",\"e\"]")
+        })
+        {
+            var damaged = manifest.DeepClone().AsObject();
+            var data = field is "AreaId" or "TileId" ? damaged : damaged["encounter"]!.AsObject();
+            if (json is null) data.Remove(field);
+            else data[field] = JsonNode.Parse(json);
+            JsonSupport.WriteObject(path, damaged);
+            Assert(CaptureSaveFailure(() => Read().ForMap(snapshot)) is InvalidDataException,
+                $"Invalid placement field {field} ({json}) must not claim a battle.");
+        }
+        foreach (var file in new[] { "persist.game.json", "persist.estate.json", "other.json" })
+        {
+            var damaged = manifest.DeepClone().AsObject();
+            damaged["TargetPath"] = Path.Combine(profile.ProfileDirectory, file);
+            JsonSupport.WriteObject(path, damaged);
+            Assert(CaptureSaveFailure(() => Read()) is InvalidDataException, "Only the edited map can be a placement target.");
+        }
         manifest["ProfileDirectory"] = Path.Combine(profile.ProfileDirectory, "other");
         JsonSupport.WriteObject(path, manifest);
         Assert(Read().Stamp == empty.Stamp, "A different save directory cannot supply this profile's battle history.");
@@ -762,13 +859,16 @@ internal static partial class ContractSuite
             .Append(retainedMap).Append(activeMap).ToDictionary(file => file, ComputeSha256);
         try
         {
-            foreach (var field in new[] { "RaidSaveRelativeDirectory", "MashType", "MashIndex", "MonsterIds" })
+            foreach (var field in new[] { "RaidSaveRelativeDirectory", "MashType", "MashIndex", "MonsterIds", "empty-monsters", "wrong-map" })
             {
                 var manifest = JsonNode.Parse(original)!;
                 var route = manifest["Maps"]!.AsArray().Single(node => node!["RaidSaveRelativeDirectory"]!.GetValue<string>() == "")!.AsObject();
                 var cell = route["Placements"]!.AsArray().Single()!.AsObject();
                 if (field == "RaidSaveRelativeDirectory") route.Remove(field);
                 else if (field == "MonsterIds") cell[field]![0] = null;
+                else if (field == "empty-monsters") cell["MonsterIds"] = new JsonArray();
+                else if (field == "wrong-map")
+                    manifest["TargetPath"] = manifest["TargetPath"]!.GetValue<string>() == retainedMap ? activeMap : retainedMap;
                 else cell.Remove(field);
                 File.WriteAllText(path, manifest.ToJsonString());
                 var failure = await CaptureSaveFailureAsync(reconcile);

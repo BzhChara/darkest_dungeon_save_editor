@@ -28,7 +28,7 @@ public sealed partial class SaveEditService
         RequireNoUnfinishedSave(locations, profile);
         var pending = ManagedBattleEncounterBridgeService.PendingMaintenance(locations, profile).FirstOrDefault();
         if (pending.Backup is not null)
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_PendingMaintenance", pending.Backup));
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_PendingMaintenance", pending.Backup, pending.Path));
     }
 
     // Only outstanding writes have a journal. A recovered or committed save has none.

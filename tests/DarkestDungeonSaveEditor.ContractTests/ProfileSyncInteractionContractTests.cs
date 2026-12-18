@@ -68,16 +68,11 @@ internal static partial class ContractSuite
         var profile = new SaveProfile("sync_ui", f.ProfileRoot, f.EstatePath, "contract", DateTime.UtcNow);
         var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, f.WorkshopRoot,
             f.LocalModDirectory, f.Codec, f.RunRoot);
-        var items = await LoadQuantityCatalogAsync(content, f.Codec);
-        var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources);
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "ui-work"), Path.Combine(f.RunRoot, "ui-backups"));
-        Set("_activeContentSnapshot", content);
-        Set("_allItems", items.Items);
-        Set("_quantitySaveContext", items.SaveContext);
         var gate = (SemaphoreSlim?)null;
         try
         {
-            await (Task)Call("StartProfileSyncAsync", content, items, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, fingerprint, locations)!;
+            await (Task)Call("StartProfileSyncAsync", content, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             await Settled();
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
             Task<SaveProfile> CheckPreview() =>
@@ -109,7 +104,7 @@ internal static partial class ContractSuite
             finally { Call("SetBusy", false); }
             var service = new SaveEditService(f.Codec, new(f.RunRoot, Path.Combine(f.RunRoot, "ui-work"), Path.Combine(f.RunRoot, "ui-backups")));
             var prepared = await service.PrepareQuantityItemEditAsync(content.Profile,
-                items.Items.Single(item => item.DisplayId == "gold"), 17, content);
+                ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold"), 17, content);
             Set("_preparedQuantityItemEdit", prepared);
             ((TextBox)Get("CopiesTextBox")!).Text = "17";
             Set("_preparedQuantityItemEdit", prepared); // Input changes deliberately invalidate a preview.
@@ -261,35 +256,6 @@ internal static partial class ContractSuite
             Call("UpdateEnabledState");
             Console.WriteLine("PASS: WPF quantity-only saves refresh amounts without repeated battle maintenance.");
 
-            var pending = Path.Combine(locations.BackupDirectory, profile.SteamUserId, profile.ProfileId, "pending-recovery");
-            Directory.CreateDirectory(pending);
-            var pendingManifest = Path.Combine(pending, "backup-manifest.json");
-            File.WriteAllText(pendingManifest, System.Text.Json.JsonSerializer.Serialize(new
-            {
-                version = 3, SessionId = "sample", operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
-                GameSha256 = ComputeSha256(f.GameSavePath).ToLowerInvariant(), RaidSha256 = (string?)null,
-                Maps = Array.Empty<object>(), Files = Array.Empty<object>(), ReadOnlyFiles = Array.Empty<object>()
-            }));
-            var pendingRecord = BeginTestMaintenance(locations, profile, pending);
-            Set("_maintenanceRetryPending", true);
-            Set("_preparedQuantityItemEdit", prepared);
-            Call("UpdateEnabledState");
-            using (var lockedHistory = new FileStream(pendingManifest, FileMode.Open, FileAccess.Read, FileShare.None))
-            {
-                for (var attempt = 0; attempt < 2; attempt++)
-                {
-                    Call("RequestProfileSync", false); await Settled();
-                    Assert(Flag("_maintenanceRetryPending") && Flag("_syncReady") && ((Button)Get("ApplyButton")!).IsEnabled &&
-                        ReferenceEquals(Get("_preparedQuantityItemEdit"), prepared) && File.Exists(pendingRecord),
-                        "A transient history lock must retain retries without resetting an unchanged screen or preview.");
-                }
-            }
-            Call("RequestProfileSync", false); await Settled();
-            Assert(!Flag("_maintenanceRetryPending") && Flag("_syncReady") && !File.Exists(pendingRecord),
-                "Releasing the history lock must automatically finish recovery with unchanged save/content hashes. " +
-                Get("_lastMaintenanceMessage") + " / " + Get("_lastSyncError"));
-            Console.WriteLine("PASS: WPF transient maintenance failures retry read-only and recover after unlock without reload.");
-
             var pendingMap = Path.Combine(locations.BackupDirectory, profile.SteamUserId, profile.ProfileId, "pending-map-recovery");
             Directory.CreateDirectory(pendingMap);
             const string retained = "pending_retained";
@@ -302,7 +268,8 @@ internal static partial class ContractSuite
             Call("RequestProfileSync", false); await Settled();
             var originalMapHash = ComputeSha256(originalMap).ToLowerInvariant();
             var changedMapHash = ComputeSha256(retainedMap).ToLowerInvariant();
-            File.WriteAllText(Path.Combine(pendingMap, "backup-manifest.json"), System.Text.Json.JsonSerializer.Serialize(new
+            var pendingManifest = Path.Combine(pendingMap, "backup-manifest.json");
+            File.WriteAllText(pendingManifest, System.Text.Json.JsonSerializer.Serialize(new
             {
                 version = 3, SessionId = "sample", operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
                 GameSha256 = ComputeSha256(f.GameSavePath).ToLowerInvariant(), RaidSha256 = (string?)null,
@@ -316,16 +283,21 @@ internal static partial class ContractSuite
             Set("_preparedQuantityItemEdit", prepared);
             Call("UpdateEnabledState");
             revision = Get("_editRevision");
-            using (var lockedMap = new FileStream(retainedMap, FileMode.Open, FileAccess.Read, FileShare.Read))
+            // Retry the same nonempty transaction when the manifest cannot be read
+            // and when the map can be read but cannot be replaced.
+            foreach (var (path, sharing) in new[] { (pendingManifest, FileShare.None), (retainedMap, FileShare.Read) })
             {
+                using var held = new FileStream(path, FileMode.Open, FileAccess.Read, sharing);
                 for (var attempt = 0; attempt < 2; attempt++)
                 {
                     Call("RequestProfileSync", false); await Settled();
+                    var message = (string)Get("_lastMaintenanceMessage")!;
                     Assert(Flag("_maintenanceRetryPending") && Flag("_syncReady") && ((Button)Get("ApplyButton")!).IsEnabled &&
+                        message.Contains(pendingMap, StringComparison.Ordinal) && message.Contains(mapRecord, StringComparison.Ordinal) &&
                         Equals(Get("_editRevision"), revision) && ReferenceEquals(Get("_preparedQuantityItemEdit"), prepared) &&
                         ComputeSha256(retainedMap).ToLowerInvariant() == changedMapHash &&
                         File.Exists(mapRecord),
-                        "A readable target that denies replacement must not repeatedly invalidate previews during recovery retries.");
+                        $"A lock on {path} must retain the pending recovery and the unchanged preview across retries.");
                 }
             }
             // A reader that explicitly allows replacement need not be closed for recovery.
@@ -340,7 +312,7 @@ internal static partial class ContractSuite
             File.Delete(retainedMap);
             File.Delete(retainedRaid);
             Call("RequestProfileSync", false); await Settled();
-            Console.WriteLine("PASS: WPF readable replacement locks preserve previews; nonempty recovery resumes when replacement is allowed.");
+            Console.WriteLine("PASS: WPF locked manifests and map targets preserve previews until a nonempty recovery can finish.");
 
             gate = ReaderGate(); await gate.WaitAsync();
             Call("RequestProfileSync", true);
@@ -400,10 +372,8 @@ internal static partial class ContractSuite
             gate = ReaderGate(); await gate.WaitAsync();
             Call("RequestProfileSync", false);
             var latest = (ActiveContentSnapshot)Get("_activeContentSnapshot")!;
-            var latestItems = await LoadQuantityCatalogAsync(latest, f.Codec);
             Call("StopProfileSync");
-            var restart = (Task)Call("StartProfileSyncAsync", latest, latestItems, f.Codec, f.GameRoot, f.WorkshopRoot,
-                f.LocalModDirectory, ProfileCatalogContentFingerprint.Capture(latest.Sources), locations)!;
+            var restart = (Task)Call("StartProfileSyncAsync", latest, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             gate.Release(); gate = null; await restart; await Settled();
             Assert(Flag("_syncReady") && !Flag("_syncApplying"), "Cancelled older generations must not lock a newly loaded profile.");
             Console.WriteLine("PASS: WPF partial-save recovery and cancellation discard old checks without leaving controls locked.");
@@ -449,24 +419,18 @@ internal static partial class ContractSuite
         File.WriteAllText(profile.RaidSavePath, raid.ToJsonString());
         var originalMapHash = ComputeSha256(profile.MapSavePath);
         var originalRaidHash = ComputeSha256(profile.RaidSavePath);
-        var items = await LoadQuantityCatalogAsync(content, f.Codec);
         var window = new MainWindow();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
-        void Set(string name, object? value) => typeof(MainWindow).GetField(name, flags)!.SetValue(window, value);
         object? Call(string name, params object?[] args)
         {
             var method = typeof(MainWindow).GetMethod(name, flags)!;
             return method.Invoke(window, method.GetParameters().Select((parameter, index) =>
                 index < args.Length ? args[index] : parameter.DefaultValue).ToArray());
         }
-        Set("_activeContentSnapshot", content);
-        Set("_allItems", items.Items);
-        Set("_quantitySaveContext", items.SaveContext);
         try
         {
-            await (Task)Call("StartProfileSyncAsync", content, items, f.Codec, game, null, mods,
-                ProfileCatalogContentFingerprint.Capture(content.Sources), locations)!;
+            await (Task)Call("StartProfileSyncAsync", content, f.Codec, game, null, mods, locations)!;
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
             Assert((bool)Get("_syncReady")! && !(bool)Get("_maintenanceRetryPending")!,
                 "Saved combat must defer cleanup without registering an error or game-exit retry.");

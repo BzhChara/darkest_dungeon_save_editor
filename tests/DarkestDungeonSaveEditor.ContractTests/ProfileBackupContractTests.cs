@@ -241,8 +241,10 @@ internal static partial class ContractSuite
             !File.Exists(Path.Combine(directory, "maintenance-pending.json")),
             "Active transaction records must not be archived with completed backups.");
         if (writeOrder.Length == 0)
-            Assert(SaveCommitMarker.IsComplete(receipt, profile),
-                $"The single-target marker for {operation} must remain readable.");
+            Assert(SaveCommitMarker.IsSha256(JsonSupport.ReadString(receipt, "OriginalSha256")) &&
+                ComputeSha256(JsonSupport.ReadString(receipt, "TargetPath"))
+                    .Equals(JsonSupport.ReadString(receipt, "FinalSha256"), StringComparison.OrdinalIgnoreCase),
+                $"The primary receipt for {operation} must describe the committed file.");
         else
             Assert(files.Select(node => Path.GetRelativePath(profile, node!["TargetPath"]!.GetValue<string>())).Order()
                 .SequenceEqual(writeOrder.Order()), $"The receipt for {operation} must cover all write targets.");

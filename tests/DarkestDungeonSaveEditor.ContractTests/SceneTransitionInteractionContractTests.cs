@@ -179,13 +179,8 @@ internal static partial class ContractSuite
             ((TextBox)Get("GameDirectoryTextBox")!).Text = f.GameRoot;
             ((TextBox)Get("LocalModDirectoryTextBox")!).Text = f.LocalModDirectory;
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, null, f.LocalModDirectory, codec, locations.WorkspaceDirectory);
-            var items = await LoadQuantityCatalogAsync(content, codec);
-            Set("_activeContentSnapshot", content);
-            Set("_allItems", items.Items);
-            Set("_quantitySaveContext", items.SaveContext);
             panel.InitializeProfile(profile, codec, f.GameRoot, content, null, f.LocalModDirectory);
-            await (Task)Call("StartProfileSyncAsync", content, items, codec, f.GameRoot, null, f.LocalModDirectory,
-                ProfileCatalogContentFingerprint.Capture(content.Sources), locations)!;
+            await (Task)Call("StartProfileSyncAsync", content, codec, f.GameRoot, null, f.LocalModDirectory, locations)!;
             var heroes = HeroClassCatalog.Load(content);
             Set("_heroCatalog", heroes); Set("_allHeroes", heroes.HeroClasses);
             Call("PopulateHeroLevels", heroes); Call("ApplyFilter");

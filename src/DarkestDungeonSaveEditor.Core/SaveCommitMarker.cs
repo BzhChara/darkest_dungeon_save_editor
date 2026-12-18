@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -81,35 +80,4 @@ internal static class SaveCommitMarker
     }
 
     internal static bool IsSha256(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
-
-    internal static bool IsComplete(JsonObject root, string profileDirectory)
-    {
-        try
-        {
-            var profile = JsonSupport.ReadString(root, "ProfileDirectory");
-            var target = JsonSupport.ReadString(root, "TargetPath");
-            return !string.IsNullOrWhiteSpace(JsonSupport.ReadString(root, "SessionId")) && !string.IsNullOrWhiteSpace(target) &&
-                ProfileBackupPaths.SameDirectory(profile, profileDirectory) &&
-                IsProfileTarget(profileDirectory, target) &&
-                IsSha256(JsonSupport.ReadString(root, "OriginalSha256")) && IsSha256(JsonSupport.ReadString(root, "FinalSha256")) &&
-                DateTime.TryParse(JsonSupport.ReadString(root, "CommittedAtUtc"), CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind, out var time) && time != default;
-        }
-        catch (Exception error) when (error is JsonException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
-    private static bool IsProfileTarget(string profileDirectory, string target)
-    {
-        profileDirectory = SteamDiscovery.NormalizeProfileDirectory(profileDirectory);
-        target = SteamDiscovery.NormalizePath(target);
-        var relative = Path.GetRelativePath(profileDirectory, target);
-        _ = RaidSaveLocation.ResolvePath(profileDirectory, relative);
-        var parts = relative.Split(Path.DirectorySeparatorChar);
-        return parts.Length == 1 ||
-            ((Path.GetFileName(target) is "persist.map.json" or "persist.raid.json") &&
-             !parts.Any(ProfileSaveFiles.IsBackupDirectory));
-    }
 }

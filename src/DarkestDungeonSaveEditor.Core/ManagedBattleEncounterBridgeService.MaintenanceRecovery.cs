@@ -9,14 +9,14 @@ public sealed partial class ManagedBattleEncounterBridgeService
         ProfileBackupPaths.PendingRecords(locations, profile, maintenance: true);
 
     private static HashSet<string> RecoveryMapTargets(SaveProfile profile, ActiveContentSnapshot content,
-        JsonObject manifest, string backup)
+        JsonObject manifest)
     {
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (JsonSupport.ReadInt(manifest, "version") != 3)
-            throw new InvalidDataException(EditorText.Format("Maintenance_UnsupportedVersion", backup));
-        InvalidDataException Invalid() => new(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
-        // An empty plan is valid. A missing entry must never be mistaken for a completed recovery.
-        if (manifest["Files"] is not JsonArray files || files.Any(node => node is not JsonObject)) throw Invalid();
+            throw new InvalidDataException(EditorText.Get("Maintenance_UnsupportedVersion"));
+        InvalidDataException Invalid() => new(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006"));
+        // Package-only maintenance can have no maps, but always has write targets.
+        if (manifest["Files"] is not JsonArray { Count: > 0 } files || files.Any(node => node is not JsonObject)) throw Invalid();
         // Only the selected active map and discovered, non-backup persistent pairs
         // are eligible. Every changed map needs its own locked raid dependency.
         var eligible = ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory).ToList();
@@ -49,12 +49,25 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var installRoot = SteamDiscovery.NormalizePath(LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!);
         foreach (var (pending, backup, record) in PendingMaintenance(_locations, profile))
         {
+            string Describe(Exception error) => EditorText.Format("Maintenance_RecoveryFailed", error.Message, backup, pending);
+            try { await RecoverAsync(pending, backup, record).ConfigureAwait(false); }
+            catch (InvalidDataException error) { throw new InvalidDataException(Describe(error), error); }
+            catch (IOException error) { throw new IOException(Describe(error), error); }
+            catch (UnauthorizedAccessException error) { throw new UnauthorizedAccessException(Describe(error), error); }
+            catch (System.Text.Json.JsonException error) { throw new System.Text.Json.JsonException(Describe(error), error); }
+            if (inspectOnly) return true;
+            recovered = true;
+        }
+        return recovered;
+
+        async Task RecoverAsync(string pending, string backup, JsonObject record)
+        {
             var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
             if (JsonSupport.ReadString(record, "operation") != EditorBattleHistory.CleanupOperation ||
                 JsonSupport.ReadString(manifest, "operation") != EditorBattleHistory.CleanupOperation ||
                 JsonSupport.ReadString(record, "SessionId") != JsonSupport.ReadString(manifest, "SessionId") ||
                 !ProfileBackupPaths.Matches(manifest, profile))
-                throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+                throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006"));
 
             // Preserve the original spelling for encoded package names.
             var owner = profile with
@@ -76,9 +89,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_006"));
             if (gameHash != JsonSupport.ReadString(manifest, "GameSha256") ||
                 (File.Exists(raidPath) ? ComputeSha256(raidPath) : null) != manifest["RaidSha256"]?.GetValue<string>())
-                throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_001", backup));
+                throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_001"));
             var plan = new List<(string Target, string Original, string OriginalHash, string FinalHash)>();
-            var maps = RecoveryMapTargets(profile, content, manifest, backup);
+            var maps = RecoveryMapTargets(profile, content, manifest);
             var writtenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in manifest["Files"]!.AsArray().Cast<JsonObject>())
             {
@@ -93,12 +106,12 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 var after = JsonSupport.ReadString(file, "FinalSha256");
                 // A target that still has its original bytes must also have a complete plan.
                 if (!SaveCommitMarker.IsSha256(before) || !SaveCommitMarker.IsSha256(after))
-                    throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+                    throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006"));
                 if (!File.Exists(original) || ComputeSha256(original) != before || !File.Exists(target))
-                    throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_003", backup));
+                    throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_003"));
                 var current = ComputeSha256(target);
                 if (current != before && current != after)
-                    throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_004", backup));
+                    throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_004"));
                 if (current == after && before != after) plan.Add((target, original, before, after));
             }
             var replacements = new List<GuardedSaveReplacement>();
@@ -109,7 +122,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 // Revalidate and lock every unchanged package/retained-raid dependency
                 // before restoring any old map references.
                 if (manifest["ReadOnlyFiles"] is not JsonArray dependencies)
-                    throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_005", backup));
+                    throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_005"));
                 var retainedPaths = ProfileSaveFiles.Enumerate(profile.ProfileDirectory).Where(path =>
                     Path.GetFileName(path).Equals("persist.map.json", StringComparison.OrdinalIgnoreCase) ||
                     Path.GetFileName(path).Equals("persist.raid.json", StringComparison.OrdinalIgnoreCase))
@@ -117,7 +130,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 foreach (var node in dependencies)
                 {
                     if (node is not JsonObject dependency)
-                        throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+                        throw new InvalidDataException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006"));
                     var target = SteamDiscovery.NormalizePath(JsonSupport.ReadString(dependency, "TargetPath"));
                     if (writtenTargets.Contains(target) || (!IsWithinDirectory(target, package) && !retainedPaths.Contains(target)))
                         throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_007", target));
@@ -126,13 +139,13 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     var stream = new FileStream(target, FileMode.Open, FileAccess.Read, sharing);
                     dependencyLocks.Add(stream);
                     if (ComputeSha256(target) != JsonSupport.ReadString(dependency, "Sha256"))
-                        throw new IOException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_008", backup));
+                        throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_MaintenanceRecovery_008"));
                 }
                 // Restore the old package before restoring its map references.
                 if (inspectOnly)
                 {
                     foreach (var entry in plan) GuardedSaveReplacement.ValidateReplaceAccess(entry.Target);
-                    return true;
+                    return;
                 }
                 foreach (var entry in plan.OrderBy(entry => entry.Target.EndsWith("persist.map.json", StringComparison.OrdinalIgnoreCase) ? 1 : 0))
                 {
@@ -148,7 +161,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 File.Delete(pending);
                 foreach (var replacement in replacements) replacement.Complete();
                 _maintenanceCheckedKey = null;
-                recovered = true;
             }
             finally
             {
@@ -158,6 +170,5 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 foreach (var stream in dependencyLocks) stream.Dispose();
             }
         }
-        return recovered;
     }
 }

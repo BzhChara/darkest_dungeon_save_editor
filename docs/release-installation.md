@@ -26,13 +26,17 @@ For a diagnostic comparison in `beta.3` or later, close the editor and run `Star
 3. Select **Load current save** and wait for loading and the first synchronization to finish. If the game folder lacks the expected base files or an enabled Mod, DLC or DLC feature cannot be found, loading stops before manifest preparation and battle maintenance. Check the reported path, local title, Workshop ID or DLC name, correct the installation or paths and reload. Missing manifests for resolved Mods may be prepared during this explicit load.
 4. Choose the item, trinket, event, hero, quest-board or expedition operation. Generate and inspect its preview, then confirm the write. Relevant save or content changes require a new preview. Events, hero generation and the quest board require a town profile.
 
-The editor disables loading and editing while the game runs, then synchronizes after it exits before restoring editing. It checks saves and content at operation boundaries instead of continuously scanning in the background. Map menu browsing uses the loaded snapshot; confirmed map writes perform the full check. All editing controls remain busy until post-edit synchronization finishes. A failed synchronization requires an explicit reload. The editor creates a full profile backup before writes; some battle operations also create or update a profile-scoped Encounter Bridge Mod.
+The editor disables loading and editing while the game runs. After the game exits, it synchronizes before enabling editing. It also checks saves and content at operation boundaries. Map menus use the loaded snapshot. Confirmed map writes run the full check. Editing resumes after the affected pages refresh. If synchronization fails, select **Load current save** to retry.
+
+**Automatic battle maintenance can write changes before you confirm an edit.** When you load, generate a preview or apply an edit, synchronization can back up and update editor-placed battles on current and saved maps and update the Encounter Bridge Mod. Preview preparation uses temporary copies for the edit you selected. Canceling the preview leaves completed maintenance in place.
 
 ## Logs, backups and updates
 
-- Session logs are in `logs` beside the EXE for a standalone installation. Logs can contain local paths and save details; inspect them before sharing.
-- Workspaces and backups are under `%LOCALAPPDATA%\DarkestDungeonSaveEditor`. Keep the backup for any profile you edit.
-- To update, close the editor and extract the new release into a new folder. Do not mix files from different versions. Existing backups remain in the location above.
+- Only one editor can run per Windows login session. A second launch displays a notice and exits without starting a new session log. The standalone editor keeps session logs in `logs` beside the EXE. Check for local paths and save details before sharing logs.
+- The editor stores its data under `%LOCALAPPDATA%\DarkestDungeonSaveEditor`. It saves a full profile backup in `backups` before writing. If a write fails, it first tries to restore the originals kept during replacement.
+- Keep `battle-history` for automatic battle maintenance. If an operation is interrupted, keep the record in `pending\saves` or `pending\maintenance` and its corresponding backup. For interrupted maintenance, close the game and reload the save so the editor can recover from that backup.
+- Before updating from a version that stored these records inside backups, resolve any interrupted writes with that version. The old backup files remain available, but the new editor no longer reads their battle or interruption records.
+- Close the editor and extract the new release into a new folder. Keep files from different versions separate.
 - `v0.1.0-beta.9` was the final release with the optional MO2 compatibility patch and Mod Order Converter.
 - Report a problem through [GitHub Issues](https://github.com/BzhChara/darkest_dungeon_save_editor/issues), including the release version and reproduction steps.
 

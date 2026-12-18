@@ -289,6 +289,7 @@ public sealed class BattleMapEditService
         var mapDocument = writeGuard.MapDocument;
         var raidDocument = writeGuard.RaidDocument;
         var capturedSnapshot = writeGuard.Snapshot;
+        EditorBattleHistory.RequireRaidIdentity(kind, capturedSnapshot.RaidIdentity);
 
         var preview = kind switch
         {
@@ -469,6 +470,7 @@ public sealed class BattleMapEditService
         string raidPath)
     {
         var expectedPath = EditsMap(prepared.Preview.Kind) ? mapPath : raidPath;
+        EditorBattleHistory.RequireRaidIdentity(prepared.Preview.Kind, prepared.RaidIdentity);
         var expectedFileName = Path.GetFileName(expectedPath);
         if (!Path.GetFullPath(prepared.TargetFile.TargetPath).Equals(
                 expectedPath,

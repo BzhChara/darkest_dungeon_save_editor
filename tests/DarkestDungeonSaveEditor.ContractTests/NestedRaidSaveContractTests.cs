@@ -52,12 +52,12 @@ internal static partial class ContractSuite
         async Task<ActiveContentSnapshot> Content() => await ActiveContentResolver.ResolveAsync(basicProfile,
             fixture.GameRoot, null, codec, locations.WorkspaceDirectory);
         var content = await Content();
-        var quantities = await LoadQuantityCatalogAsync(content, codec);
+        var sync = new ProfileCatalogSnapshotReader(content, codec, fixture.GameRoot, null, null, root);
+        var first = await sync.ReadAsync();
+        var quantities = first.QuantityItems;
         Assert(content.Profile.RaidSavePath == profile.RaidSavePath && quantities.SaveContext == QuantityItemSaveContext.Raid &&
             quantities.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 25,
             "DSON raid_save must select the nested expedition despite same-name root leftovers.");
-        var sync = new ProfileCatalogSnapshotReader(content, quantities, codec, fixture.GameRoot, null, null, root);
-        var first = await sync.ReadAsync();
         Assert(string.Equals(first.FileHashes["persist.raid.json"], ComputeSha256(profile.RaidSavePath), StringComparison.OrdinalIgnoreCase),
             "Catalog snapshots must hash the selected expedition, not the root leftover.");
         var service = new SaveEditService(codec, locations);
@@ -156,15 +156,16 @@ internal static partial class ContractSuite
         var markerPath = BattleRecordPath(locations, profile, deleted.BackupDirectory);
         var markerBytes = File.ReadAllBytes(markerPath);
         var marker = JsonNode.Parse(markerBytes)!.AsObject();
-        Assert(SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory), "Nested map commit markers must be recognized as complete.");
+        Assert(new EditorBattleHistory(locations, profile, default).HasRecords, "History must accept the nested map commit.");
         foreach (var target in new[] { Path.Combine(root, "outside", "persist.map.json"),
+            basicProfile.MapSavePath, profile.RaidSavePath, Path.Combine(profile.ProfileDirectory, "another", "persist.map.json"),
             Path.Combine(profile.ProfileDirectory, "backup", "persist.map.json"),
             Path.Combine(profile.ProfileDirectory, "mod_region", "persist.estate.json") })
         {
             marker["TargetPath"] = target;
             File.WriteAllText(markerPath, marker.ToJsonString());
             Assert(CaptureSaveFailure(() => new EditorBattleHistory(locations, profile, default)) is InvalidDataException,
-                "Allowing nested expeditions must not allow outside, backup, or nested town-file targets.");
+                "Only the selected nested map can be the target of this placement record.");
         }
         File.WriteAllBytes(markerPath, markerBytes);
         map = await reader.LoadAsync(profile.ProfileDirectory);

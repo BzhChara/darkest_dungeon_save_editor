@@ -118,8 +118,11 @@ public sealed partial class ManagedBattleEncounterBridgeService
         if (!writeGuard.GameSha256.Equals(activeContent.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_004"));
         if (placementTarget is not null)
+        {
+            EditorBattleHistory.RequireRaidIdentity(BattleMapEditKind.PlaceBattle, writeGuard.Snapshot.RaidIdentity);
             BattleMapSaveEditor.ValidateBattlePlacementTarget(writeGuard.MapDocument, writeGuard.Snapshot,
                 placementTarget.AreaId, placementTarget.TileId, encounter.MashType);
+        }
 
         var packageExisted = Directory.Exists(packageDirectory);
         ManagedBridgeManifest manifest;

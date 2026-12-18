@@ -31,7 +31,7 @@ internal static partial class ContractSuite
             }}}}
             """);
         File.WriteAllText(Path.Combine(root, "persist.raid.json"), """
-            {"base_root":{"raid_instance":{"dungeon":"cove","difficulty":2,"length":3},
+            {"base_root":{"start_elapsed_time":100,"raid_instance":{"dungeon":"cove","difficulty":2,"length":3},
               "in_area":100,"areatile":0,"last_room_id":100,"teleported":false,"inbattle":false,"camp":{"phase":0},
               "in_doorway":{"area_to":1701736302,"tile_to":0,"implied":true},
               "loot":{"queue":{},"queue_items":{"items":{}},"owned_items":{"items":{}}},

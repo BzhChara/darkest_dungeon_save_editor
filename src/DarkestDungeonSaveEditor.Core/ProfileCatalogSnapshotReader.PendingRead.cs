@@ -127,8 +127,6 @@ public sealed partial class ProfileCatalogSnapshotReader
             reader._quantityItems.Publish(candidate.QuantityItems, check.ContentChanged);
             reader._questBoard.Publish(_boardTask!.Result);
             reader._content = candidate.Content;
-            reader._configurationKey = candidate.ConfigurationKey;
-            reader._contentFingerprint = candidate.ContentFingerprint;
             reader._slot = 1 - reader._slot;
             return reader._lastSnapshot = candidate with { ReadAtUtc = DateTime.UtcNow };
         }

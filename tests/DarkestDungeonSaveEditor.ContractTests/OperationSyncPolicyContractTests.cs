@@ -35,7 +35,6 @@ internal static partial class ContractSuite
             gameRunningProbe: () => running);
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
-        void Set(string name, object? value) => typeof(MainWindow).GetField(name, flags)!.SetValue(window, value);
         object? Call(string name, params object?[] args)
         {
             var method = typeof(MainWindow).GetMethod(name, flags)!;
@@ -44,8 +43,9 @@ internal static partial class ContractSuite
         }
         bool Flag(string name) => (bool)Get(name)!;
         bool Enabled(string name) => ((FrameworkElement)Get(name)!).IsEnabled;
-        long Gold() => ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!)
-            .Single(item => item.DisplayId == "gold").CurrentAmount;
+        QuantityItemDefinition GoldItem() => ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!)
+            .Single(item => item.DisplayId == "gold");
+        long Gold() => GoldItem().CurrentAmount;
         async Task Settled()
         {
             var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -71,12 +71,7 @@ internal static partial class ContractSuite
             var profile = new SaveProfile("operation_sync", f.ProfileRoot, f.EstatePath, "contract", DateTime.UtcNow);
             var content = await ActiveContentResolver.ResolveAsync(profile, f.GameRoot, f.WorkshopRoot,
                 f.LocalModDirectory, f.Codec, f.RunRoot);
-            var items = await LoadQuantityCatalogAsync(content, f.Codec);
-            Set("_activeContentSnapshot", content);
-            Set("_allItems", items.Items);
-            Set("_quantitySaveContext", items.SaveContext);
-            await (Task)Call("StartProfileSyncAsync", content, items, f.Codec, f.GameRoot, f.WorkshopRoot,
-                f.LocalModDirectory, ProfileCatalogContentFingerprint.Capture(content.Sources), locations)!;
+            await (Task)Call("StartProfileSyncAsync", content, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             var mapArtPath = Path.Combine(f.GameRoot, "panels/icons_map/room_empty.png");
             var mapArtBefore = Get("_catalogBattleMapArtworkFingerprint");
             var itemsBeforeArt = Get("_allItems");
@@ -94,7 +89,7 @@ internal static partial class ContractSuite
             // Disabled artwork-only experiment: ReferenceEquals(itemsBeforeArt, Get("_allItems"))
             File.Delete(mapArtPath);
             Assert(await (Task<bool>)Call("CheckProfileBeforeOperationAsync")!, "Removing map art must also settle through the normal check.");
-            var gold = items.Items.Single(item => item.DisplayId == "gold");
+            var gold = GoldItem();
             void SetGold(int amount) => File.WriteAllText(f.EstatePath,
                 QuantityItemSaveEditor.SetAmount(estate, gold, amount).UpdatedRoot.ToJsonString());
             var initialGold = Gold();

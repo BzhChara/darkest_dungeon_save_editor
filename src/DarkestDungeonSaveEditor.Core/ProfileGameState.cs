@@ -5,7 +5,7 @@ namespace DarkestDungeonSaveEditor.Core;
 
 // Parse scene flags once per decoded game. Path-only reads can still use
 // RaidSaveLocation without requiring an active expedition or an item catalog.
-internal sealed record ProfileGameState(bool InRaid, string DungeonId, RaidSaveLocation Location, bool HasRaidResidue)
+internal sealed record ProfileGameState(bool InRaid, RaidSaveLocation Location)
 {
     internal QuantityItemSaveContext Context => InRaid ? QuantityItemSaveContext.Raid : QuantityItemSaveContext.Town;
 
@@ -21,20 +21,19 @@ internal sealed record ProfileGameState(bool InRaid, string DungeonId, RaidSaveL
 
     internal static ProfileGameState FromGame(string directory, JsonObject game)
     {
-        var (inRaid, dungeon) = ReadScene(game);
+        var inRaid = IsInRaid(game);
         var location = RaidSaveLocation.FromGame(directory, game);
-        var hasRaid = File.Exists(location.RaidPath);
-        if (inRaid && !hasRaid)
+        if (inRaid && !File.Exists(location.RaidPath))
             throw new InvalidOperationException(EditorText.Get("ProfileGameState_004"));
-        return new(inRaid, dungeon, location, !inRaid && hasRaid);
+        return new(inRaid, location);
     }
 
-    internal static (bool InRaid, string DungeonId) ReadScene(JsonObject game)
+    internal static bool IsInRaid(JsonObject game)
     {
         var flags = ReadFlags(game);
         if (flags.InRaid != (flags.DungeonId != "none"))
             throw new InvalidDataException(EditorText.Get("ProfileGameState_003"));
-        return flags;
+        return flags.InRaid;
     }
 
     // Map writes verify the selected pair under lock. Forced returns check the

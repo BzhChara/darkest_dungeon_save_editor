@@ -276,7 +276,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var replacements = new List<GuardedSaveReplacement>();
         var unchangedPackageLocks = new List<FileStream>();
         string? backup = null;
-        string? pending = null;
+        SaveBackup? pending = null;
         var cleared = maps.Sum(map => map.Changes.Count(change => change.NewIndex is null));
         var updated = maps.Sum(map => map.Changes.Count) - cleared;
         try
@@ -312,7 +312,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             backup = journal.Directory;
             if (Directory.Exists(package)) CopyDirectory(package, Path.Combine(backup, "bridge-package"));
             SaveCommitMarker.WriteAtomic(journal.PendingPath, journal.Record(new { profile.ProfileDirectory }));
-            pending = journal.PendingPath;
+            pending = journal;
             foreach (var pair in readOnlyFiles)
             {
                 var stream = new FileStream(pair.Key, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -354,8 +354,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 catch (Exception recoveryError) { failures.Add(recoveryError); }
             }
             if (failures.Count > 0)
-                throw new AggregateException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_025", backup), new[] { error }.Concat(failures));
-            if (pending is not null) File.Delete(pending);
+                throw new AggregateException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_025",
+                    backup, pending?.PendingPath), new[] { error }.Concat(failures));
+            pending?.ClearPendingAfterRollback(error);
             throw new InvalidOperationException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_027", backup ?? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_026"), error.Message), error);
         }
         finally

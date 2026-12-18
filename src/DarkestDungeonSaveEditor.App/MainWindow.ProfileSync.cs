@@ -108,9 +108,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task StartProfileSyncAsync(ActiveContentSnapshot content, QuantityItemCatalogResult? items,
-        DsonSaveCodec codec, string gameDirectory, string? workshopDirectory, string? localModDirectory,
-        string? contentFingerprint, SaveEditorLocations? locations = null)
+    private async Task StartProfileSyncAsync(ActiveContentSnapshot content, DsonSaveCodec codec,
+        string gameDirectory, string? workshopDirectory, string? localModDirectory, SaveEditorLocations? locations = null)
     {
         StopProfileSync(cancelCatalogLoad: false);
         var generation = _catalogGeneration;
@@ -119,10 +118,8 @@ public partial class MainWindow : Window
         if (_catalogSyncTask is { } previousSync) await previousSync;
         if (_catalogCloseRequested || generation != _catalogGeneration) throw new OperationCanceledException();
         RequireGameStopped();
-        _catalogConfigurationKey = ProfileContentConfiguration.GetKey(content.DecodedGamePath);
-        _catalogContentFingerprint = contentFingerprint;
-        _catalogSnapshotReader = new(content, items, codec, gameDirectory, workshopDirectory, localModDirectory,
-            workspaceRoot: locations?.WorkspaceDirectory, initialContentFingerprint: contentFingerprint);
+        _catalogSnapshotReader = new(content, codec, gameDirectory, workshopDirectory, localModDirectory,
+            workspaceRoot: locations?.WorkspaceDirectory);
         _battleMaintenance = new ManagedBattleEncounterBridgeService(codec, locations, _gameRunningProbe);
         _maintenanceGameDirectory = gameDirectory;
         _maintenanceLocalModDirectory = localModDirectory;

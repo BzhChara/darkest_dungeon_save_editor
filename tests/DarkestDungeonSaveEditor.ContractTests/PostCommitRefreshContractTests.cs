@@ -13,8 +13,7 @@ internal static partial class ContractSuite
         await codec.EncodeAsync(WriteMultiMash(root, "empty-board.json", board.ToJsonString()),
             Path.Combine(profile.ProfileDirectory, "persist.quest.json"), null);
         File.WriteAllText(profile.RaidSavePath, "{}"); // Town profiles may retain an inactive expedition.
-        var quantities = await LoadQuantityCatalogAsync(f.Content, codec);
-        var reader = new ProfileCatalogSnapshotReader(f.Content, quantities, codec, game, null, null, root);
+        var reader = new ProfileCatalogSnapshotReader(f.Content, codec, game, null, null, root);
         var original = await reader.ReadAsync();
         var snapshot = original;
         async Task Publish(ProfileCatalogCommit commit)
