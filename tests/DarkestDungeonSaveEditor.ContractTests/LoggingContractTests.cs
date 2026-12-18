@@ -44,11 +44,11 @@ internal static partial class ContractSuite
                maps.Contains("BattleMap: snapshot diagnostics", StringComparison.Ordinal) &&
                state.Contains("_battleMapLogTracker.Reset()", StringComparison.Ordinal),
             "App logging must wire build identity, diagnostic levels, grouped catalog counts and guarded per-window map-delta tracking.");
-        var write = workflow.IndexOf("backupDirectory = await Task.Run(WriteFilesAsync)", StringComparison.Ordinal);
+        var write = workflow.IndexOf("await Task.Run(WriteFilesAsync)", StringComparison.Ordinal);
         var committed = workflow.IndexOf("committed = true", StringComparison.Ordinal);
         var success = workflow.IndexOf("AppendStatusSafely(EditorText.Format(\"MainWindow_EditWorkflow_061\"", StringComparison.Ordinal);
-        var updateUi = workflow.IndexOf("_catalogQuantitySaveSha256 = estateCommit.FinalSha256", StringComparison.Ordinal);
-        Assert(write >= 0 && write < committed && committed < success && success < updateUi &&
+        var queueRefresh = workflow.IndexOf("_completedCommit = written.Commit", StringComparison.Ordinal);
+        Assert(write >= 0 && write < committed && committed < success && success < queueRefresh &&
                workflow.Contains("SaveEditLogFormatter.Describe(_preparedQuantityItemEdit!)", StringComparison.Ordinal) &&
                workflow.Contains("SaveEditLogFormatter.Describe(_preparedTrinketEdit!)", StringComparison.Ordinal) &&
                workflow.Contains("SaveEditLogFormatter.Describe(_preparedHeroEdit!, _preparedHeroCandidatePreview)", StringComparison.Ordinal) &&

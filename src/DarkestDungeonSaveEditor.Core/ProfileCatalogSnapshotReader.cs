@@ -19,7 +19,7 @@ public sealed record ProfileCatalogSnapshot(
 }
 
 /// <summary>One read-only, stable disk snapshot shared by the catalog pages.</summary>
-public sealed class ProfileCatalogSnapshotReader
+public sealed partial class ProfileCatalogSnapshotReader
 {
     public static IReadOnlyList<string> WatchedFileNames { get; } = Array.AsReadOnly(new[]
     {
@@ -39,6 +39,8 @@ public sealed class ProfileCatalogSnapshotReader
     private string _configurationKey;
     private string _contentFingerprint;
     private Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult> _quantityCache;
+    private QuestBoardArtwork.State _questBoardArtwork = QuestBoardArtwork.State.Empty;
+    private QuestBoardSnapshotReader.ResourceCache? _questBoardResources;
     private ProfileCatalogSnapshot? _lastSnapshot;
     private int _slot;
 
@@ -161,38 +163,41 @@ public sealed class ProfileCatalogSnapshotReader
             }
             QuestBoardSnapshot? questBoard = null;
             QuestBoardEditCatalog? questBoardCatalog = null;
+            QuestBoardSnapshotReader.ResourceCache? boardResources = null;
             if (scene == QuantityItemSaveContext.Town && before["persist.quest.json"] is { } questHash)
             {
+                boardResources = !contentChanged && _questBoardResources is { } previousResources
+                    ? previousResources with { } : new();
                 // Disabled experiment: also exclude artworkChanged here while
                 // retaining unrelated definitions through definitionsChanged only.
                 // questBoard = !contentChanged && !artworkChanged && _lastSnapshot?.QuestBoard is { } previousBoard &&
                 questBoard = !contentChanged && _lastSnapshot?.QuestBoard is { } previousBoard &&
                     previousBoard.SourceSha256 == questHash && _lastSnapshot.FileHashes["persist.progression.json"] == before["persist.progression.json"] ? previousBoard :
-                    QuestBoardSnapshotReader.Read(content, JsonSupport.ReadObject(await DecodeCopyAsync(workspace,
+                    QuestBoardSnapshotReader.ReadData(content, JsonSupport.ReadObject(await DecodeCopyAsync(workspace,
                         "persist.quest.json", before, cancellationToken, profile).ConfigureAwait(false)), questHash,
                         before["persist.progression.json"] is null ? null : JsonSupport.ReadObject(await DecodeCopyAsync(workspace,
-                            "persist.progression.json", before, cancellationToken, profile).ConfigureAwait(false)));
+                            "persist.progression.json", before, cancellationToken, profile).ConfigureAwait(false)), boardResources);
                 questBoardCatalog = !contentChanged && _lastSnapshot?.QuestBoardCatalog is { } cachedBoardCatalog
-                    ? cachedBoardCatalog : QuestBoardEditCatalog.Load(content);
+                    ? cachedBoardCatalog : QuestBoardEditCatalog.Load(content, boardResources);
             }
             var artworkRebuilt = _lastSnapshot is null || !ReferenceEquals(questBoard, _lastSnapshot.QuestBoard) ||
                 !ReferenceEquals(questBoardCatalog, _lastSnapshot.QuestBoardCatalog);
             if (artworkRebuilt && questBoard is not null)
                 (questBoard, questBoardCatalog) = QuestBoardArtwork.Refresh(content.Sources, questBoard, questBoardCatalog);
-            var artworkFingerprint = artworkRebuilt
+            var artwork = artworkRebuilt
                 ? QuestBoardArtwork.CaptureResolved(questBoard, questBoardCatalog, cancellationToken)
-                : _lastSnapshot!.QuestBoardArtworkFingerprint;
+                : _questBoardArtwork;
             // A board rebuild can discover new image requests or a replacement
             // after the initial check. Do not publish that stamp while retaining
             // quantity/picker definitions under the disabled artwork-only policy.
-            if (!contentChanged && artworkRebuilt && artworkFingerprint != _lastSnapshot!.QuestBoardArtworkFingerprint)
+            if (!contentChanged && artworkRebuilt && artwork.Fingerprint != _lastSnapshot!.QuestBoardArtworkFingerprint)
             {
                 contentChanged = true;
                 if (questBoard is not null)
                 {
-                    questBoardCatalog = QuestBoardEditCatalog.Load(content);
+                    questBoardCatalog = QuestBoardEditCatalog.Load(content, boardResources);
                     (questBoard, questBoardCatalog) = QuestBoardArtwork.Refresh(content.Sources, questBoard, questBoardCatalog);
-                    artworkFingerprint = QuestBoardArtwork.CaptureResolved(questBoard, questBoardCatalog, cancellationToken);
+                    artwork = QuestBoardArtwork.CaptureResolved(questBoard, questBoardCatalog, cancellationToken);
                 }
             }
             var cache = contentChanged ? new Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult>()
@@ -219,7 +224,7 @@ public sealed class ProfileCatalogSnapshotReader
             }
             if (contentChanged && contentFingerprint != ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-            if (artworkRebuilt && artworkFingerprint != QuestBoardArtwork.Capture(content.Sources, questBoard, questBoardCatalog, cancellationToken))
+            if (artworkRebuilt && artwork.Fingerprint != QuestBoardArtwork.Capture(content.Sources, questBoard, questBoardCatalog, cancellationToken))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
             if (checkContent && mapArtworkFingerprint != BattleMapArtwork.Capture(content.Sources, cancellationToken))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
@@ -227,6 +232,8 @@ public sealed class ProfileCatalogSnapshotReader
                 ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, cancellationToken);
             cache[scene] = quantities;
             _quantityCache = cache;
+            _questBoardArtwork = artwork;
+            _questBoardResources = boardResources;
             _content = content;
             _configurationKey = key;
             _contentFingerprint = contentFingerprint;
@@ -234,7 +241,7 @@ public sealed class ProfileCatalogSnapshotReader
             return _lastSnapshot = new(content, key, quantities, before, DateTime.UtcNow)
             {
                 ContentFingerprint = contentFingerprint,
-                QuestBoardArtworkFingerprint = artworkFingerprint,
+                QuestBoardArtworkFingerprint = artwork.Fingerprint,
                 BattleMapArtworkFingerprint = mapArtworkFingerprint,
                 BattleMapImagePaths = mapImages,
                 QuestBoard = questBoard,

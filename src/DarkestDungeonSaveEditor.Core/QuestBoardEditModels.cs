@@ -12,9 +12,11 @@ public sealed record QuestBoardEditCatalog(IReadOnlyList<QuestBoardTemplate> Tem
 {
     public IReadOnlyList<QuestBoardRegionSnapshot> Regions { get; init; } = [];
 
-    public static QuestBoardEditCatalog Load(ActiveContentSnapshot content)
+    public static QuestBoardEditCatalog Load(ActiveContentSnapshot content) => Load(content, null);
+
+    internal static QuestBoardEditCatalog Load(ActiveContentSnapshot content, QuestBoardSnapshotReader.ResourceCache? resources)
     {
-        try { return new TownEventInitializer(content, 0).ReadQuestBoardCatalog(); }
+        try { return new TownEventInitializer(content, 0).ReadQuestBoardCatalog(resources); }
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
         {
             return new([], new Dictionary<string, string>(), [error.Message]);

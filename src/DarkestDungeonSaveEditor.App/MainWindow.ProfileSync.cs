@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private bool _syncReady;
     private bool _restoringCatalogSelection;
     private bool _completingProfileEdit;
+    private bool _cancelledBeforeWrite;
     // Loading locks the UI while still allowing its own initial sync to run.
     private bool IsProfileOperationBusy => _busyDepth > 0 || _syncApplying;
     private bool IsBusy => _catalogLoading || _checkingProfileOperation || _completingProfileEdit || IsProfileOperationBusy;
@@ -87,10 +88,17 @@ public partial class MainWindow : Window
         _completingProfileEdit = true;
         try
         {
-            RequestProfileSync();
+            var committed = _completedCommit;
+            _completedCommit = null;
+            var cancelled = _cancelledBeforeWrite && committed is null;
+            _cancelledBeforeWrite = false;
             InvalidatePreparedEdit();
+            // Only an explicit decline before the writer ran may skip recovery.
+            // Failed writes and untracked changes (e.g. force town) still need a read.
+            var needsSync = !cancelled && (committed is null || !await TryRefreshCommitAsync(committed));
+            if (needsSync) RequestProfileSync();
             SetBusy(false);
-            await DrainProfileSyncAsync();
+            if (needsSync || _syncRequested || _syncInProgress) await DrainProfileSyncAsync();
         }
         finally
         {

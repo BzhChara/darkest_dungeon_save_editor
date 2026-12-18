@@ -68,9 +68,16 @@ internal static partial class ContractSuite
             File.ReadAllBytes(basicProfile.RaidSavePath).SequenceEqual(rootRaidBytes) &&
             File.Exists(Path.Combine(quantityResult.BackupDirectory, "plot_crimson_court_1", "persist.raid.json")),
             "Quantity commit and backup must target the selected child folder and preserve root data.");
-        var syncedQuantity = await sync.ReadAsync();
-        Assert(syncedQuantity.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 35,
-            "Nested inventory changes must refresh displayed quantities.");
+        var local = await sync.RefreshCommittedAsync(new ProfileCatalogCommit(quantityResult) { QuantityEdit = quantityEdit },
+            first.FileHashes) ?? throw new InvalidOperationException("A selected nested raid should refresh locally.");
+        var syncedQuantity = await sync.ReadAsync(refreshContent: true);
+        var savedGold = syncedQuantity.QuantityItems.Items.Single(item => item.DisplayId == "gold");
+        Assert(ReferenceEquals(local.QuantityItems, syncedQuantity.QuantityItems) &&
+            savedGold.CurrentAmount == 35 && savedGold.IsPresentInSave &&
+            savedGold.SavedEntryCount == quantityEdit.Preview.ResultingMatchingEntries &&
+            syncedQuantity.QuantityItems.RaidOccupiedSlots == quantityEdit.Preview.ResultingInventoryEntries &&
+            ProfileCatalogSnapshotReader.HashesEqual(syncedQuantity.FileHashes, ProfileCatalogSnapshotReader.CaptureHashes(profile)),
+            "Nested inventory changes update slots and amounts without another decode on the next preflight.");
 
         using (var monitor = new ProfileSaveMonitor(profile.ProfileDirectory, ProfileCatalogSnapshotReader.WatchedFileNames,
             TimeSpan.FromHours(1), TimeSpan.FromHours(1)))
@@ -136,6 +143,7 @@ internal static partial class ContractSuite
             "Stale previews may not write either expedition after raid_save changes.");
         File.WriteAllBytes(gamePath, gameBytes);
 
+        var back = await sync.ReadAsync();
         await VerifyServiceReplacementRacesAsync(staleDelete.TargetFile.TargetPath, async (before, after) =>
         {
             mapService.BeforeTargetReplace = before;
@@ -144,6 +152,15 @@ internal static partial class ContractSuite
             finally { mapService.BeforeTargetReplace = mapService.AfterTargetReplace = null; }
         });
         var deleted = await mapService.CommitAsync(staleDelete);
+        var mapCommit = new ProfileCatalogCommit(deleted);
+        var wrongPath = mapCommit with { Files = [mapCommit.Files.Single() with { TargetPath = basicProfile.MapSavePath }] };
+        Assert(await sync.RefreshCommittedAsync(wrongPath, back.FileHashes) is null,
+            "A map in the root must not stand in for a selected nested target.");
+        var localMap = await sync.RefreshCommittedAsync(mapCommit, back.FileHashes)
+            ?? throw new InvalidOperationException("Nested map commit was not published.");
+        Assert(ReferenceEquals(localMap.QuantityItems, back.QuantityItems) &&
+            ProfileCatalogSnapshotReader.HashesEqual(localMap.FileHashes, (await sync.ReadAsync(refreshContent: true)).FileHashes),
+            "A map-only deletion must not rebuild the backpack or invalidate the following command.");
         Assert(deleted.TargetPath == profile.MapSavePath && DsonSaveCodec.IsDson(profile.MapSavePath) &&
             File.ReadAllBytes(basicProfile.MapSavePath).SequenceEqual(rootMapBytes),
             "Map delete must preserve nested DSON format and leave the root map untouched.");
@@ -164,6 +181,11 @@ internal static partial class ContractSuite
         map = await reader.LoadAsync(profile.ProfileDirectory);
         var moved = await mapService.CommitAsync(await mapService.PrepareMovePartyAsync(basicProfile, map, "rooB", "tile0"));
         Assert(moved.TargetPath == profile.RaidSavePath, "Party movement must update the active nested raid.");
+        var movedView = await sync.RefreshCommittedAsync(new ProfileCatalogCommit(moved), localMap.FileHashes);
+        Assert(movedView is not null && movedView.QuantityItems.SourceSaveSha256 == movedView.FileHashes["persist.raid.json"] &&
+            movedView.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 35 &&
+            ProfileCatalogSnapshotReader.HashesEqual(movedView.FileHashes, ProfileCatalogSnapshotReader.CaptureHashes(profile)),
+            "Party movement must keep the backpack and next map command bound to the committed raid.");
         map = await reader.LoadAsync(profile.ProfileDirectory);
         var raidHash = ComputeSha256(profile.RaidSavePath);
         var mapHash = ComputeSha256(profile.MapSavePath);

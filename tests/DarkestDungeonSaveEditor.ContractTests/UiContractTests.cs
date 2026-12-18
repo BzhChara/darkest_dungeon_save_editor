@@ -744,8 +744,8 @@ internal static partial class ContractSuite
             loadCatalogRowsStage >= 0 &&
             loadCatalogModeRefresh > loadCatalogRowsStage &&
             loadCatalogModeRefresh < loadCatalogFilterRefresh &&
-            mainWindowCode.Contains("IsPresentInSave = resultingEntryCount > 0", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("SavedEntryCount = resultingEntryCount", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("reader.RefreshCommittedAsync(", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("_allItems = snapshot.QuantityItems.Items", StringComparison.Ordinal) &&
             mainWindowCode.Contains("PrepareQuantityItemEditAsync(", StringComparison.Ordinal) &&
             mainWindowCode.Contains("CopiesLabel.Text = isItemTab ? EditorText.Get(\"MainWindow_State_012\") : EditorText.Get(\"MainWindow_State_013\")", StringComparison.Ordinal) &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("TextChanged")?.Value ==

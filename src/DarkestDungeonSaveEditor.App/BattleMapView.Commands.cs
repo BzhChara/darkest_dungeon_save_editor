@@ -417,8 +417,9 @@ public partial class BattleMapView : UserControl
                     activeContent, catalog, encounter, gameDirectory, workshopDirectory, localModDirectory, placementTarget: placement));
                 _activeContentSnapshot = result.ActiveContent;
                 _encounterCatalog = result.Catalog;
+                if (result.ProfileConfigurationChanged || result.PackageChanged)
+                    ActiveContentChanged?.Invoke(result.ActiveContent);
                 await ReloadRoomAttachmentCatalogAsync(result.ActiveContent);
-                ActiveContentChanged?.Invoke(result.ActiveContent);
                 CrashDiagnostics.RecordStatus(
                     EditorText.Format("BattleMapView_Commands_022", result.PackageDirectory) +
                     EditorText.Format("BattleMapView_Commands_023", catalog.DungeonId, catalog.Difficulty) +
@@ -873,6 +874,7 @@ public partial class BattleMapView : UserControl
                 BattleMapEditKind.RemoveBattleAttachment => EditorText.Format("BattleMapView_Commands_090", target.DisplayName),
                 _ => EditorText.Get("BattleMapView_Commands_091")
             });
+            ProfileEditCommitted?.Invoke(new ProfileCatalogCommit(result));
         }
         catch (Exception ex)
         {

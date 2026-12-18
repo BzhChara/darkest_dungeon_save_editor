@@ -218,6 +218,20 @@ internal static partial class ContractSuite
             }
             await ExitGameInto(true);
             CheckScene(QuantityItemSaveContext.Raid, 25, expectItemPrompt: true);
+            // Model an estate-only receipt with no map currently rendered. Leave the
+            // test inventory unchanged while giving the fixture a distinct file hash.
+            var displayedMap = panel.CurrentSnapshot;
+            var snapshotField = typeof(BattleMapView).GetField("_currentSnapshot", flags)!;
+            snapshotField.SetValue(panel, null);
+            var estateBefore = ComputeSha256(profile.EstateSavePath);
+            File.AppendAllText(profile.EstateSavePath, " ");
+            var trinket = new ProfileCatalogCommit(profile.ProfileDirectory,
+                [new SaveFileCommitResult("persist.estate.json", profile.EstateSavePath,
+                    estateBefore, ComputeSha256(profile.EstateSavePath))]) { TrinketOnly = true };
+            using (File.Open(profile.MapSavePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert(await (Task<bool>)Call("TryRefreshCommitAsync", trinket)! && panel.CurrentSnapshot is null,
+                    "A warehouse change during a raid must not require a readable or displayed map.");
+            snapshotField.SetValue(panel, displayedMap);
             tabs.SelectedIndex = 4;
             var encounters = (BattleEncounterCatalogResult)typeof(BattleMapView).GetField("_encounterCatalog", flags)!.GetValue(panel)!;
             var pickerTarget = ((System.Collections.IEnumerable)typeof(BattleMapView).GetField("_cells", flags)!.GetValue(panel)!).Cast<object>().First();
@@ -249,10 +263,18 @@ internal static partial class ContractSuite
             await Until(() => Flag("_completingProfileEdit") || edit.IsCompleted);
             Assert(heldGate is not null && !edit.IsCompleted && !forceTownAction.IsEnabled && !forceCompleteAction.IsEnabled,
                 "Both force actions must remain disabled while a committed map edit waits for shared synchronization: " + string.Join(" | ", dialogMessages));
+            var rendered = ComputeSha256(profile.MapSavePath);
+            Assert(rendered != beforeMapEdit && panel.CurrentSnapshot!.MapSha256.Equals(rendered, StringComparison.OrdinalIgnoreCase),
+                "The map command must already display its committed version before the shared refresh.");
             heldGate!.Release(); heldGate = null;
             await edit;
             await Settled();
-            Assert(ComputeSha256(profile.MapSavePath) != beforeMapEdit && forceTownAction.IsEnabled && forceCompleteAction.IsEnabled,
+            var published = (IReadOnlyDictionary<string, string?>)Get("_catalogFileHashes")!;
+            Assert(Flag("_syncReady") && rendered == ComputeSha256(profile.MapSavePath) &&
+                rendered.Equals(published["persist.map.json"], StringComparison.OrdinalIgnoreCase) &&
+                rendered.Equals(panel.CurrentSnapshot!.MapSha256, StringComparison.OrdinalIgnoreCase),
+                "The shared profile and map must both reflect the committed deletion.");
+            Assert(forceTownAction.IsEnabled && forceCompleteAction.IsEnabled,
                 "An actual map deletion must restore both force actions after its snapshot and shared synchronization finish.");
             await PrimePreview();
             tabs.SelectedIndex = 4; // Observe the visible raid-to-board transition, keeping the old item selection behind it.

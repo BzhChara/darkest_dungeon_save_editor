@@ -1,6 +1,6 @@
 # Force complete expedition objectives
 
-The battle toolbar provides **Force complete quest** for a loaded, stationary, non-wave expedition outside the Old Road tutorial. It prepares a preview and asks for confirmation before writing. After writing, the editor waits for profile synchronization before restoring editing. The player reloads the expedition and uses the game's completed-quest return and settlement flow.
+The battle toolbar provides **Force complete quest** for a loaded, stationary, non-wave expedition outside the Old Road tutorial. It prepares a preview and asks for confirmation before writing. After writing, the editor checks the updated expedition and refreshes the affected views before restoring editing. The player reloads the expedition and uses the game's completed-quest return and settlement flow.
 
 This is an exceptional offline operation. It does not simulate skipped battles, curio interactions, item consumption, or their loot. Deleting a required battle also deletes treasure or curios attached to that location, using the existing map deletion implementation. Unrelated map locations and possessions are not cleared. The editor does not award completion rewards, increment the week, change campaign completion history, or force the profile into town.
 
@@ -26,7 +26,7 @@ An expedition with several objectives is prepared as one change. Any unsupported
 
 `persist.game.json` determines the active `raid_save` directory. Only the active `persist.map.json` and/or `persist.raid.json` are written. Root leftovers and other persistent expeditions remain untouched. Preparation reuses `BattleMapWriteGuard`, checks the current content and snapshots, and performs a C# DSON encode/decode comparison with revision preservation.
 
-Forced completion shares its per-file replacement and recovery with force return to town. If a map and raid edit are both required, a failure on the second file rolls back the first. The editor backs up the full profile and records the transaction status. Game/map/raid hashes and active resource fingerprints are checked around the write. A newer external file is not silently overwritten during recovery. Normal profile synchronization refreshes the inventory and map together after a successful operation.
+Forced completion shares its per-file replacement and recovery with force return to town. If a map and raid edit are both required, a failure on the second file rolls back the first. The editor backs up the full profile and records the transaction status. Game/map/raid hashes and active resource fingerprints are checked around the write. A newer external file is not silently overwritten during recovery. After a successful commit the editor checks the rendered map against the map and raid hashes, then refreshes the backpack if the raid save changed.
 
 ## Evidence and validation
 

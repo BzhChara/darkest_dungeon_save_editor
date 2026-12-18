@@ -74,7 +74,16 @@ internal static partial class ContractSuite
             JsonNode.DeepEquals(proposal["base_root"]!["quests"]!["2"], document["base_root"]!["quests"]!["2"]) &&
             proposal["base_root"]!["plot_quest_total"]!.GetValue<int>() == 77,
             "Deletion preserves other entries, slot identities and plot definition bookkeeping.");
+        var items = await QuantityItemCatalog.LoadAsync(fixture.Content, codec);
+        var reader = new ProfileCatalogSnapshotReader(fixture.Content, items, codec, game, null, null, root);
+        var initial = await reader.ReadAsync();
         var result = await fixture.Service.CommitAsync(deleted);
+        var updated = await reader.RefreshCommittedAsync(new ProfileCatalogCommit(result), initial.FileHashes);
+        Assert(updated?.QuestBoard?.Quests.Count == 2 &&
+            updated.QuestBoard.SourceSha256 == updated.FileHashes["persist.quest.json"] &&
+            ReferenceEquals(updated.QuantityItems, initial.QuantityItems) &&
+            ReferenceEquals(updated.QuestBoard, (await reader.ReadAsync(refreshContent: true)).QuestBoard),
+            "A board deletion must publish its new quests and artwork and keep the next preflight unchanged.");
         Assert(File.Exists(Path.Combine(result.BackupDirectory, "persist.quest.json")), "Quest commits keep the original full-profile backup.");
         foreach (var pair in original.Where(pair => pair.Key != "persist.quest.json"))
             Assert(ProfileFilesHash(profile.ProfileDirectory)[pair.Key] == pair.Value, "Deletion changes only the quest save: " + pair.Key);

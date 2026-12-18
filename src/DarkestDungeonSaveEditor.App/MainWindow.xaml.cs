@@ -85,6 +85,8 @@ public partial class MainWindow : Window
         BattleMapPanel.ActiveContentChanged += BattleMapPanel_ActiveContentChanged;
         BattleMapPanel.SaveEditApplied += BattleMapPanel_SaveEditApplied;
         BattleMapPanel.ProfileEditRunner = RunProfileEditAsync;
+        BattleMapPanel.ProfileEditCommitted = commit => _completedCommit = commit;
+        BattleMapPanel.ProfileEditCancelledBeforeWrite = () => _cancelledBeforeWrite = true;
         BattleMapPanel.ProfileBrowseChecking += BattleMapPanel_ProfileBrowseChecking;
         BattleMapPanel.ProfileEditChecking += BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking += BattleMapPanel_ProfileBrowseChecking;
@@ -152,6 +154,8 @@ public partial class MainWindow : Window
         BattleMapPanel.ActiveContentChanged -= BattleMapPanel_ActiveContentChanged;
         BattleMapPanel.SaveEditApplied -= BattleMapPanel_SaveEditApplied;
         BattleMapPanel.ProfileEditRunner = null;
+        BattleMapPanel.ProfileEditCommitted = null;
+        BattleMapPanel.ProfileEditCancelledBeforeWrite = null;
         BattleMapPanel.ProfileBrowseChecking -= BattleMapPanel_ProfileBrowseChecking;
         BattleMapPanel.ProfileEditChecking -= BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking -= BattleMapPanel_ProfileBrowseChecking;

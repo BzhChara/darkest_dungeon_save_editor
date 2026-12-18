@@ -20,7 +20,10 @@ public sealed record ManagedBattleEncounterBridgeResult(
     string? ProfileBackupDirectory,
     ActiveContentSnapshot ActiveContent,
     BattleEncounterCatalogResult Catalog,
-    BattleEncounterDefinition DirectEncounter);
+    BattleEncounterDefinition DirectEncounter)
+{
+    public bool PackageChanged { get; init; }
+}
 
 /// <summary>
 /// Maintains one package per save profile with dedicated files per region/difficulty. The game still consumes
@@ -318,7 +321,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 profileBackupDirectory,
                 resolvedContent,
                 resolvedCatalog,
-                directEncounter);
+                directEncounter) { PackageChanged = packageChanged };
         }
         catch (Exception primaryError)
         {

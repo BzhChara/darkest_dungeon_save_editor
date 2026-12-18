@@ -10,7 +10,8 @@ namespace DarkestDungeonSaveEditor.App;
 // Decode art resolved by the active-content snapshot. Direct roots are only used by UI fixtures.
 internal sealed class QuestBoardPreviewAssets
 {
-    private readonly Dictionary<string, ImageSource?> _images = new(StringComparer.OrdinalIgnoreCase);
+    // These are manifest requests. Only the resolved Windows paths ignore case.
+    private readonly Dictionary<string, ImageSource?> _images = new(StringComparer.Ordinal);
     private readonly Dictionary<ImageSource, byte[]> _alphaMasks = new(ReferenceEqualityComparer.Instance);
     private string? _gameDirectory;
     private string[] _roots = [];
@@ -44,9 +45,25 @@ internal sealed class QuestBoardPreviewAssets
              paths.All(pair => _resolvedImages.TryGetValue(pair.Key, out var previous) &&
                  string.Equals(previous, pair.Value, StringComparison.OrdinalIgnoreCase)));
         if (unchanged && !invalidateCache) return false;
+        if (invalidateCache || paths is null || _resolvedImages is null)
+        {
+            _images.Clear();
+            _alphaMasks.Clear();
+        }
+        else
+        {
+            // A changed reward list should only evict images that lost or
+            // switched providers, along with their hit-test masks.
+            foreach (var (request, image) in _images.ToArray())
+            {
+                if (_resolvedImages.TryGetValue(request, out var previous) &&
+                    paths.TryGetValue(request, out var current) &&
+                    string.Equals(previous, current, StringComparison.OrdinalIgnoreCase)) continue;
+                _images.Remove(request);
+                if (image is not null) _alphaMasks.Remove(image);
+            }
+        }
         _resolvedImages = paths;
-        _images.Clear();
-        _alphaMasks.Clear();
         return true;
     }
 

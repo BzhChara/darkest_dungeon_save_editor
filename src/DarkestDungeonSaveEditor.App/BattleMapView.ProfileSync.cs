@@ -37,6 +37,14 @@ public partial class BattleMapView : UserControl
         }
     }
 
+    internal bool DisplaysExpedition(ProfileCatalogSnapshot profile) =>
+        _currentSnapshot is { } map && MatchesExpedition(map, profile);
+
+    private static bool MatchesExpedition(BattleMapSnapshot map, ProfileCatalogSnapshot profile) =>
+        map.MapSavePath.Equals(profile.Content.Profile.MapSavePath, StringComparison.OrdinalIgnoreCase) &&
+        map.MapSha256.Equals(profile.FileHashes["persist.map.json"], StringComparison.OrdinalIgnoreCase) &&
+        map.RaidSha256.Equals(profile.FileHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase);
+
     public async Task SynchronizeProfileAsync(ProfileCatalogSnapshot profileSnapshot, bool contentChanged,
         CancellationToken cancellationToken)
     {
@@ -85,14 +93,11 @@ public partial class BattleMapView : UserControl
             }
 
             var snapshot = _currentSnapshot;
-            if (snapshot is null || !snapshot.MapSavePath.Equals(content.Profile.MapSavePath, StringComparison.OrdinalIgnoreCase) || !snapshot.MapSha256.Equals(profileSnapshot.FileHashes["persist.map.json"], StringComparison.OrdinalIgnoreCase) ||
-                !snapshot.RaidSha256.Equals(profileSnapshot.FileHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase))
+            if (snapshot is null || !MatchesExpedition(snapshot, profileSnapshot))
             {
                 snapshot = await LoadSnapshotWithRetryAsync(_snapshotReader, _profileDirectory, cancellationToken);
             }
-            if (!snapshot.MapSavePath.Equals(content.Profile.MapSavePath, StringComparison.OrdinalIgnoreCase) ||
-                !snapshot.MapSha256.Equals(profileSnapshot.FileHashes["persist.map.json"], StringComparison.OrdinalIgnoreCase) ||
-                !snapshot.RaidSha256.Equals(profileSnapshot.FileHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase))
+            if (!MatchesExpedition(snapshot, profileSnapshot))
                 throw new IOException(EditorText.Get("BattleMapView_ProfileSync_002"));
 
             if (snapshot.IsWaveBattle || snapshot.IsTutorialRaid)

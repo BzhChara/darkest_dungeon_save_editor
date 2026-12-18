@@ -35,6 +35,7 @@ public partial class BattleMapView : UserControl
                     EditorText.Get("QuestCompletion_Confirm"), EditorText.Get("QuestCompletion_Button")))
             {
                 LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("QuestCompletion_Cancelled"));
+                ProfileEditCancelledBeforeWrite?.Invoke();
                 return;
             }
             var result = await Task.Run(() => service.CommitAsync(prepared));
@@ -47,6 +48,7 @@ public partial class BattleMapView : UserControl
                 if (generation == _profileGeneration) RenderSnapshot(refreshed, fitToView: false);
             }
             LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Get("QuestCompletion_Done"));
+            if (generation == _profileGeneration) ProfileEditCommitted?.Invoke(new ProfileCatalogCommit(result));
         }
         catch (Exception error)
         {

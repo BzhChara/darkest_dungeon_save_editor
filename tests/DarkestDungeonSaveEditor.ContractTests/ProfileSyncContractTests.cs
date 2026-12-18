@@ -5,6 +5,7 @@ internal static partial class ContractSuite
 {
     private static async Task RunProfileSyncContractsAsync(ContractFixture fixture)
     {
+        await VerifyPostCommitRefreshAsync(Path.Combine(fixture.RunRoot, "post-commit"));
         var root = Path.Combine(fixture.RunRoot, "profile-sync");
         var profileRoot = Path.Combine(root, "profile_8");
         Directory.CreateDirectory(profileRoot);

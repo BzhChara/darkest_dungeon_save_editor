@@ -26,6 +26,7 @@ internal sealed class ContentLocalizationCatalog
     }
 
     public IReadOnlyList<string> Issues { get; }
+    internal bool ReadBlocked { get; private init; }
 
     public BilingualContentName GetHeroClassName(string id) => Get(HeroClassPrefix + id);
 
@@ -119,6 +120,7 @@ internal sealed class ContentLocalizationCatalog
             .ThenBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var readFailures = new List<(EffectiveContentFile File, string Reason)>();
+        var readBlocked = false;
         var compiledEvidence = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
         {
@@ -180,6 +182,7 @@ internal sealed class ContentLocalizationCatalog
                                             RegexMatchTimeoutException or InvalidDataException or
                                             DecoderFallbackException or OverflowException)
             {
+                readBlocked |= ex is UnauthorizedAccessException or (IOException and not FileNotFoundException and not DirectoryNotFoundException);
                 readFailures.Add((file, ex.Message));
             }
         }
@@ -199,7 +202,18 @@ internal sealed class ContentLocalizationCatalog
                 pair => pair.Key,
                 pair => new BilingualContentName(pair.Value.Chinese, pair.Value.English),
                 StringComparer.Ordinal),
-            issues);
+            issues) { ReadBlocked = readBlocked };
+    }
+
+    // The caller passes only keys first requested by the new board. A lookup
+    // for a new reward must not replace translations already on screen.
+    internal ContentLocalizationCatalog WithAdditionalKeys(ActiveContentSnapshot content, IEnumerable<string> additional)
+    {
+        var added = Load(content, additional);
+        var entries = new Dictionary<string, BilingualContentName>(_entries, StringComparer.Ordinal);
+        foreach (var pair in added._entries) entries.TryAdd(pair.Key, pair.Value);
+        return new(entries, Issues.Concat(added.Issues).Distinct(StringComparer.Ordinal).ToArray())
+            { ReadBlocked = added.ReadBlocked };
     }
 
     private BilingualContentName Get(string key) =>

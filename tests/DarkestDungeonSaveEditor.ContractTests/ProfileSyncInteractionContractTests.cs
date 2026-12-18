@@ -108,6 +108,64 @@ internal static partial class ContractSuite
             }
             Console.WriteLine("PASS: WPF coalesced explicit reads preserve previews and emit no repeated sync status.");
 
+            // Keep an unrelated file unreadable only after the writer has verified
+            // the save. A global third read would fail here.
+            var originalEstate = File.ReadAllBytes(f.EstatePath);
+            FileStream? unrelated = null;
+            try
+            {
+                await (Task)Call("RunProfileEditAsync", (Func<Task>)(async () =>
+                {
+                    var backup = await (Task<string?>)Call("CommitPreparedEditAsync", service, "local gold refresh")!;
+                    Assert(backup is not null, "The isolated gold edit must succeed.");
+                    unrelated = File.Open(f.RosterSavePath, FileMode.Open, FileAccess.Read, FileShare.None);
+                }))!;
+                var appliedGold = ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold");
+                Assert(Flag("_syncReady") && Get("_preparedQuantityItemEdit") is null &&
+                    appliedGold.CurrentAmount == 17 && appliedGold.IsPresentInSave &&
+                    appliedGold.SavedEntryCount == prepared.Preview.ResultingMatchingEntries,
+                    "A committed item must refresh without a third profile-wide read.");
+            }
+            finally { unrelated?.Dispose(); }
+            var localItems = Get("_allItems");
+            Assert(await (Task<bool>)Call("CheckProfileBeforeOperationAsync", true)! && ReferenceEquals(localItems, Get("_allItems")),
+                "The next guarded edit must accept the saved hashes and reuse the updated quantity cache.");
+            var second = await service.PrepareQuantityItemEditAsync(content.Profile,
+                ((IReadOnlyList<QuantityItemDefinition>)localItems!).Single(item => item.DisplayId == "gold"),
+                18, (ActiveContentSnapshot)Get("_activeContentSnapshot")!);
+            await (Task)Call("RunProfileEditAsync", (Func<Task>)(async () =>
+            {
+                Set("_preparedQuantityItemEdit", second);
+                var backup = await (Task<string?>)Call("CommitPreparedEditAsync", service, "externally replaced gold")!;
+                Assert(backup is not null, "The second isolated gold edit must succeed.");
+                File.WriteAllBytes(f.EstatePath, originalEstate); // Another writer won before the local refresh.
+            }))!;
+            Assert(Flag("_syncReady") && ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!)
+                .Single(item => item.DisplayId == "gold").CurrentAmount == prepared.Preview.ExistingAmount &&
+                ProfileCatalogSnapshotReader.HashesEqual((IReadOnlyDictionary<string, string?>)Get("_catalogFileHashes")!,
+                    ProfileCatalogSnapshotReader.CaptureHashes(content.Profile)),
+                "A changed target must force fresh disk synchronization instead of publishing the committed amount.");
+            Set("_preparedQuantityItemEdit", prepared); Call("UpdateEnabledState");
+            Console.WriteLine("PASS: WPF local refresh avoids unrelated reads, preserves the next check and recovers a changed target.");
+
+            var battleView = (BattleMapView)Get("BattleMapPanel")!;
+            Task DeclineCompletion()
+            {
+                battleView.ProfileEditCancelledBeforeWrite!();
+                return Task.CompletedTask;
+            }
+            var previousCheck = Get("_catalogSyncTask");
+            await battleView.RunMapEditAsync(DeclineCompletion);
+            Assert(Flag("_syncReady") && ReferenceEquals(previousCheck, Get("_catalogSyncTask")),
+                "Clean cancellation must not start a new profile check.");
+            await battleView.RunMapEditAsync(() =>
+            {
+                Call("RequestProfileSync");
+                return DeclineCompletion();
+            });
+            Assert(Flag("_syncReady") && !Flag("_syncRequested") && !ReferenceEquals(previousCheck, Get("_catalogSyncTask")),
+                "An independent sync queued during confirmation must still run after cancellation.");
+
             foreach (var mapOperation in new[] { false, true })
             {
                 // Block the reader after the write has ended, including an already

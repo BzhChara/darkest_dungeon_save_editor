@@ -361,14 +361,15 @@ public partial class MainWindow : Window
         var townEvent = _preparedTownEventEdit;
         var hero = _preparedHeroEdit;
         var trinket = _preparedTrinketEdit;
-        SaveCommitResult? estateCommit = null;
-
-        async Task<string> WriteFilesAsync()
+        async Task<(string Backup, ProfileCatalogCommit Commit)> WriteFilesAsync()
         {
-            if (townEvent is not null) return (await service.CommitAsync(townEvent)).BackupDirectory;
-            if (hero is not null) return (await service.CommitAsync(hero)).BackupDirectory;
-            estateCommit = item is not null ? await service.CommitAsync(item) : await service.CommitAsync(trinket!);
-            return estateCommit.BackupDirectory;
+            if (townEvent is not null || hero is not null)
+            {
+                var result = townEvent is not null ? await service.CommitAsync(townEvent) : await service.CommitAsync(hero!);
+                return (result.BackupDirectory, new ProfileCatalogCommit(result));
+            }
+            var single = item is not null ? await service.CommitAsync(item) : await service.CommitAsync(trinket!);
+            return (single.BackupDirectory, new ProfileCatalogCommit(single) { QuantityEdit = item, TrinketOnly = trinket is not null });
         }
 
         var committed = false;
@@ -376,44 +377,13 @@ public partial class MainWindow : Window
         try
         {
             AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_060", operationDetails), "Save edit: start diagnostics");
-            backupDirectory = await Task.Run(WriteFilesAsync);
+            var written = await Task.Run(WriteFilesAsync);
+            backupDirectory = written.Backup;
 
             committed = true;
             AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_061", operationDetails, backupDirectory), "Save edit: success diagnostics");
 
-            if (item is not null && estateCommit is not null)
-            {
-                _catalogQuantitySaveSha256 = estateCommit.FinalSha256;
-                if (_quantitySaveContext == QuantityItemSaveContext.Town)
-                {
-                    _catalogEstateSaveSha256 = estateCommit.FinalSha256;
-                }
-            }
-            else if (estateCommit is not null)
-            {
-                _catalogEstateSaveSha256 = estateCommit.FinalSha256;
-            }
-
-            if (item is not null)
-            {
-                var editedKey = item.Item.CatalogKey;
-                var targetAmount = item.Preview.TargetAmount;
-                var resultingEntryCount = item.Preview.ResultingMatchingEntries;
-                _allItems = _allItems
-                    .Select(item => item.CatalogKey.Equals(editedKey, StringComparison.Ordinal)
-                        ? item with
-                        {
-                            CurrentAmount = targetAmount,
-                            IsPresentInSave = resultingEntryCount > 0,
-                            SavedEntryCount = resultingEntryCount
-                        }
-                        : item)
-                    .ToArray();
-                RefreshCatalogRowsPreservingInput(sceneChanged: false, contentChanged: false);
-                UpdateCatalogMode();
-            }
-
-            InvalidatePreparedEdit();
+            _completedCommit = written.Commit;
             return backupDirectory;
         }
         catch (Exception ex)

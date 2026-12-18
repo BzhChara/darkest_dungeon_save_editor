@@ -85,7 +85,7 @@ Random recruit quirks retain every effective definition in native file order, in
 
 Preview works on private copies and distinguishes insertion from replacement. Changed files must pass DSON encode/decode equality and retain their original DSON revision. The event fields `heirloom_gain_multiplier` and `nomad_wagon_trinket_discount` are explicitly encoded as floats, including when their numeric value is zero or one. Game, town event, campaign log, estate, roster, town, upgrades, quest and progression saves are guarded even when unchanged by a particular effect.
 
-Apply rechecks the game process, source hashes and active resources, backs up all profile saves, and publishes the current event after its other changed data. A failure rolls back already replaced files using the existing guarded replacement helper; concurrently changed files are not silently overwritten during recovery. An unfinished recovery blocks another event or hero transaction. Controls remain busy until post-write synchronization completes.
+Apply rechecks the game process, source hashes and active resources, backs up all profile saves, and publishes the current event after its other changed data. A failure rolls back already replaced files using the existing guarded replacement helper; concurrently changed files are not silently overwritten during recovery. An unfinished recovery blocks another event or hero transaction. After a verified write the editor updates the changed save hashes and refreshes the wallet or quest board when the event changed those files. Controls remain busy throughout the refresh.
 
 ## Evidence and limitations
 

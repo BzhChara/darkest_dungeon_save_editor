@@ -117,8 +117,7 @@ internal static partial class ContractSuite
                !ReferenceEquals(pickerAfter.QuestBoardCatalog, pickerBefore.QuestBoardCatalog),
             "Picker-only artwork must invalidate the available-choice image cache too.");
 
-        // Normal post-write sync must not publish fresh board artwork together
-        // with stale picker bindings and then regard that mixed state as current.
+        // A local commit adopts the new save and retains the previously checked artwork.
         var questPath = Path.Combine(f.ProfileRoot, "persist.quest.json");
         var artSave = Path.Combine(f.RunRoot, "art-save-refresh.json");
         await f.Codec.DecodeAsync(questPath, artSave);
@@ -126,7 +125,54 @@ internal static partial class ContractSuite
         questSave["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"]!["0"]!["amount"] = 6501;
         File.WriteAllText(artSave, questSave.ToJsonString());
         await f.Codec.EncodeAsync(artSave, questPath, null);
+        ProfileCatalogCommit BoardCommit(ProfileCatalogSnapshot prior) => new(f.ProfileRoot,
+            [new SaveFileCommitResult("persist.quest.json", questPath, prior.FileHashes["persist.quest.json"]!, ComputeSha256(questPath))]);
+        WriteBoardTestImage(pickerPath, 64, 64, 72);
+        ProfileCatalogSnapshot local;
+        using (File.Open(winnerPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            local = await reader.RefreshCommittedAsync(BoardCommit(pickerAfter), pickerAfter.FileHashes)
+                ?? throw new InvalidOperationException("A board edit must not reopen previously checked images.");
+            Assert(local.QuestBoard!.Quests[0].Rewards[0].Amount == 6501 &&
+                   local.QuestBoardArtworkFingerprint == pickerAfter.QuestBoardArtworkFingerprint &&
+                   ReferenceEquals(local.QuestBoardCatalog, pickerAfter.QuestBoardCatalog) &&
+                   ReferenceEquals(local.QuantityItems, pickerAfter.QuantityItems),
+                "A local edit must publish new rewards without adopting external changes to existing images.");
+        }
+        var checkedArt = await reader.ReadAsync(refreshContent: true);
+        Assert(checkedArt.QuestBoardArtworkFingerprint != local.QuestBoardArtworkFingerprint &&
+               !ReferenceEquals(checkedArt.QuestBoardCatalog, local.QuestBoardCatalog),
+            "The next explicit check must still detect same-path picker image replacement.");
+
+        // An added reward can request a new icon while previously unresolved
+        // paths stay unresolved until the next explicit content check.
+        var newReward = "panels/icons_equip/gem/inv_gem+art_fixture.png";
+        WriteBoardTestImage(Path.Combine(f.GameRoot, newReward), 24, 24, 40);
+        var rewards = questSave["base_root"]!["quests"]!["0"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
+        rewards.Add("99", new JsonObject { ["type"] = "gem", ["id"] = "art_fixture", ["amount"] = 1 });
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
         WriteBoardTestImage(Path.Combine(f.GameRoot, plotIcon), 48, 48, 96);
+        ProfileCatalogSnapshot added;
+        using (File.Open(winnerPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            added = await reader.RefreshCommittedAsync(BoardCommit(checkedArt), checkedArt.FileHashes)
+                ?? throw new InvalidOperationException("An added reward icon should refresh locally.");
+        Assert(added.QuestBoard!.ImagePaths.ContainsKey(newReward) && added.QuestBoard.Quests[1].IconPath != plotIcon &&
+               ReferenceEquals(added.QuestBoardCatalog!.Templates, checkedArt.QuestBoardCatalog!.Templates) &&
+               !added.QuestBoardCatalog!.ImagePaths.ContainsKey(plotIcon),
+            "Only newly requested image paths should be resolved during local refresh.");
+        rewards.Remove("99");
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        using (File.Open(winnerPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(Path.Combine(f.GameRoot, newReward), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var removed = await reader.RefreshCommittedAsync(BoardCommit(added), added.FileHashes);
+            Assert(removed?.QuestBoardArtworkFingerprint == checkedArt.QuestBoardArtworkFingerprint &&
+                   !removed.QuestBoard!.ImagePaths.ContainsKey(newReward) &&
+                   !removed.QuestBoardCatalog!.ImagePaths.ContainsKey(newReward),
+                "Removing the last request must drop the reward icon and restore the previous image fingerprint.");
+        }
         File.Delete(pickerPath);
         // Model a file replacement between the two independent metadata reads.
         var laterCatalog = QuestBoardEditCatalog.Load(pickerAfter.Content);
@@ -136,13 +182,17 @@ internal static partial class ContractSuite
         var coherent = QuestBoardArtwork.Refresh(pickerAfter.Content.Sources, pickerAfter.QuestBoard, laterCatalog);
         Assert(coherent.Board.Quests[1].IconPath == plotIcon &&
                coherent.Catalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon &&
-               QuestBoardArtwork.CaptureResolved(coherent.Board, coherent.Catalog) ==
+               QuestBoardArtwork.CaptureResolved(coherent.Board, coherent.Catalog).Fingerprint ==
                    QuestBoardArtwork.Capture(pickerAfter.Content.Sources, coherent.Board, coherent.Catalog),
             "Publication must unify both views' bindings before recording a fresh fingerprint.");
+        // An external save-only sync still follows the full board refresh policy.
+        rewards["0"]!["amount"] = 6502;
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
         var saveOnly = await reader.ReadAsync();
-        Assert(saveOnly.ContentFingerprint == pickerAfter.ContentFingerprint &&
-               !ReferenceEquals(saveOnly.QuantityItems, pickerAfter.QuantityItems) &&
-               !ReferenceEquals(saveOnly.QuestBoardCatalog!.Templates, pickerAfter.QuestBoardCatalog!.Templates) &&
+        Assert(saveOnly.ContentFingerprint == checkedArt.ContentFingerprint &&
+               !ReferenceEquals(saveOnly.QuantityItems, checkedArt.QuantityItems) &&
+               !ReferenceEquals(saveOnly.QuestBoardCatalog!.Templates, checkedArt.QuestBoardCatalog!.Templates) &&
                saveOnly.QuestBoard!.Quests[1].IconPath == plotIcon &&
                saveOnly.QuestBoardCatalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon &&
                saveOnly.QuestBoardCatalog.Templates.Single(entry => entry.Quest.Id == "art_picker_only").Quest.IconPath == BoardArtRoot + "quest_select_explore_1.png",
@@ -165,9 +215,79 @@ internal static partial class ContractSuite
             "Progression-only refreshes must route restored/removed artwork through the common catalog rebuild too.");
 
         var layoutPath = WriteMultiMash(f.GameRoot, BoardArtRoot + "art.quest_select.layout.darkest",
-            "quest_select_dungeon_layout_crypts: .quest_map_pos 940 220 .quest_number_of_quests_in_row 4\n");
+            "quest_select_dungeon_layout_crypts: .quest_map_pos 940 220 .quest_number_of_quests_in_row 4 .has_visible_progression 1\n" +
+            "quest_select_dungeon_layout_carnival: .quest_map_pos 720 130\n");
+        var carnival = WriteMultiMash(f.GameRoot, "dungeons/carnival/carnival.dungeon.json",
+            """{"requires_quest_to_display":true}""");
+        var goalsPath = WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.types.json", """
+            {"goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"percentage":0.9}}]}
+            """);
+        var stringsPath = WriteMultiMash(f.GameRoot, "localization/art.string_table.xml", """
+            <root><language id="english">
+            <entry id="town_quest_goal_start_plural_explore_room">Explore %.0f%% of rooms.</entry>
+            <entry id="str_inventory_title_trinketnew_prize">New prize</entry>
+            </language></root>
+            """);
+        var trinketsPath = WriteMultiMash(f.GameRoot, "trinkets/art.entries.trinkets.json", """
+            {"entries":[{"id":"new_prize","rarity":"rare"}]}
+            """);
+        var levelsPath = WriteMultiMash(f.GameRoot, "campaign/progression/progression.json",
+            """{"dungeon":{"level_threshold_table":[0,10,20]}}""");
         var layoutBefore = await reader.ReadAsync(refreshContent: true);
+        Assert(layoutBefore.QuestBoard!.Regions.Any(region => region.Id == "carnival") &&
+            layoutBefore.QuestBoard.Quests[0].LocalizedObjective.English == "Explore 90% of rooms.",
+            "The checked goal must have a real localized description.");
         File.WriteAllText(layoutPath, "quest_select_dungeon_layout_crypts: .quest_map_pos 980 240 .quest_number_of_quests_in_row 4\n");
+        rewards["0"]!["amount"] = 6503;
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        ProfileCatalogSnapshot rewardOnly;
+        using (File.Open(goalsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(stringsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(levelsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            rewardOnly = await reader.RefreshCommittedAsync(BoardCommit(layoutBefore), layoutBefore.FileHashes)
+                ?? throw new InvalidOperationException("A reward change must be local.");
+            Assert(rewardOnly.QuestBoard!.Quests[0].Rewards[0].Amount == 6503 &&
+                rewardOnly.QuestBoard.Quests[0].LocalizedObjective == layoutBefore.QuestBoard.Quests[0].LocalizedObjective &&
+                rewardOnly.QuestBoard.Regions.Single(region => region.Id == "crypts") is { X: 940, ProgressionFraction: 0.7 },
+                "Local changes must keep checked goals, translations, layout and progression rules.");
+        }
+        rewards.Add("99", new JsonObject { ["type"] = "trinket", ["id"] = "new_prize", ["amount"] = 1 });
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        using (File.Open(stringsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var unreadable = await reader.RefreshCommittedAsync(BoardCommit(rewardOnly), rewardOnly.FileHashes);
+            Assert(unreadable is null, "An unreadable new translation must not be cached as a missing key.");
+        }
+        ProfileCatalogSnapshot prize;
+        using (File.Open(trinketsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            prize = await reader.RefreshCommittedAsync(BoardCommit(rewardOnly), rewardOnly.FileHashes)
+                ?? throw new InvalidOperationException("New rewards should not need a full refresh.");
+            Assert(prize.QuestBoard!.Quests[0].Rewards.Any(item => item.Id == "new_prize" &&
+                item.Rarity == "rare" && item.LocalizedName.English == "New prize"),
+                "A first-time reward must use its checked rarity and translated name.");
+        }
+        questSave["base_root"]!["quests"]!.AsObject().Remove("2");
+        File.WriteAllText(artSave, questSave.ToJsonString());
+        await f.Codec.EncodeAsync(artSave, questPath, null);
+        File.WriteAllText(artSave, """{"base_root":{"dungeon":{"crypts":{"xp":14}}}}""");
+        await f.Codec.EncodeAsync(artSave, progressionPath, null);
+        var pair = new ProfileCatalogCommit(f.ProfileRoot, [BoardCommit(prize).Files.Single(),
+            new SaveFileCommitResult("persist.progression.json", progressionPath, prize.FileHashes["persist.progression.json"]!,
+                ComputeSha256(progressionPath))]);
+        using (File.Open(levelsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(carnival, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(stringsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var advanced = await reader.RefreshCommittedAsync(pair, prize.FileHashes);
+            Assert(advanced?.QuestBoard is { } changed && !changed.Regions.Any(region => region.Id == "carnival") &&
+                changed.Regions.Single(region => region.Id == "crypts") is { X: 940, ProgressionLevel: 1, ProgressionFraction: 0.4 } &&
+                changed.Quests[0].Rewards.Any(reward => reward.LocalizedName.English == "New prize"),
+                "Deleting the final regional quest and advancing XP must use cached region rules and retain new reward names.");
+        }
         var layoutAfter = await reader.ReadAsync(refreshContent: true);
         Assert(layoutAfter.QuestBoard!.Regions.Single(region => region.Id == "crypts").X == 980 &&
                layoutAfter.ContentFingerprint != layoutBefore.ContentFingerprint,
@@ -178,6 +298,21 @@ internal static partial class ContractSuite
 
     private static async Task VerifyQuestBoardArtworkPublicationAsync(ContractFixture f, ProfileCatalogSnapshot initial)
     {
+        // Different manifest keys can point at different providers even on Windows.
+        const string upper = "panels/icons_equip/gem/inv_gem+Amber.png";
+        const string lower = "panels/icons_equip/gem/inv_gem+amber.png";
+        var upperPath = Path.Combine(f.GameRoot, upper);
+        var lowerPath = Path.Combine(f.ActiveWorkshopRoot, lower);
+        WriteBoardTestImage(upperPath, 32, 32, 64);
+        WriteBoardTestImage(lowerPath, 48, 48, 96);
+        var assets = new QuestBoardPreviewAssets();
+        assets.SetResolvedImages(new Dictionary<string, string> { [upper] = upperPath });
+        var existing = assets.Image(upper);
+        assets.SetResolvedImages(new Dictionary<string, string> { [upper] = upperPath, [lower] = lowerPath });
+        Assert(existing is BitmapSource { PixelWidth: 32 } && ReferenceEquals(existing, assets.Image(upper)) &&
+               assets.Image(lower) is BitmapSource { PixelWidth: 48 },
+            "A case-distinct reward must load its own provider without evicting the original image.");
+
         var framePath = Path.Combine(f.ActiveWorkshopRoot, BoardArtRoot + "quest_select_length_generated_1.png");
         WriteBoardTestImage(framePath, 40, 40, 64, opaqueSide: 1);
         // Use a completely transparent type layer to observe the frame's alpha hit test alone.
@@ -186,7 +321,8 @@ internal static partial class ContractSuite
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using (var stream = File.Create(typePath)) encoder.Save(stream);
-        var window = new MainWindow(Path.Combine(f.RunRoot, "art-refresh-settings.json"), gameRunningProbe: () => false)
+        var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "art-ui-work"), Path.Combine(f.RunRoot, "art-ui-backups"));
+        var window = new MainWindow(Path.Combine(f.RunRoot, "art-refresh-settings.json"), saveLocations: locations, gameRunningProbe: () => false)
         { Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         object? Get(string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
@@ -203,7 +339,6 @@ internal static partial class ContractSuite
             Set("_activeContentSnapshot", initial.Content);
             Set("_allItems", initial.QuantityItems.Items);
             Set("_quantitySaveContext", initial.QuantityItems.SaveContext);
-            var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "art-ui-work"), Path.Combine(f.RunRoot, "art-ui-backups"));
             await (Task)Call("StartProfileSyncAsync", initial.Content, initial.QuantityItems, f.Codec, f.GameRoot,
                 f.WorkshopRoot, f.LocalModDirectory, initial.ContentFingerprint, locations)!;
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
@@ -232,6 +367,17 @@ internal static partial class ContractSuite
             board.SynchronizeProfile(initial.QuestBoard! with { }, initial.QuestBoardCatalog, contentChanged: false);
             Assert(ReferenceEquals(oldBackground, ((Image)board.FindName("MapBackdrop")).Source),
                 "A save-only board publication must not evict unchanged artwork.");
+            var extraImages = new Dictionary<string, string>(initial.QuestBoard.ImagePaths)
+            {
+                ["panels/icons_equip/gem/inv_gem+art_fixture.png"] =
+                    Path.Combine(f.GameRoot, "panels/icons_equip/gem/inv_gem+art_fixture.png")
+            };
+            board.SynchronizeProfile(initial.QuestBoard with { ImagePaths = extraImages }, initial.QuestBoardCatalog, contentChanged: false);
+            Assert(ReferenceEquals(oldBackground, ((Image)board.FindName("MapBackdrop")).Source),
+                "Adding a reward provider must keep the decoded background.");
+            board.SynchronizeProfile(initial.QuestBoard, initial.QuestBoardCatalog, contentChanged: false);
+            Assert(ReferenceEquals(oldBackground, ((Image)board.FindName("MapBackdrop")).Source),
+                "Dropping a reward provider must keep the decoded background.");
             before = Selected();
             WriteBoardTestImage(framePath, 80, 80, 96, opaqueSide: -1);
             WriteBoardTestImage(Path.Combine(f.ActiveWorkshopRoot, BoardArtRoot + "quest_select.background.png"), 1920, 1080, 96);
@@ -261,6 +407,31 @@ internal static partial class ContractSuite
             }
             Assert(ReferenceEquals(Hit(new Point(8, 20)), after) && !ReferenceEquals(Hit(new Point(72, 20)), after),
                 "Actual WPF point routing must follow refreshed opaque pixels, not the old image or its bounding rectangle.");
+
+            var beforeCheck = Get("_catalogSyncTask");
+            Task? atConfirmation = null;
+            var dialogs = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+            dialogs.Tick += (_, _) =>
+            {
+                foreach (var dialog in window.OwnedWindows.OfType<ThemedDialog>().ToArray())
+                {
+                    if ((bool)typeof(ThemedDialog).GetField("_isConfirmation", flags)!.GetValue(dialog)!)
+                        atConfirmation = (Task?)Get("_catalogSyncTask");
+                    dialog.DialogResult = false;
+                }
+            };
+            var source = initial.QuestBoard!.SourceSha256;
+            dialogs.Start();
+            try
+            {
+                await (Task)Call("QuestBoardPanel_SaveEditRequested",
+                    new QuestBoardEditRequest(QuestBoardEditKind.Delete, source, "0"))!;
+            }
+            finally { dialogs.Stop(); }
+            Assert(atConfirmation is not null && !ReferenceEquals(beforeCheck, atConfirmation) &&
+                ReferenceEquals(atConfirmation, Get("_catalogSyncTask")) && (bool)Get("_syncReady")! &&
+                source.Equals(ComputeSha256(Path.Combine(f.ProfileRoot, "persist.quest.json")), StringComparison.OrdinalIgnoreCase),
+                "Declining a deletion must preserve the preflight, skip the post-write read and leave the board untouched.");
         }
         finally { Call("StopProfileSync"); window.Close(); }
     }

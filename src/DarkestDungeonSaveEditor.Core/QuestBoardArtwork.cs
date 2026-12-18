@@ -8,6 +8,14 @@ public static class QuestBoardArtwork
 {
     private const string QuestArt = "campaign/town/quest_select/";
 
+    // An unresolved request is also a cached result. A later explicit check
+    // can discover a new provider or a replacement at an existing path.
+    internal readonly record struct ImageState(string? Path, string? Sha256);
+    internal sealed record State(string Fingerprint, IReadOnlyDictionary<string, ImageState> Images)
+    {
+        internal static readonly State Empty = new(string.Empty, new Dictionary<string, ImageState>());
+    }
+
     private static string[] Requests(IEnumerable<QuestBoardQuest> quests)
     {
         var requests = new HashSet<string>(StringComparer.Ordinal);
@@ -54,12 +62,6 @@ public static class QuestBoardArtwork
         // A cached picker retains its definitions; only its artwork is rebound.
         var issues = new List<string>();
         var images = Resolve(sources, board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? []), issues);
-        board = board with
-        {
-            Quests = board.Quests.Select(quest => WithResolvedIcon(quest, images)).ToArray(),
-            ImagePaths = images,
-            Issues = board.Issues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
-        };
         if (catalog is not null)
             catalog = catalog with
             {
@@ -67,8 +69,35 @@ public static class QuestBoardArtwork
                 ImagePaths = images,
                 Issues = catalog.Issues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
             };
-        return (board, catalog);
+        return (BindBoard(board, images, issues), catalog);
     }
+
+    internal static (QuestBoardSnapshot Board, QuestBoardEditCatalog Catalog, State Artwork) RefreshCommitted(
+        IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot board, QuestBoardEditCatalog catalog,
+        State prior, CancellationToken cancellationToken)
+    {
+        var requests = Requests(board.Quests.Concat(catalog.Templates.Select(entry => entry.Quest)));
+        var added = requests.Where(request => !prior.Images.ContainsKey(request)).ToArray();
+        // The picker already includes the shared image paths for the last board.
+        if (added.Length == 0 && requests.Length == prior.Images.Count)
+            return (BindBoard(board, catalog.ImagePaths, []), catalog, prior);
+
+        var issues = new List<string>();
+        var paths = added.Length == 0 ? new Dictionary<string, string>() : Resolve(sources, added, issues);
+        var artwork = Capture(requests, paths, cancellationToken, prior);
+        var images = artwork.Images.Where(pair => pair.Value.Path is not null)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Path!, StringComparer.Ordinal);
+        return (BindBoard(board, images, issues), catalog with { ImagePaths = images }, artwork);
+    }
+
+    private static QuestBoardSnapshot BindBoard(QuestBoardSnapshot board,
+        IReadOnlyDictionary<string, string> images, List<string> issues) =>
+        board with
+        {
+            Quests = board.Quests.Select(quest => WithResolvedIcon(quest, images)).ToArray(),
+            ImagePaths = images,
+            Issues = board.Issues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
+        };
 
     // Keep the requested-image fingerprint as an input to shared content checks.
     // The artwork-only refresh policy is retained as commented alternatives in
@@ -78,34 +107,45 @@ public static class QuestBoardArtwork
     {
         if (board is null) return string.Empty;
         var requests = Requests(board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? []));
-        return Capture(requests, Resolve(sources, requests, []), cancellationToken);
+        return Capture(requests, Resolve(sources, requests, []), cancellationToken).Fingerprint;
     }
 
-    internal static string CaptureResolved(QuestBoardSnapshot? board, QuestBoardEditCatalog? catalog,
+    internal static State CaptureResolved(QuestBoardSnapshot? board, QuestBoardEditCatalog? catalog,
         CancellationToken cancellationToken = default)
     {
-        if (board is null) return string.Empty;
+        if (board is null) return State.Empty;
         var images = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in catalog?.ImagePaths ?? new Dictionary<string, string>()) images[pair.Key] = pair.Value;
         foreach (var pair in board.ImagePaths) images[pair.Key] = pair.Value;
         return Capture(Requests(board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? [])), images, cancellationToken);
     }
 
-    private static string Capture(IEnumerable<string> requests, IReadOnlyDictionary<string, string> images,
-        CancellationToken cancellationToken)
+    private static State Capture(IEnumerable<string> requests, IReadOnlyDictionary<string, string> images,
+        CancellationToken cancellationToken, State? prior = null)
     {
+        var entries = new Dictionary<string, ImageState>(StringComparer.Ordinal);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         void Add(string value) => hash.AppendData(Encoding.UTF8.GetBytes(value + "\n"));
         foreach (var request in requests)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (prior is null || !prior.Images.TryGetValue(request, out var image))
+                image = ReadImage(images.GetValueOrDefault(request));
+            entries.Add(request, image);
             Add(request);
-            if (!images.TryGetValue(request, out var path)) { Add("unresolved"); continue; }
-            Add(Path.GetFullPath(path));
-            if (!File.Exists(path)) { Add("missing"); continue; }
-            using var stream = File.OpenRead(path);
-            Add(Convert.ToHexString(SHA256.HashData(stream)));
+            if (image.Path is null) { Add("unresolved"); continue; }
+            Add(image.Path);
+            Add(image.Sha256 ?? "missing");
         }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return new(Convert.ToHexString(hash.GetHashAndReset()), entries);
+    }
+
+    private static ImageState ReadImage(string? path)
+    {
+        if (path is null) return default;
+        path = Path.GetFullPath(path);
+        if (!File.Exists(path)) return new(path, null);
+        using var stream = File.OpenRead(path);
+        return new(path, Convert.ToHexString(SHA256.HashData(stream)));
     }
 }

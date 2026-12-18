@@ -15,9 +15,46 @@ public static partial class QuestBoardSnapshotReader
         return goals;
     }
 
+    // Shared by the saved board and the picker for one checked content version.
+    // Referenced collections are read-only after publication. A commit extends
+    // a shallow copy so cancellation cannot change the published definitions.
+    internal sealed record ResourceCache
+    {
+        internal IReadOnlyDictionary<uint, JsonElement>? Goals { get; set; }
+        internal IReadOnlyDictionary<uint, JsonElement>? Plots { get; set; }
+        internal IReadOnlyDictionary<uint, (string Id, string Rarity)>? Trinkets { get; set; }
+        internal IReadOnlyList<JsonElement>? Provisions { get; set; }
+        internal IReadOnlySet<uint> MonsterIds { get; set; } = new HashSet<uint>();
+        internal IReadOnlyDictionary<uint, uint> SharedHealth { get; set; } = new Dictionary<uint, uint>();
+        internal RegionDefinitions? Regions { get; set; }
+        internal uint[]? Thresholds { get; set; }
+        internal IReadOnlyList<string> Issues { get; set; } = [];
+        internal bool ReadBlocked { get; set; }
+        private ContentLocalizationCatalog? _localization;
+        private IReadOnlySet<string> _textKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        internal ContentLocalizationCatalog Localize(ActiveContentSnapshot content, HashSet<string> keys)
+        {
+            // Include previously missing keys. A save edit cannot change their translations.
+            keys.ExceptWith(_textKeys);
+            if (_localization is not null && keys.Count == 0) return _localization;
+            _localization = _localization is null
+                ? ContentLocalizationCatalog.Load(content, keys)
+                : _localization.WithAdditionalKeys(content, keys);
+            ReadBlocked |= _localization.ReadBlocked;
+            keys.UnionWith(_textKeys);
+            _textKeys = keys;
+            return _localization;
+        }
+    }
+
+    internal sealed record RegionDefinitions(QuestBoardLayout Layout,
+        IReadOnlyDictionary<string, QuestBoardRegionSnapshot> Layouts, IReadOnlySet<string> VisibleWhenEmpty);
+
     private sealed class QuestBoardResources(ActiveContentSnapshot content, List<string> issues)
     {
         private readonly Dictionary<NativeReferenceJsonKind, JsonElement[]> _json = [];
+        internal bool ReadBlocked { get; private set; }
         internal QuestBoardLayout Layout { get; private set; } = new();
 
         private void ReadLayout(string kind, string body, string path)
@@ -114,6 +151,7 @@ public static partial class QuestBoardSnapshotReader
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
                 {
+                    ReadBlocked |= error is UnauthorizedAccessException or (IOException and not FileNotFoundException and not DirectoryNotFoundException);
                     issues.Add($"Quest board resource could not be read: {file.Path}: {error.Message}");
                 }
                 if (root.HasValue) yield return root.Value;
@@ -134,18 +172,19 @@ public static partial class QuestBoardSnapshotReader
                 .GroupBy(value => NativeResourceIdentity.HashCString(Text(value, "id")))
                 .ToDictionary(group => group.Key, group => lastMatch ? group.Last() : group.First());
 
-        internal Dictionary<uint, JsonElement> Trinkets() =>
+        internal Dictionary<uint, (string Id, string Rarity)> Trinkets() =>
             ReadJson(Files("trinkets", (path, mod, prefixes) => NativeResourceFileRules.IsTrinketFile(path, mod ? prefixes : [], mod)))
                 .SelectMany(root => NativeJsonReader.Array(root, "entries"))
                 .Where(value => Text(value, "id").Length > 0)
                 .GroupBy(value => NativeResourceIdentity.HashCString(Text(value, "id")))
-                .ToDictionary(group => group.Key, group => group.First());
+                .ToDictionary(group => group.Key, group => (Text(group.First(), "id"), Text(group.First(), "rarity")));
 
-        internal IReadOnlyDictionary<uint, uint> MonsterSharedHealth(IEnumerable<string> requestedIds)
+        internal IReadOnlyDictionary<uint, uint> MonsterSharedHealth(IEnumerable<string> requestedIds, ResourceCache cache)
         {
             var requested = requestedIds.Select(NativeResourceIdentity.HashCString).ToHashSet();
-            var result = new Dictionary<uint, uint>();
-            if (requested.Count == 0) return result;
+            requested.ExceptWith(cache.MonsterIds);
+            if (requested.Count == 0) return cache.SharedHealth;
+            var result = new Dictionary<uint, uint>(cache.SharedHealth);
             var ids = NativeContentFileResolver.DiscoverActorIds(content.Sources, "monsters", issues)
                 .Where(id => id.Length >= 2 && requested.Contains(HashSaved(id)))
                 .DistinctBy(HashSaved).ToArray();
@@ -167,15 +206,19 @@ public static partial class QuestBoardSnapshotReader
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
+                        ReadBlocked = true;
                         issues.Add($"Quest monster definition could not be read: {file.Path}: {error.Message}");
                     }
                 }
                 result[HashSaved(id)] = shared;
             }
+            requested.UnionWith(cache.MonsterIds);
+            cache.MonsterIds = requested;
+            cache.SharedHealth = result;
             return result;
         }
 
-        internal IReadOnlyList<QuestBoardRegionSnapshot> Regions(IReadOnlyList<string> savedRegions)
+        internal RegionDefinitions ReadRegions(IReadOnlySet<string>? skipEmptyCheck)
         {
             var layouts = new Dictionary<string, QuestBoardRegionSnapshot>(StringComparer.Ordinal);
             foreach (var file in Files("campaign/town/quest_select", (path, mod, prefixes) =>
@@ -203,16 +246,10 @@ public static partial class QuestBoardSnapshotReader
                     issues.Add($"Quest map layout could not be read: {file.Path}: {error.Message}");
                 }
             }
-            foreach (var id in savedRegions.Where(id => !layouts.ContainsKey(id)))
-            {
-                layouts[id] = new(id, 0, 0, 4, BilingualContentName.Empty) { HasLayout = false };
-                issues.Add($"Quest board region has no readable map layout: {id}. Its quests remain available in the unpositioned quest selector.");
-            }
-            // Manual editing exposes empty quest destinations, but not internal wave
-            // scenes or unused layout placeholders. Saved quests always take precedence.
-            var visible = savedRegions.ToHashSet(StringComparer.Ordinal);
+            // A local deletion can empty any formerly occupied region.
+            var visible = new HashSet<string>(StringComparer.Ordinal);
             var destinations = QuestDestinations();
-            var requests = layouts.Keys.Where(id => !visible.Contains(id) && id.Length > 0 &&
+            var requests = layouts.Keys.Where(id => skipEmptyCheck?.Contains(id) != true && id.Length > 0 &&
                     id is not ("." or "..") && id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
                 .ToDictionary(id => $"dungeons/{id}/{id}.dungeon.json", id => id, StringComparer.Ordinal);
             var definitions = NativeContentFileResolver.ResolveOpenRequests(content.Sources, requests.Keys,
@@ -229,7 +266,20 @@ public static partial class QuestBoardSnapshotReader
                         visible.Add(requests[path]);
                 }
             }
-            return layouts.Values.Where(region => visible.Contains(region.Id)).ToArray();
+            return new(Layout, layouts, visible);
+        }
+
+        internal static IReadOnlyList<QuestBoardRegionSnapshot> Regions(RegionDefinitions definitions,
+            IReadOnlySet<string> savedRegions, List<string> boardIssues)
+        {
+            var regions = definitions.Layouts.Values.Where(region =>
+                savedRegions.Contains(region.Id) || definitions.VisibleWhenEmpty.Contains(region.Id)).ToList();
+            foreach (var id in savedRegions.Where(id => !definitions.Layouts.ContainsKey(id)))
+            {
+                regions.Add(new(id, 0, 0, 4, BilingualContentName.Empty) { HasLayout = false });
+                boardIssues.Add($"Quest board region has no readable map layout: {id}. Its quests remain available in the unpositioned quest selector.");
+            }
+            return regions;
         }
 
         private HashSet<uint> QuestDestinations()
@@ -248,19 +298,34 @@ public static partial class QuestBoardSnapshotReader
                 .Select(NativeResourceIdentity.HashCString).ToHashSet();
         }
 
-        internal IReadOnlyList<QuestBoardRegionSnapshot> Progression(IReadOnlyList<QuestBoardRegionSnapshot> regions, JsonObject? document)
+        private uint[] ReadThresholds()
+        {
+            try
+            {
+                const string path = "campaign/progression/progression.json";
+                var files = NativeContentFileResolver.ResolveOpenRequests(content.Sources, [path], "Quest board progression", issues);
+                if (!files.TryGetValue(path, out var file)) throw new InvalidDataException("Missing dungeon progression thresholds.");
+                var thresholds = NativeJsonReader.Array(Child(ReadJson([file]).Single(), "dungeon"), "level_threshold_table")
+                    .Select(value => unchecked((uint)value.GetInt32())).ToArray();
+                if (thresholds.Length == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
+                return thresholds;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                issues.Add("Quest board progression could not be read: " + error.Message);
+                return [];
+            }
+        }
+
+        internal IReadOnlyList<QuestBoardRegionSnapshot> Progression(IReadOnlyList<QuestBoardRegionSnapshot> regions,
+            JsonObject? document, ResourceCache cache, List<string> boardIssues)
         {
             if (document is null || !regions.Any(region => region.HasVisibleProgression)) return regions;
             try
             {
                 var saved = JsonSupport.RequireObject(document, "base_root", "dungeon");
-                const string path = "campaign/progression/progression.json";
-                var files = NativeContentFileResolver.ResolveOpenRequests(content.Sources, [path], "Quest board progression", issues);
-                if (!files.TryGetValue(path, out var file)) throw new InvalidDataException("Missing dungeon progression thresholds.");
-                var root = ReadJson([file]).Single();
-                var thresholds = NativeJsonReader.Array(Child(root, "dungeon"), "level_threshold_table")
-                    .Select(value => unchecked((uint)value.GetInt32())).ToArray();
-                if (thresholds.Length == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
+                var thresholds = cache.Thresholds ??= ReadThresholds();
+                if (thresholds.Length == 0) return regions;
                 return regions.Select(region =>
                 {
                     if (!region.HasVisibleProgression) return region;
@@ -276,13 +341,13 @@ public static partial class QuestBoardSnapshotReader
             }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             {
-                issues.Add("Quest board progression could not be read: " + error.Message);
+                boardIssues.Add("Quest board progression could not be read: " + error.Message);
                 return regions;
             }
         }
 
         internal (int Count, bool IsRandom) Camping(string type, int length, bool isPlot, JsonElement plot,
-            IEnumerable<JsonElement> goals)
+            IEnumerable<JsonElement> goals, ResourceCache cache)
         {
             var goalList = goals.ToArray();
             var isRandom = isPlot && HashSaved(type) == NativeResourceIdentity.HashCString("wave") &&
@@ -296,7 +361,8 @@ public static partial class QuestBoardSnapshotReader
             if (isPlot && NativeJsonReader.Array(plot, "disabled_provisions")
                     .Any(item => IsFirewood(item, "item_type", "item_id"))) return (0, isRandom);
 
-            var lengthItems = Json(NativeReferenceJsonKind.Provision).Select(root => Child(root, "raid_starting_length_inventory_item_lists"))
+            var provisions = cache.Provisions ??= Json(NativeReferenceJsonKind.Provision);
+            var lengthItems = provisions.Select(root => Child(root, "raid_starting_length_inventory_item_lists"))
                 .Where(value => value.ValueKind == JsonValueKind.Array && length >= 0 && length < value.GetArrayLength())
                 .Select(value => value[length]).Where(value => value.ValueKind == JsonValueKind.Array)
                 .SelectMany(value => value.EnumerateArray());

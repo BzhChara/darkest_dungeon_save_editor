@@ -38,7 +38,12 @@ internal static partial class ContractSuite
         Directory.CreateDirectory(Path.GetDirectoryName(profile.MapSavePath)!);
         var gamePath = WriteMultiMash(profileRoot, "persist.game.json",
             """{"base_root":{"inraid":true,"raiddungeon":"weald","raid_save":"plot_trial","date":{"week":13}}}""");
-        File.WriteAllText(profile.EstateSavePath, "{}");
+        foreach (var save in new[] { "estate", "town", "roster", "upgrades" })
+            File.WriteAllText(Path.Combine(profileRoot, $"persist.{save}.json"), """{"base_root":{}}""");
+        WriteMultiMash(gameDirectory, "inventory/fixture.inventory.items.darkest",
+            "inventory_item: .type quest_item .id holy_relic .base_stack_limit 1\n");
+        WriteMultiMash(gameDirectory, "inventory/fixture.inventory.system_configs.darkest",
+            "inventory_system_config: .type raid .max_slots 16\n");
         var content = new ActiveContentSnapshot(profile, "base", [source], [], root, gamePath, 0, ComputeSha256(gamePath));
         var definitions = QuestBoardSnapshotReader.ReadGoalDefinitions(content);
         var map = CompletionTestMap();
@@ -130,7 +135,7 @@ internal static partial class ContractSuite
             await codec.EncodeAsync(input, profile.RaidLocation.GetPath(name), null);
         }
         // Explicit composite transaction fixture: exercise a map AND a raid replacement.
-        var transactionRaid = CompletionTestRaid(["battle_all_rooms", "kill_formless_flesh_A"]);
+        var transactionRaid = CompletionTestRaid(["battle_all_rooms", "kill_formless_flesh_A", "gather_holy_relic"]);
         await Encode("persist.map.json", map);
         await Encode("persist.raid.json", transactionRaid);
         File.WriteAllText(Path.Combine(profileRoot, "persist.map.json"), "stale root map");
@@ -154,7 +159,18 @@ internal static partial class ContractSuite
             "A game launch at the second replacement must block that write and still permit recovery of the first.");
         gameRunning = false;
         service.BeforeTargetReplace = null;
+        var reader = new ProfileCatalogSnapshotReader(content, await QuantityItemCatalog.LoadAsync(content, codec),
+            codec, gameDirectory, null, null, root);
+        var before = await reader.ReadAsync();
         var result = await service.CommitAsync(prepared);
+        var refreshed = await reader.RefreshCommittedAsync(new ProfileCatalogCommit(result), before.FileHashes)
+            ?? throw new InvalidOperationException("A completed quest must refresh both expedition files together.");
+        var relics = refreshed.QuantityItems.Items.Single(entry => entry.ItemId == "holy_relic");
+        Assert(result.Files.Count == 2 && ProfileCatalogSnapshotReader.HashesEqual(refreshed.FileHashes,
+                ProfileCatalogSnapshotReader.CaptureHashes(profile)) && relics.CurrentAmount == 3 &&
+            relics.SavedEntryCount == 3 && refreshed.QuantityItems.RaidOccupiedSlots == 3 &&
+            ReferenceEquals(refreshed.QuantityItems, (await reader.ReadAsync(refreshContent: true)).QuantityItems),
+            "The next check must retain the completed map and three gathered relic stacks in the backpack.");
         Assert(File.Exists(Path.Combine(result.BackupDirectory, "plot_trial", "persist.map.json")) &&
                File.ReadAllText(Path.Combine(profileRoot, "persist.raid.json")) == "stale root raid" &&
                ComputeSha256(gamePath) == originals["persist.game.json"],
@@ -278,18 +294,28 @@ internal static partial class ContractSuite
             var action = typeof(BattleMapView).GetMethod("CompleteQuestAsync", flags)!;
             var confirmations = 0;
             var lateDialog = false;
+            var decline = true;
+            var cancelled = false;
+            var reportCancellation = map.ProfileEditCancelledBeforeWrite!;
+            map.ProfileEditCancelledBeforeWrite = () => { cancelled = true; reportCancellation(); };
             var dialogs = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
             dialogs.Tick += (_, _) =>
             {
                 foreach (var dialog in window.OwnedWindows.OfType<ThemedDialog>().ToArray())
                 {
                     lateDialog |= window.CloseRequested;
-                    dialog.DialogResult = !window.CloseRequested && ++confirmations == 1;
+                    dialog.DialogResult = !decline && !window.CloseRequested && ++confirmations == 1;
                 }
             };
             dialogs.Start();
-            var writing = map.RunMapEditAsync(() => (Task)action.Invoke(map,
+            Task RunCompletion() => map.RunMapEditAsync(() => (Task)action.Invoke(map,
                 [window, prepared.Profile, map.CurrentSnapshot, prepared.Content, service, generation])!);
+            await RunCompletion();
+            Assert(cancelled && !firstReplaced.Task.IsCompleted &&
+                prepared.Files.All(file => ComputeSha256(file.TargetPath).Equals(file.OriginalSha256, StringComparison.OrdinalIgnoreCase)),
+                "Declining completion must signal a clean cancellation before either file is written.");
+            decline = false;
+            var writing = RunCompletion();
             try
             {
                 await firstReplaced.Task.WaitAsync(TimeSpan.FromSeconds(20));

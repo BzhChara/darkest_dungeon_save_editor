@@ -15,7 +15,7 @@ internal sealed partial class TownEventInitializer
     private JsonObject[] BoardTypes => _boardTypes ??= ReadResources("campaign/quest", NativeReferenceJsonKind.QuestTypes).ToArray();
     private BoardTemplate[]? _boardTemplates;
 
-    internal QuestBoardEditCatalog ReadQuestBoardCatalog()
+    internal QuestBoardEditCatalog ReadQuestBoardCatalog(QuestBoardSnapshotReader.ResourceCache? resources)
     {
         var templates = BoardTemplates();
         var board = new JsonObject();
@@ -40,7 +40,9 @@ internal sealed partial class TownEventInitializer
             display["completion_reward"] = new JsonObject();
             board[entry.Key] = display;
         }
-        var snapshot = QuestBoardSnapshotReader.Read(content, new JsonObject { ["base_root"] = new JsonObject { ["quests"] = board } }, "");
+        var document = new JsonObject { ["base_root"] = new JsonObject { ["quests"] = board } };
+        var snapshot = resources is null ? QuestBoardSnapshotReader.Read(content, document, "") :
+            QuestBoardSnapshotReader.ReadData(content, document, "", null, resources);
         return new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
             errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray(), snapshot.ImagePaths, snapshot.Issues)
         { Regions = snapshot.Regions };

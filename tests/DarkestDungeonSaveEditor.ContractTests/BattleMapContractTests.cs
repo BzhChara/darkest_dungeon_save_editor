@@ -1235,6 +1235,7 @@ internal static partial class ContractSuite
         var managedApplied = managedGameRoot["applied_ugcs_1_0"]!.AsObject();
         Assert(
             firstManagedResult.EncounterWasAdded &&
+            firstManagedResult.PackageChanged &&
             firstManagedResult.ProfileConfigurationChanged &&
             firstManagedResult.MashType == 0 &&
             firstManagedResult.MashIndex == 2 &&
@@ -1289,6 +1290,7 @@ internal static partial class ContractSuite
                 firstManagedResult.PackageDirectory,
                 StringComparison.OrdinalIgnoreCase) &&
             secondManagedResult.EncounterWasAdded &&
+            secondManagedResult.PackageChanged &&
             !secondManagedResult.ProfileConfigurationChanged &&
             secondManagedResult.MashType == 2 &&
             secondManagedResult.MashIndex == 1 &&
@@ -1299,6 +1301,7 @@ internal static partial class ContractSuite
                 "boss: .chance 0 .types hag_B cauldron_empty_B",
                 StringComparison.Ordinal) &&
             !reusedManagedResult.EncounterWasAdded &&
+            !reusedManagedResult.PackageChanged &&
             reusedManagedResult.MashIndex == secondManagedResult.MashIndex &&
             ComputeSha256(reusedManagedResult.ManifestPath).Equals(
                 secondManifestHash,

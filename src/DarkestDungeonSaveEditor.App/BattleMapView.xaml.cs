@@ -58,6 +58,8 @@ public partial class BattleMapView : UserControl
     public event Func<bool>? ProfileBrowseChecking;
     public event Func<Task<bool>>? ProfileEditChecking;
     internal Func<Func<Task>, Task>? ProfileEditRunner { get; set; }
+    internal Action<ProfileCatalogCommit>? ProfileEditCommitted { get; set; }
+    internal Action? ProfileEditCancelledBeforeWrite { get; set; }
     internal SaveEditorLocations SaveLocations { get; set; } = SaveEditorLocations.CreateDefault();
     internal Func<bool> GameRunningProbe { get; set; } = GameProcessGuard.IsRunning;
 

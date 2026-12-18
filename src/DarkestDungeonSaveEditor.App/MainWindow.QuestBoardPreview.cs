@@ -41,12 +41,17 @@ public partial class MainWindow
             var prepared = await Task.Run(() => service.PrepareQuestBoardEditAsync(content.Profile, request, content));
             var summary = FormatQuestBoardEdit(prepared.Preview);
             if (!ThemedDialog.Confirm(this, summary + Environment.NewLine + Environment.NewLine +
-                    EditorText.Get("QuestBoard_WriteConfirmation"), EditorText.Get("QuestBoard_WindowTitle"))) return;
+                    EditorText.Get("QuestBoard_WriteConfirmation"), EditorText.Get("QuestBoard_WindowTitle")))
+            {
+                _cancelledBeforeWrite = true;
+                return;
+            }
             var result = await Task.Run(() => service.CommitAsync(prepared));
             committed = true;
             backupDirectory = result.BackupDirectory;
             AppendStatusSafely(summary + Environment.NewLine + EditorText.Format("QuestBoard_Backup", result.BackupDirectory),
                 "QuestBoard: applied save edit");
+            _completedCommit = new ProfileCatalogCommit(result);
         }
         catch (Exception error)
         {

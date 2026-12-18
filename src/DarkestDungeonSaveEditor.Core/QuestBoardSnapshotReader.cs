@@ -13,25 +13,38 @@ public static partial class QuestBoardSnapshotReader
     public static QuestBoardSnapshot Read(ActiveContentSnapshot content, JsonObject document, string sourceSha256,
         JsonObject? progression = null)
     {
+        var board = ReadData(content, document, sourceSha256, progression);
+        return QuestBoardArtwork.Refresh(content.Sources, board, null).Board;
+    }
+
+    // A committed edit binds the saved board and the picker to the same image
+    // set after reading the new rewards. Avoid a separate lookup for the board.
+    internal static QuestBoardSnapshot ReadData(ActiveContentSnapshot content, JsonObject document, string sourceSha256,
+        JsonObject? progression, ResourceCache? shared = null)
+    {
         var issues = new List<string>();
         var board = JsonSupport.RequireObject(document, "base_root", "quests");
         var entries = board.Select(pair => (Key: pair.Key, Value: pair.Value as JsonObject
             ?? throw new InvalidDataException($"Invalid quest entry: {pair.Key}."))).ToArray();
-        var resources = new QuestBoardResources(content, issues);
-        var goals = resources.Definitions(NativeReferenceJsonKind.QuestTypes, "goals");
+        var cache = shared ?? new ResourceCache();
+        var resourceIssues = cache.Issues.ToList();
+        var resources = new QuestBoardResources(content, resourceIssues);
+        var goals = cache.Goals ??= resources.Definitions(NativeReferenceJsonKind.QuestTypes, "goals");
         // Runtime provision lookup scans the entire plot vector and retains its last match.
-        var plots = resources.Definitions(NativeReferenceJsonKind.PlotQuests, "plot_quests", lastMatch: true);
-        var trinkets = resources.Trinkets();
+        var plots = cache.Plots ??= resources.Definitions(NativeReferenceJsonKind.PlotQuests, "plot_quests", lastMatch: true);
+        var trinkets = cache.Trinkets ??= resources.Trinkets();
         var monsterSharedHealth = resources.MonsterSharedHealth(entries.SelectMany(pair => SavedStrings(pair.Value, "goal_ids"))
             .Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)])
             .SelectMany(goal => NativeJsonReader.Array(Child(goal, "data"), "monster_class_ids"))
-            .Select(value => value.GetString()!));
-        var regions = resources.Progression(resources.Regions(entries.Select(pair => RequiredText(pair.Value, "dungeon")).Distinct().ToArray()), progression);
+            .Select(value => value.GetString()!), cache);
+        var savedRegions = entries.Select(pair => RequiredText(pair.Value, "dungeon")).ToHashSet(StringComparer.Ordinal);
+        var definitions = cache.Regions ??= resources.ReadRegions(shared is null ? savedRegions : null);
+        var regions = resources.Progression(QuestBoardResources.Regions(definitions, savedRegions, issues), progression, cache, issues);
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var camping = entries.ToDictionary(pair => pair.Key, pair => resources.Camping(
             RequiredText(pair.Value, "type"), RequiredInt(pair.Value, "length"), RequiredBool(pair.Value, "is_plot_quest"),
             plots.GetValueOrDefault(HashSaved(RequiredText(pair.Value, "id"))),
-            SavedStrings(pair.Value, "goal_ids").Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)])));
+            SavedStrings(pair.Value, "goal_ids").Where(id => goals.ContainsKey(HashSaved(id))).Select(id => goals[HashSaved(id)]), cache));
         string CampingKey((int Count, bool IsRandom) camp) => "town_quest_number_of_camps" +
             (camp.IsRandom ? "_random" : camp.Count.ToString(CultureInfo.InvariantCulture));
         foreach (var camp in camping.Values) keys.Add(CampingKey(camp));
@@ -45,13 +58,16 @@ public static partial class QuestBoardSnapshotReader
             {
                 var type = RequiredText(reward.Item, "type");
                 var id = JsonSupport.ReadRawString(reward.Item, "id");
-                if (type == "trinket" && trinkets.TryGetValue(HashSaved(id), out var trinket)) id = Text(trinket, "id");
+                if (type == "trinket" && trinkets.TryGetValue(HashSaved(id), out var trinket)) id = trinket.Id;
                 foreach (var key in ContentLocalizationCatalog.GetInventoryItemKeys(type, id)) keys.Add(key);
             }
             foreach (var goalId in SavedStrings(quest, "goal_ids"))
                 if (goals.TryGetValue(HashSaved(goalId), out var goal)) AddGoalKeys(goal, keys);
         }
-        var localization = ContentLocalizationCatalog.Load(content, keys);
+        cache.Issues = resourceIssues;
+        cache.ReadBlocked = resources.ReadBlocked;
+        issues.AddRange(resourceIssues);
+        var localization = cache.Localize(content, keys);
         issues.AddRange(localization.Issues);
         var result = new List<QuestBoardQuest>();
         foreach (var (key, quest) in entries)
@@ -75,8 +91,8 @@ public static partial class QuestBoardSnapshotReader
                 var rarity = string.Empty;
                 if (rewardType == "trinket" && trinkets.TryGetValue(HashSaved(rewardId), out var trinket))
                 {
-                    rewardId = Text(trinket, "id");
-                    rarity = Text(trinket, "rarity");
+                    rewardId = trinket.Id;
+                    rarity = trinket.Rarity;
                 }
                 var amount = RequiredInt(saved.Item, "amount");
                 var icon = $"panels/icons_equip/{rewardType}/inv_{rewardType}+{rewardId}.png";
@@ -99,12 +115,9 @@ public static partial class QuestBoardSnapshotReader
                 LengthIconPath = QuestArt + $"quest_select_length_{(isPlot ? "plot" : "generated")}_{length}.png"
             });
         }
-        var images = QuestBoardArtwork.Resolve(content.Sources, result, issues);
-        // A plot can supply a dedicated icon; ordinary plots use their saved type and difficulty.
-        result = result.Select(quest => QuestBoardArtwork.WithResolvedIcon(quest, images)).ToList();
         return new(content.Profile.ProfileDirectory, sourceSha256, result,
             regions.Select(region => region with { LocalizedName = localization.GetQuestText("dungeon_name_" + region.Id) }).ToArray(),
-            images, issues.Distinct(StringComparer.Ordinal).ToArray()) { Layout = resources.Layout };
+            new Dictionary<string, string>(), issues.Distinct(StringComparer.Ordinal).ToArray()) { Layout = definitions.Layout };
     }
 
     private static string LocalizationIdentity(JsonObject quest) => RequiredBool(quest, "is_plot_quest")
