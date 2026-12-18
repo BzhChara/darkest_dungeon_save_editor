@@ -1232,7 +1232,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_018">
-    <value> (definition limit {0}) · </value>
+    <value>(definition limit {0})</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_019">
@@ -1335,46 +1335,6 @@ Right-click to open the action menu</value>
     <value>Preview generation failed: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_044">
-    <value>Change the amount of {0} from </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_045">
-    <value> {0} to </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_046">
-    <value>Add {1} / {2} to the {0} </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_047">
-    <value> (level {0}, XP {1},</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_048">
-    <value> weapon/armour rank {0}/{1};</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_049">
-    <value> personal upgrade records: {0};</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_050">
-    <value> initial quirks [{0}])</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_051">
-    <value>Add {0} copies of {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_052">
-    <value>There will be {0} copies of this trinket in storage after writing,</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_053">
-    <value> exceeding the definition limit of {0}.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_054">
     <value>
 
@@ -1383,7 +1343,7 @@ Note:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_055">
-    <value>Apply to the following profile: {0}
+    <value>Apply changes to {0}
 
 </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
@@ -5118,4 +5078,13 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="TownEvent_RemovedDiscount" xml:space="preserve"><value>wagon discount</value></data>
   <data name="ProfileBackup_MissingTarget" xml:space="preserve"><value>The editor backup does not contain the expected version of {0}. The edit was stopped.</value></data>
   <data name="RaidSaveLocation_ReservedBackup" xml:space="preserve"><value>The game reserves backup folders for its own copies. An expedition cannot use one of these folders as its active save directory.</value></data>
+  <data name="MultiSelection_Duplicate" xml:space="preserve"><value>The same save entry is selected twice ({0}).</value></data>
+  <data name="MultiSelection_Unchanged" xml:space="preserve"><value>All selected items already have the target quantity.</value></data>
+  <data name="MultiSelection_Count" xml:space="preserve"><value>Selected: {0}</value></data>
+  <data name="MultiSelection_Hidden" xml:space="preserve"><value>Selected: {0} ({1} hidden by filter)</value></data>
+  <data name="MultiSelection_Hint" xml:space="preserve"><value>Ctrl+click to toggle rows, Shift+click to select a range, Ctrl+Shift+click to add a range. Ctrl+A selects the filtered list. Esc clears the selection.</value></data>
+  <data name="MultiSelection_Items" xml:space="preserve"><value>{0} items · Target quantity per item: {1}</value></data>
+  <data name="MultiSelection_Trinkets" xml:space="preserve"><value>{0} trinket types · Add {1} each ({2} total)</value></data>
+  <data name="MultiSelection_Heroes" xml:space="preserve"><value>{0} stagecoach candidates · Level {1} · Shared initial quirks: {2}</value></data>
+  <data name="MultiSelection_Changed" xml:space="preserve"><value>The selection or its settings changed during refresh. Review the selection and preview again.</value></data>
 </root>

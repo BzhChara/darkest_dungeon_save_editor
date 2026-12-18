@@ -33,7 +33,7 @@ public partial class MainWindow
 
     private void EventGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_restoringCatalogSelection) return;
+        if (_restoringCatalogSelection || CatalogTabs?.SelectedIndex != EventTabIndex) return;
         InvalidatePreparedEdit();
         UpdateEnabledState();
     }

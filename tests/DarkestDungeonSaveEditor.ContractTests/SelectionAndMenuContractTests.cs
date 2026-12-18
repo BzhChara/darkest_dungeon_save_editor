@@ -110,6 +110,11 @@ internal static partial class ContractSuite
                 typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);
                 Assert(preview.IsEnabled == (scene == QuantityItemSaveContext.Town), "Event preview follows the current town/raid scene.");
             }
+            search.Text = "second";
+            Assert(grids[2].SelectedItem is null && !preview.IsEnabled,
+                "Filtering the active event list must still disable preview when its selection clears.");
+            search.Clear();
+            grids[2].SelectedIndex = 0;
             Set("_gameRunning", true);
             typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);
             Assert(!preview.IsEnabled, "Running the game disables event preview.");
@@ -144,7 +149,88 @@ internal static partial class ContractSuite
             choices.SelectedItem = second;
             Assert(ReferenceEquals(choices.SelectedItem, second), "Hero level selection must survive late bindings and language refresh.");
             BindingOperations.ClearBinding(choiceLabel, TextBlock.TextProperty);
-            Console.WriteLine("PASS: actual editor item/trinket/event/hero grids keep one correct edit target through repeated sync restoration, late binding and language refresh.");
+            Assert(grids[2].SelectionMode == DataGridSelectionMode.Single, "Events must remain single-select.");
+            foreach (var tab in new[] { 0, 1, 3 })
+            {
+                tabs.SelectedIndex = tab;
+                var grid = grids[tab];
+                Assert(grid.SelectionMode == DataGridSelectionMode.Extended, "Catalog multi-selection uses WPF Extended.");
+                grid.SelectAll();
+                search.Text = "second";
+                Assert(grid.SelectedItems.Count == 1 && ((TextBlock)window.FindName("SelectionSummary")).Text ==
+                    EditorText.Format("MultiSelection_Hidden", 2, 1), "Filtering must report the selected hidden row.");
+                typeof(MainWindow).GetMethod("RefreshCatalogRowsPreservingInput", flags)!.Invoke(window, [false, true]);
+                search.Clear();
+                Assert(grid.SelectedItems.Count == 2, "Rebinding catalogs must restore all selected keys.");
+                search.Text = "second";
+                typeof(MainWindow).GetMethod("ClearSelection", flags)!.Invoke(window, [grid]);
+                search.Clear();
+                Assert(grid.SelectedItems.Count == 0 && !preview.IsEnabled, "Clearing removes filtered and visible targets.");
+            }
+            tabs.SelectedIndex = 0;
+            var itemGrid = (CatalogDataGrid)grids[0];
+            var range = typeof(MainWindow).GetMethod("SelectCatalogRange", BindingFlags.Static | BindingFlags.NonPublic)!;
+            Set("_allItems", Enumerable.Range(1, 9).Select(n => items[0] with { ItemId = $"unit{n}" }).ToArray());
+            typeof(MainWindow).GetMethod("ApplyFilter", flags)!.Invoke(window, [true]);
+            itemGrid.SelectedIndex = 1;
+            search.Text = "unit";
+            range.Invoke(null, [itemGrid, 3, false]);
+            Assert(itemGrid.SelectedItems.Cast<object>().ToHashSet().SetEquals(itemGrid.Items.Cast<object>().Skip(1).Take(3)) &&
+                copies.Text.Length == 0, "Shift after a filter reset must use the clicked key and clear the automatic quantity.");
+            itemGrid.SelectedItems.Add(itemGrid.Items[6]);
+            range.Invoke(null, [itemGrid, 8, true]);
+            Assert(itemGrid.SelectedItems.Count == 6 && new[] { 1, 2, 3, 6, 7, 8 }.All(n => itemGrid.SelectedItems.Contains(itemGrid.Items[n])),
+                "Ctrl+Shift must add a second range without selecting the gap.");
+            itemGrid.Items.SortDescriptions.Add(new("Id", System.ComponentModel.ListSortDirection.Descending));
+            range.Invoke(null, [itemGrid, 0, false]);
+            Assert(itemGrid.SelectedItems.Count == 3 && itemGrid.SelectedItems.Contains(itemGrid.Items[2]),
+                "Ranges must follow the visible sort order, including a reverse selection.");
+            itemGrid.SelectedItems.Remove(itemGrid.Items[2]);
+            itemGrid.SelectedItems.Remove(itemGrid.Items[1]);
+            Assert(copies.Text == "8", "Returning to one item restores its amount when the input was automatically cleared.");
+            itemGrid.SelectedItems.Add(itemGrid.Items[1]);
+            copies.Text = "21";
+            itemGrid.SelectedItems.Remove(itemGrid.Items[1]);
+            Assert(copies.Text == "21", "Reducing the selection must retain a manually typed amount.");
+            itemGrid.UnselectAll();
+            itemGrid.Items.SortDescriptions.Clear();
+            search.Clear();
+
+            // Overlong IDs can yield separate read-only definition and save rows with identical text.
+            var overlong = items[0] with { ItemId = new string('r', 64), StorageKind = QuantityItemStorageKind.EstateItems,
+                InventoryType = "estate", CurrentAmount = 0 };
+            Set("_allItems", new[] { overlong, overlong with { SourcePath = "", Source = "save", CurrentAmount = 3 } });
+            typeof(MainWindow).GetMethod("ApplyFilter", flags)!.Invoke(window, [true]);
+            itemGrid.SelectedIndex = 1;
+            tabs.SelectedIndex = 1;
+            tabs.SelectedIndex = 0;
+            search.Text = "rrrr";
+            Assert(copies.Text == "3" && itemGrid.SelectedItems.Count == 1 && itemGrid.SelectedIndex == 1 && !preview.IsEnabled,
+                "A save-only row must stay distinct from its read-only namesake after switching tabs and searching.");
+            search.Clear();
+            itemGrid.UnselectAll();
+            var longTrinket = trinkets[0] with { Id = new string('t', 64) };
+            Set("_allItems", new[] { items[0], overlong });
+            Set("_allTrinkets", new[] { trinkets[0], longTrinket });
+            typeof(MainWindow).GetMethod("ApplyFilter", flags)!.Invoke(window, [false]);
+            foreach (var (tab, id, reason) in new[] { (0, overlong.DisplayId, overlong.SaveIdentityIssue),
+                         (1, longTrinket.Id, longTrinket.SaveIdentityIssue) })
+            {
+                tabs.SelectedIndex = tab;
+                var grid = grids[tab];
+                grid.SelectedIndex = 1;
+                Assert(!preview.IsEnabled && warning.Text == reason, "Single selection keeps the original warning.");
+                grid.SelectAll();
+                search.Text = "first";
+                Assert(!preview.IsEnabled && grid.SelectedItems.Count == 1 && warning.Visibility == Visibility.Visible &&
+                    warning.Text == $"{id} · {reason}", "A hidden invalid target must be identified in a multi-selection.");
+                search.Clear();
+                grid.SelectedItems.Remove(grid.Items[1]);
+                Assert(preview.IsEnabled && warning.Visibility == Visibility.Collapsed,
+                    "Removing the invalid target must clear the warning and re-enable preview.");
+            }
+            Console.WriteLine("PASS: WPF item and trinket warnings identify hidden invalid targets and clear on removal.");
+            Console.WriteLine("PASS: WPF filtered ranges, Ctrl+Shift append, reverse sort, single-item amount, distinct read-only rows and single-event controls.");
         }
         finally { window.Close(); }
 

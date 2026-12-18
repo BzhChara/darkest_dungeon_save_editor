@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         }
 
         InitialQuirksButton.Content = EditorText.Format("MainWindow_Presentation_002", _selectedInitialQuirkIds.Count);
-        if (HeroGrid is null || HeroGrid.SelectedItem is not HeroRow)
+        if (HeroGrid is null || _heroIds.Count == 0)
         {
             InitialQuirksButton.IsEnabled = false;
             InitialQuirkSelectionSummaryTextBlock.Text = EditorText.Get("MainWindow_Presentation_003");

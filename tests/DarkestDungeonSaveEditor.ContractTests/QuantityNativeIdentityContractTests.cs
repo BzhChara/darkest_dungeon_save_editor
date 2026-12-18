@@ -381,21 +381,39 @@ internal static partial class ContractSuite
 
     private static async Task VerifySharedWalletAliasBalanceAsync(string root, DsonSaveCodec codec)
     {
+        // A colon starts another .darkest record, so use an alias that survives definition parsing.
+        Assert(HashLoc2Key("gold") == HashLoc2Key("gp7d"), "The two wallet keys must share a native hash.");
         var save = QuantityNativeSave("wallet");
         QuantityNativeItems(save, "wallet")["0"] = QuantityNativeItem("wallet", "", "gold", 3);
+        QuantityNativeItems(save, "wallet")["1"] = QuantityNativeItem("wallet", "", "shard", 3);
         var f = await BuildQuantityNativeFixtureAsync(root, "wallet",
             "inventory_item: .type gold .id \"\" .base_stack_limit 10\n" +
-            "inventory_item: .type heirloom .id h:ld .base_stack_limit 10\n", save, codec);
-        var catalog = LoadQuantityNative(f, "wallet");
-        Assert(catalog.Items.Count > 0 && catalog.Items.All(item => !item.IsSaveOnly &&
+            "inventory_item: .type heirloom .id gp7d .base_stack_limit 10\n" +
+            "inventory_item: .type shard .base_stack_limit 10\n", save, codec);
+        var profile = f.Content.Profile;
+        var catalog = QuantityItemCatalog.Load(f.Content, save, ComputeSha256(profile.EstateSavePath));
+        Assert(catalog.Items.Select(i => i.DisplayId).Order().SequenceEqual(["gold", "gp7d", "shard"]) &&
+               catalog.Items.All(item => !item.IsSaveOnly &&
                    item.CurrentAmount == 3 && item.SavedEntryCount == 1 &&
                    QuantityItemSaveEditor.CountAmount(save, item) == 3),
             "Definitions addressing the same native wallet balance must not consume it from one another's display.");
-        QuantityNativeItems(save, "wallet")["0"]!["amount"] = 5;
-        var refreshed = QuantityItemCatalog.RefreshSavedAmounts(f.Content, catalog, save, "updated");
-        Assert(refreshed.Items.All(item => item.CurrentAmount == 5 && item.SavedEntryCount == 1),
-            "Shared native wallet balance remains consistent after refresh.");
-        Console.WriteLine("PASS: shared native-wallet definition aliases agree across catalog, count and refresh.");
+
+        var edit = await f.Service.PrepareQuantityItemsAsync(profile,
+            catalog.Items.Where(i => i.DisplayId != "gp7d").ToArray(), 5, f.Content);
+        var commit = new ProfileCatalogCommit(await f.Service.CommitAsync(edit)) { QuantityEdit = edit };
+        var files = new ProfileCatalogFiles(f.Content, ProfileCatalogSnapshotReader.CaptureHashes(profile),
+            QuantityItemSaveContext.Town, _ => throw new InvalidOperationException("Local refresh must use the commit."));
+        var local = await ProfileQuantityItems.RefreshCommittedAsync(files, catalog, commit);
+        var decoded = Path.Combine(root, "committed.json");
+        await codec.DecodeAsync(profile.EstateSavePath, decoded);
+        var refreshed = QuantityItemCatalog.RefreshSavedAmounts(f.Content, catalog, JsonSupport.ReadObject(decoded), edit.EncodedSha256);
+        Assert(local?.Items.Count == 3 && refreshed.Items.Count == 3 &&
+               local.Items.Concat(refreshed.Items).All(i => i.CurrentAmount == 5 && i.IsPresentInSave && i.SavedEntryCount == 1),
+            "Both views of gold and the independent shard balance must agree after local refresh and reload.");
+        var missing = catalog with { Items = catalog.Items.Where(i => i.DisplayId != "shard").ToArray() };
+        Assert(await ProfileQuantityItems.RefreshCommittedAsync(files, missing, commit) is null,
+            "Two rows for gold must not hide a missing shard target.");
+        Console.WriteLine("PASS: shared wallet aliases agree across catalog, batch commit, local refresh and reload.");
     }
 
     private static async Task VerifyQuantityTrinketExclusionAsync(string root, DsonSaveCodec codec)

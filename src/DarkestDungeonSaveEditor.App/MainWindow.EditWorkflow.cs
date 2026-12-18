@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,7 +19,18 @@ public partial class MainWindow : Window
             return;
         }
 
+        var grid = CurrentCatalogGrid;
+        var selected = grid is null ? null : SelectedKeys(grid).ToArray();
+        var level = (HeroLevelComboBox.SelectedItem as HeroLevelChoice)?.ResolveLevel;
+        var quirks = _selectedInitialQuirkIds;
         if (!await CheckProfileBeforeOperationAsync()) return;
+        if (grid is not null && (!SelectedKeys(grid).SetEquals(selected!) || (grid == HeroGrid &&
+            (level != (HeroLevelComboBox.SelectedItem as HeroLevelChoice)?.ResolveLevel ||
+             !quirks.SequenceEqual(_selectedInitialQuirkIds)))))
+        {
+            AppendStatus(EditorText.Get("MultiSelection_Changed"), level: DiagnosticLogLevel.Warning);
+            return;
+        }
         await RunProfileOperationAsync(PreparePreviewAsync, isPreview: true);
     }
 
@@ -45,7 +55,8 @@ public partial class MainWindow : Window
 
             if (tab == 0)
             {
-                if (ItemGrid.SelectedItem is not ItemRow selectedItem)
+                var items = ChosenItems.ToArray();
+                if (items.Length == 0)
                 {
                     throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_002"));
                 }
@@ -60,7 +71,7 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_003"));
                 }
 
-                if (selectedItem.Definition.StorageKind == QuantityItemStorageKind.Wallet &&
+                if (items.Any(item => item.StorageKind == QuantityItemStorageKind.Wallet) &&
                     targetAmount > QuantityItemSaveEditor.MaximumWalletAmount)
                 {
                     throw new InvalidOperationException(EditorText.Format("QuantityItemSaveEditor_WalletAmountLimit",
@@ -72,9 +83,8 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_004"));
                 }
 
-                var item = selectedItem.Definition;
                 var preparedItemEdit = await Task.Run(() =>
-                    editService.PrepareQuantityItemEditAsync(profile, item, targetAmount, content, token), token);
+                    editService.PrepareQuantityItemsAsync(profile, items, targetAmount, content, token), token);
                 if (!IsCurrent())
                 {
                     AppendStatus(EditorText.Get("MainWindow_EditWorkflow_005"), level: DiagnosticLogLevel.Warning);
@@ -83,34 +93,19 @@ public partial class MainWindow : Window
 
                 _editService = editService;
                 _preparedQuantityItemEdit = preparedItemEdit;
-                var preview = preparedItemEdit.Preview;
-                PreviewSummaryTextBlock.Text =
-                    $"{selectedItem.DisplayName} / {preview.ItemId} · {FormatItemStorage(selectedItem.Definition)} · " +
-                    EditorText.Format("MainWindow_EditWorkflow_006", preview.ExistingAmount, preview.TargetAmount) +
-                    (preview.StorageKind == QuantityItemStorageKind.RaidInventory
-                        ? EditorText.Format("MainWindow_EditWorkflow_007", preview.ExistingInventoryEntries, preview.ResultingInventoryEntries) +
-                          $"{FormatStorageCapacity(preview.InventoryCapacity)}"
-                        : preview.CreatedEntry
-                            ? EditorText.Get("MainWindow_EditWorkflow_008")
-                            : string.Empty);
-                var itemWarning = FormatQuantityItemBoundaryWarning(selectedItem.Definition);
-                PreviewWarningTextBlock.Text = itemWarning;
-                PreviewWarningTextBlock.Visibility = string.IsNullOrWhiteSpace(itemWarning)
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
-                if (!string.IsNullOrWhiteSpace(itemWarning))
-                {
-                    AppendStatus(EditorText.Format("MainWindow_EditWorkflow_009", itemWarning), level: DiagnosticLogLevel.Warning);
-                }
-                AppendStatus(
-                    EditorText.Format("MainWindow_EditWorkflow_010", preview.ItemId, preview.ExistingAmount, preview.TargetAmount) +
-                    EditorText.Format("MainWindow_EditWorkflow_011", FormatItemStorage(preview.StorageKind), preparedItemEdit.WorkspaceDirectory));
+                ShowCatalogPreview(DescribeItems(preparedItemEdit));
+                AppendStatus(string.Join(Environment.NewLine, preparedItemEdit.Changes.Select(c =>
+                    EditorText.Format("MainWindow_EditWorkflow_010", c.Preview.ItemId, c.Preview.ExistingAmount, c.Preview.TargetAmount))) +
+                    EditorText.Format("MainWindow_EditWorkflow_011",
+                        string.Join(", ", items.Select(item => item.StorageKind).Distinct().Select(FormatItemStorage)),
+                        preparedItemEdit.WorkspaceDirectory));
                 return;
             }
 
             if (tab == 1)
             {
-                if (TrinketGrid.SelectedItem is not TrinketRow selected)
+                var trinkets = ChosenTrinkets.ToArray();
+                if (trinkets.Length == 0)
                 {
                     throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_012"));
                 }
@@ -135,10 +130,9 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_004"));
                 }
 
-                var trinket = selected.Definition;
                 var storage = _trinketStorage;
                 var preparedEdit = await Task.Run(() =>
-                    editService.PrepareTrinketEditAsync(profile, trinket, copies, storage, content, token), token);
+                    editService.PrepareTrinketsAsync(profile, trinkets, copies, storage, content, token), token);
                 if (!IsCurrent())
                 {
                     AppendStatus(EditorText.Get("MainWindow_EditWorkflow_005"), level: DiagnosticLogLevel.Warning);
@@ -147,20 +141,7 @@ public partial class MainWindow : Window
 
                 _editService = editService;
                 _preparedTrinketEdit = preparedEdit;
-                var preview = preparedEdit.Preview;
-                PreviewSummaryTextBlock.Text =
-                    EditorText.Format("MainWindow_EditWorkflow_017", preview.TrinketId, preview.ExistingCopies, preview.ResultingCopies) +
-                    EditorText.Format("MainWindow_EditWorkflow_018", FormatDefinitionLimit(preview.DefinitionLimit)) +
-                    EditorText.Format("MainWindow_EditWorkflow_019", preview.ExistingInventoryEntries, preview.ResultingInventoryEntries) +
-                    $"{FormatStorageCapacity(preview.StorageCapacity)}";
-                if (preview.ExceedsDefinitionLimit)
-                {
-                    PreviewWarningTextBlock.Text =
-                        EditorText.Format("MainWindow_EditWorkflow_020", preview.DefinitionLimit) +
-                        EditorText.Get("MainWindow_EditWorkflow_021");
-                    PreviewWarningTextBlock.Visibility = Visibility.Visible;
-                    AppendStatus(EditorText.Format("MainWindow_EditWorkflow_022", PreviewWarningTextBlock.Text), level: DiagnosticLogLevel.Warning);
-                }
+                ShowCatalogPreview(DescribeTrinkets(preparedEdit));
                 AppendStatus(EditorText.Format("MainWindow_EditWorkflow_023", preparedEdit.WorkspaceDirectory));
                 return;
             }
@@ -181,7 +162,8 @@ public partial class MainWindow : Window
             }
 
             var heroCatalog = _heroCatalog;
-            if (HeroGrid.SelectedItem is not HeroRow selectedHero || heroCatalog is null)
+            var heroes = ChosenHeroes.ToArray();
+            if (heroes.Length == 0 || heroCatalog is null)
             {
                 throw new InvalidOperationException(EditorText.Get("MainWindow_CatalogInteraction_001"));
             }
@@ -190,17 +172,10 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_004"));
             }
 
-            var heroClass = selectedHero.Definition;
             var level = GetSelectedHeroLevel();
             var quirks = _selectedInitialQuirkIds.ToArray();
-            var (preparedHeroEdit, heroPreview) = await Task.Run(async () =>
-            {
-                var generated = StagecoachHeroCandidateFactory.Generate(heroCatalog, heroClass,
-                    RandomNumberGenerator.GetInt32(int.MaxValue), level, quirks);
-                token.ThrowIfCancellationRequested();
-                var prepared = await editService.PrepareStagecoachHeroEditAsync(profile, generated, heroCatalog, content, token);
-                return (prepared, generated.Preview);
-            }, token);
+            var preparedHeroEdit = await Task.Run(() =>
+                editService.PrepareStagecoachHeroesAsync(profile, heroes, level, quirks, heroCatalog, content, token), token);
             if (!IsCurrent())
             {
                 AppendStatus(EditorText.Get("MainWindow_EditWorkflow_005"), level: DiagnosticLogLevel.Warning);
@@ -209,44 +184,28 @@ public partial class MainWindow : Window
 
             _editService = editService;
             _preparedHeroEdit = preparedHeroEdit;
-            _preparedHeroCandidatePreview = heroPreview;
-            var heroWarning = FormatHeroPreviewWarnings(preparedHeroEdit.Preview);
-            if (string.IsNullOrWhiteSpace(heroWarning))
+            ShowCatalogPreview(DescribeHeroes(preparedHeroEdit));
+            var details = new List<string>();
+            var warnings = new List<string>();
+            foreach (var change in preparedHeroEdit.Changes)
             {
-                PreviewWarningTextBlock.Visibility = Visibility.Collapsed;
-                PreviewWarningTextBlock.Text = string.Empty;
+                var heroPreview = change.Candidate;
+                var targetStagecoach = PoolName(change.Preview);
+                details.Add(
+                    EditorText.Format("MainWindow_EditWorkflow_032", targetStagecoach, heroPreview.Name, heroPreview.HeroClass, heroPreview.ResolveLevel) +
+                    EditorText.Format("MainWindow_EditWorkflow_033", heroPreview.ResolveXp, heroPreview.WeaponRank, heroPreview.ArmourRank) +
+                    EditorText.Format("MainWindow_EditWorkflow_034", string.Join(", ", heroPreview.PositiveQuirks)) +
+                    EditorText.Format("MainWindow_EditWorkflow_035", string.Join(", ", heroPreview.NegativeQuirks)) +
+                    EditorText.Format("MainWindow_EditWorkflow_036", string.Join(", ", heroPreview.Diseases)) +
+                    EditorText.Format("MainWindow_EditWorkflow_037", string.Join(", ", heroPreview.CombatSkills)) +
+                    EditorText.Format("MainWindow_EditWorkflow_038", string.Join(", ", heroPreview.CampingSkills)) +
+                    EditorText.Format("MainWindow_EditWorkflow_039", change.Preview.UpgradePurchaseCount));
+                foreach (var warning in heroPreview.Warnings)
+                    warnings.Add(EditorText.Format("MainWindow_EditWorkflow_040", $"{heroPreview.HeroClass} · {warning}"));
             }
-            else
-            {
-                PreviewWarningTextBlock.Text = heroWarning;
-                PreviewWarningTextBlock.Visibility = Visibility.Visible;
-                AppendStatus(EditorText.Format("MainWindow_EditWorkflow_024", heroWarning.Replace(Environment.NewLine, "；", StringComparison.Ordinal)), level: DiagnosticLogLevel.Warning);
-            }
-            var targetStagecoach = preparedHeroEdit.Preview.TargetPool == StagecoachRecruitPool.Shard
-                ? EditorText.Get("MainWindow_EditWorkflow_025")
-                : EditorText.Get("MainWindow_EditWorkflow_026");
-            PreviewSummaryTextBlock.Text =
-                EditorText.Format("MainWindow_EditWorkflow_027", heroPreview.Name, heroPreview.HeroClass, heroPreview.ResolveLevel, heroPreview.ResolveXp) +
-                EditorText.Format("MainWindow_EditWorkflow_028", heroPreview.WeaponRank, heroPreview.ArmourRank, heroPreview.CurrentHp.ToString("0.##", CultureInfo.InvariantCulture)) +
-                EditorText.Format("MainWindow_EditWorkflow_029", FormatSelectedQuirks(heroPreview)) +
-                EditorText.Format("MainWindow_EditWorkflow_030", heroPreview.CombatSkills.Count, heroPreview.CampingSkills.Count) +
-                EditorText.Format("MainWindow_EditWorkflow_031", preparedHeroEdit.Preview.UpgradePurchaseCount) +
-                $"{targetStagecoach} {preparedHeroEdit.Preview.ExistingCandidates} → {preparedHeroEdit.Preview.ResultingCandidates}，" +
-                $"GUID {preparedHeroEdit.Preview.CandidateGuid}。";
-            AppendStatus(
-                EditorText.Format("MainWindow_EditWorkflow_032", targetStagecoach, heroPreview.Name, heroPreview.HeroClass, heroPreview.ResolveLevel) +
-                EditorText.Format("MainWindow_EditWorkflow_033", heroPreview.ResolveXp, heroPreview.WeaponRank, heroPreview.ArmourRank) +
-                EditorText.Format("MainWindow_EditWorkflow_034", string.Join(", ", heroPreview.PositiveQuirks)) +
-                EditorText.Format("MainWindow_EditWorkflow_035", string.Join(", ", heroPreview.NegativeQuirks)) +
-                EditorText.Format("MainWindow_EditWorkflow_036", string.Join(", ", heroPreview.Diseases)) +
-                EditorText.Format("MainWindow_EditWorkflow_037", string.Join(", ", heroPreview.CombatSkills)) +
-                EditorText.Format("MainWindow_EditWorkflow_038", string.Join(", ", heroPreview.CampingSkills)) +
-                EditorText.Format("MainWindow_EditWorkflow_039", preparedHeroEdit.Preview.UpgradePurchaseCount));
-            foreach (var warning in heroPreview.Warnings)
-            {
-                AppendStatus(EditorText.Format("MainWindow_EditWorkflow_040", warning), level: DiagnosticLogLevel.Warning);
-            }
-            AppendStatus(EditorText.Format("MainWindow_EditWorkflow_041", preparedHeroEdit.WorkspaceDirectory));
+            details.Add(EditorText.Format("MainWindow_EditWorkflow_041", preparedHeroEdit.WorkspaceDirectory));
+            AppendStatus(string.Join(Environment.NewLine, details));
+            if (warnings.Count > 0) AppendStatus(string.Join(Environment.NewLine, warnings), level: DiagnosticLogLevel.Warning);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)
@@ -255,6 +214,99 @@ public partial class MainWindow : Window
                 EditorText.Format("MainWindow_EditWorkflow_042", ProfileDirectoryTextBox.Text.Trim(), CatalogTabs.SelectedIndex));
             AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_043", ex.Message), "Save edit: preview failure status", DiagnosticLogLevel.Error);
         }
+    }
+
+    private void ShowCatalogPreview((string Summary, string Warning) text)
+    {
+        PreviewSummaryTextBlock.Text = text.Summary;
+        PreviewWarningTextBlock.Text = text.Warning;
+        PreviewWarningTextBlock.Visibility = text.Warning.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        PreviewSummaryScroll.ScrollToTop();
+        PreviewWarningScroll.ScrollToTop();
+        if (text.Warning.Length > 0)
+        {
+            var key = CatalogTabs.SelectedIndex switch
+            {
+                0 => "MainWindow_EditWorkflow_009",
+                1 => "MainWindow_EditWorkflow_022",
+                _ => "MainWindow_EditWorkflow_024"
+            };
+            AppendStatus(EditorText.Format(key, text.Warning), level: DiagnosticLogLevel.Warning);
+        }
+    }
+
+    private static (string, string) DescribeItems(PreparedQuantityItemEdit edit)
+    {
+        var lines = new List<string>();
+        var warnings = new List<string>();
+        var first = edit.Changes[0].Preview;
+        var last = edit.Changes[^1].Preview;
+        if (edit.Changes.Count > 1)
+            lines.Add(EditorText.Format("MultiSelection_Items", edit.Changes.Count, first.TargetAmount));
+        foreach (var (item, preview) in edit.Changes)
+        {
+            var name = EditorText.ContentName(item.LocalizedName, item.DisplayId);
+            lines.Add($"{name} / {preview.ItemId} · {FormatItemStorage(item)} · " +
+                EditorText.Format("MainWindow_EditWorkflow_006", preview.ExistingAmount, preview.TargetAmount) +
+                (preview.CreatedEntry && preview.StorageKind != QuantityItemStorageKind.RaidInventory
+                    ? EditorText.Get("MainWindow_EditWorkflow_008") : string.Empty));
+            var warning = FormatQuantityItemBoundaryWarning(item);
+            if (warning.Length > 0) warnings.Add($"{name} · {warning}");
+        }
+        if (first.StorageKind == QuantityItemStorageKind.RaidInventory)
+            lines[0] += EditorText.Format("MainWindow_EditWorkflow_007", first.ExistingInventoryEntries,
+                last.ResultingInventoryEntries) + FormatStorageCapacity(last.InventoryCapacity);
+        return (string.Join(Environment.NewLine, lines), string.Join(Environment.NewLine, warnings));
+    }
+
+    private (string, string) DescribeTrinkets(PreparedTrinketEdit edit)
+    {
+        var first = edit.Changes[0].Preview;
+        var last = edit.Changes[^1].Preview;
+        var lines = new List<string>();
+        var warnings = new List<string>();
+        var slots = EditorText.Format("MainWindow_EditWorkflow_019", first.ExistingInventoryEntries,
+            last.ResultingInventoryEntries) + FormatStorageCapacity(_trinketStorage);
+        var batch = edit.Changes.Count > 1;
+        if (batch)
+            lines.Add(EditorText.Format("MultiSelection_Trinkets", edit.Changes.Count, first.RequestedCopies,
+                last.ResultingInventoryEntries - first.ExistingInventoryEntries) + " · " + slots);
+        foreach (var (trinket, preview) in edit.Changes)
+        {
+            var name = EditorText.ContentName(trinket.LocalizedName, trinket.Id);
+            lines.Add($"{name} / " + EditorText.Format("MainWindow_EditWorkflow_017", trinket.Id,
+                preview.ExistingCopies, preview.ResultingCopies) +
+                EditorText.Format("MainWindow_EditWorkflow_018", FormatDefinitionLimit(preview.DefinitionLimit)) +
+                (batch ? "" : $" · +{preview.RequestedCopies} · {slots}"));
+            if (preview.ExceedsDefinitionLimit)
+                warnings.Add($"{name} / {trinket.Id} · " + EditorText.Format("MainWindow_EditWorkflow_020",
+                    preview.DefinitionLimit) + EditorText.Get("MainWindow_EditWorkflow_021"));
+        }
+        return (string.Join(Environment.NewLine, lines), string.Join(Environment.NewLine, warnings));
+    }
+
+    private static string PoolName(StagecoachHeroMutationPreview preview) =>
+        EditorText.Get(preview.TargetPool == StagecoachRecruitPool.Shard
+            ? "MainWindow_EditWorkflow_025" : "MainWindow_EditWorkflow_026");
+
+    private static (string, string) DescribeHeroes(PreparedStagecoachHeroEdit edit)
+    {
+        var first = edit.Changes[0];
+        var lines = new List<string>();
+        var batch = edit.Changes.Count > 1;
+        if (batch)
+            lines.Add(EditorText.Format("MultiSelection_Heroes", edit.Changes.Count, first.Candidate.ResolveLevel,
+                FormatSelectedQuirks(first.Candidate)));
+        foreach (var (hero, preview) in edit.Changes)
+        {
+            lines.Add(EditorText.Format("MainWindow_EditWorkflow_027", hero.Name, hero.HeroClass, hero.ResolveLevel, hero.ResolveXp) +
+                EditorText.Format("MainWindow_EditWorkflow_028", hero.WeaponRank, hero.ArmourRank, hero.CurrentHp.ToString("0.##", CultureInfo.InvariantCulture)) +
+                (batch ? "" : EditorText.Format("MainWindow_EditWorkflow_029", FormatSelectedQuirks(hero))) +
+                EditorText.Format("MainWindow_EditWorkflow_030", hero.CombatSkills.Count, hero.CampingSkills.Count) +
+                EditorText.Format("MainWindow_EditWorkflow_031", preview.UpgradePurchaseCount) +
+                $"{PoolName(preview)} {preview.ExistingCandidates} → {preview.ResultingCandidates} · GUID {preview.CandidateGuid}");
+        }
+        return (string.Join(Environment.NewLine, lines), FormatHeroPreviewWarnings(first.Preview));
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
@@ -266,67 +318,40 @@ public partial class MainWindow : Window
             return;
         }
 
-        var isItemEdit = _preparedQuantityItemEdit is not null;
-        var isHeroEdit = _preparedHeroEdit is not null;
-        var isEventEdit = _preparedTownEventEdit is not null;
-        string profileDirectory;
-        string changeSummary;
-        string definitionLimitWarningText;
-        if (isItemEdit)
+        string profileDirectory, changeSummary, definitionLimitWarningText, operationDetails;
+        if (_preparedQuantityItemEdit is { } item)
         {
-            profileDirectory = _preparedQuantityItemEdit!.Profile.ProfileDirectory;
-            changeSummary =
-                EditorText.Format("MainWindow_EditWorkflow_044", _preparedQuantityItemEdit.Item.DisplayId) +
-                EditorText.Format("MainWindow_EditWorkflow_045", _preparedQuantityItemEdit.Preview.ExistingAmount) +
-                $"{_preparedQuantityItemEdit.Preview.TargetAmount}";
-            definitionLimitWarningText = FormatQuantityItemBoundaryWarning(_preparedQuantityItemEdit.Item);
+            profileDirectory = item.Profile.ProfileDirectory;
+            (changeSummary, definitionLimitWarningText) = DescribeItems(item);
+            operationDetails = SaveEditLogFormatter.Describe(item);
         }
-        else if (isEventEdit)
+        else if (_preparedTownEventEdit is { } townEvent)
         {
-            profileDirectory = _preparedTownEventEdit!.Profile.ProfileDirectory;
-            changeSummary = FormatTownEventPreview(_preparedTownEventEdit.Preview);
+            profileDirectory = townEvent.Profile.ProfileDirectory;
+            changeSummary = operationDetails = FormatTownEventPreview(townEvent.Preview);
             definitionLimitWarningText = string.Empty;
         }
-        else if (isHeroEdit)
+        else if (_preparedHeroEdit is { } heroes)
         {
-            profileDirectory = _preparedHeroEdit!.Profile.ProfileDirectory;
-            var targetStagecoach = _preparedHeroEdit.Preview.TargetPool == StagecoachRecruitPool.Shard
-                ? EditorText.Get("MainWindow_EditWorkflow_025")
-                : EditorText.Get("MainWindow_EditWorkflow_026");
-            changeSummary =
-                EditorText.Format("MainWindow_EditWorkflow_046", targetStagecoach, _preparedHeroCandidatePreview?.Name, _preparedHeroCandidatePreview?.HeroClass) +
-                EditorText.Format("MainWindow_EditWorkflow_047", _preparedHeroCandidatePreview?.ResolveLevel, _preparedHeroCandidatePreview?.ResolveXp) +
-                EditorText.Format("MainWindow_EditWorkflow_048", _preparedHeroCandidatePreview?.WeaponRank, _preparedHeroCandidatePreview?.ArmourRank) +
-                EditorText.Format("MainWindow_EditWorkflow_049", _preparedHeroEdit.Preview.UpgradePurchaseCount) +
-                $"GUID {_preparedHeroEdit.Preview.CandidateGuid}；" +
-                EditorText.Format("MainWindow_EditWorkflow_050", FormatSelectedQuirks(_preparedHeroCandidatePreview));
-            definitionLimitWarningText = FormatHeroPreviewWarnings(_preparedHeroEdit.Preview);
+            profileDirectory = heroes.Profile.ProfileDirectory;
+            (changeSummary, definitionLimitWarningText) = DescribeHeroes(heroes);
+            operationDetails = SaveEditLogFormatter.Describe(heroes);
         }
         else
         {
-            profileDirectory = _preparedTrinketEdit!.Profile.ProfileDirectory;
-            changeSummary =
-                EditorText.Format("MainWindow_EditWorkflow_051", _preparedTrinketEdit.Preview.RequestedCopies, _preparedTrinketEdit.Trinket.Id);
-            definitionLimitWarningText = _preparedTrinketEdit.Preview.ExceedsDefinitionLimit
-                ? EditorText.Format("MainWindow_EditWorkflow_052", _preparedTrinketEdit.Preview.ResultingCopies) +
-                  EditorText.Format("MainWindow_EditWorkflow_053", _preparedTrinketEdit.Preview.DefinitionLimit)
-                : string.Empty;
+            var trinkets = _preparedTrinketEdit!;
+            profileDirectory = trinkets.Profile.ProfileDirectory;
+            (changeSummary, definitionLimitWarningText) = DescribeTrinkets(trinkets);
+            operationDetails = SaveEditLogFormatter.Describe(trinkets);
         }
-
-        var operationDetails = isEventEdit ? FormatTownEventPreview(_preparedTownEventEdit!.Preview) : isItemEdit
-            ? SaveEditLogFormatter.Describe(_preparedQuantityItemEdit!)
-            : isHeroEdit
-                ? SaveEditLogFormatter.Describe(_preparedHeroEdit!, _preparedHeroCandidatePreview)
-                : SaveEditLogFormatter.Describe(_preparedTrinketEdit!);
         var definitionLimitWarning = string.IsNullOrWhiteSpace(definitionLimitWarningText)
             ? string.Empty
             : EditorText.Format("MainWindow_EditWorkflow_054", definitionLimitWarningText);
         var confirmationRevision = _editRevision;
         var confirmation = ThemedDialog.Confirm(
             this,
-            EditorText.Format("MainWindow_EditWorkflow_055", changeSummary) +
-            $"{profileDirectory}" + definitionLimitWarning + "\n\n" +
-            EditorText.Get("MainWindow_EditWorkflow_056"),
+            EditorText.Format("MainWindow_EditWorkflow_055", profileDirectory) + EditorText.Get("MainWindow_EditWorkflow_056") +
+            definitionLimitWarning + "\n\n" + changeSummary,
             EditorText.Get("MainWindow_EditWorkflow_057"));
         if (!confirmation)
         {
@@ -382,6 +407,7 @@ public partial class MainWindow : Window
             AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_061", operationDetails, backupDirectory), "Save edit: success diagnostics");
 
             _completedCommit = written.Commit;
+            if (CurrentCatalogGrid is { } grid && SelectedKeys(grid).Count > 1) ClearSelection(grid);
             return backupDirectory;
         }
         catch (Exception ex)

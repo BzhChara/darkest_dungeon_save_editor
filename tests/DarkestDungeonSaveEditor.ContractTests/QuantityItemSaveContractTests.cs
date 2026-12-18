@@ -266,8 +266,30 @@ internal static partial class ContractSuite
             ReadRevision(quantityRaidPath).SequenceEqual(new byte[] { 0x00, 0x00, 0x4A, 0x70 }),
             "A raid quantity commit must write the requested stacks and preserve the DSON revision.");
 
+        // All four slots are occupied. Reducing torches from two stacks to one must make room for
+        // bandages, even though the new item comes first and the catalog still reports six torches.
+        var bandage = autoRaidCatalog.Items.Single(item => item.InventoryType == "supply" && item.ItemId == "bandage");
+        var fullPackHash = ComputeSha256(quantityRaidPath);
+        var overflow = await CaptureSaveFailureAsync(() => quantityService.PrepareQuantityItemsAsync(
+            quantityProfile, [bandage, serviceRaidTorch], 9, quantityActiveContent));
+        Assert(overflow is InvalidOperationException && ComputeSha256(quantityRaidPath) == fullPackHash,
+            "An over-capacity batch must leave all stacks alone.");
+        var swap = await quantityService.PrepareQuantityItemsAsync(
+            quantityProfile, [bandage, serviceRaidTorch], 5, quantityActiveContent);
+        Assert(swap.Changes is [{ Preview: { ExistingAmount: 10, ResultingInventoryEntries: 3 } },
+                { Preview: { ExistingAmount: 0, ResultingInventoryEntries: 4 } }],
+            "A raid batch must release slots before adding stacks.");
+        VerifySaveJournal((await quantityService.CommitAsync(swap)).BackupDirectory, "set-quantity-item");
+        await codec.DecodeAsync(quantityRaidPath, quantityCommittedRaidDecodedPath);
+        var swapped = JsonNode.Parse(File.ReadAllText(quantityCommittedRaidDecodedPath))!.AsObject();
+        Assert(RaidInventorySaveEditor.CountAmount(swapped, serviceRaidTorch) == 5 &&
+            RaidInventorySaveEditor.CountAmount(swapped, bandage) == 5 &&
+            File.ReadAllBytes(quantityEstatePath).SequenceEqual(quantityEstateBytesBeforeRaidEdit),
+            "A full-pack batch must persist both amounts without changing town.");
+        Console.WriteLine("PASS: full raid inventory frees slots before growing other items and rejects excess stacks.");
+
         var beforeSceneChange = await quantityService.PrepareQuantityItemEditAsync(
-            quantityProfile, serviceRaidTorch, 11, quantityActiveContent);
+            quantityProfile, serviceRaidTorch, 4, quantityActiveContent);
         quantityGameRoot["base_root"]!["inraid"] = false;
         quantityGameRoot["base_root"]!["raiddungeon"] = "none";
         File.WriteAllText(quantityDecodedGamePath, quantityGameRoot.ToJsonString(), new UTF8Encoding(false));

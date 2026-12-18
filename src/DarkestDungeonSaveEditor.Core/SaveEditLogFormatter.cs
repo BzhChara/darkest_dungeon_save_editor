@@ -3,19 +3,23 @@ namespace DarkestDungeonSaveEditor.Core;
 public static class SaveEditLogFormatter
 {
     public static string Describe(PreparedQuantityItemEdit edit) =>
-        Context(edit.SessionId, edit.Profile) + EditorText.Format("SaveEditLogFormatter_001", edit.Item.InventoryType, edit.Item.ItemId) +
-        EditorText.Format("SaveEditLogFormatter_002", FormatStorage(edit.Preview.StorageKind), edit.Preview.ExistingAmount, edit.Preview.TargetAmount) +
-        EditorText.Format("SaveEditLogFormatter_003", edit.Preview.MatchingEntries, edit.Preview.ResultingMatchingEntries);
+        Context(edit.SessionId, edit.Profile) + string.Join(Environment.NewLine, edit.Changes.Select(c =>
+            EditorText.Format("SaveEditLogFormatter_001", c.Item.InventoryType, c.Item.ItemId) +
+            EditorText.Format("SaveEditLogFormatter_002", FormatStorage(c.Preview.StorageKind), c.Preview.ExistingAmount, c.Preview.TargetAmount) +
+            EditorText.Format("SaveEditLogFormatter_003", c.Preview.MatchingEntries, c.Preview.ResultingMatchingEntries)));
 
     public static string Describe(PreparedTrinketEdit edit) =>
-        Context(edit.SessionId, edit.Profile) + EditorText.Format("SaveEditLogFormatter_004", edit.Trinket.Id) +
-        EditorText.Format("SaveEditLogFormatter_005", edit.Preview.ExistingCopies, edit.Preview.ResultingCopies, edit.Preview.RequestedCopies);
+        Context(edit.SessionId, edit.Profile) + string.Join(Environment.NewLine, edit.Changes.Select(c =>
+            EditorText.Format("SaveEditLogFormatter_004", c.Trinket.Id) +
+            EditorText.Format("SaveEditLogFormatter_005", c.Preview.ExistingCopies, c.Preview.ResultingCopies, c.Preview.RequestedCopies)));
 
-    public static string Describe(PreparedStagecoachHeroEdit edit, StagecoachHeroCandidatePreview? hero) =>
-        Context(edit.SessionId, edit.Profile) + EditorText.Format("SaveEditLogFormatter_006", edit.Preview.HeroClass) +
-        EditorText.Format("SaveEditLogFormatter_008", hero?.Name ?? EditorText.Get("SaveEditLogFormatter_007"), hero?.ResolveLevel.ToString() ?? EditorText.Get("SaveEditLogFormatter_007"), edit.Preview.CandidateGuid) +
-        EditorText.Format("SaveEditLogFormatter_009", (edit.Preview.TargetPool == StagecoachRecruitPool.Shard ? EditorText.Get("MainWindow_EditWorkflow_025") : EditorText.Get("MainWindow_EditWorkflow_026"))) +
-        EditorText.Format("SaveEditLogFormatter_010", edit.Preview.ExistingCandidates, edit.Preview.ResultingCandidates);
+    public static string Describe(PreparedStagecoachHeroEdit edit) =>
+        Context(edit.SessionId, edit.Profile) + string.Join(Environment.NewLine, edit.Changes.Select(c =>
+            EditorText.Format("SaveEditLogFormatter_006", c.Preview.HeroClass) +
+            EditorText.Format("SaveEditLogFormatter_008", c.Candidate.Name, c.Candidate.ResolveLevel, c.Preview.CandidateGuid) +
+            EditorText.Format("SaveEditLogFormatter_009", EditorText.Get(c.Preview.TargetPool == StagecoachRecruitPool.Shard
+                ? "MainWindow_EditWorkflow_025" : "MainWindow_EditWorkflow_026")) +
+            EditorText.Format("SaveEditLogFormatter_010", c.Preview.ExistingCandidates, c.Preview.ResultingCandidates)));
 
     private static string Context(string sessionId, SaveProfile profile) =>
         EditorText.Format("SaveEditLogFormatter_011", sessionId, profile.ProfileId, profile.ProfileDirectory);

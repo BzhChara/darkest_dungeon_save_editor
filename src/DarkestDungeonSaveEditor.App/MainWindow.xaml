@@ -335,14 +335,16 @@
                     <TabControl x:Name="CatalogTabs" Grid.Row="0" Margin="0,0,0,8"
                                 SelectionChanged="CatalogTabs_SelectionChanged">
                         <TabItem x:Name="ItemTab" Header="{local:Text MainWindow_State_001}">
-                            <DataGrid x:Name="ItemGrid"
+                            <local:CatalogDataGrid x:Name="ItemGrid" Style="{StaticResource {x:Type DataGrid}}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
-                                      SelectionMode="Single"
+                                      SelectionMode="Extended"
                                       RowDetailsVisibilityMode="VisibleWhenSelected"
                                       AreRowDetailsFrozen="True"
                                       VirtualizingPanel.ScrollUnit="Pixel"
-                                      SelectionChanged="ItemGrid_SelectionChanged"
+                                      SelectionChanged="CatalogGrid_SelectionChanged"
+                                      PreviewKeyDown="CatalogGrid_PreviewKeyDown"
+                                      PreviewMouseLeftButtonDown="CatalogGrid_PreviewMouseLeftButtonDown"
                                       CanUserAddRows="False"
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
@@ -387,17 +389,19 @@
                                     <DataGridTextColumn Header="{local:Text BattleEncounterSelectionDialog_029}" Binding="{Binding Source}" Width="1.75*" MinWidth="135"
                                                         ElementStyle="{StaticResource DataGridTextElementStyle}" />
                                 </DataGrid.Columns>
-                            </DataGrid>
+                            </local:CatalogDataGrid>
                         </TabItem>
                         <TabItem Header="{local:Text MainWindow_033}">
-                            <DataGrid x:Name="TrinketGrid"
+                            <local:CatalogDataGrid x:Name="TrinketGrid" Style="{StaticResource {x:Type DataGrid}}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
-                                      SelectionMode="Single"
+                                      SelectionMode="Extended"
                                       RowDetailsVisibilityMode="VisibleWhenSelected"
                                       AreRowDetailsFrozen="True"
                                       VirtualizingPanel.ScrollUnit="Pixel"
-                                      SelectionChanged="TrinketGrid_SelectionChanged"
+                                      SelectionChanged="CatalogGrid_SelectionChanged"
+                                      PreviewKeyDown="CatalogGrid_PreviewKeyDown"
+                                      PreviewMouseLeftButtonDown="CatalogGrid_PreviewMouseLeftButtonDown"
                                       CanUserAddRows="False"
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
@@ -419,7 +423,7 @@
                                     <DataGridTextColumn Header="{local:Text BattleEncounterSelectionDialog_029}" Binding="{Binding Source}" Width="1.8*" MinWidth="180"
                                                         ElementStyle="{StaticResource DataGridTextElementStyle}" />
                                     </DataGrid.Columns>
-                            </DataGrid>
+                            </local:CatalogDataGrid>
                         </TabItem>
                         <TabItem x:Name="EventTab" Header="{local:Text TownEvent_Tab}">
                             <DataGrid x:Name="EventGrid"
@@ -460,14 +464,16 @@
                             </DataGrid>
                         </TabItem>
                         <TabItem Header="{local:Text MainWindow_037}">
-                            <DataGrid x:Name="HeroGrid"
+                            <local:CatalogDataGrid x:Name="HeroGrid" Style="{StaticResource {x:Type DataGrid}}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
-                                      SelectionMode="Single"
+                                      SelectionMode="Extended"
                                       RowDetailsVisibilityMode="VisibleWhenSelected"
                                       AreRowDetailsFrozen="True"
                                       VirtualizingPanel.ScrollUnit="Pixel"
-                                      SelectionChanged="HeroGrid_SelectionChanged"
+                                      SelectionChanged="CatalogGrid_SelectionChanged"
+                                      PreviewKeyDown="CatalogGrid_PreviewKeyDown"
+                                      PreviewMouseLeftButtonDown="CatalogGrid_PreviewMouseLeftButtonDown"
                                       CanUserAddRows="False"
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
@@ -494,7 +500,7 @@
                                     <DataGridTextColumn Header="{local:Text MainWindow_041}" Binding="{Binding LevelSummary}" Width="1.0*" MinWidth="90"
                                                         ElementStyle="{StaticResource DataGridTextElementStyle}" />
                                     </DataGrid.Columns>
-                            </DataGrid>
+                            </local:CatalogDataGrid>
                         </TabItem>
                         <TabItem x:Name="BattleTab" Header="{local:Text MainWindow_042}">
                             <Grid>
@@ -514,16 +520,20 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ScrollViewer x:Name="PreviewSummaryScroll" Grid.Row="0" Grid.Column="0"
-                                      Margin="2,0,16,0" VerticalAlignment="Center" Focusable="False"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <TextBlock x:Name="PreviewSummaryTextBlock" TextWrapping="Wrap" />
-                        </ScrollViewer>
+                        <DockPanel Grid.Row="0" Grid.Column="0" Margin="2,0,16,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="SelectionSummary" DockPanel.Dock="Top" Visibility="Collapsed"
+                                       Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" ToolTip="{local:Text MultiSelection_Hint}" />
+                            <ScrollViewer x:Name="PreviewSummaryScroll" Focusable="False"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock x:Name="PreviewSummaryTextBlock" TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </DockPanel>
                         <Button x:Name="PreviewButton" Grid.Row="0" Grid.Column="1"
                                 MinWidth="210" Margin="0,0,8,0"
                                 Style="{StaticResource GoldButtonStyle}"
                                 Content="{local:Text MainWindow_State_011}"
-                                IsEnabled="False" Click="Preview_Click" />
+                                IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="Preview_Click" />
                         <Button x:Name="ApplyButton" Grid.Row="0" Grid.Column="2"
                                 MinWidth="140" Margin="0"
                                 Style="{StaticResource PrimaryButtonStyle}"

@@ -26,6 +26,9 @@ public partial class MainWindow : Window
         {
             LocalizedUi.Set(ItemTab, HeaderedContentControl.HeaderProperty, () => EditorText.Get("MainWindow_State_001"));
         }
+        _itemKeys.Clear();
+        _trinketIds.Clear();
+        _heroIds.Clear();
         _allItems = [];
         _allTrinkets = [];
         _allHeroes = [];
@@ -67,6 +70,7 @@ public partial class MainWindow : Window
             PreviewButton.IsEnabled = false;
         }
         UpdateInitialQuirkSelectionSummary();
+        UpdateSelectionSummary();
         UpdateEnabledState();
     }
 
@@ -80,7 +84,6 @@ public partial class MainWindow : Window
         _preparedTrinketEdit = null;
         _preparedHeroEdit = null;
         _preparedTownEventEdit = null;
-        _preparedHeroCandidatePreview = null;
         _editService = null;
         if (ApplyButton is not null)
         {
@@ -100,10 +103,15 @@ public partial class MainWindow : Window
         UpdateEventAvailability();
     }
 
+    private static string FormatSelectionIssue(int count, string id, string reason) =>
+        count > 1 ? $"{id} · {reason}" : reason;
+
     private string SelectedInventoryIdentityIssue => CatalogTabs?.SelectedIndex switch
     {
-        0 when ItemGrid?.SelectedItem is ItemRow row => row.Definition.SaveIdentityIssue,
-        1 when TrinketGrid?.SelectedItem is TrinketRow row => row.Definition.SaveIdentityIssue,
+        0 when ChosenItems.FirstOrDefault(d => d.SaveIdentityIssue.Length > 0) is { } item =>
+            FormatSelectionIssue(_itemKeys.Count, item.DisplayId, item.SaveIdentityIssue),
+        1 when ChosenTrinkets.FirstOrDefault(d => d.SaveIdentityIssue.Length > 0) is { } trinket =>
+            FormatSelectionIssue(_trinketIds.Count, trinket.Id, trinket.SaveIdentityIssue),
         _ => string.Empty
     };
 
@@ -116,10 +124,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private HeroGenerationAvailability? SelectedHeroGenerationAvailability =>
-        HeroGrid?.SelectedItem is HeroRow hero && HeroLevelComboBox?.SelectedItem is HeroLevelChoice level
-            ? hero.Definition.GenerationAvailability.SingleOrDefault(item => item.ResolveLevel == level.ResolveLevel)
-            : null;
+    private string HeroSelectionIssue()
+    {
+        if (HeroLevelComboBox?.SelectedItem is not HeroLevelChoice level) return EditorText.Get("MainWindow_Presentation_001");
+        foreach (var hero in ChosenHeroes)
+        {
+            var availability = hero.GenerationAvailability.SingleOrDefault(a => a.ResolveLevel == level.ResolveLevel);
+            if (availability is not { CanGenerate: true })
+            {
+                var reason = availability?.UnavailableReason ?? EditorText.Get("MainWindow_RowModels_008");
+                return FormatSelectionIssue(_heroIds.Count, hero.Id, reason);
+            }
+        }
+        return string.Empty;
+    }
 
     private void UpdateHeroGenerationAvailability()
     {
@@ -128,16 +146,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        var availability = SelectedHeroGenerationAvailability;
+        var issue = HeroSelectionIssue();
         PreviewButton.IsEnabled = CatalogTabs.IsEnabled && CanPreviewCurrentTab();
         if (_quantitySaveContext != QuantityItemSaveContext.Town)
         {
             PreviewWarningTextBlock.Text = EditorText.Get("TownOnlyOperation");
             PreviewWarningTextBlock.Visibility = Visibility.Visible;
         }
-        else if (availability is { CanGenerate: false })
+        else if (issue.Length > 0 && _heroIds.Count > 0)
         {
-            PreviewWarningTextBlock.Text = availability.UnavailableReason;
+            PreviewWarningTextBlock.Text = issue;
             PreviewWarningTextBlock.Visibility = Visibility.Visible;
         }
     }
@@ -167,11 +185,11 @@ public partial class MainWindow : Window
         HeroLevelComboBox.IsEnabled = !busy && !_gameRunning &&
             CatalogTabs.SelectedIndex == HeroTabIndex &&
             _heroCatalog is not null &&
-            HeroGrid.SelectedItem is HeroRow;
+            _heroIds.Count > 0;
         InitialQuirksButton.IsEnabled = !busy && _syncReady && !_gameRunning &&
             CatalogTabs.SelectedIndex == HeroTabIndex &&
             _heroCatalog is not null &&
-            HeroGrid.SelectedItem is HeroRow;
+            _heroIds.Count > 0;
         PreviewButton.IsEnabled = !busy && CanPreviewCurrentTab();
         UpdateInventoryIdentityWarning();
         UpdateEventAvailability();
@@ -229,12 +247,12 @@ public partial class MainWindow : Window
 
         return CatalogTabs.SelectedIndex switch
         {
-            0 => ItemGrid.SelectedItem is ItemRow && SelectedInventoryIdentityIssue.Length == 0,
-            1 => TrinketGrid.SelectedItem is TrinketRow && SelectedInventoryIdentityIssue.Length == 0,
+            0 => _itemKeys.Count > 0 && SelectedInventoryIdentityIssue.Length == 0,
+            1 => _trinketIds.Count > 0 && SelectedInventoryIdentityIssue.Length == 0,
             EventTabIndex => _quantitySaveContext == QuantityItemSaveContext.Town &&
                 EventGrid.SelectedItem is TownEventRow row && TownEventAvailability.UnavailableReason(row.Definition).Length == 0,
             HeroTabIndex => _quantitySaveContext == QuantityItemSaveContext.Town && _heroCatalog is not null &&
-                 SelectedHeroGenerationAvailability is { CanGenerate: true },
+                 _heroIds.Count > 0 && HeroSelectionIssue().Length == 0,
             _ => false
         };
     }
@@ -257,9 +275,8 @@ public partial class MainWindow : Window
         CatalogValueColumn.MinWidth = isHeroTab ? 190 : 116;
         CatalogToolsPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
         CatalogActionPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
-        // Long event effects and quest warnings must leave the selection list usable.
-        PreviewSummaryScroll.MaxHeight = isEventTab ? 58 : double.PositiveInfinity;
-        PreviewWarningScroll.MaxHeight = isEventTab ? 76 : double.PositiveInfinity;
+        UpdateSelectionSummary();
+        PreviewButton.ToolTip = CurrentCatalogGrid is null ? null : EditorText.Get("MultiSelection_Hint");
         PreviewButton.Content = isEventTab ? EditorText.Get("TownEvent_Preview") : isHeroTab
             ? EditorText.Get("MainWindow_State_009")
             : isItemTab
@@ -272,7 +289,7 @@ public partial class MainWindow : Window
         HeroLevelComboBox.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         HeroLevelComboBox.IsEnabled = isHeroTab &&
             _heroCatalog is not null &&
-            HeroGrid.SelectedItem is HeroRow;
+            _heroIds.Count > 0;
         InitialQuirksButton.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         ShowUnusedItemsCheckBox.Visibility = isItemTab ? Visibility.Visible :
             isHeroTab || isBattleTab ? Visibility.Collapsed : Visibility.Hidden;
@@ -282,7 +299,7 @@ public partial class MainWindow : Window
         InitialQuirkSelectionSummaryTextBlock.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         InitialQuirksButton.IsEnabled = isHeroTab &&
             _heroCatalog is not null &&
-            HeroGrid.SelectedItem is HeroRow;
+            _heroIds.Count > 0;
         UpdateInitialQuirkSelectionSummary();
         UpdateEnabledState();
         UpdateHeroGenerationAvailability();

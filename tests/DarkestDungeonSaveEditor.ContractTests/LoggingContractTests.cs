@@ -190,19 +190,20 @@ internal static partial class ContractSuite
     private static void VerifyAppliedEditLogContracts(SaveProfile profile)
     {
         var item = new QuantityItemDefinition("supply", "torch", QuantityItemStorageKind.RaidInventory, 8, true, 2, "base", "fixture", false, ["base"]);
-        var quantity = new PreparedQuantityItemEdit("quantity-op", profile, item,
-            new QuantityItemMutationPreview("torch", QuantityItemStorageKind.RaidInventory, 2, 10, 1, false) { ResultingMatchingEntries = 2 },
+        var quantity = new PreparedQuantityItemEdit("quantity-op", profile, [new(item,
+            new QuantityItemMutationPreview("torch", QuantityItemStorageKind.RaidInventory, 2, 10, 1, false) { ResultingMatchingEntries = 2 })],
             null!, "", "", "", "", "", "before", "after", false, DateTime.UtcNow);
         var trinket = new TrinketDefinition("trinket_probe", "common", null, null, "base", "fixture", false, [], false, ["base"]);
-        var trinketEdit = new PreparedTrinketEdit("trinket-op", profile, trinket,
-            new TrinketMutationPreview("trinket_probe", 2, 3, 5, 1, 3, null, 100),
+        var trinketEdit = new PreparedTrinketEdit("trinket-op", profile, [new(trinket,
+            new TrinketMutationPreview("trinket_probe", 2, 3, 5, 1, 3, null, 100))],
             null!, null!, null!, "", "", "", "", "", "before", "after", false, DateTime.UtcNow);
-        var heroEdit = new PreparedStagecoachHeroEdit("hero-op", profile,
-            new StagecoachHeroMutationPreview(9, "hero_probe", 100, 4, 4, 10, 2, 3, 9, 10, 20) { TargetPool = StagecoachRecruitPool.Shard },
+        var heroEdit = new PreparedStagecoachHeroEdit("hero-op", profile, [new(
+            new StagecoachHeroCandidatePreview("Test", "hero_probe", 4, 100, 4, 4, 24, 0, [], [], [], [], [], []),
+            new StagecoachHeroMutationPreview(9, "hero_probe", 100, 4, 4, 10, 2, 3, 9, 10, 20) { TargetPool = StagecoachRecruitPool.Shard })],
             null!, "", null!, null!, null!, DateTime.UtcNow);
         var quantityLog = SaveEditLogFormatter.Describe(quantity);
         var trinketLog = SaveEditLogFormatter.Describe(trinketEdit);
-        var heroLog = SaveEditLogFormatter.Describe(heroEdit, null);
+        var heroLog = SaveEditLogFormatter.Describe(heroEdit);
         Assert(quantityLog.Contains("supply/torch", StringComparison.Ordinal) && quantityLog.Contains("副本背包", StringComparison.Ordinal) &&
                quantityLog.Contains("数量=2 → 10", StringComparison.Ordinal) && quantityLog.Contains("占用条目=1 → 2", StringComparison.Ordinal) &&
                trinketLog.Contains("仓库数量=3 → 5", StringComparison.Ordinal) && heroLog.Contains("目标=碎片马车", StringComparison.Ordinal) &&

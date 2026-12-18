@@ -14,7 +14,7 @@ public partial class InitialQuirkSelectionDialog : Window
         EditorText.Get("InitialQuirkSelectionDialog_001");
     private static string CompactSingletonReason => EditorText.Get("InitialQuirkSelectionDialog_002");
     private readonly HeroClassCatalogResult _catalog;
-    private readonly HeroClassDefinition _heroClass;
+    private readonly IReadOnlyList<HeroClassDefinition> _heroClasses;
     private readonly int _resolveLevel;
     private readonly ObservableCollection<QuirkChoiceRow> _rows = [];
     private ICollectionView? _view;
@@ -24,13 +24,20 @@ public partial class InitialQuirkSelectionDialog : Window
         HeroClassDefinition heroClass,
         int resolveLevel,
         IReadOnlyCollection<string> selectedQuirkIds)
+        : this(catalog, [heroClass], resolveLevel, selectedQuirkIds) { }
+
+    internal InitialQuirkSelectionDialog(
+        HeroClassCatalogResult catalog,
+        IReadOnlyList<HeroClassDefinition> heroClasses,
+        int resolveLevel,
+        IReadOnlyCollection<string> selectedQuirkIds)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(heroClass);
+        ArgumentNullException.ThrowIfNull(heroClasses);
         ArgumentNullException.ThrowIfNull(selectedQuirkIds);
 
         _catalog = catalog;
-        _heroClass = heroClass;
+        _heroClasses = heroClasses;
         _resolveLevel = resolveLevel;
 
         InitializeComponent();
@@ -90,11 +97,7 @@ public partial class InitialQuirkSelectionDialog : Window
     {
         try
         {
-            StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(
-                _catalog,
-                _heroClass,
-                _resolveLevel,
-                quirkIds);
+            ValidateSelection(quirkIds);
             return string.Empty;
         }
         catch (InvalidOperationException ex)
@@ -173,11 +176,7 @@ public partial class InitialQuirkSelectionDialog : Window
         var selectedIds = GetSelectedIds();
         try
         {
-            StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(
-                _catalog,
-                _heroClass,
-                _resolveLevel,
-                selectedIds);
+            ValidateSelection(selectedIds);
         }
         catch (InvalidOperationException ex)
         {
@@ -189,14 +188,10 @@ public partial class InitialQuirkSelectionDialog : Window
         DialogResult = true;
     }
 
-    private void ValidateCurrentSelection()
-    {
-        StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(
-            _catalog,
-            _heroClass,
-            _resolveLevel,
-            GetSelectedIds());
-    }
+    private void ValidateCurrentSelection() => ValidateSelection(GetSelectedIds());
+
+    private void ValidateSelection(IReadOnlyCollection<string> ids) =>
+        StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(_catalog, _heroClasses, _resolveLevel, ids);
 
     private string[] GetSelectedIds()
     {

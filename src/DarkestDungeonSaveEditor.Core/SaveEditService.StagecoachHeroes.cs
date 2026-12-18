@@ -8,15 +8,44 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
-    public async Task<PreparedStagecoachHeroEdit> PrepareStagecoachHeroEditAsync(
+    public Task<PreparedStagecoachHeroEdit> PrepareStagecoachHeroesAsync(
+        SaveProfile profile, IReadOnlyList<HeroClassDefinition> heroes, int level,
+        IReadOnlyCollection<string> selectedQuirks, HeroClassCatalogResult expectedCatalog,
+        ActiveContentSnapshot activeContent, CancellationToken cancellationToken = default)
+    {
+        if (heroes.Count == 0) throw new InvalidOperationException(EditorText.Get("MainWindow_CatalogInteraction_001"));
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var candidates = new List<GeneratedStagecoachHeroCandidate>(heroes.Count);
+        foreach (var hero in heroes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ids.Add(hero.Id)) throw new InvalidOperationException(EditorText.Format("MultiSelection_Duplicate", hero.Id));
+            try
+            {
+                candidates.Add(StagecoachHeroCandidateFactory.Generate(expectedCatalog, hero,
+                    RandomNumberGenerator.GetInt32(int.MaxValue), level, selectedQuirks));
+            }
+            catch (InvalidOperationException error) when (heroes.Count > 1)
+            {
+                throw new InvalidOperationException($"{hero.Id} · {error.Message}", error);
+            }
+        }
+        return PrepareCandidatesAsync(profile, candidates, expectedCatalog, activeContent, cancellationToken);
+    }
+
+    public Task<PreparedStagecoachHeroEdit> PrepareStagecoachHeroEditAsync(
         SaveProfile profile,
         GeneratedStagecoachHeroCandidate generatedCandidate,
         HeroClassCatalogResult expectedCatalog,
         ActiveContentSnapshot activeContent,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        PrepareCandidatesAsync(profile, [generatedCandidate], expectedCatalog, activeContent, cancellationToken);
+
+    private async Task<PreparedStagecoachHeroEdit> PrepareCandidatesAsync(SaveProfile profile,
+        IReadOnlyList<GeneratedStagecoachHeroCandidate> candidates, HeroClassCatalogResult expectedCatalog,
+        ActiveContentSnapshot activeContent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(generatedCandidate);
         ArgumentNullException.ThrowIfNull(expectedCatalog);
         ArgumentNullException.ThrowIfNull(activeContent);
         ValidateProfile(profile);
@@ -35,7 +64,11 @@ public sealed partial class SaveEditService
                 "reload the content catalog.");
         }
 
-        ValidateGeneratedStagecoachCandidate(currentCatalog, generatedCandidate);
+        foreach (var candidate in candidates)
+        {
+            ArgumentNullException.ThrowIfNull(candidate);
+            ValidateGeneratedStagecoachCandidate(currentCatalog, candidate);
+        }
         var contentGuard = new PreparedStagecoachContentGuard(
             activeContent.SourceGameSha256,
             activeContent.GameMode,
@@ -94,24 +127,22 @@ public sealed partial class SaveEditService
         await _codec.DecodeAsync(townSourceCopy, townDecodedPath, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(rosterSourceCopy, rosterDecodedPath, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(upgradesSourceCopy, upgradesDecodedPath, cancellationToken).ConfigureAwait(false);
-        var townRoot = JsonSupport.ReadObject(townDecodedPath);
-        var rosterRoot = JsonSupport.ReadObject(rosterDecodedPath);
-        var upgradesRoot = JsonSupport.ReadObject(upgradesDecodedPath);
+        var updatedTown = JsonSupport.ReadObject(townDecodedPath);
+        var updatedRoster = JsonSupport.ReadObject(rosterDecodedPath);
+        var updatedUpgrades = JsonSupport.ReadObject(upgradesDecodedPath);
+        // Manual candidates share the exact selected quirks. Count the batch against the original roster once.
         var quirkLimits = StagecoachHeroSaveEditor.AnalyzeQuirkLimits(
-            townRoot,
-            rosterRoot,
-            generatedCandidate.Candidate,
-            currentCatalog.InitialQuirks);
-        var (updatedTown, updatedRoster, updatedUpgrades, mutationPreview) = StagecoachHeroSaveEditor.AddCandidate(
-            townRoot,
-            rosterRoot,
-            upgradesRoot,
-            generatedCandidate.Candidate,
-            generatedCandidate.UpgradePurchases);
-        var preview = mutationPreview with
+                updatedTown, updatedRoster, candidates[0].Candidate, currentCatalog.InitialQuirks)
+            .Select(limit => limit with { ResultingHeroes = limit.ExistingHeroes + candidates.Count }).ToArray();
+        var changes = new List<StagecoachHeroChange>(candidates.Count);
+        foreach (var candidate in candidates)
         {
-            QuirkLimits = quirkLimits
-        };
+            cancellationToken.ThrowIfCancellationRequested();
+            var pool = StagecoachHeroSaveEditor.RecruitPool(candidate.Candidate);
+            var mutation = StagecoachHeroSaveEditor.AddCandidateInPlace(updatedTown, updatedRoster, updatedUpgrades,
+                candidate.Candidate, candidate.UpgradePurchases, pool);
+            changes.Add(new(candidate.Preview, mutation with { QuirkLimits = quirkLimits }));
+        }
         JsonSupport.WriteObject(townProposedPath, updatedTown);
         JsonSupport.WriteObject(rosterProposedPath, updatedRoster);
         JsonSupport.WriteObject(upgradesProposedPath, updatedUpgrades);
@@ -165,7 +196,7 @@ public sealed partial class SaveEditService
         var prepared = new PreparedStagecoachHeroEdit(
             sessionId,
             profile,
-            preview,
+            changes,
             contentGuard,
             workspace,
             new PreparedSaveFile(

@@ -38,7 +38,6 @@ public partial class MainWindow : Window
     private PreparedQuantityItemEdit? _preparedQuantityItemEdit;
     private PreparedTrinketEdit? _preparedTrinketEdit;
     private PreparedStagecoachHeroEdit? _preparedHeroEdit;
-    private StagecoachHeroCandidatePreview? _preparedHeroCandidatePreview;
     private SaveEditService? _editService;
     private string? _catalogProfileDirectory;
     private QuantityItemSaveContext _quantitySaveContext = QuantityItemSaveContext.Town;

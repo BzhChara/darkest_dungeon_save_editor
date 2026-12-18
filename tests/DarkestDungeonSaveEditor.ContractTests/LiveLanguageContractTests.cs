@@ -44,7 +44,7 @@ internal static partial class ContractSuite
         // The language operation must retain this prepared operation, never re-prepare or write it.
         var prepared = new PreparedQuantityItemEdit("fixture-preview",
             new SaveProfile("profile_1", @"E:\fixture\profile_1", "estate", "fixture", DateTime.UtcNow),
-            item, null!, new PreparedQuantityItemContentGuard("hash", sources, item.SourcePath, "hash", []),
+            [new(item, null!)], new PreparedQuantityItemContentGuard("hash", sources, [new(item.SourcePath, true, "hash")], []),
             "", "", "", "", "", "hash", "hash", true, DateTime.UtcNow);
         Set("_preparedQuantityItemEdit", prepared);
         var revision = Get("_editRevision");

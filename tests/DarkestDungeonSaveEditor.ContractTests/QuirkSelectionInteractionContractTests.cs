@@ -166,6 +166,10 @@ internal static partial class ContractSuite
 
         using (var highLevel = new QuirkDialogSession(catalog, hero, 6, []))
             Assert(highLevel.Box("ui_flat_loss").IsEnabled, "Availability must use the selected level's armour HP.");
+        var lowHp = hero with { Id = "low_hp_class", LevelProfiles = [new HeroLevelProfile(6, 0, 0, 0, 20)] };
+        using (var group = new QuirkDialogSession(catalog, [hero, lowHp], 6, []))
+            Assert(!group.Box("ui_flat_loss").IsEnabled && group.Reason("ui_flat_loss").Contains(lowHp.Id) &&
+                group.Box("ui_flat_gain").IsEnabled, "The picker must validate shared quirks against every class's HP.");
         using (var lowLevel = new QuirkDialogSession(catalog, hero, 0, ["ui_flat_loss", "ui_percent_loss"]))
         {
             await lowLevel.ToggleAsync("ui_flat_loss");
@@ -188,6 +192,8 @@ internal static partial class ContractSuite
         public InitialQuirkSelectionDialog Window { get; }
         public QuirkDialogSession(HeroClassCatalogResult catalog, HeroClassDefinition hero, int level, string[] ids) =>
             Window = new InitialQuirkSelectionDialog(catalog, hero, level, ids);
+        public QuirkDialogSession(HeroClassCatalogResult catalog, HeroClassDefinition[] heroes, int level, string[] ids) =>
+            Window = new InitialQuirkSelectionDialog(catalog, heroes, level, ids);
         private object Row(string id) => ((IEnumerable)typeof(InitialQuirkSelectionDialog).GetField("_rows", Private)!.GetValue(Window)!)
             .Cast<object>().Single(row => (string)row.GetType().GetProperty("Id")!.GetValue(row)! == id);
         public string Reason(string id) => (string)Row(id).GetType().GetProperty("UnavailableReason")!.GetValue(Row(id))!;

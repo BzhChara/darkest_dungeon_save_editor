@@ -409,7 +409,7 @@ public partial class MainWindow : Window
                     }
                     LocalizedUi.Set(ItemTab, HeaderedContentControl.HeaderProperty, () => _quantitySaveContext == QuantityItemSaveContext.Raid
                         ? EditorText.Get("MainWindow_CatalogLoading_011") : EditorText.Get("MainWindow_CatalogLoading_012"));
-                    var hadSelectedItem = ItemTab.IsSelected && ItemGrid.SelectedItem is ItemRow;
+                    var hadSelectedItem = ItemTab.IsSelected && _itemKeys.Count > 0;
                     if (firstLoad)
                     {
                         CrashDiagnostics.SetStage("LoadCatalog: populating visible rows");
@@ -435,7 +435,7 @@ public partial class MainWindow : Window
                     {
                         var message = EditorText.Get(_quantitySaveContext == QuantityItemSaveContext.Raid
                             ? "MainWindow_ProfileSync_SwitchedToRaid" : "MainWindow_ProfileSync_SwitchedToTown");
-                        if (hadSelectedItem && ItemGrid.SelectedItem is null)
+                        if (hadSelectedItem && _itemKeys.Count == 0)
                             message = EditorText.Format("MainWindow_ProfileSync_ReselectItem", message);
                         AppendStatus(message);
                     }

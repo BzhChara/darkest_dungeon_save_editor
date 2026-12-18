@@ -1232,7 +1232,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_018">
-    <value>（定义上限 {0}） · </value>
+    <value>（定义上限 {0}）</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_019">
@@ -1335,46 +1335,6 @@
     <value>生成预览失败：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_044">
-    <value>把 {0} 的数量从 </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_045">
-    <value>{0} 修改为 </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_046">
-    <value>向{0}加入 {1} / {2} </value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_047">
-    <value>（{0}级，XP {1}，</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_048">
-    <value>武器/护甲 rank {0}/{1}；</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_049">
-    <value>个人升级记录 {0} 条；</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_050">
-    <value>初始怪癖 [{0}]）</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_051">
-    <value>加入 {0} 个 {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_052">
-    <value>写入后仓库内该饰品将有 {0} 个，</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_EditWorkflow_053">
-    <value>超过定义上限 {0}。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_054">
     <value>
 
@@ -1383,7 +1343,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_055">
-    <value>将对以下档案执行：{0}
+    <value>即将修改档案 {0}
 
 </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
@@ -5118,4 +5078,13 @@
   <data name="TownEvent_RemovedDiscount" xml:space="preserve"><value>游牧民马车折扣</value></data>
   <data name="ProfileBackup_MissingTarget" xml:space="preserve"><value>编辑器备份未包含与原文件一致的 {0}，已停止写入。</value></data>
   <data name="RaidSaveLocation_ReservedBackup" xml:space="preserve"><value>backup 是游戏的备份目录，不能用作当前远征的存档目录。</value></data>
+  <data name="MultiSelection_Duplicate" xml:space="preserve"><value>重复选择了同一个存档条目（{0}）。</value></data>
+  <data name="MultiSelection_Unchanged" xml:space="preserve"><value>所选物品均已达到目标数量。</value></data>
+  <data name="MultiSelection_Count" xml:space="preserve"><value>已选 {0} 项</value></data>
+  <data name="MultiSelection_Hidden" xml:space="preserve"><value>已选 {0} 项（筛选隐藏 {1} 项）</value></data>
+  <data name="MultiSelection_Hint" xml:space="preserve"><value>Ctrl＋单击增减选项，Shift＋单击连续选择，Ctrl＋Shift＋单击追加一段。Ctrl＋A 全选筛选结果，Esc 清空选择。</value></data>
+  <data name="MultiSelection_Items" xml:space="preserve"><value>{0} 种物品 · 每种目标数量 {1}</value></data>
+  <data name="MultiSelection_Trinkets" xml:space="preserve"><value>{0} 种饰品 · 每种新增 {1} 件，共 {2} 件</value></data>
+  <data name="MultiSelection_Heroes" xml:space="preserve"><value>马车新增 {0} 名候选英雄 · 统一等级 {1} · 共同初始怪癖 {2}</value></data>
+  <data name="MultiSelection_Changed" xml:space="preserve"><value>刷新时所选项目或设置发生变化，请检查选择后重新生成预览。</value></data>
 </root>

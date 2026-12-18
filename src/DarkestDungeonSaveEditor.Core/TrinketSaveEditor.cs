@@ -35,51 +35,53 @@ public static class TrinketSaveEditor
         int storageCapacity)
     {
         ArgumentNullException.ThrowIfNull(estateRoot);
-        ArgumentNullException.ThrowIfNull(definition);
+        var updated = estateRoot.DeepClone().AsObject();
+        return (updated, AddCopiesInPlace(updated, [definition], copies, storageCapacity).Single().Preview);
+    }
+
+    internal static IReadOnlyList<TrinketChange> AddCopiesInPlace(JsonObject updated,
+        IReadOnlyList<TrinketDefinition> definitions, int copies, int storageCapacity)
+    {
         if (copies is < 1 or > 999)
-        {
             throw new ArgumentOutOfRangeException(nameof(copies), "Copies must be between 1 and 999.");
-        }
-
-        NativeInventoryIdentity.RequireWritable(definition.SaveIdentityIssue);
-
-        var updated = estateRoot.DeepClone() as JsonObject
-            ?? throw new InvalidDataException("Failed to clone decoded estate save.");
-        var baseRoot = JsonSupport.RequireObject(updated, "base_root");
-        var items = JsonSupport.RequireObject(baseRoot, "trinkets", "items");
-        var existingEntries = items.Count;
         if (storageCapacity <= 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(storageCapacity),
-                "Trinket storage capacity must be positive.");
-        }
+            throw new ArgumentOutOfRangeException(nameof(storageCapacity), "Trinket storage capacity must be positive.");
 
+        var items = JsonSupport.RequireObject(updated, "base_root", "trinkets", "items");
         var slots = new InventorySlots(items, storageCapacity);
-        var existingCopies = CountCopiesInItems(items, definition.Id, storageCapacity);
-        if (existingEntries + copies > storageCapacity)
-        {
+        var requested = (long)copies * definitions.Count;
+        if (items.Count + requested > storageCapacity)
             throw new InvalidOperationException(
-                $"Adding {copies} trinket(s) would exceed the active storage capacity: " +
-                $"{existingEntries} + {copies} > {storageCapacity}.");
-        }
+                $"Adding {requested} trinket(s) would exceed the active storage capacity: " +
+                $"{items.Count} + {requested} > {storageCapacity}.");
 
-        for (var index = 0; index < copies; index++)
+        var counts = CountHeldCopies(updated, storageCapacity);
+        var changes = new List<TrinketChange>(definitions.Count);
+        foreach (var definition in definitions)
         {
-            items[slots.NextFree()] = CreatePristineInstance(definition);
-        }
+            ArgumentNullException.ThrowIfNull(definition);
+            NativeInventoryIdentity.RequireWritable(definition.SaveIdentityIssue);
+            var before = items.Count;
+            var existing = counts.GetValueOrDefault(NativeResourceIdentity.HashCString(definition.Id));
+            for (var index = 0; index < copies; index++)
+                items[slots.NextFree()] = CreatePristineInstance(definition);
 
-        return (
-            updated,
-            new TrinketMutationPreview(
-                definition.Id,
-                copies,
-                existingCopies,
-                existingCopies + copies,
-                existingEntries,
-                items.Count,
-                definition.Limit,
-                storageCapacity));
+            changes.Add(new(definition, new TrinketMutationPreview(definition.Id, copies, existing, existing + copies,
+                before, items.Count, definition.Limit, storageCapacity)));
+        }
+        return changes;
+    }
+
+    internal static Dictionary<uint, int> CountHeldCopies(JsonObject estateRoot, int storageCapacity)
+    {
+        var items = JsonSupport.RequireObject(estateRoot, "base_root", "trinkets", "items");
+        var counts = new Dictionary<uint, int>();
+        foreach (var item in InventorySlots.Read(items, storageCapacity).Where(IsHeldTrinket))
+        {
+            var key = NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "id"));
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        return counts;
     }
 
     public static int CountCopies(JsonObject estateRoot, string trinketId, int? storageCapacity = null)

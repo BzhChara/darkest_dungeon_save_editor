@@ -59,24 +59,26 @@ internal sealed class ProfileQuantityItems
                 !edit.ContentGuard.SourceGameSha256.Equals(files.Content.SourceGameSha256, StringComparison.OrdinalIgnoreCase) ||
                 !edit.EncodedSha256.Equals(finalHash, StringComparison.OrdinalIgnoreCase) ||
                 !edit.OriginalSha256.Equals(quantities.SourceSaveSha256, StringComparison.OrdinalIgnoreCase)) return null;
-            var identity = NativeQuantityItemIdentity.FromDefinition(edit.Item);
-            var count = edit.Preview.ResultingMatchingEntries;
-            var matched = false;
+            var changes = edit.Changes.ToDictionary(c => NativeQuantityItemIdentity.FromDefinition(c.Item), c => c.Preview);
+            // Multiple catalog rows can share a wallet balance. Keep its preview for every row.
+            var matched = new HashSet<NativeQuantityItemIdentity>();
             var items = new List<QuantityItemDefinition>(quantities.Items.Count);
             foreach (var item in quantities.Items)
             {
-                if (NativeQuantityItemIdentity.FromDefinition(item) != identity)
+                var identity = NativeQuantityItemIdentity.FromDefinition(item);
+                if (!changes.TryGetValue(identity, out var preview))
                 {
                     items.Add(item);
                     continue;
                 }
-                matched = true;
+                matched.Add(identity);
+                var count = preview.ResultingMatchingEntries;
                 if (count == 0 && item.IsSaveOnly) continue;
-                items.Add(item with { CurrentAmount = edit.Preview.TargetAmount, IsPresentInSave = count > 0, SavedEntryCount = count });
+                items.Add(item with { CurrentAmount = preview.TargetAmount, IsPresentInSave = count > 0, SavedEntryCount = count });
             }
-            if (!matched) return null;
+            if (matched.Count != changes.Count) return null;
             return quantities with { Items = items.ToArray(), SourceSaveSha256 = finalHash,
-                RaidOccupiedSlots = raid ? edit.Preview.ResultingInventoryEntries : quantities.RaidOccupiedSlots };
+                RaidOccupiedSlots = raid ? edit.Changes[^1].Preview.ResultingInventoryEntries : quantities.RaidOccupiedSlots };
         }
         if (commit.TrinketOnly)
             return quantities with { SourceSaveSha256 = finalHash };

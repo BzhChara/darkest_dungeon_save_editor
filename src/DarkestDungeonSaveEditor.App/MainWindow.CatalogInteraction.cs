@@ -14,12 +14,17 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class MainWindow : Window
 {
-    private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+    private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ApplyFilter();
+        UpdateSelectionSummary();
+    }
 
     private void ShowUnusedItemsCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         InvalidatePreparedEdit();
-        ApplyFilter();
+        ApplyFilter(itemsOnly: true);
+        UpdateSelectionSummary();
     }
 
     private void ApplyFilter(bool itemsOnly = false)
@@ -36,11 +41,7 @@ public partial class MainWindow : Window
              definition.Source.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
              definition.SourceLabel.Contains(keyword, StringComparison.OrdinalIgnoreCase)));
 
-        _visibleItems.Clear();
-        foreach (var definition in filteredItems)
-        {
-            _visibleItems.Add(new ItemRow(definition));
-        }
+        RebindRows(ItemGrid, _visibleItems, filteredItems.Select(d => new ItemRow(d)));
 
         if (itemsOnly) return;
 
@@ -53,11 +54,7 @@ public partial class MainWindow : Window
             definition.Source.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
             definition.SourceLabel.Contains(keyword, StringComparison.OrdinalIgnoreCase));
 
-        _visibleTrinkets.Clear();
-        foreach (var definition in filteredTrinkets)
-        {
-            _visibleTrinkets.Add(new TrinketRow(definition));
-        }
+        RebindRows(TrinketGrid, _visibleTrinkets, filteredTrinkets.Select(d => new TrinketRow(d)));
 
         FilterEvents(keyword);
         var filteredHeroes = _allHeroes.Where(definition =>
@@ -70,36 +67,14 @@ public partial class MainWindow : Window
             definition.RecruitEvents.Any(item => item.Id.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
             definition.RuntimeQuirkSignals.Any(item => item.QuirkId.Contains(keyword, StringComparison.OrdinalIgnoreCase)));
 
-        _visibleHeroes.Clear();
-        foreach (var definition in filteredHeroes)
-        {
-            _visibleHeroes.Add(new HeroRow(definition));
-        }
+        RebindRows(HeroGrid, _visibleHeroes, filteredHeroes.Select(d => new HeroRow(d)));
     }
 
-    private void ItemGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CopiesTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_restoringCatalogSelection) return;
+        _itemAmountAutofilled = false;
         InvalidatePreparedEdit();
-        if (CatalogTabs.SelectedIndex == 0 && ItemGrid.SelectedItem is ItemRow selected)
-        {
-            CopiesTextBox.Text = selected.CurrentAmount.ToString(CultureInfo.InvariantCulture);
-        }
-        UpdateEnabledState();
     }
-
-    private void TrinketGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_restoringCatalogSelection) return;
-        InvalidatePreparedEdit();
-        if (CatalogTabs.SelectedIndex == 1 && TrinketGrid.SelectedItem is TrinketRow)
-        {
-            CopiesTextBox.Text = "1";
-        }
-        UpdateEnabledState();
-    }
-
-    private void CopiesTextBox_TextChanged(object sender, TextChangedEventArgs e) => InvalidatePreparedEdit();
 
     private void SelectAllTextOnFirstClick(object sender, MouseButtonEventArgs e)
     {
@@ -121,15 +96,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HeroGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_restoringCatalogSelection) return;
-        InvalidatePreparedEdit();
-        _selectedInitialQuirkIds = [];
-        UpdateInitialQuirkSelectionSummary();
-        UpdateCatalogMode();
-    }
-
     private void HeroLevelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         InvalidatePreparedEdit();
 
@@ -138,7 +104,7 @@ public partial class MainWindow : Window
     private void SelectInitialQuirks_Click(object sender, RoutedEventArgs e)
     {
         if (_catalogCloseRequested || ObserveGameProcess() || !InitialQuirksButton.IsEnabled) return;
-        if (HeroGrid.SelectedItem is not HeroRow selectedHero || _heroCatalog is null)
+        if (_heroIds.Count == 0 || _heroCatalog is null)
         {
             AppendStatus(EditorText.Get("MainWindow_CatalogInteraction_001"), level: DiagnosticLogLevel.Warning);
             return;
@@ -149,7 +115,7 @@ public partial class MainWindow : Window
         {
             var dialog = new InitialQuirkSelectionDialog(
                 _heroCatalog,
-                selectedHero.Definition,
+                ChosenHeroes.ToArray(),
                 GetSelectedHeroLevel(),
                 _selectedInitialQuirkIds)
             {
@@ -205,12 +171,13 @@ public partial class MainWindow : Window
 
         CopiesTextBox.Text = CatalogTabs.SelectedIndex switch
         {
-            0 when ItemGrid?.SelectedItem is ItemRow selected =>
-                selected.CurrentAmount.ToString(CultureInfo.InvariantCulture),
+            0 when _itemKeys.Count == 1 => ChosenItems.Single().CurrentAmount.ToString(CultureInfo.InvariantCulture),
+            0 when _itemKeys.Count > 1 => string.Empty,
             0 => "0",
             1 => "1",
             _ => CopiesTextBox.Text
         };
+        _itemAmountAutofilled = CatalogTabs.SelectedIndex == 0 && _itemKeys.Count == 1;
     }
 
 }

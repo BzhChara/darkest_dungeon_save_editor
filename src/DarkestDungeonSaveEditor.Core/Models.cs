@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace DarkestDungeonSaveEditor.Core;
 
@@ -526,16 +527,23 @@ public sealed record PreparedSaveFile(
     string EncodedSha256,
     bool SourceWasDson);
 
+public sealed record StagecoachHeroChange(StagecoachHeroCandidatePreview Candidate, StagecoachHeroMutationPreview Preview);
+public sealed record QuantityItemChange(QuantityItemDefinition Item, QuantityItemMutationPreview Preview);
+public sealed record TrinketChange(TrinketDefinition Trinket, TrinketMutationPreview Preview);
+
 public sealed record PreparedStagecoachHeroEdit(
     string SessionId,
     SaveProfile Profile,
-    StagecoachHeroMutationPreview Preview,
+    IReadOnlyList<StagecoachHeroChange> Changes,
     PreparedStagecoachContentGuard ContentGuard,
     string WorkspaceDirectory,
     PreparedSaveFile TownFile,
     PreparedSaveFile RosterFile,
     PreparedSaveFile UpgradesFile,
-    DateTime PreparedAtUtc);
+    DateTime PreparedAtUtc)
+{
+    [JsonIgnore] public StagecoachHeroMutationPreview Preview => Changes.Single().Preview;
+}
 
 public sealed record PreparedStagecoachContentGuard(
     string SourceGameSha256,
@@ -550,8 +558,7 @@ public sealed record PreparedStagecoachContentGuard(
 public sealed record PreparedTrinketEdit(
     string SessionId,
     SaveProfile Profile,
-    TrinketDefinition Trinket,
-    TrinketMutationPreview Preview,
+    IReadOnlyList<TrinketChange> Changes,
     PreparedTrinketContentGuard ContentGuard,
     SaveProfileSummary OriginalSummary,
     SaveProfileSummary ResultSummary,
@@ -563,13 +570,16 @@ public sealed record PreparedTrinketEdit(
     string OriginalSha256,
     string EncodedSha256,
     bool SourceWasDson,
-    DateTime PreparedAtUtc);
+    DateTime PreparedAtUtc)
+{
+    [JsonIgnore] public TrinketDefinition Trinket => Changes.Single().Trinket;
+    [JsonIgnore] public TrinketMutationPreview Preview => Changes.Single().Preview;
+}
 
 public sealed record PreparedQuantityItemEdit(
     string SessionId,
     SaveProfile Profile,
-    QuantityItemDefinition Item,
-    QuantityItemMutationPreview Preview,
+    IReadOnlyList<QuantityItemChange> Changes,
     PreparedQuantityItemContentGuard ContentGuard,
     string WorkspaceDirectory,
     string SourceCopyPath,
@@ -579,13 +589,16 @@ public sealed record PreparedQuantityItemEdit(
     string OriginalSha256,
     string EncodedSha256,
     bool SourceWasDson,
-    DateTime PreparedAtUtc);
+    DateTime PreparedAtUtc)
+{
+    [JsonIgnore] public QuantityItemDefinition Item => Changes.Single().Item;
+    [JsonIgnore] public QuantityItemMutationPreview Preview => Changes.Single().Preview;
+}
 
 public sealed record PreparedQuantityItemContentGuard(
     string SourceGameSha256,
     IReadOnlyList<ActiveContentSource> Sources,
-    string ItemSourcePath,
-    string ItemSourceSha256,
+    IReadOnlyList<PreparedContentFileFingerprint> DefinitionFiles,
     IReadOnlyList<PreparedContentFileFingerprint> ManifestFingerprints)
 {
     public ActiveContentResolution? Resolution { get; init; }
@@ -602,8 +615,7 @@ public sealed record PreparedTrinketContentGuard(
     string StorageSource,
     string StorageSourcePath,
     string StorageSourceSha256,
-    string TrinketSourcePath,
-    string TrinketSourceSha256,
+    IReadOnlyList<PreparedContentFileFingerprint> DefinitionFiles,
     IReadOnlyList<PreparedContentFileFingerprint> ManifestFingerprints)
 {
     public ActiveContentResolution? Resolution { get; init; }

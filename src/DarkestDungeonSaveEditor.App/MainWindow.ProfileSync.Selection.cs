@@ -9,10 +9,14 @@ public partial class MainWindow : Window
 {
     private void RefreshCatalogRowsPreservingInput(bool sceneChanged, bool contentChanged)
     {
-        var itemKey = (ItemGrid.SelectedItem as ItemRow)?.Definition.CatalogKey;
-        var trinketId = (TrinketGrid.SelectedItem as TrinketRow)?.Id;
+        if (sceneChanged) _itemKeys.Clear();
+        else _itemKeys.IntersectWith(_allItems.Select(ItemSelectionKey));
         var eventId = (EventGrid.SelectedItem as TownEventRow)?.Id;
-        var heroId = (HeroGrid.SelectedItem as HeroRow)?.Id;
+        if (contentChanged)
+        {
+            _trinketIds.IntersectWith(_allTrinkets.Select(row => row.Id));
+            _heroIds.IntersectWith(_allHeroes.Select(row => row.Id));
+        }
         var level = (HeroLevelComboBox.SelectedItem as HeroLevelChoice)?.ResolveLevel;
         var quirks = _selectedInitialQuirkIds;
         var grids = contentChanged ? new[] { ItemGrid, TrinketGrid, EventGrid, HeroGrid } : new[] { ItemGrid };
@@ -24,18 +28,15 @@ public partial class MainWindow : Window
         try
         {
             ApplyFilter(itemsOnly: !contentChanged);
-            ItemGrid.SelectedItem = sceneChanged ? null : _visibleItems.FirstOrDefault(row => row.Definition.CatalogKey == itemKey);
             if (contentChanged)
             {
-                TrinketGrid.SelectedItem = _visibleTrinkets.FirstOrDefault(row => row.Id == trinketId);
                 EventGrid.SelectedItem = _visibleEvents.FirstOrDefault(row => row.Id == eventId);
-                HeroGrid.SelectedItem = _visibleHeroes.FirstOrDefault(row => row.Id == heroId);
                 if (_heroCatalog is not null)
                 {
                     PopulateHeroLevels(_heroCatalog);
                     HeroLevelComboBox.SelectedItem = _heroLevelChoices.FirstOrDefault(choice => choice.ResolveLevel == level)
                         ?? _heroLevelChoices.FirstOrDefault();
-                    _selectedInitialQuirkIds = HeroGrid.SelectedItem is null ? [] : quirks
+                    _selectedInitialQuirkIds = _heroIds.Count == 0 ? [] : quirks
                         .Where(id => _heroCatalog.InitialQuirks.Any(quirk => quirk.Id.Equals(id, StringComparison.Ordinal)))
                         .ToArray();
                 }

@@ -16,17 +16,18 @@ public sealed partial class SaveEditService
 
         // Publish the candidate in town last, after the upgrades and the roster GUID.
         var files = new[] { prepared.UpgradesFile, prepared.RosterFile, prepared.TownFile };
-        var pool = prepared.Preview.TargetPool.ToString();
-        return CommitFiles(prepared.Profile, prepared.SessionId, "add-stagecoach-hero", files, new
+        var details = prepared.Changes.Select(c => new
         {
-            prepared.Preview.CandidateGuid,
-            prepared.Preview.HeroClass,
-            targetPool = pool,
-            resolveXp = prepared.Preview.ResolveXp,
-            weaponRank = prepared.Preview.WeaponRank,
-            armourRank = prepared.Preview.ArmourRank,
-            upgradePurchaseCount = prepared.Preview.UpgradePurchaseCount
-        }, (replaced, checkContent) =>
+            c.Preview.CandidateGuid,
+            c.Preview.HeroClass,
+            targetPool = c.Preview.TargetPool.ToString(),
+            resolveXp = c.Preview.ResolveXp,
+            weaponRank = c.Preview.WeaponRank,
+            armourRank = c.Preview.ArmourRank,
+            upgradePurchaseCount = c.Preview.UpgradePurchaseCount
+        }).ToArray();
+        return CommitFiles(prepared.Profile, prepared.SessionId, "add-stagecoach-hero", files,
+            details.Length == 1 ? details[0] : new { heroes = details }, (replaced, checkContent) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             ValidateStagecoachContentGuard(prepared.Profile, prepared.ContentGuard, checkContent);
@@ -38,7 +39,9 @@ public sealed partial class SaveEditService
                 if (checkContent && !ComputeSha256(file.EncodedPath).Equals(file.EncodedSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"The prepared encoded {file.FileName} save changed after validation.");
             }
-        }, stateDetails: new { prepared.Preview.CandidateGuid, targetPool = pool },
+        }, stateDetails: details.Length == 1
+            ? new { details[0].CandidateGuid, details[0].targetPool }
+            : new { heroes = details.Select(hero => new { hero.CandidateGuid, hero.targetPool }) },
            resultOrder: [prepared.TownFile, prepared.RosterFile, prepared.UpgradesFile]);
     });
 }

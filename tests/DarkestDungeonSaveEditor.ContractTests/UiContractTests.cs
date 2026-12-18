@@ -102,9 +102,18 @@ internal static partial class ContractSuite
         System.Xml.Linq.XElement ReadNamedMainElement(string elementName, string name) => mainWindowXaml
             .Descendants(presentationNamespace + elementName)
             .Single(element => element.Attribute(xamlName)?.Value == name);
-        var itemGridElement = ReadNamedMainElement("DataGrid", "ItemGrid");
-        var trinketGridElement = ReadNamedMainElement("DataGrid", "TrinketGrid");
-        var heroGridElement = ReadNamedMainElement("DataGrid", "HeroGrid");
+        var catalogGrid = mainWindowXaml.Root!.GetNamespaceOfPrefix("local")! + "CatalogDataGrid";
+        System.Xml.Linq.XElement ReadCatalogGrid(string name) => mainWindowXaml.Descendants(catalogGrid)
+            .Single(element => element.Attribute(xamlName)?.Value == name);
+        var itemGridElement = ReadCatalogGrid("ItemGrid");
+        var trinketGridElement = ReadCatalogGrid("TrinketGrid");
+        var eventGridElement = ReadNamedMainElement("DataGrid", "EventGrid");
+        var heroGridElement = ReadCatalogGrid("HeroGrid");
+        Assert(new[] { itemGridElement, trinketGridElement, heroGridElement }.All(grid =>
+                grid.Attribute("SelectionMode")?.Value == "Extended" &&
+                grid.Attribute("Style")?.Value == "{StaticResource {x:Type DataGrid}}") &&
+            eventGridElement.Attribute("SelectionMode")?.Value == "Single",
+            "Only item, trinket and hero catalogs use extended selection, all retaining the DataGrid style.");
         var dataGridStyle = appXaml
             .Descendants(presentationNamespace + "Style")
             .Single(element => element.Attribute("TargetType")?.Value == "DataGrid");
@@ -539,8 +548,8 @@ internal static partial class ContractSuite
             !tabItemStyle.Descendants(presentationNamespace + "Trigger")
                 .Any(trigger => trigger.Attribute("Property")?.Value == "IsKeyboardFocused") &&
             mainWindowXaml.Descendants(presentationNamespace + "TabItem").Take(4)
-                .All(tabItem => tabItem.Elements(presentationNamespace + "DataGrid").Count() == 1 &&
-                                !tabItem.Elements(presentationNamespace + "Border").Any()) &&
+                .Select(tabItem => tabItem.Elements().Single())
+                .SequenceEqual(new[] { itemGridElement, trinketGridElement, eventGridElement, heroGridElement }) &&
             mainWindowXaml.Descendants(presentationNamespace + "TabItem").Skip(4).Single()
                 .Elements(presentationNamespace + "Grid").Single().Elements().Select(element => element.Name.LocalName)
                 .SequenceEqual(new[] { "BattleMapView", "QuestBoardPreview" }),

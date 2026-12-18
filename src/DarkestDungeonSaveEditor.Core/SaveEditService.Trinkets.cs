@@ -8,19 +8,28 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
-    public async Task<PreparedTrinketEdit> PrepareTrinketEditAsync(
-        SaveProfile profile,
-        TrinketDefinition trinket,
-        int copies,
-        TrinketStorageDefinition? expectedStorage,
-        ActiveContentSnapshot? activeContent,
-        CancellationToken cancellationToken = default)
+    public Task<PreparedTrinketEdit> PrepareTrinketEditAsync(
+        SaveProfile profile, TrinketDefinition trinket, int copies, TrinketStorageDefinition? expectedStorage,
+        ActiveContentSnapshot? activeContent, CancellationToken cancellationToken = default) =>
+        PrepareTrinketsAsync(profile, [trinket], copies, expectedStorage, activeContent, cancellationToken);
+
+    public async Task<PreparedTrinketEdit> PrepareTrinketsAsync(
+        SaveProfile profile, IReadOnlyList<TrinketDefinition> selection, int copies, TrinketStorageDefinition? expectedStorage,
+        ActiveContentSnapshot? activeContent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(trinket);
-        NativeInventoryIdentity.RequireWritable(trinket.SaveIdentityIssue);
+        var trinkets = selection.ToArray();
+        if (trinkets.Length == 0) throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_012"));
         ValidateProfile(profile);
-        RequireVerifiedTrinket(trinket, activeContent);
+        var ids = new HashSet<uint>();
+        foreach (var trinket in trinkets)
+        {
+            ArgumentNullException.ThrowIfNull(trinket);
+            NativeInventoryIdentity.RequireWritable(trinket.SaveIdentityIssue);
+            RequireVerifiedTrinket(trinket, activeContent);
+            if (!ids.Add(NativeResourceIdentity.HashCString(trinket.Id)))
+                throw new InvalidOperationException(EditorText.Format("MultiSelection_Duplicate", trinket.Id));
+        }
 
         if (expectedStorage is null)
         {
@@ -46,18 +55,9 @@ public sealed partial class SaveEditService
                 "The active trinket storage configuration changed after the catalog was loaded; reload the content catalog.");
         }
 
-        var currentTrinket = currentCatalog.Trinkets.SingleOrDefault(item =>
-            item.Id.Equals(trinket.Id, StringComparison.Ordinal));
-        if (currentTrinket is not null) RequireVerifiedTrinket(currentTrinket, activeContent);
-        if (currentTrinket is null ||
-            currentTrinket.SaveIdentityIssue.Length > 0 ||
-            !TrinketDefinitionMatches(currentTrinket, trinket))
-        {
-            throw new InvalidOperationException(
-                "The selected trinket definition changed after the catalog was loaded; reload the content catalog.");
-        }
-
-        var currentTrinketSourceSha256 = ComputeSha256(currentTrinket.SourcePath);
+        ValidateTrinketDefinitions(trinkets, currentCatalog.Trinkets, activeContent,
+            "after the catalog was loaded; reload the content catalog");
+        var definitionFiles = CaptureDefinitionFiles(trinkets.Select(trinket => trinket.SourcePath));
 
         var originalHash = ComputeSha256(profile.EstateSavePath);
         var sessionId = $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}";
@@ -88,13 +88,9 @@ public sealed partial class SaveEditService
 
         var sourceWasDson = DsonSaveCodec.IsDson(sourceCopy);
         await _codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
-        var originalRoot = JsonSupport.ReadObject(decodedPath);
-        var originalSummary = TrinketSaveEditor.Summarize(originalRoot, currentStorage.MaxSlots);
-        var (updatedRoot, preview) = TrinketSaveEditor.AddCopies(
-            originalRoot,
-            trinket,
-            copies,
-            currentStorage.MaxSlots);
+        var updatedRoot = JsonSupport.ReadObject(decodedPath);
+        var originalSummary = TrinketSaveEditor.Summarize(updatedRoot, currentStorage.MaxSlots);
+        var changes = TrinketSaveEditor.AddCopiesInPlace(updatedRoot, trinkets, copies, currentStorage.MaxSlots);
         var expectedSummary = TrinketSaveEditor.Summarize(updatedRoot, currentStorage.MaxSlots);
         JsonSupport.WriteObject(proposedPath, updatedRoot);
 
@@ -102,16 +98,15 @@ public sealed partial class SaveEditService
         await _codec.DecodeAsync(encodedPath, roundTripPath, cancellationToken).ConfigureAwait(false);
         var roundTripRoot = JsonSupport.ReadObject(roundTripPath);
         var resultSummary = TrinketSaveEditor.Summarize(roundTripRoot, currentStorage.MaxSlots);
-        var roundTripCopies = TrinketSaveEditor.CountCopies(roundTripRoot, trinket.Id, currentStorage.MaxSlots);
-        if (roundTripCopies != preview.ResultingCopies ||
-            resultSummary != expectedSummary ||
-            !JsonNode.DeepEquals(updatedRoot, roundTripRoot))
+        var counts = TrinketSaveEditor.CountHeldCopies(roundTripRoot, currentStorage.MaxSlots);
+        foreach (var change in changes)
         {
-            throw new InvalidDataException(
-                $"DSON roundtrip validation failed for '{trinket.Id}': " +
-                $"expectedCopies={preview.ResultingCopies}, actualCopies={roundTripCopies}, " +
-                $"fullDocumentMatch={JsonNode.DeepEquals(updatedRoot, roundTripRoot)}.");
+            var id = change.Trinket.Id;
+            if (counts.GetValueOrDefault(NativeResourceIdentity.HashCString(id)) != change.Preview.ResultingCopies)
+                throw new InvalidDataException($"DSON roundtrip validation failed for '{id}'.");
         }
+        if (resultSummary != expectedSummary || !JsonNode.DeepEquals(updatedRoot, roundTripRoot))
+            throw new InvalidDataException("DSON roundtrip validation failed for the prepared trinket storage.");
 
         if (sourceWasDson && !RevisionMatches(sourceCopy, encodedPath))
         {
@@ -121,8 +116,7 @@ public sealed partial class SaveEditService
         var prepared = new PreparedTrinketEdit(
             sessionId,
             profile,
-            trinket,
-            preview,
+            changes,
             new PreparedTrinketContentGuard(
                 activeContent.SourceGameSha256,
                 activeContent.Sources.ToArray(),
@@ -130,8 +124,7 @@ public sealed partial class SaveEditService
                 currentStorage.Source,
                 currentStorage.SourcePath,
                 currentStorage.SourceSha256,
-                currentTrinket.SourcePath,
-                currentTrinketSourceSha256,
+                definitionFiles,
                 manifestFingerprints) { Resolution = activeContent.Resolution },
             originalSummary,
             resultSummary,
@@ -155,13 +148,13 @@ public sealed partial class SaveEditService
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
         var guard = prepared.ContentGuard;
-        return CommitInventory(prepared.Profile, prepared.SessionId, "add-trinket", new
-        {
-            prepared.Trinket.Id,
-            prepared.Preview.RequestedCopies
-        }, prepared.Profile.EstateSavePath, prepared.EncodedPath,
+        var details = prepared.Changes.Select(c => new { c.Trinket.Id, c.Preview.RequestedCopies }).ToArray();
+        return CommitInventory(prepared.Profile, prepared.SessionId, "add-trinket",
+            details.Length == 1 ? details[0] : new { trinkets = details },
+            prepared.Profile.EstateSavePath, prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
-            [guard.StorageSourcePath, guard.TrinketSourcePath], () => ValidateTrinketContentGuard(prepared));
+            guard.DefinitionFiles.Select(file => file.Path).Append(guard.StorageSourcePath),
+            () => ValidateTrinketContentGuard(prepared));
     });
 
     private static void ValidateTrinketContentGuard(PreparedTrinketEdit prepared)
@@ -205,22 +198,21 @@ public sealed partial class SaveEditService
         }
 
 
-        var currentTrinket = currentCatalog.Trinkets.SingleOrDefault(item =>
-            item.Id.Equals(prepared.Trinket.Id, StringComparison.Ordinal));
-        if (currentTrinket is not null) RequireVerifiedTrinket(currentTrinket, currentSnapshot);
-        if (currentTrinket is null ||
-            currentTrinket.SaveIdentityIssue.Length > 0 ||
-            !TrinketDefinitionMatches(currentTrinket, prepared.Trinket) ||
-            !Path.GetFullPath(currentTrinket.SourcePath).Equals(
-                Path.GetFullPath(prepared.ContentGuard.TrinketSourcePath),
-                StringComparison.OrdinalIgnoreCase) ||
-            !File.Exists(currentTrinket.SourcePath) ||
-            !ComputeSha256(currentTrinket.SourcePath).Equals(
-                prepared.ContentGuard.TrinketSourceSha256,
-                StringComparison.OrdinalIgnoreCase))
+        ValidateTrinketDefinitions(prepared.Changes.Select(c => c.Trinket), currentCatalog.Trinkets,
+            currentSnapshot, "after preview; prepare a new preview");
+        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles, "trinket");
+    }
+
+    private static void ValidateTrinketDefinitions(IEnumerable<TrinketDefinition> selected,
+        IEnumerable<TrinketDefinition> definitions, ActiveContentSnapshot content, string context)
+    {
+        var byId = definitions.ToLookup(t => t.Id, StringComparer.Ordinal);
+        foreach (var trinket in selected)
         {
-            throw new InvalidOperationException(
-                "The selected trinket definition changed after preview; prepare a new preview.");
+            var current = byId[trinket.Id].SingleOrDefault();
+            if (current is not null) RequireVerifiedTrinket(current, content);
+            if (current is null || current.SaveIdentityIssue.Length > 0 || !TrinketDefinitionMatches(current, trinket))
+                throw new InvalidOperationException($"The selected trinket definition changed {context}. {trinket.Id}");
         }
     }
 

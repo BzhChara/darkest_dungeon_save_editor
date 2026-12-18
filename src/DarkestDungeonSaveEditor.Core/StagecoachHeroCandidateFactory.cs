@@ -12,11 +12,13 @@ public static partial class StagecoachHeroCandidateFactory
         HeroClassDefinition heroClass,
         IReadOnlyCollection<string> selectedInitialQuirkIds)
     {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(selectedInitialQuirkIds);
         var levelZero = heroClass.LevelProfiles
             .SingleOrDefault(profile => profile.ResolveLevel == 0);
         var baseHp = levelZero?.ArmourHp ?? heroClass.BaseHp ??
             throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_001", heroClass.Id));
-        ValidateInitialQuirkSelection(catalog, heroClass, baseHp, selectedInitialQuirkIds);
+        ValidateQuirkHp(heroClass, baseHp, ResolveSelectedQuirks(catalog, selectedInitialQuirkIds));
     }
 
     public static void ValidateInitialQuirkSelection(
@@ -25,29 +27,33 @@ public static partial class StagecoachHeroCandidateFactory
         int resolveLevel,
         IReadOnlyCollection<string> selectedInitialQuirkIds)
     {
-        ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(heroClass);
-        var levelProfile = ResolveLevelProfile(catalog, heroClass, resolveLevel);
-        ValidateInitialQuirkSelection(catalog, heroClass, levelProfile.ArmourHp, selectedInitialQuirkIds);
+        ValidateInitialQuirkSelection(catalog, [heroClass], resolveLevel, selectedInitialQuirkIds);
     }
 
-    private static void ValidateInitialQuirkSelection(
+    public static void ValidateInitialQuirkSelection(
         HeroClassCatalogResult catalog,
-        HeroClassDefinition heroClass,
-        double baseHp,
+        IReadOnlyList<HeroClassDefinition> heroClasses,
+        int resolveLevel,
         IReadOnlyCollection<string> selectedInitialQuirkIds)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(heroClass);
+        ArgumentNullException.ThrowIfNull(heroClasses);
         ArgumentNullException.ThrowIfNull(selectedInitialQuirkIds);
-        if (heroClass.HasProviderConflict)
+        // The picker tests each proposed set. Only the level profile and HP depend on the class.
+        var quirks = ResolveSelectedQuirks(catalog, selectedInitialQuirkIds);
+        foreach (var hero in heroClasses)
         {
-            throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_002", heroClass.Id));
+            ArgumentNullException.ThrowIfNull(hero);
+            var profile = ResolveLevelProfile(catalog, hero, resolveLevel);
+            ValidateQuirkHp(hero, profile.ArmourHp, quirks);
         }
+    }
 
-        var selectedQuirks = ResolveSelectedQuirks(
-            catalog,
-            selectedInitialQuirkIds);
+    private static void ValidateQuirkHp(HeroClassDefinition heroClass, double baseHp,
+        IReadOnlyList<HeroInitialQuirkDefinition> selectedQuirks)
+    {
+        if (heroClass.HasProviderConflict)
+            throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_002", heroClass.Id));
         _ = GetValidatedInitialCurrentHp(heroClass.Id, baseHp, selectedQuirks);
     }
 

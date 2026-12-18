@@ -176,6 +176,18 @@ public sealed partial class SaveEditService
         }
     }
 
+    private static PreparedContentFileFingerprint[] CaptureDefinitionFiles(IEnumerable<string> paths) =>
+        paths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(path => new PreparedContentFileFingerprint(path, true, ComputeSha256(path))).ToArray();
+
+    private static void ValidateDefinitionFiles(IEnumerable<PreparedContentFileFingerprint> files, string kind)
+    {
+        foreach (var file in files)
+            if (!File.Exists(file.Path) || !ComputeSha256(file.Path).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    $"The selected {kind} definition changed after preview; prepare a new preview. {file.Path}");
+    }
+
     private static bool RevisionMatches(string leftPath, string rightPath)
     {
         using var left = File.OpenRead(leftPath);

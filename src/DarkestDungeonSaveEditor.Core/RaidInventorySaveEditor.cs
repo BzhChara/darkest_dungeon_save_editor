@@ -12,6 +12,13 @@ public static class RaidInventorySaveEditor
         int inventoryCapacity)
     {
         ArgumentNullException.ThrowIfNull(raidRoot);
+        var updated = raidRoot.DeepClone().AsObject();
+        return (updated, SetAmountInPlace(updated, definition, targetAmount, inventoryCapacity, false));
+    }
+
+    internal static QuantityItemMutationPreview SetAmountInPlace(
+        JsonObject updated, QuantityItemDefinition definition, int targetAmount, int inventoryCapacity, bool allowUnchanged)
+    {
         ArgumentNullException.ThrowIfNull(definition);
         NativeInventoryIdentity.RequireWritable(definition.SaveIdentityIssue);
         if (definition.StorageKind != QuantityItemStorageKind.RaidInventory)
@@ -29,8 +36,6 @@ public static class RaidInventorySaveEditor
             throw new ArgumentOutOfRangeException(nameof(inventoryCapacity), "Inventory capacity must be positive.");
         }
 
-        var updated = raidRoot.DeepClone() as JsonObject
-            ?? throw new InvalidDataException("Failed to clone decoded expedition save.");
         var items = GetItems(updated);
         var slots = new InventorySlots(items, inventoryCapacity);
 
@@ -39,7 +44,7 @@ public static class RaidInventorySaveEditor
         var existingAmount = SumAmounts(matches.Select(match => match.Item), definition.DisplayId);
         var hasZeroAmountStack = matches.Any(match =>
             QuantityItemSaveEditor.ReadRequiredAmount(match.Item) == 0);
-        if (existingAmount == targetAmount && !hasZeroAmountStack)
+        if (!allowUnchanged && existingAmount == targetAmount && !hasZeroAmountStack)
         {
             throw new InvalidOperationException(
                 $"'{definition.DisplayId}' already has the requested amount {targetAmount.ToString(CultureInfo.InvariantCulture)}.");
@@ -126,23 +131,16 @@ public static class RaidInventorySaveEditor
                 $"expected {targetAmount}, actual {resultingAmount}.");
         }
 
-        return (
-            updated,
-            new QuantityItemMutationPreview(
-                definition.DisplayId,
-                definition.StorageKind,
-                existingAmount,
-                targetAmount,
-                matches.Length,
-                createdEntries > 0)
-            {
-                ResultingMatchingEntries = resultingMatches.Length,
-                ExistingInventoryEntries = existingInventoryEntries,
-                ResultingInventoryEntries = items.Count,
-                CreatedEntries = createdEntries,
-                RemovedEntries = removedEntries,
-                InventoryCapacity = inventoryCapacity
-            });
+        return new QuantityItemMutationPreview(definition.DisplayId, definition.StorageKind,
+            existingAmount, targetAmount, matches.Length, createdEntries > 0)
+        {
+            ResultingMatchingEntries = resultingMatches.Length,
+            ExistingInventoryEntries = existingInventoryEntries,
+            ResultingInventoryEntries = items.Count,
+            CreatedEntries = createdEntries,
+            RemovedEntries = removedEntries,
+            InventoryCapacity = inventoryCapacity
+        };
     }
 
     public static int CountAmount(JsonObject raidRoot, QuantityItemDefinition definition, int inventoryCapacity)

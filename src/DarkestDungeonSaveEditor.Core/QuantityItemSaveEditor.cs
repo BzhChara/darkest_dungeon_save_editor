@@ -28,7 +28,8 @@ public static class QuantityItemSaveEditor
     }
 
     internal static QuantityItemMutationPreview SetAmountInPlace(JsonObject updated, QuantityItemDefinition definition,
-        int targetAmount, bool allowUnchanged, int? estateCapacity = null)
+        int targetAmount, bool allowUnchanged, int? estateCapacity = null,
+        bool createMissingZero = true)
     {
         ArgumentNullException.ThrowIfNull(definition);
         NativeInventoryIdentity.RequireWritable(definition.SaveIdentityIssue);
@@ -50,7 +51,7 @@ public static class QuantityItemSaveEditor
             if (!allowUnchanged)
                 throw new InvalidOperationException(
                     $"'{definition.DisplayId}' already has the requested amount {targetAmount.ToString(CultureInfo.InvariantCulture)}.");
-            if (matches.Length > 0)
+            if (matches.Length > 0 || !createMissingZero)
                 return new(definition.DisplayId, definition.StorageKind, existingAmount, targetAmount, matches.Length, false);
         }
 

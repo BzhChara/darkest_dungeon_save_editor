@@ -8,22 +8,29 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class SaveEditService
 {
-    public async Task<PreparedQuantityItemEdit> PrepareQuantityItemEditAsync(
-        SaveProfile profile,
-        QuantityItemDefinition item,
-        int targetAmount,
-        ActiveContentSnapshot? activeContent,
-        CancellationToken cancellationToken = default)
+    public Task<PreparedQuantityItemEdit> PrepareQuantityItemEditAsync(
+        SaveProfile profile, QuantityItemDefinition item, int targetAmount,
+        ActiveContentSnapshot? activeContent, CancellationToken cancellationToken = default) =>
+        PrepareQuantityItemsAsync(profile, [item], targetAmount, activeContent, cancellationToken);
+
+    public async Task<PreparedQuantityItemEdit> PrepareQuantityItemsAsync(
+        SaveProfile profile, IReadOnlyList<QuantityItemDefinition> selection, int targetAmount,
+        ActiveContentSnapshot? activeContent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(item);
-        NativeInventoryIdentity.RequireWritable(item.SaveIdentityIssue);
-        QuantityItemSaveEditor.ValidateTargetAmount(item, targetAmount);
-
-        if (item.HasProviderConflict)
+        var items = selection.ToArray();
+        if (items.Length == 0) throw new InvalidOperationException(EditorText.Get("MainWindow_EditWorkflow_002"));
+        var ids = new HashSet<NativeQuantityItemIdentity>();
+        foreach (var item in items)
         {
-            throw new InvalidOperationException(
-                $"Quantity item '{item.DisplayId}' has unresolved definitions and is read-only; review the catalog diagnostics.");
+            ArgumentNullException.ThrowIfNull(item);
+            NativeInventoryIdentity.RequireWritable(item.SaveIdentityIssue);
+            QuantityItemSaveEditor.ValidateTargetAmount(item, targetAmount);
+            if (!ids.Add(NativeQuantityItemIdentity.FromDefinition(item)))
+                throw new InvalidOperationException(EditorText.Format("MultiSelection_Duplicate", item.DisplayId));
+            if (item.HasProviderConflict)
+                throw new InvalidOperationException(
+                    $"Quantity item '{item.DisplayId}' has unresolved definitions and is read-only; review the catalog diagnostics.");
         }
 
         ValidateProfile(profile);
@@ -36,50 +43,28 @@ public sealed partial class SaveEditService
         ValidateActiveContentSnapshot(profile, activeContent);
         var scene = ProfileGameState.FromVerifiedSnapshot(activeContent);
         profile = scene.Location.Bind(profile);
-        var saveContext = item.StorageKind == QuantityItemStorageKind.RaidInventory
-            ? QuantityItemSaveContext.Raid
-            : QuantityItemSaveContext.Town;
-        if (scene.Context != saveContext)
-        {
-            throw new InvalidOperationException(saveContext == QuantityItemSaveContext.Town
+        var saveContext = scene.Context;
+        var raid = saveContext == QuantityItemSaveContext.Raid;
+        if (items.Any(item => (item.StorageKind == QuantityItemStorageKind.RaidInventory) != raid))
+            throw new InvalidOperationException(raid
                 ? EditorText.Get("SaveEditService_QuantityItems_001")
                 : EditorText.Get("SaveEditService_QuantityItems_002"));
-        }
+
         ValidateQuantityItemSaveContext(profile, saveContext);
+        var needsStorage = items.Any(item => item.StorageKind != QuantityItemStorageKind.Wallet);
         var readFailures = new List<string>();
         var (currentDefinitions, storage, manifestFingerprints) =
-            ReadQuantityItemInputs(activeContent, saveContext, item.StorageKind, readFailures);
+            ReadQuantityItemInputs(activeContent, saveContext, needsStorage, readFailures);
         ValidateManifestFingerprints(
             manifestFingerprints,
             "after the quantity-item catalog was loaded; reload the content catalog");
-        var currentItem = currentDefinitions.SingleOrDefault(definition =>
-            definition.CatalogKey.Equals(item.CatalogKey, StringComparison.Ordinal));
-        if (item.IsSaveOnly)
-        {
-            RequireCompleteSaveOnlyDefinitions(readFailures);
-            if (currentDefinitions.Any(definition =>
-                    NativeQuantityItemIdentity.FromDefinition(definition) == NativeQuantityItemIdentity.FromDefinition(item)))
-            {
-                throw new InvalidOperationException(
-                    "The selected save-only item gained an active content definition after the catalog was loaded; reload the content catalog.");
-            }
-        }
-        else if (currentItem is null ||
-                 currentItem.HasProviderConflict ||
-                 !QuantityItemDefinitionMatches(currentItem, item))
-        {
-            throw new InvalidOperationException(
-                "The selected quantity-item definition changed after the catalog was loaded; reload the content catalog.");
-        }
+        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, "after the catalog was loaded; reload the content catalog");
+        if (needsStorage && storage is null)
+            throw new InvalidOperationException(raid
+                ? "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics."
+                : EditorText.Get("Inventory_EstateUnavailable"));
 
-        if (item.StorageKind != QuantityItemStorageKind.Wallet && storage is null)
-        {
-            throw new InvalidOperationException(saveContext == QuantityItemSaveContext.Town
-                ? EditorText.Get("Inventory_EstateUnavailable")
-                : "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics.");
-        }
-
-        var itemSourceSha256 = item.IsSaveOnly ? string.Empty : ComputeSha256(item.SourcePath);
+        var definitionFiles = CaptureDefinitionFiles(items.Where(item => !item.IsSaveOnly).Select(item => item.SourcePath));
         var targetSavePath = saveContext == QuantityItemSaveContext.Raid
             ? profile.RaidSavePath
             : profile.EstateSavePath;
@@ -117,29 +102,38 @@ public sealed partial class SaveEditService
 
         var sourceWasDson = DsonSaveCodec.IsDson(sourceCopy);
         await _codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
-        var originalRoot = JsonSupport.ReadObject(decodedPath);
-        var (updatedRoot, preview) = saveContext == QuantityItemSaveContext.Raid
-            ? RaidInventorySaveEditor.SetAmount(
-                originalRoot,
-                item,
-                targetAmount,
-                storage!.MaxSlots)
-            : QuantityItemSaveEditor.SetAmount(originalRoot, item, targetAmount, storage?.MaxSlots);
+        var updatedRoot = JsonSupport.ReadObject(decodedPath);
+        // Release slots before growing stacks, independent of the selected row order.
+        var ordered = raid ? items.OrderBy(item =>
+            RaidInventorySaveEditor.CountAmount(updatedRoot, item) < targetAmount).ToArray() : items;
+        var changes = new List<QuantityItemChange>(items.Length);
+        foreach (var item in ordered)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var preview = raid
+                ? RaidInventorySaveEditor.SetAmountInPlace(updatedRoot, item, targetAmount, storage!.MaxSlots, items.Length > 1)
+                : QuantityItemSaveEditor.SetAmountInPlace(updatedRoot, item, targetAmount, items.Length > 1,
+                    storage?.MaxSlots, createMissingZero: false);
+            changes.Add(new(item, preview));
+        }
+        if (changes.All(c => c.Preview.ExistingAmount == targetAmount && c.Preview.RemovedEntries == 0))
+            throw new InvalidOperationException(EditorText.Get("MultiSelection_Unchanged"));
         JsonSupport.WriteObject(proposedPath, updatedRoot);
 
         await _codec.EncodeAsync(proposedPath, encodedPath, sourceCopy, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(encodedPath, roundTripPath, cancellationToken).ConfigureAwait(false);
         var roundTripRoot = JsonSupport.ReadObject(roundTripPath);
-        var roundTripAmount = saveContext == QuantityItemSaveContext.Raid
-            ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item, storage!.MaxSlots)
-            : QuantityItemSaveEditor.CountAmount(roundTripRoot, item, storage?.MaxSlots);
-        if (roundTripAmount != targetAmount || !JsonNode.DeepEquals(updatedRoot, roundTripRoot))
+        foreach (var item in items)
         {
-            throw new InvalidDataException(
-                $"DSON roundtrip validation failed for '{item.DisplayId}': " +
-                $"expectedAmount={targetAmount}, actualAmount={roundTripAmount}, " +
-                $"fullDocumentMatch={JsonNode.DeepEquals(updatedRoot, roundTripRoot)}.");
+            var roundTripAmount = raid
+                ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item, storage!.MaxSlots)
+                : QuantityItemSaveEditor.CountAmount(roundTripRoot, item, storage?.MaxSlots);
+            if (roundTripAmount != targetAmount)
+                throw new InvalidDataException(
+                    $"DSON roundtrip validation failed for '{item.DisplayId}': expectedAmount={targetAmount}, actualAmount={roundTripAmount}.");
         }
+        if (!JsonNode.DeepEquals(updatedRoot, roundTripRoot))
+            throw new InvalidDataException("DSON roundtrip validation failed for the prepared inventory.");
 
         if (sourceWasDson && !RevisionMatches(sourceCopy, encodedPath))
         {
@@ -149,13 +143,11 @@ public sealed partial class SaveEditService
         var prepared = new PreparedQuantityItemEdit(
             sessionId,
             profile,
-            item,
-            preview,
+            changes,
             new PreparedQuantityItemContentGuard(
                 activeContent.SourceGameSha256,
                 activeContent.Sources.ToArray(),
-                item.SourcePath,
-                itemSourceSha256,
+                definitionFiles,
                 manifestFingerprints)
             {
                 Resolution = activeContent.Resolution,
@@ -184,15 +176,19 @@ public sealed partial class SaveEditService
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
         var guard = prepared.ContentGuard;
-        return CommitInventory(prepared.Profile, prepared.SessionId, "set-quantity-item", new
+        var details = prepared.Changes.Select(c => new
         {
-            itemId = prepared.Item.DisplayId,
-            storage = prepared.Item.StorageKind.ToString(),
-            prepared.Preview.ExistingAmount,
-            prepared.Preview.TargetAmount
-        }, GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
+            itemId = c.Item.DisplayId,
+            storage = c.Item.StorageKind.ToString(),
+            c.Preview.ExistingAmount,
+            c.Preview.TargetAmount
+        }).ToArray();
+        return CommitInventory(prepared.Profile, prepared.SessionId, "set-quantity-item",
+            details.Length == 1 ? details[0] : new { items = details },
+            GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
-            [guard.ItemSourcePath, guard.StorageSourcePath], () => ValidateQuantityItemContentGuard(prepared));
+            guard.DefinitionFiles.Select(file => file.Path).Append(guard.StorageSourcePath),
+            () => ValidateQuantityItemContentGuard(prepared));
     });
 
     private static string GetQuantityItemTargetPath(
@@ -217,7 +213,7 @@ public sealed partial class SaveEditService
 
     private static (IReadOnlyList<QuantityItemDefinition> Definitions, EffectiveInventoryCapacity? Storage,
         IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadQuantityItemInputs(
-        ActiveContentSnapshot content, QuantityItemSaveContext context, QuantityItemStorageKind kind, List<string> readFailures,
+        ActiveContentSnapshot content, QuantityItemSaveContext context, bool needsStorage, List<string> readFailures,
         IReadOnlyList<PreparedContentFileFingerprint>? expected = null)
     {
         // Both inventory queries use the same suffix. Hash all bytes, but validate
@@ -226,7 +222,7 @@ public sealed partial class SaveEditService
         var fingerprints = CheckManifestInputs(content.Sources, expected,
             path => manifests.Read(path).Sha256.ToLowerInvariant(), "after preview; prepare a new preview");
         var definitions = QuantityItemCatalog.LoadDefinitions(content, context, readFailures: readFailures);
-        var storage = kind == QuantityItemStorageKind.Wallet ? null :
+        var storage = !needsStorage ? null :
             InventorySystemConfigCatalog.ReadCapacity(content.Sources, context == QuantityItemSaveContext.Raid ? "raid" : "estate", []);
         return (definitions, storage, fingerprints);
     }
@@ -245,7 +241,8 @@ public sealed partial class SaveEditService
                 "The active Mod/DLC configuration changed after preview; prepare a new preview.");
         }
 
-        NativeInventoryIdentity.RequireWritable(prepared.Item.SaveIdentityIssue);
+        var items = prepared.Changes.Select(c => c.Item).ToArray();
+        var needsStorage = items.Any(item => item.StorageKind != QuantityItemStorageKind.Wallet);
         var currentSnapshot = new ActiveContentSnapshot(
             prepared.Profile,
             string.Empty,
@@ -257,8 +254,8 @@ public sealed partial class SaveEditService
             prepared.ContentGuard.SourceGameSha256);
         var readFailures = new List<string>();
         var (currentDefinitions, currentStorage, _) = ReadQuantityItemInputs(currentSnapshot,
-            prepared.ContentGuard.SaveContext, prepared.Item.StorageKind, readFailures, prepared.ContentGuard.ManifestFingerprints);
-        if (prepared.Item.StorageKind != QuantityItemStorageKind.Wallet)
+            prepared.ContentGuard.SaveContext, needsStorage, readFailures, prepared.ContentGuard.ManifestFingerprints);
+        if (needsStorage)
         {
             if (currentStorage is null ||
                 currentStorage.MaxSlots != prepared.ContentGuard.InventoryCapacity ||
@@ -275,34 +272,33 @@ public sealed partial class SaveEditService
             }
         }
 
-        var currentItem = currentDefinitions.SingleOrDefault(definition =>
-            definition.CatalogKey.Equals(prepared.Item.CatalogKey, StringComparison.Ordinal));
-        if (prepared.Item.IsSaveOnly)
+        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, "after preview; prepare a new preview");
+        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles, "quantity-item");
+    }
+
+    private static void ValidateQuantityDefinitions(
+        IReadOnlyList<QuantityItemDefinition> items, IReadOnlyList<QuantityItemDefinition> definitions,
+        IReadOnlyList<string> readFailures, string context)
+    {
+        var byKey = definitions.ToLookup(d => d.CatalogKey, StringComparer.Ordinal);
+        HashSet<NativeQuantityItemIdentity>? defined = null;
+        foreach (var item in items)
         {
-            RequireCompleteSaveOnlyDefinitions(readFailures);
-            if (currentDefinitions.Any(definition =>
-                    NativeQuantityItemIdentity.FromDefinition(definition) == NativeQuantityItemIdentity.FromDefinition(prepared.Item)))
+            NativeInventoryIdentity.RequireWritable(item.SaveIdentityIssue);
+            if (item.IsSaveOnly)
             {
-                throw new InvalidOperationException(
-                    "The selected save-only item gained an active content definition after preview; prepare a new preview.");
+                RequireCompleteSaveOnlyDefinitions(readFailures);
+                defined ??= definitions.Select(NativeQuantityItemIdentity.FromDefinition).ToHashSet();
+                if (defined.Contains(NativeQuantityItemIdentity.FromDefinition(item)))
+                    throw new InvalidOperationException(
+                        $"The selected save-only item gained an active content definition {context}. {item.DisplayId}");
+                continue;
             }
 
-            return;
-        }
-
-        if (currentItem is null ||
-            currentItem.HasProviderConflict ||
-            !QuantityItemDefinitionMatches(currentItem, prepared.Item) ||
-            !Path.GetFullPath(currentItem.SourcePath).Equals(
-                Path.GetFullPath(prepared.ContentGuard.ItemSourcePath),
-                StringComparison.OrdinalIgnoreCase) ||
-            !File.Exists(currentItem.SourcePath) ||
-            !ComputeSha256(currentItem.SourcePath).Equals(
-                prepared.ContentGuard.ItemSourceSha256,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "The selected quantity-item definition changed after preview; prepare a new preview.");
+            var current = byKey[item.CatalogKey].SingleOrDefault();
+            if (current is null || current.HasProviderConflict || !QuantityItemDefinitionMatches(current, item))
+                throw new InvalidOperationException(
+                    $"The selected quantity-item definition changed {context}. {item.DisplayId}");
         }
     }
 

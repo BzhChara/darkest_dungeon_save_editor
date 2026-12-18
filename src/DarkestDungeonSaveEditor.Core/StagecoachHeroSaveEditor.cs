@@ -27,8 +27,7 @@ public static class StagecoachHeroSaveEditor
         var town = townRoot.DeepClone().AsObject();
         var roster = rosterRoot.DeepClone().AsObject();
         var upgrades = upgradesRoot.DeepClone().AsObject();
-        var pool = IsShardRecruitCandidate(candidate) ? StagecoachRecruitPool.Shard : StagecoachRecruitPool.Ordinary;
-        var preview = AddCandidateInPlace(town, roster, upgrades, candidate, upgradePurchases, pool);
+        var preview = AddCandidateInPlace(town, roster, upgrades, candidate, upgradePurchases, RecruitPool(candidate));
         return (town, roster, upgrades, preview);
     }
 
@@ -171,11 +170,9 @@ public static class StagecoachHeroSaveEditor
         root["nextGuid"] = guid + 1;
     }
 
-    private static bool IsShardRecruitCandidate(JsonObject candidate)
-    {
-        return candidate["quirks"] is JsonObject quirks &&
-               quirks.ContainsKey(ShardRecruitQuirkId);
-    }
+    internal static StagecoachRecruitPool RecruitPool(JsonObject candidate) =>
+        candidate["quirks"] is JsonObject quirks && quirks.ContainsKey(ShardRecruitQuirkId)
+            ? StagecoachRecruitPool.Shard : StagecoachRecruitPool.Ordinary;
 
     private static void AddUpgradePurchases(
         JsonObject upgradesRoot,
