@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -62,8 +63,35 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: explicit JAR reference window title.");
     }
 
+    private static async Task VerifySingleInstanceAsync()
+    {
+        var name = $@"Local\DarkestDungeonSaveEditor.Tests.{Guid.NewGuid():N}";
+        async Task<int> LaunchAsync()
+        {
+            var start = new ProcessStartInfo(ContractTestHost)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                ArgumentList = { "--instance-probe", name }
+            };
+            using var process = Process.Start(start) ?? throw new IOException("Cannot start instance probe.");
+            await process.WaitForExitAsync();
+            return process.ExitCode;
+        }
+
+        using (var first = App.TryRegisterInstance(name))
+        {
+            Assert(first is not null, "The first editor should start.");
+            Assert(await LaunchAsync() == 2, "A second process must be rejected.");
+            Assert(App.TryRegisterInstance(name) is null, "Rejecting a duplicate must keep the original registered.");
+        }
+        Assert(await LaunchAsync() == 0, "A new process should start once the first editor exits.");
+        Console.WriteLine("PASS: single desktop instance across processes and restart after exit.");
+    }
+
     private static async Task VerifyDesktopNativeWorkflowAsync(ContractFixture f)
     {
+        await VerifySingleInstanceAsync();
         var session = DesktopCodecSession.Create([], Path.Combine(f.RunRoot, "no-java-installed"));
         var locations = new SaveEditorLocations(f.RunRoot, Path.Combine(f.RunRoot, "desktop-work"), Path.Combine(f.RunRoot, "desktop-backups"));
         var window = new MainWindow(Path.Combine(f.RunRoot, "language.json"), session, locations);

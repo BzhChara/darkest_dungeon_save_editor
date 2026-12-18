@@ -8,7 +8,7 @@ namespace DarkestDungeonSaveEditor.Core;
 internal sealed record EditorBattlePlacement(string AreaId, string TileId, int MashType, int MashIndex,
     IReadOnlyList<string> MonsterIds);
 
-/// <summary>Successful map commits are the placement journal; failed previews/backups never grant ownership.</summary>
+/// <summary>Only published map changes establish placement ownership.</summary>
 internal sealed class EditorBattleHistory
 {
     internal const string CleanupOperation = "ReconcileEditorBattles";
@@ -17,13 +17,25 @@ internal sealed class EditorBattleHistory
         nameof(BattleMapEditKind.PlaceBattle) or nameof(BattleMapEditKind.DeleteContent) or
         nameof(BattleMapEditKind.PlaceContent) or CleanupOperation;
 
-    // beta.1 shipped single-map maintenance journals. Version 3 adds per-map survivors.
-    internal static int MaintenanceVersion(JsonObject manifest, string backup)
+    internal static JsonObject PlacementData(JsonObject manifest, bool maintenance)
     {
-        var version = JsonSupport.ReadInt(manifest, "version");
-        if (version is not (2 or 3))
-            throw new InvalidDataException(EditorText.Format("Maintenance_UnsupportedVersion", backup));
-        return version.Value;
+        var data = new JsonObject();
+        if (maintenance)
+        {
+            data["Maps"] = manifest["Maps"]!.DeepClone();
+            return data;
+        }
+
+        foreach (var name in new[] { "RaidSaveRelativeDirectory", "RaidIdentity", "AreaId", "TileId" })
+            data[name] = manifest[name]?.DeepClone();
+        if (manifest["encounter"] is JsonObject encounter)
+        {
+            var placement = new JsonObject();
+            foreach (var name in new[] { "MashType", "MashIndex", "MonsterIds" })
+                placement[name] = encounter[name]?.DeepClone();
+            data["encounter"] = placement;
+        }
+        return data;
     }
 
     internal static string RaidIdentity(JsonObject map, JsonObject raid)
@@ -50,7 +62,7 @@ internal sealed class EditorBattleHistory
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToJsonString())));
     }
 
-    private sealed record Entry(string Backup, DateTime? Time, string Operation, JsonObject Data, bool MultiMap);
+    private sealed record Entry(string Path, DateTime Time, string Operation, JsonObject Data);
     private readonly Dictionary<string, List<Entry>> _byDirectory = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _profileDirectory;
     internal string Stamp { get; }
@@ -60,40 +72,31 @@ internal sealed class EditorBattleHistory
     {
         _profileDirectory = profile.ProfileDirectory;
         var stamp = new StringBuilder();
-        foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
+        foreach (var path in ProfileBackupPaths.Records(ProfileBackupPaths.History(locations, profile)))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // Unmarked backups include released versions. Always classify them from the manifest.
-            if (backup.EndsWith(ProfileBackupPaths.NonBattleSuffix, StringComparison.Ordinal)) continue;
-            var marker = new FileInfo(Path.Combine(backup, "commit-result.json"));
-            var manifestPath = new FileInfo(Path.Combine(backup, "backup-manifest.json"));
-            if (!marker.Exists || !manifestPath.Exists) continue;
-            var manifest = JsonSupport.ReadObject(manifestPath.FullName);
-            var operation = JsonSupport.ReadString(manifest, "operation");
-            if (!RecordsPlacements(operation)) continue;
-            if (!ProfileBackupPaths.Matches(manifest, profile)) continue;
-            if (operation == CleanupOperation && File.Exists(Path.Combine(backup, "maintenance-recovered.json"))) continue;
+            var record = JsonSupport.ReadObject(path);
+            var operation = JsonSupport.ReadString(record, "operation");
+            if (!RecordsPlacements(operation) || !ProfileBackupPaths.Matches(record, profile)) continue;
+            if (!SaveCommitMarker.IsComplete(record, _profileDirectory))
+                throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", path));
+            var time = record["CommittedAtUtc"]!.GetValue<DateTime>();
+            stamp.Append(path).Append('|').Append(File.GetLastWriteTimeUtc(path).Ticks).Append('|').Append(time.Ticks).AppendLine();
 
-            var commit = SaveCommitMarker.ReadComplete(marker.FullName, _profileDirectory);
-            var time = commit?["CommittedAtUtc"]?.GetValue<DateTime>();
-            stamp.Append(backup).Append('|').Append(manifestPath.LastWriteTimeUtc.Ticks).Append('|')
-                .Append(marker.LastWriteTimeUtc.Ticks).Append('|').Append(time?.Ticks).AppendLine();
-
-            var multiMap = operation == CleanupOperation && MaintenanceVersion(manifest, backup) == 3;
-            if (multiMap)
+            if (operation == CleanupOperation)
             {
-                var maps = manifest["Maps"] as JsonArray ?? throw new InvalidDataException(manifestPath.FullName);
-                foreach (var node in maps) Add(node as JsonObject ?? throw new InvalidDataException(manifestPath.FullName));
+                var maps = record["Maps"] as JsonArray ?? throw new InvalidDataException(path);
+                foreach (var node in maps) Add(node as JsonObject ?? throw new InvalidDataException(path));
             }
-            else Add(manifest);
+            else Add(record);
 
             void Add(JsonObject data)
             {
-                var path = data["RaidSaveRelativeDirectory"]?.GetValue<string>();
-                if (multiMap && path is null) throw new InvalidDataException(manifestPath.FullName);
-                var directory = RaidSaveLocation.NormalizeRelative(path ?? string.Empty);
+                var directory = RaidSaveLocation.NormalizeRelative(
+                    data["RaidSaveRelativeDirectory"]?.GetValue<string>() ?? throw new InvalidDataException(path));
                 if (!_byDirectory.TryGetValue(directory, out var entries)) _byDirectory[directory] = entries = [];
-                entries.Add(new(backup, time, operation, data, multiMap));
+                if (entries.LastOrDefault()?.Path == path) throw new InvalidDataException(path);
+                entries.Add(new(path, time, operation, data));
             }
         }
         Stamp = stamp.ToString();
@@ -105,26 +108,15 @@ internal sealed class EditorBattleHistory
         var directory = relative == "." ? string.Empty : RaidSaveLocation.NormalizeRelative(relative);
         if (!_byDirectory.TryGetValue(directory, out var entries)) return [];
 
-        var records = new List<Entry>();
-        foreach (var entry in entries)
-        {
-            if (entry.Operation == CleanupOperation && (snapshot.RaidIdentity.Length == 0 ||
-                JsonSupport.ReadString(entry.Data, "RaidIdentity") != snapshot.RaidIdentity)) continue;
-            if (entry.Time is null)
-                throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", Path.Combine(entry.Backup, "commit-result.json")));
-            // The same maintenance commit may affect several maps, but each only once.
-            if (entry.MultiMap && (entry.Data["Placements"] is not JsonArray || records.LastOrDefault()?.Backup == entry.Backup))
-                throw new InvalidDataException(Path.Combine(entry.Backup, "backup-manifest.json"));
-            records.Add(entry);
-        }
         var placements = new Dictionary<(string, string), EditorBattlePlacement>();
-        var ordered = records.OrderBy(record => record.Time).ThenBy(record => record.Backup, StringComparer.Ordinal).ToArray();
-        // Older cleanups retired every placement. A multi-map commit replaces only
-        // the matching expedition's history with its surviving, reindexed cells.
-        var retired = Array.FindLastIndex(ordered, record => record.MultiMap ||
-            (record.Operation == CleanupOperation && record.Data["Invalidated"]?.GetValue<bool>() == true));
-        if (retired >= 0 && ordered[retired].MultiMap && ordered[retired].Data["Placements"] is JsonArray survivors)
+        var ordered = entries.Where(entry => entry.Operation != CleanupOperation ||
+                (snapshot.RaidIdentity.Length > 0 && JsonSupport.ReadString(entry.Data, "RaidIdentity") == snapshot.RaidIdentity))
+            .OrderBy(entry => entry.Time).ThenBy(entry => entry.Path, StringComparer.Ordinal).ToArray();
+        // A maintenance commit replaces only this expedition's earlier placements.
+        var retired = Array.FindLastIndex(ordered, record => record.Operation == CleanupOperation);
+        if (retired >= 0)
         {
+            var survivors = ordered[retired].Data["Placements"] as JsonArray ?? throw new InvalidDataException(ordered[retired].Path);
             foreach (var node in survivors)
             {
                 // Zero is a valid type and index. An omitted constructor argument
@@ -136,13 +128,12 @@ internal sealed class EditorBattleHistory
                     placement.MonsterIds.Any(string.IsNullOrWhiteSpace) ||
                     string.IsNullOrWhiteSpace(placement.AreaId) || string.IsNullOrWhiteSpace(placement.TileId) ||
                     !placements.TryAdd((placement.AreaId, placement.TileId), placement))
-                    throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", ordered[retired].Backup));
+                    throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", ordered[retired].Path));
             }
         }
         foreach (var record in ordered.Skip(retired + 1))
         {
             var data = record.Data;
-            if (record.Operation == CleanupOperation) continue;
             var identity = JsonSupport.ReadString(data, "RaidIdentity");
             if (identity.Length == 0 || snapshot.RaidIdentity.Length == 0)
                 throw new InvalidOperationException(EditorText.Get("EditorBattleHistory_004"));

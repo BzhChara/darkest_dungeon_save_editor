@@ -1,8 +1,7 @@
 <Application x:Class="DarkestDungeonSaveEditor.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:local="clr-namespace:DarkestDungeonSaveEditor.App"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <!--
             Darkest Dungeon's Simplified Chinese bitmap-font declarations use SimSun for

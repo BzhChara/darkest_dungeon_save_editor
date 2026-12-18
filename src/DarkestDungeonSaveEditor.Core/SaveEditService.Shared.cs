@@ -31,77 +31,12 @@ public sealed partial class SaveEditService
             throw new InvalidOperationException(EditorText.Format("SaveTransaction_PendingMaintenance", pending.Backup));
     }
 
-    internal static string[] BackupDirectories(string root)
-    {
-        try { return Directory.GetDirectories(root); }
-        catch (DirectoryNotFoundException) { return []; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", root), error);
-        }
-    }
-
-    // File.Exists also returns false for an inaccessible folder or a directory
-    // occupying the marker path. Only an absent marker permits an edit.
-    internal static bool HasJournalFile(string backup, string name)
-    {
-        try
-        {
-            var entry = new DirectoryInfo(backup).EnumerateFileSystemInfos(name).FirstOrDefault();
-            if (entry is DirectoryInfo) throw new InvalidDataException(entry.FullName);
-            return entry is not null;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", Path.Combine(backup, name)), error);
-        }
-    }
-
-    // Maintenance recovery may resume its own journal, but must not replace a map
-    // that is still part of an interrupted multi-file save.
+    // Only outstanding writes have a journal. A recovered or committed save has none.
     internal static void RequireNoUnfinishedSave(SaveEditorLocations locations, SaveProfile profile)
     {
-        foreach (var backup in ProfileBackupPaths.SaveTransactionDirectories(locations, profile).OrderDescending(StringComparer.OrdinalIgnoreCase))
-        {
-            var path = Path.Combine(backup, "transaction-state.json");
-            string status, operation;
-            try
-            {
-                if (!HasJournalFile(backup, "transaction-state.json")) continue;
-                var state = JsonSupport.ReadObject(path);
-                status = JsonSupport.ReadString(state, "status");
-                if (status.Equals("committed", StringComparison.OrdinalIgnoreCase) ||
-                    status.Equals("restored", StringComparison.OrdinalIgnoreCase)) continue;
-                // Original stagecoach journals predate the operation field.
-                operation = JsonSupport.ReadString(state, "operation");
-                if (operation.Length == 0) operation = "add-stagecoach-hero";
-            }
-            catch (Exception error)
-            {
-                if (BelongsToOtherProfile(backup, profile)) continue;
-                throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", path), error);
-            }
-            if (BelongsToOtherProfile(backup, profile)) continue;
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unfinished", operation, status, backup));
-        }
-    }
-
-    // Copies may share both the account and slot. Only a readable manifest
-    // identifying a different directory can exclude a pending or broken journal.
-    private static bool BelongsToOtherProfile(string backup, SaveProfile profile)
-    {
-        if (!HasJournalFile(backup, "backup-manifest.json")) return false;
-        var path = Path.Combine(backup, "backup-manifest.json");
-        try
-        {
-            var recorded = JsonSupport.ReadString(JsonSupport.ReadObject(path), "ProfileDirectory");
-            if (!Path.IsPathFullyQualified(recorded)) throw new InvalidDataException(path);
-            return !ProfileBackupPaths.SameDirectory(recorded, profile.ProfileDirectory);
-        }
-        catch (Exception error)
-        {
-            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unreadable", path), error);
-        }
+        foreach (var (path, backup, state) in ProfileBackupPaths.PendingRecords(locations, profile, maintenance: false))
+            throw new InvalidOperationException(EditorText.Format("SaveTransaction_Unfinished",
+                JsonSupport.ReadString(state, "operation"), JsonSupport.ReadString(state, "status"), backup, path));
     }
 
     private static void ValidateUnchangedDuringCopy(

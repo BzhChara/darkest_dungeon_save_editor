@@ -266,11 +266,11 @@ internal static partial class ContractSuite
             var pendingManifest = Path.Combine(pending, "backup-manifest.json");
             File.WriteAllText(pendingManifest, System.Text.Json.JsonSerializer.Serialize(new
             {
-                version = 2, operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
+                version = 3, SessionId = "sample", operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
                 GameSha256 = ComputeSha256(f.GameSavePath).ToLowerInvariant(), RaidSha256 = (string?)null,
-                Files = Array.Empty<object>(), ReadOnlyFiles = Array.Empty<object>()
+                Maps = Array.Empty<object>(), Files = Array.Empty<object>(), ReadOnlyFiles = Array.Empty<object>()
             }));
-            File.WriteAllText(Path.Combine(pending, "maintenance-pending.json"), "{}");
+            var pendingRecord = BeginTestMaintenance(locations, profile, pending);
             Set("_maintenanceRetryPending", true);
             Set("_preparedQuantityItemEdit", prepared);
             Call("UpdateEnabledState");
@@ -280,58 +280,65 @@ internal static partial class ContractSuite
                 {
                     Call("RequestProfileSync", false); await Settled();
                     Assert(Flag("_maintenanceRetryPending") && Flag("_syncReady") && ((Button)Get("ApplyButton")!).IsEnabled &&
-                        ReferenceEquals(Get("_preparedQuantityItemEdit"), prepared) && !File.Exists(Path.Combine(pending, "maintenance-recovered.json")),
+                        ReferenceEquals(Get("_preparedQuantityItemEdit"), prepared) && File.Exists(pendingRecord),
                         "A transient history lock must retain retries without resetting an unchanged screen or preview.");
                 }
             }
             Call("RequestProfileSync", false); await Settled();
-            Assert(!Flag("_maintenanceRetryPending") && Flag("_syncReady") && File.Exists(Path.Combine(pending, "maintenance-recovered.json")),
+            Assert(!Flag("_maintenanceRetryPending") && Flag("_syncReady") && !File.Exists(pendingRecord),
                 "Releasing the history lock must automatically finish recovery with unchanged save/content hashes. " +
                 Get("_lastMaintenanceMessage") + " / " + Get("_lastSyncError"));
             Console.WriteLine("PASS: WPF transient maintenance failures retry read-only and recover after unlock without reload.");
 
             var pendingMap = Path.Combine(locations.BackupDirectory, profile.SteamUserId, profile.ProfileId, "pending-map-recovery");
             Directory.CreateDirectory(pendingMap);
-            var originalMap = Path.Combine(pendingMap, "persist.map.json");
+            const string retained = "pending_retained";
+            var retainedMap = Path.Combine(profile.ProfileDirectory, retained, "persist.map.json");
+            var retainedRaid = WriteMultiMash(profile.ProfileDirectory, retained + "/persist.raid.json", "{}");
+            var raidHash = ComputeSha256(retainedRaid).ToLowerInvariant();
+            var originalMap = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, pendingMap, retainedMap);
             File.WriteAllText(originalMap, "{\"base_root\":{\"contract\":\"before\"}}");
-            File.WriteAllText(profile.MapSavePath, "{\"base_root\":{\"contract\":\"after\"}}");
+            File.WriteAllText(retainedMap, "{\"base_root\":{\"contract\":\"after\"}}");
             Call("RequestProfileSync", false); await Settled();
             var originalMapHash = ComputeSha256(originalMap).ToLowerInvariant();
-            var changedMapHash = ComputeSha256(profile.MapSavePath).ToLowerInvariant();
+            var changedMapHash = ComputeSha256(retainedMap).ToLowerInvariant();
             File.WriteAllText(Path.Combine(pendingMap, "backup-manifest.json"), System.Text.Json.JsonSerializer.Serialize(new
             {
-                version = 2, operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
+                version = 3, SessionId = "sample", operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId, profile.ProfileDirectory,
                 GameSha256 = ComputeSha256(f.GameSavePath).ToLowerInvariant(), RaidSha256 = (string?)null,
-                Files = new[] { new { TargetPath = profile.MapSavePath, OriginalSha256 = originalMapHash, FinalSha256 = changedMapHash } },
-                ReadOnlyFiles = Array.Empty<object>()
+                Files = new[] { new { TargetPath = retainedMap, OriginalSha256 = originalMapHash, FinalSha256 = changedMapHash } },
+                Maps = new[] { new { RaidSaveRelativeDirectory = retained, RaidIdentity = "retained",
+                    RaidSha256 = raidHash, Placements = Array.Empty<object>() } },
+                ReadOnlyFiles = new[] { new { TargetPath = retainedRaid, Sha256 = raidHash } }
             }));
-            File.WriteAllText(Path.Combine(pendingMap, "maintenance-pending.json"), "{}");
+            var mapRecord = BeginTestMaintenance(locations, profile, pendingMap);
             Set("_maintenanceRetryPending", true);
             Set("_preparedQuantityItemEdit", prepared);
             Call("UpdateEnabledState");
             revision = Get("_editRevision");
-            using (var lockedMap = new FileStream(profile.MapSavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var lockedMap = new FileStream(retainedMap, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 for (var attempt = 0; attempt < 2; attempt++)
                 {
                     Call("RequestProfileSync", false); await Settled();
                     Assert(Flag("_maintenanceRetryPending") && Flag("_syncReady") && ((Button)Get("ApplyButton")!).IsEnabled &&
                         Equals(Get("_editRevision"), revision) && ReferenceEquals(Get("_preparedQuantityItemEdit"), prepared) &&
-                        ComputeSha256(profile.MapSavePath).ToLowerInvariant() == changedMapHash &&
-                        !File.Exists(Path.Combine(pendingMap, "maintenance-recovered.json")),
+                        ComputeSha256(retainedMap).ToLowerInvariant() == changedMapHash &&
+                        File.Exists(mapRecord),
                         "A readable target that denies replacement must not repeatedly invalidate previews during recovery retries.");
                 }
             }
             // A reader that explicitly allows replacement need not be closed for recovery.
-            using (var sharedMap = new FileStream(profile.MapSavePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var sharedMap = new FileStream(retainedMap, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 Call("RequestProfileSync", false); await Settled();
                 Assert(!Flag("_maintenanceRetryPending") && Flag("_syncReady") &&
-                    ComputeSha256(profile.MapSavePath).ToLowerInvariant() == originalMapHash &&
-                    File.Exists(Path.Combine(pendingMap, "maintenance-recovered.json")),
+                    ComputeSha256(retainedMap).ToLowerInvariant() == originalMapHash &&
+                    !File.Exists(mapRecord),
                     "A nonempty recovery plan must resume when replacement is allowed, including while a permissive reader is open.");
             }
-            File.Delete(profile.MapSavePath);
+            File.Delete(retainedMap);
+            File.Delete(retainedRaid);
             Call("RequestProfileSync", false); await Settled();
             Console.WriteLine("PASS: WPF readable replacement locks preserve previews; nonempty recovery resumes when replacement is allowed.");
 

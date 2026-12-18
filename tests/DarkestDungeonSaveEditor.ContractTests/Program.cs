@@ -3,6 +3,12 @@ try
     // Legacy contracts intentionally assert the existing Simplified Chinese messages.
     // The localization group switches both cultures explicitly and restores this baseline.
     DarkestDungeonSaveEditor.Core.EditorText.Initialize("zh-CN", System.Globalization.CultureInfo.CurrentUICulture);
+    if (args is ["--instance-probe", var name])
+    {
+        using var instance = DarkestDungeonSaveEditor.App.App.TryRegisterInstance(name);
+        Environment.ExitCode = instance is null ? 2 : 0;
+        return;
+    }
     if (await ContractSuite.TryRunCodecProcessProbeAsync(args)) return;
     if (args.Length == 2 && args[1] == "--official-mod-update")
     {

@@ -28,79 +28,59 @@ internal static partial class ContractSuite
             ManagedBattleEncounterBridgeService.GetProjectTitle(local) == ManagedBattleEncounterBridgeService.GetProjectTitle(other),
             "Trailing separators must not change the account or slot. Matching slots and third parents share a Bridge title.");
 
-        void Pending(SaveProfile profile, SaveProfile unrelated, string user, string slot, string directory)
+        foreach (var oldRoot in new[] { ProfileBackupPaths.Root(locations, original),
+                     Path.Combine(locations.BackupDirectory, "262060", "unknown") })
         {
-            var backup = Path.Combine(locations.BackupDirectory, user, slot.Length == 0 ? "unknown" : slot, "interrupted");
-            Directory.CreateDirectory(backup);
-            var state = Path.Combine(backup, "transaction-state.json");
-            var manifest = Path.Combine(backup, "backup-manifest.json");
+            var old = Path.Combine(oldRoot, "old-transaction");
+            Directory.CreateDirectory(old);
+            var state = Path.Combine(old, "transaction-state.json");
             File.WriteAllText(state, """{"status":"restore_failed"}""");
+            File.WriteAllText(Path.Combine(old, "maintenance-pending.json"), "{}");
+            var manifest = Path.Combine(old, "backup-manifest.json");
             File.WriteAllText(manifest, JsonSerializer.Serialize(new
             {
-                ProfileDirectory = directory, ProfileId = slot, SteamUserId = user
+                version = 2, operation = EditorBattleHistory.CleanupOperation,
+                original.ProfileDirectory, original.ProfileId, original.SteamUserId
             }));
             var before = ComputeSha256(manifest);
-            var alias = SteamDiscovery.OpenProfile(profile.ProfileDirectory + "\\");
-            var error = CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, alias));
-            Assert(error.Message == EditorText.Format("SaveTransaction_Unfinished", "add-stagecoach-hero", "restore_failed", backup),
-                "An original or misfiled interrupted journal must still block the selected profile.");
-            SaveEditService.RequireNoUnfinishedTransaction(locations, unrelated);
-            File.WriteAllText(state, "{");
-            Assert(CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, alias)).Message ==
-                EditorText.Format("SaveTransaction_Unreadable", state), "A damaged journal must still protect its owner.");
-            SaveEditService.RequireNoUnfinishedTransaction(locations, unrelated);
-            Assert(ComputeSha256(manifest) == before, "Looking up history must leave legacy backups intact.");
-            File.WriteAllText(state, """{"status":"restored"}""");
-            SaveEditService.RequireNoUnfinishedTransaction(locations, alias);
-        }
-        Pending(original, copy, "12345", "profile_7", original.ProfileDirectory);
-        Pending(original, copy, "262060", "", original.ProfileDirectory + "\\");
-        Pending(local, other, "standalone", "profile_7", local.ProfileDirectory);
-        Pending(local, other, "extracted", "", local.ProfileDirectory + "/");
-
-        // Exercise historical shallow paths without creating anything outside the fixture.
-        foreach (var (directory, user) in new[] { (@"E:\manual\saves\profile_7", @"E:\"), (@"E:\saves\profile_7", "") })
-        {
-            var shallow = local with { ProfileDirectory = directory, SteamUserId = "unknown" };
-            var oldRecord = new JsonObject { ["ProfileDirectory"] = directory, ["ProfileId"] = shallow.ProfileId, ["SteamUserId"] = user };
-            Assert(ProfileBackupPaths.Matches(oldRecord, shallow) &&
-                ProfileBackupPaths.Roots(locations, shallow).Contains(Path.Combine(locations.BackupDirectory,
-                    user.Length == 0 ? "unknown" : "E__", shallow.ProfileId)),
-                "A drive root or empty account from a shallow manual path must remain discoverable in history.");
+            SaveEditService.RequireNoUnfinishedTransaction(locations, original);
+            using (File.Open(state, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                SaveEditService.RequireNoUnfinishedTransaction(locations, original);
+                Assert(!ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Any(),
+                    "Old backups must be ignored even when unreadable or interrupted.");
+            }
+            Assert(ComputeSha256(manifest) == before, "Old backups must not be migrated or modified.");
         }
 
-        var shiftedRoot = Path.Combine(locations.BackupDirectory, "262060", "unknown");
-        var shiftedJournal = Path.Combine(shiftedRoot, "maintenance");
-        Directory.CreateDirectory(shiftedJournal);
-        File.WriteAllText(Path.Combine(shiftedJournal, "maintenance-pending.json"), "{}");
-        var emptySlot = new JsonObject
-        {
-            ["operation"] = EditorBattleHistory.CleanupOperation,
-            ["ProfileDirectory"] = original.ProfileDirectory + "\\", ["ProfileId"] = "", ["SteamUserId"] = "262060"
-        };
-        File.WriteAllText(Path.Combine(shiftedJournal, "backup-manifest.json"), emptySlot.ToJsonString());
-        Assert(!ProfileBackupPaths.Roots(locations, original).Contains(shiftedRoot, StringComparer.OrdinalIgnoreCase) &&
-            !ProfileBackupPaths.Matches(emptySlot, original) &&
-            !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Any(),
-            "Empty-slot backups must not supply battle history or maintenance recovery.");
+        var backup = Path.Combine(ProfileBackupPaths.Root(locations, original), "interrupted");
+        var pending = PendingSavePath(locations, original, backup);
+        SaveCommitMarker.WriteAtomic(pending, new { original.ProfileDirectory, SessionId = "sample",
+            operation = "add-stagecoach-hero", status = "restore_failed" });
+        var alias = SteamDiscovery.OpenProfile(original.ProfileDirectory + "\\");
+        Assert(CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, alias)).Message ==
+            EditorText.Format("SaveTransaction_Unfinished", "add-stagecoach-hero", "restore_failed", backup, pending),
+            "The new pending write must block this profile across path spelling changes.");
+        SaveEditService.RequireNoUnfinishedTransaction(locations, copy);
+        File.WriteAllText(pending, "{");
+        Assert(CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, original)).Message ==
+            EditorText.Format("SaveTransaction_Unreadable", pending), "A broken active journal must block editing.");
+        File.Delete(pending);
 
         var journal = Path.Combine(ProfileBackupPaths.Root(locations, original), "maintenance");
         Directory.CreateDirectory(journal);
-        File.WriteAllText(Path.Combine(journal, "maintenance-pending.json"), "{}");
         File.WriteAllText(Path.Combine(journal, "backup-manifest.json"), JsonSerializer.Serialize(new
         {
-            version = 2, operation = EditorBattleHistory.CleanupOperation,
+            version = 3, operation = EditorBattleHistory.CleanupOperation, SessionId = "sample",
             ProfileDirectory = original.ProfileDirectory + "\\", original.ProfileId, original.SteamUserId
         }));
+        var pendingMaintenance = BeginTestMaintenance(locations, original, journal);
         Assert(ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Single().Backup == journal &&
             !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, copy).Any(),
             "Pending maintenance belongs only to the recorded profile directory.");
-        var marker = Path.Combine(journal, "commit-result.json");
-        SaveCommitMarker.WriteAtomic(marker, new SaveCommitResult(@"\\?\" + original.ProfileDirectory + "\\",
-            @"\\?\" + original.MapSavePath, @"\\?\" + journal, new string('0', 64), new string('1', 64), DateTime.UtcNow));
-        Assert(SaveCommitMarker.IsComplete(marker, original.ProfileDirectory) &&
-            !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Any(),
-            "A valid commit written with extended paths and a trailing separator must not be recovered again.");
+        File.Delete(pendingMaintenance);
+        SaveEditService.RequireNoUnfinishedTransaction(locations, original);
 
         var backupRoot = Path.Combine(root, "manifest-check");
         var nested = Path.Combine("custom", "part1", "persist.raid.json");
@@ -124,7 +104,21 @@ internal static partial class ContractSuite
         Assert(CaptureSaveFailure(Check) is InvalidOperationException, "A manifest cannot replace a missing backup file.");
         VerifyHistoryFilter(locations with { BackupDirectory = Path.Combine(root, "history-filter") }, original);
         VerifyAtomicJournal(locations, original);
-        Console.WriteLine("PASS: original profile IDs, directory-matched historical journals and exact backup targets.");
+        Console.WriteLine("PASS: profile IDs, isolated live journals, ignored legacy backups and exact backup targets.");
+    }
+
+    private static string PendingSavePath(SaveEditorLocations locations, SaveProfile profile, string backup) =>
+        ProfileBackupPaths.RecordPath(ProfileBackupPaths.Pending(locations, profile, false), backup);
+
+    private static string BattleRecordPath(SaveEditorLocations locations, SaveProfile profile, string backup) =>
+        ProfileBackupPaths.RecordPath(ProfileBackupPaths.History(locations, profile), backup);
+
+    private static string BeginTestMaintenance(SaveEditorLocations locations, SaveProfile profile, string backup)
+    {
+        var path = ProfileBackupPaths.RecordPath(ProfileBackupPaths.Pending(locations, profile, true), backup);
+        SaveCommitMarker.WriteAtomic(path, new { profile.ProfileDirectory, SessionId = "sample",
+            operation = EditorBattleHistory.CleanupOperation });
+        return path;
     }
 
     private static void VerifyHistoryFilter(SaveEditorLocations locations, SaveProfile profile)
@@ -133,11 +127,6 @@ internal static partial class ContractSuite
         var hash = ComputeSha256(target).ToLowerInvariant();
         var item = ProfileSaveFiles.CreateBackup(locations, profile, "inventory", "set-quantity-item",
             new { itemId = "gold" }, (target, hash));
-        var state = Path.Combine(item.Directory, "transaction-state.json");
-        SaveCommitMarker.WriteAtomic(state, new { operation = item.Operation, status = "backup_complete" });
-        Assert(CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, profile))
-            .Message.Contains(item.Directory), "Unrelated backup names must never bypass transaction checks.");
-        SaveCommitMarker.WriteAtomic(state, new { status = "committed" }, update: true);
         SaveCommitMarker.Publish(item, new SaveCommitResult(profile.ProfileDirectory, target,
             item.Directory, hash, hash, DateTime.UtcNow));
         var legacy = Path.Combine(ProfileBackupPaths.Root(locations, profile), "20231111_121314_000_" + Guid.NewGuid().ToString("N"));
@@ -151,16 +140,28 @@ internal static partial class ContractSuite
             profile.ProfileDirectory, profile.MapSavePath, legacy, hash, hash, DateTime.UtcNow));
 
         EditorBattleHistory Read() => new(locations, profile, default);
-        using (File.Open(Path.Combine(item.Directory, "backup-manifest.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        Assert(!Read().HasRecords && !File.Exists(item.HistoryPath) && !File.Exists(item.PendingPath),
+            "Neither an old placement nor a new inventory edit can supply a battle record.");
+        var battle = ProfileSaveFiles.CreateBackup(locations, profile, "map", "DeleteContent",
+            new { RaidIdentity = "raid", AreaId = "area", TileId = "tile" }, (target, hash));
+        Assert(!Read().HasRecords, "A backup before commit does not establish battle history.");
+        SaveCommitMarker.Publish(battle, new SaveCommitResult(profile.ProfileDirectory, profile.MapSavePath,
+            battle.Directory, hash, hash, DateTime.UtcNow));
+        using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(Path.Combine(battle.Directory, "backup-manifest.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(Path.Combine(battle.Directory, "commit-result.json"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
             var history = Read();
-            Assert(history.HasRecords && history.Stamp.Contains(legacy) && !history.Stamp.Contains(item.Directory),
-                "Battle history must read unmarked releases without opening unrelated new manifests.");
+            var detached = new EditorBattleHistory(locations with { BackupDirectory = Path.Combine(locations.ApplicationDataDirectory, "missing") },
+                profile, default);
+            Assert(history.HasRecords && history.Stamp.Contains(battle.HistoryPath) && !history.Stamp.Contains(legacy) &&
+                detached.Stamp == history.Stamp && !JsonSupport.ReadObject(battle.HistoryPath).ContainsKey("BackupDirectory"),
+                "Only independent published records contribute to battle history.");
         }
-        using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(battle.HistoryPath, FileMode.Open, FileAccess.Read, FileShare.None))
             Assert(CaptureSaveFailure(() => Read()) is IOException,
-                "An unreadable unmarked manifest cannot be treated as an unrelated edit.");
-        Console.WriteLine("PASS: new unrelated backups bypass only battle history, unmarked journals still checked.");
+                "An unreadable current battle record must not be mistaken for an unrelated edit.");
+        Console.WriteLine("PASS: battle history is independent of old and current backups.");
     }
 
     private static void VerifyAtomicJournal(SaveEditorLocations locations, SaveProfile profile)
@@ -169,7 +170,7 @@ internal static partial class ContractSuite
         var original = ComputeSha256(target);
         var backup = ProfileSaveFiles.CreateBackup(locations, profile, "session", "set-quantity-item",
             new { itemId = "gold" }, (target, original));
-        var state = Path.Combine(backup.Directory, "transaction-state.json");
+        var state = backup.PendingPath;
         SaveCommitMarker.WriteAtomic(state, new { status = "backup_complete" });
         using (File.OpenRead(state))
         {
@@ -177,7 +178,7 @@ internal static partial class ContractSuite
             Assert(error is IOException && JsonSupport.ReadString(JsonSupport.ReadObject(state), "status") == "backup_complete",
                 "A failed journal update must leave the last complete state readable.");
         }
-        SaveCommitMarker.WriteAtomic(state, new { status = "restored" }, update: true);
+        File.Delete(state);
         var path = Path.Combine(backup.Directory, "commit-result.json");
         var encoded = Path.Combine(backup.Directory, "test.encoded");
         File.WriteAllText(encoded, "proposed");
@@ -236,17 +237,14 @@ internal static partial class ContractSuite
         Assert(files.Count > 0 && files.All(file => ComputeSha256(file!["TargetPath"]!.GetValue<string>())
             .Equals(file["FinalSha256"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase)),
             $"All committed hashes must match the targets of {operation}.");
-        var statePath = Path.Combine(directory, "transaction-state.json");
+        Assert(!File.Exists(Path.Combine(directory, "transaction-state.json")) &&
+            !File.Exists(Path.Combine(directory, "maintenance-pending.json")),
+            "Active transaction records must not be archived with completed backups.");
         if (writeOrder.Length == 0)
-        {
-            Assert(!File.Exists(statePath) && SaveCommitMarker.IsComplete(Path.Combine(directory, "commit-result.json"), profile),
+            Assert(SaveCommitMarker.IsComplete(receipt, profile),
                 $"The single-target marker for {operation} must remain readable.");
-            return;
-        }
-        var state = JsonSupport.ReadObject(statePath);
-        Assert(JsonSupport.ReadString(state, "operation") == operation && JsonSupport.ReadString(state, "SessionId") == session &&
-            JsonSupport.ReadString(state, "status") == "committed" && state["updatedAtUtc"]!.GetValue<DateTime>() != default &&
-            state["replacedFiles"]!.AsArray().Select(node => node!.GetValue<string>()).SequenceEqual(writeOrder),
-            $"The transaction journal for {operation} must identify the real relative targets in write order.");
+        else
+            Assert(files.Select(node => Path.GetRelativePath(profile, node!["TargetPath"]!.GetValue<string>())).Order()
+                .SequenceEqual(writeOrder.Order()), $"The receipt for {operation} must cover all write targets.");
     }
 }

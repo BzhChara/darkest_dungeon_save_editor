@@ -153,17 +153,17 @@ internal static partial class ContractSuite
         Assert(deleted.TargetPath == profile.MapSavePath && DsonSaveCodec.IsDson(profile.MapSavePath) &&
             File.ReadAllBytes(basicProfile.MapSavePath).SequenceEqual(rootMapBytes),
             "Map delete must preserve nested DSON format and leave the root map untouched.");
-        var markerPath = Path.Combine(deleted.BackupDirectory, "commit-result.json");
+        var markerPath = BattleRecordPath(locations, profile, deleted.BackupDirectory);
         var markerBytes = File.ReadAllBytes(markerPath);
         var marker = JsonNode.Parse(markerBytes)!.AsObject();
-        Assert(SaveCommitMarker.IsComplete(markerPath, profile.ProfileDirectory), "Nested map commit markers must be recognized as complete.");
+        Assert(SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory), "Nested map commit markers must be recognized as complete.");
         foreach (var target in new[] { Path.Combine(root, "outside", "persist.map.json"),
             Path.Combine(profile.ProfileDirectory, "backup", "persist.map.json"),
             Path.Combine(profile.ProfileDirectory, "mod_region", "persist.estate.json") })
         {
             marker["TargetPath"] = target;
             File.WriteAllText(markerPath, marker.ToJsonString());
-            Assert(!SaveCommitMarker.IsComplete(markerPath, profile.ProfileDirectory),
+            Assert(CaptureSaveFailure(() => new EditorBattleHistory(locations, profile, default)) is InvalidDataException,
                 "Allowing nested expeditions must not allow outside, backup, or nested town-file targets.");
         }
         File.WriteAllBytes(markerPath, markerBytes);

@@ -16,7 +16,16 @@ The former repository-level `workspaces/` has been retired. New tests and diagno
 
 Do not treat `artifacts/` as automatically disposable: historical diagnostic runs can contain the only retained copy of save evidence. This organization moves files without deleting saves or backup sets. Storage changes have a local path mapping and SHA-256 verification record under `artifacts/workspace-organization-20261025/`. Raw saves, historical logs, result manifests, recovery records and external source trees retain their original bytes; paths embedded in those records describe their original capture location. Maintained documentation and executable diagnostic helpers use the relocated paths. Code snapshots and previously built binaries are historical evidence, not current tool entry points.
 
-This layout applies to the development repository. The installed editor uses `%LOCALAPPDATA%/DarkestDungeonSaveEditor/workspaces/` for decoded working files and previews, and `%LOCALAPPDATA%/DarkestDungeonSaveEditor/backups/` for guarded-write backups. Synthetic tests can model those names inside their own artifact directories. Do not move or rename the installed editor's application data as part of repository housekeeping.
+This layout applies to the development repository. The installed editor uses four directories under `%LOCALAPPDATA%/DarkestDungeonSaveEditor/`.
+
+| Directory | Purpose |
+| --- | --- |
+| `workspaces/` | Decoded working files and previews |
+| `backups/` | Copies of the original saves and the corresponding write receipts |
+| `battle-history/` | Successful map changes used to maintain current and retained expeditions |
+| `pending/` | Unfinished multi-file saves and maintenance operations that still require their backups |
+
+Backups created before the separate journals were introduced are left untouched. Their old battle and interruption records are no longer read. Resolve any outstanding write with the earlier editor before switching. Synthetic tests model these directories inside their own artifact folders. Do not move or rename the installed editor's application data as part of repository housekeeping.
 
 The local `artifacts/relocated_paths.py` helper resolves recorded old paths through the migration map when an archived evidence reader needs them. It translates paths in memory and does not rewrite the original JSON or logs. Historical verification scripts can still require their original commit, binaries and expected results; updating their paths does not make those old experiments a current regression suite.
 

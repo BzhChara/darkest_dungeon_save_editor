@@ -444,10 +444,9 @@ internal static partial class ContractSuite
         Assert(File.ReadAllBytes(rosterSavePath).SequenceEqual(File.ReadAllBytes(preparedStagecoach.RosterFile.SourceCopyPath)), "Roster was not restored byte-for-byte after town replacement failed.");
         Assert(File.ReadAllBytes(upgradesSavePath).SequenceEqual(File.ReadAllBytes(preparedStagecoach.UpgradesFile.SourceCopyPath)), "Upgrades were not restored byte-for-byte after town replacement failed.");
         Assert(File.ReadAllBytes(townSavePath).SequenceEqual(File.ReadAllBytes(preparedStagecoach.TownFile.SourceCopyPath)), "Unreplaced town file changed during rollback test.");
-        Assert(rollbackBackupDirectory is not null && File.Exists(Path.Combine(rollbackBackupDirectory, "transaction-state.json")), "Rollback transaction state was not recorded.");
-        Assert(!File.Exists(Path.Combine(rollbackBackupDirectory!, "commit-result.json")), "A rolled-back transaction must not retain a successful commit result.");
-        var rollbackState = JsonNode.Parse(File.ReadAllText(Path.Combine(rollbackBackupDirectory!, "transaction-state.json"))) as JsonObject;
-        Assert(rollbackState?["status"]?.GetValue<string>() == "restored", "Rollback transaction state should finish as restored.");
+        Assert(rollbackBackupDirectory is not null && !File.Exists(PendingSavePath(stagecoachLocations, profile, rollbackBackupDirectory)) &&
+            !File.Exists(Path.Combine(rollbackBackupDirectory, "commit-result.json")), "A complete rollback leaves no pending journal or success receipt.");
+        SaveEditService.RequireNoUnfinishedTransaction(stagecoachLocations, profile);
 
         await VerifyServiceReplacementRacesAsync(townSavePath, async (before, after) =>
         {
@@ -482,7 +481,7 @@ internal static partial class ContractSuite
             stagecoachBackupManifest["armourRank"]?.GetValue<int>() == 3 &&
             stagecoachBackupManifest["upgradePurchaseCount"]?.GetValue<int>() == 18,
             "Stagecoach backup manifest should record the generated level profile metadata.");
-        Assert(File.Exists(Path.Combine(stagecoachCommit.BackupDirectory, "transaction-state.json")), "Stagecoach transaction state is missing.");
+        Assert(!File.Exists(PendingSavePath(stagecoachLocations, profile, stagecoachCommit.BackupDirectory)), "Successful recruitment must retire its journal.");
         Assert(File.Exists(Path.Combine(stagecoachCommit.BackupDirectory, "commit-result.json")), "Stagecoach commit result is missing.");
 
         var committedTownDecoded = Path.Combine(runRoot, "committed.persist.town.json");
@@ -516,11 +515,9 @@ internal static partial class ContractSuite
             "profile_7",
             "synthetic-unfinished");
         Directory.CreateDirectory(unfinishedBackupDirectory);
-        var unfinishedStatePath = Path.Combine(unfinishedBackupDirectory, "transaction-state.json");
-        File.WriteAllText(
-            unfinishedStatePath,
-            """{ "status": "replaced_roster" }""",
-            new UTF8Encoding(false));
+        var unfinishedStatePath = PendingSavePath(stagecoachLocations, profile, unfinishedBackupDirectory);
+        SaveCommitMarker.WriteAtomic(unfinishedStatePath, new { profile.ProfileDirectory,
+            SessionId = "synthetic", operation = "add-stagecoach-hero", status = "replaced_roster" });
         var unfinishedTransactionBlocked = false;
         try
         {
@@ -531,16 +528,12 @@ internal static partial class ContractSuite
                 activeContent);
         }
         catch (InvalidOperationException ex) when (ex.Message == EditorText.Format("SaveTransaction_Unfinished",
-                   "add-stagecoach-hero", "replaced_roster", unfinishedBackupDirectory))
+                   "add-stagecoach-hero", "replaced_roster", unfinishedBackupDirectory, unfinishedStatePath))
         {
             unfinishedTransactionBlocked = true;
         }
 
         Assert(unfinishedTransactionBlocked, "A non-terminal prior transaction must block a new stagecoach preview.");
-        File.WriteAllText(
-            unfinishedStatePath,
-            """{ "status": "restored" }""",
-            new UTF8Encoding(false));
-
+        File.Delete(unfinishedStatePath);
     }
 }

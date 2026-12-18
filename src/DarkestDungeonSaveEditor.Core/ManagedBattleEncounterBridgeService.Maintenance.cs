@@ -276,6 +276,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var replacements = new List<GuardedSaveReplacement>();
         var unchangedPackageLocks = new List<FileStream>();
         string? backup = null;
+        string? pending = null;
         var cleared = maps.Sum(map => map.Changes.Count(change => change.NewIndex is null));
         var updated = maps.Sum(map => map.Changes.Count) - cleared;
         try
@@ -310,8 +311,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 .Append((Path.Combine(profile.ProfileDirectory, "persist.game.json"), content.SourceGameSha256)).ToArray());
             backup = journal.Directory;
             if (Directory.Exists(package)) CopyDirectory(package, Path.Combine(backup, "bridge-package"));
-            // A pending marker is written only after the backup and plan are complete.
-            SaveCommitMarker.WriteAtomic(Path.Combine(backup, "maintenance-pending.json"), new { });
+            SaveCommitMarker.WriteAtomic(journal.PendingPath, journal.Record(new { profile.ProfileDirectory }));
+            pending = journal.PendingPath;
             foreach (var pair in readOnlyFiles)
             {
                 var stream = new FileStream(pair.Key, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -354,7 +355,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
             if (failures.Count > 0)
                 throw new AggregateException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_025", backup), new[] { error }.Concat(failures));
-            if (backup is not null) SaveCommitMarker.WriteAtomic(Path.Combine(backup, "maintenance-recovered.json"), new { });
+            if (pending is not null) File.Delete(pending);
             throw new InvalidOperationException(EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_027", backup ?? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_026"), error.Message), error);
         }
         finally

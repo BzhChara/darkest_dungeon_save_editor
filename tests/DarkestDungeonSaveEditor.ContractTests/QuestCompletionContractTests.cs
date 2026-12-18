@@ -175,27 +175,26 @@ internal static partial class ContractSuite
         service.BeforeTargetReplace = null;
         var blockedLocations = locations with { BackupDirectory = Path.Combine(root, "receipt-failure") };
         var blockedWriter = new SaveEditService(codec, blockedLocations, () => false);
-        string BlockedBackup() => ProfileBackupPaths.Directories(blockedLocations, profile).Single();
+        string BlockedBackup() => Directory.GetDirectories(ProfileBackupPaths.Root(blockedLocations, profile)).Single();
         blockedWriter.AfterTargetReplace = path =>
         {
             if (path == profile.RaidSavePath) Directory.CreateDirectory(Path.Combine(BlockedBackup(), "commit-result.json"));
         };
         var publicationError = await CaptureSaveFailureAsync(() => blockedWriter.CommitAsync(prepared));
-        var journal = JsonSupport.ReadObject(Path.Combine(BlockedBackup(), "transaction-state.json"));
-        Assert(publicationError is InvalidOperationException && JsonSupport.ReadString(journal, "status") == "restored" &&
-            JsonSupport.ReadString(journal, "operation") == "complete-quest-objectives" && journal["replacedFiles"]!.AsArray().Count == 2 &&
+        Assert(publicationError is InvalidOperationException &&
+            !File.Exists(PendingSavePath(blockedLocations, profile, BlockedBackup())) &&
             !File.Exists(Path.Combine(BlockedBackup(), "commit-result.json")) && !Directory.EnumerateFiles(BlockedBackup(), "*.tmp").Any() &&
             ProfileFilesHash(profileRoot).OrderBy(p => p.Key).SequenceEqual(originals.OrderBy(p => p.Key)),
-            "Receipt publication failure after both nested writes must roll back both files and record recovery.");
+            "Receipt publication failure after both nested writes must roll back both files and retire the pending write.");
 
-        var pendingLocations = locations with { BackupDirectory = Path.Combine(root, "status-failure") };
+        var pendingLocations = locations with { ApplicationDataDirectory = Path.Combine(root, "status-data"), BackupDirectory = Path.Combine(root, "status-failure") };
         var pendingWriter = new SaveEditService(codec, pendingLocations, () => false);
-        string PendingBackup() => ProfileBackupPaths.Directories(pendingLocations, profile).Single();
+        string PendingBackup() => Directory.GetDirectories(ProfileBackupPaths.Root(pendingLocations, profile)).Single();
         FileStream? heldState = null;
         pendingWriter.AfterTargetReplace = path =>
         {
             if (path == profile.RaidSavePath)
-                heldState = File.OpenRead(Path.Combine(PendingBackup(), "transaction-state.json"));
+                heldState = File.OpenRead(PendingSavePath(pendingLocations, profile, PendingBackup()));
         };
         Exception statusError;
         try { statusError = await CaptureSaveFailureAsync(() => pendingWriter.CommitAsync(prepared)); }
@@ -388,9 +387,9 @@ internal static partial class ContractSuite
                 resume.Set();
                 await writing;
                 await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                var state = Directory.EnumerateFiles(locations.BackupDirectory, "transaction-state.json", SearchOption.AllDirectories).Single();
-                Assert(confirmations == 1 && !lateDialog && finalizedAtClose &&
-                    JsonSupport.ReadString(JsonSupport.ReadObject(state), "status") == (failSecondFile ? "restored" : "committed"),
+                var receipts = Directory.EnumerateFiles(locations.BackupDirectory, "commit-result.json", SearchOption.AllDirectories).Count();
+                Assert(confirmations == 1 && !lateDialog && finalizedAtClose && receipts == (failSecondFile ? 0 : 1) &&
+                    !ProfileBackupPaths.Records(ProfileBackupPaths.Pending(locations, prepared.Profile, false)).Any(),
                     "The confirmed UI action must commit or roll back both files before closing without an extra modal prompt.");
             }
             finally

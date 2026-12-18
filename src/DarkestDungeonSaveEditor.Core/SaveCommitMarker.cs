@@ -9,7 +9,6 @@ internal static class SaveCommitMarker
     internal static void Publish(SaveBackup backup, SaveCommitResult result,
         IReadOnlyList<SaveFileCommitResult>? files = null)
     {
-        // Keep the single-target fields used by released map history and recovery readers.
         files ??= [new(Path.GetFileName(result.TargetPath), result.TargetPath, result.OriginalSha256, result.FinalSha256)];
         var record = backup.Record(result);
         record.Add("Files", JsonSerializer.SerializeToNode(files, JsonSupport.SerializerOptions));
@@ -19,12 +18,48 @@ internal static class SaveCommitMarker
     internal static void Publish(SaveBackup backup, MultiFileSaveCommitResult result) =>
         Publish(backup, backup.Record(result));
 
-    private static void Publish(SaveBackup backup, JsonObject record) =>
-        WriteAtomic(Path.Combine(backup.Directory, "commit-result.json"), record);
+    private static void Publish(SaveBackup backup, JsonObject record)
+    {
+        var receipt = Path.Combine(backup.Directory, "commit-result.json");
+        WriteAtomic(receipt, record);
+        if (backup.BattleData is null) return;
 
-    // Only transaction progress may supersede an earlier record. Never overwrite a receipt.
+        try
+        {
+            // The independent battle record is the commit point. No backup is
+            // needed for replay, even after the user removes the entire archive.
+            if (backup.BattleData["Maps"] is JsonArray { Count: 0 })
+            {
+                // Package-only maintenance has no map history to publish.
+                File.Delete(backup.PendingPath);
+                return;
+            }
+            record.Remove("Files");
+            record.Remove("BackupDirectory");
+            record.Add("ProfileId", backup.Profile.ProfileId);
+            record.Add("SteamUserId", backup.Profile.SteamUserId);
+            foreach (var field in backup.BattleData) record.Add(field.Key, field.Value?.DeepClone());
+            if (backup.Operation == EditorBattleHistory.CleanupOperation)
+            {
+                // Until this rename a crash leaves only a pending recovery.
+                // Both files are on the application data volume.
+                Directory.CreateDirectory(Path.GetDirectoryName(backup.HistoryPath)!);
+                WriteAtomic(backup.PendingPath, record, update: true);
+                File.Move(backup.PendingPath, backup.HistoryPath);
+            }
+            else WriteAtomic(backup.HistoryPath, record);
+        }
+        catch
+        {
+            File.Delete(receipt);
+            throw;
+        }
+    }
+
+    // Only pending records may be updated. Never overwrite a receipt.
     internal static void WriteAtomic(string path, object value, bool update = false)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -47,29 +82,22 @@ internal static class SaveCommitMarker
 
     internal static bool IsSha256(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
 
-    internal static bool IsComplete(string path, string profileDirectory) =>
-        ReadComplete(path, profileDirectory) is not null;
-
-    internal static JsonObject? ReadComplete(string path, string profileDirectory)
+    internal static bool IsComplete(JsonObject root, string profileDirectory)
     {
-        if (!File.Exists(path)) return null;
         try
         {
-            var root = JsonSupport.ReadObject(path);
             var profile = JsonSupport.ReadString(root, "ProfileDirectory");
             var target = JsonSupport.ReadString(root, "TargetPath");
-            var backup = JsonSupport.ReadString(root, "BackupDirectory");
-            return !string.IsNullOrWhiteSpace(profile) && !string.IsNullOrWhiteSpace(target) && !string.IsNullOrWhiteSpace(backup) &&
+            return !string.IsNullOrWhiteSpace(JsonSupport.ReadString(root, "SessionId")) && !string.IsNullOrWhiteSpace(target) &&
                 ProfileBackupPaths.SameDirectory(profile, profileDirectory) &&
                 IsProfileTarget(profileDirectory, target) &&
-                ProfileBackupPaths.SameDirectory(backup, Path.GetDirectoryName(SteamDiscovery.NormalizePath(path))!) &&
                 IsSha256(JsonSupport.ReadString(root, "OriginalSha256")) && IsSha256(JsonSupport.ReadString(root, "FinalSha256")) &&
                 DateTime.TryParse(JsonSupport.ReadString(root, "CommittedAtUtc"), CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind, out var time) && time != default ? root : null;
+                    DateTimeStyles.RoundtripKind, out var time) && time != default;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            return null;
+            return false;
         }
     }
 

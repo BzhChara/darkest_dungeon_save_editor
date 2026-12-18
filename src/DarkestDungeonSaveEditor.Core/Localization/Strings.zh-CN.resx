@@ -10,6 +10,10 @@
     <value>；本次日志={0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/App.xaml.cs</comment>
   </data>
+  <data xml:space="preserve" name="App_AlreadyRunning">
+    <value>编辑器已在运行。</value>
+    <comment>src/DarkestDungeonSaveEditor.App/App.xaml.cs</comment>
+  </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_001">
     <value>选择一个完整敌方组合；确认后会直接写入当前地图格。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml.cs</comment>
@@ -2919,8 +2923,8 @@
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
-    <value>{0} 中的战斗维护记录缺少版本号或版本不受支持。仅支持第 2 版和第 3 版。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
+    <value>{0} 中的战斗维护记录必须注明版本号为 3。</value>
+    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
     <value>程序包缺少存档编辑器图标，无法生成 Bridge 封面。</value>
@@ -4899,7 +4903,7 @@
     <value>无法读取存档事务记录 {0}。请先检查备份再编辑。</value>
   </data>
   <data name="SaveTransaction_Unfinished" xml:space="preserve">
-    <value>存档操作 {0} 尚未完成（{1}）。请先检查或恢复备份 {2} 再编辑。</value>
+    <value>存档操作 {0} 尚未完成（{1}）。请先检查或恢复备份 {2} 再编辑。待处理记录位于 {3}。</value>
   </data>
   <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
     <value>战斗地图维护中断。请关闭游戏并重新加载存档以继续恢复。备份位于 {0}。</value>

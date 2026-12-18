@@ -8,6 +8,7 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class App : Application
 {
+    private readonly Mutex? _instance = TryRegisterInstance(@"Local\DarkestDungeonSaveEditor");
     private readonly string? _languageLoadError;
     internal DesktopCodecSession CodecSession { get; private set; } =
         DesktopCodecSession.Create([], AppContext.BaseDirectory);
@@ -18,8 +19,25 @@ public partial class App : Application
         EditorText.Initialize(preference, System.Globalization.CultureInfo.CurrentUICulture);
     }
 
+    internal static Mutex? TryRegisterInstance(string name)
+    {
+        // Existence of the named object is the registration. Close a duplicate
+        // handle before showing the notice so it cannot keep the name alive.
+        var instance = new Mutex(false, name, out var created);
+        if (created) return instance;
+        instance.Dispose();
+        return null;
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (_instance is null)
+        {
+            MessageBox.Show(EditorText.Get("App_AlreadyRunning"), EditorText.Get("MainWindow_001"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
         CrashDiagnostics.SetStage("Application: startup");
         try
         {
@@ -48,6 +66,13 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         base.OnStartup(e);
+        new MainWindow().Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+        _instance?.Dispose();
     }
 
     private static void OnDispatcherUnhandledException(

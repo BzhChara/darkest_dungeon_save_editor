@@ -80,19 +80,20 @@ public sealed partial class SaveEditService
         void State(string status, string? error = null)
         {
             var record = backup.Record(stateDetails ?? new { });
+            record.Add("ProfileDirectory", profile.ProfileDirectory);
             record.Add("updatedAtUtc", DateTime.UtcNow);
             record.Add("status", status);
             record.Add("replacedFiles", JsonSerializer.SerializeToNode(replaced.Select(file =>
                 Path.GetRelativePath(profile.ProfileDirectory, file.TargetPath))));
             record.Add("error", error);
-            SaveCommitMarker.WriteAtomic(Path.Combine(backup.Directory, "transaction-state.json"), record, update: true);
+            SaveCommitMarker.WriteAtomic(backup.PendingPath, record, update: true);
         }
 
-        bool TryState(string status, Exception error)
+        void TryState(string status, Exception error)
         {
             // A journal failure must never interrupt rollback.
-            try { State(status, error.Message); return true; }
-            catch (Exception) { return false; }
+            try { State(status, error.Message); }
+            catch (Exception) { }
         }
 
         State("backup_complete");
@@ -116,7 +117,7 @@ public sealed partial class SaveEditService
             var result = new MultiFileSaveCommitResult(profile.ProfileDirectory, backup.Directory, results, DateTime.UtcNow);
             SaveCommitMarker.Publish(backup, result);
             published = true;
-            State("committed");
+            File.Delete(backup.PendingPath);
             foreach (var replacement in replacements) replacement.Complete();
             return result;
         }
@@ -136,7 +137,12 @@ public sealed partial class SaveEditService
                 throw new AggregateException(EditorText.Format("SaveTransaction_RecoveryFailed", operation, backup.Directory),
                     new[] { error }.Concat(failures));
             }
-            var message = TryState("restored", error) ? "SaveTransaction_Restored" : "SaveTransaction_RestoredPending";
+            var message = "SaveTransaction_Restored";
+            try { File.Delete(backup.PendingPath); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                message = "SaveTransaction_RestoredPending";
+            }
             throw new InvalidOperationException(EditorText.Format(message, operation, backup.Directory), error);
         }
         finally

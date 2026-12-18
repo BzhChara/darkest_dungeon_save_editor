@@ -4,35 +4,19 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed partial class ManagedBattleEncounterBridgeService
 {
-    internal static IEnumerable<(string Backup, JsonObject Manifest)> PendingMaintenance(
-        SaveEditorLocations locations, SaveProfile profile)
-    {
-        foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
-        {
-            if (!SaveEditService.HasJournalFile(backup, "maintenance-pending.json") ||
-                SaveCommitMarker.IsComplete(Path.Combine(backup, "commit-result.json"), profile.ProfileDirectory) ||
-                SaveEditService.HasJournalFile(backup, "maintenance-recovered.json")) continue;
-            var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
-            if (JsonSupport.ReadString(manifest, "operation") != EditorBattleHistory.CleanupOperation ||
-                !ProfileBackupPaths.Matches(manifest, profile)) continue;
-            yield return (backup, manifest);
-        }
-    }
+    internal static IEnumerable<(string Path, string Backup, JsonObject Record)> PendingMaintenance(
+        SaveEditorLocations locations, SaveProfile profile) =>
+        ProfileBackupPaths.PendingRecords(locations, profile, maintenance: true);
 
     private static HashSet<string> RecoveryMapTargets(SaveProfile profile, ActiveContentSnapshot content,
         JsonObject manifest, string backup)
     {
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var version = EditorBattleHistory.MaintenanceVersion(manifest, backup);
+        if (JsonSupport.ReadInt(manifest, "version") != 3)
+            throw new InvalidDataException(EditorText.Format("Maintenance_UnsupportedVersion", backup));
         InvalidDataException Invalid() => new(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
         // An empty plan is valid. A missing entry must never be mistaken for a completed recovery.
         if (manifest["Files"] is not JsonArray files || files.Any(node => node is not JsonObject)) throw Invalid();
-        if (version == 2)
-        {
-            targets.Add(profile.MapSavePath);
-            return targets;
-        }
-
         // Only the selected active map and discovered, non-backup persistent pairs
         // are eligible. Every changed map needs its own locked raid dependency.
         var eligible = ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory).ToList();
@@ -63,15 +47,21 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var profile = content.Profile;
         var recovered = false;
         var installRoot = SteamDiscovery.NormalizePath(LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!);
-        foreach (var (backup, manifest) in PendingMaintenance(_locations, profile))
+        foreach (var (pending, backup, record) in PendingMaintenance(_locations, profile))
         {
-            // Preserve the original spelling for encoded package names. A
-            // historical backup directory alias cannot select another package.
-            var slot = JsonSupport.ReadString(manifest, "ProfileId");
-            var user = JsonSupport.ReadString(manifest, "SteamUserId");
-            var owner = slot.Equals(profile.ProfileId, StringComparison.OrdinalIgnoreCase) &&
-                user.Equals(profile.SteamUserId, StringComparison.OrdinalIgnoreCase)
-                ? profile with { ProfileId = slot, SteamUserId = user } : profile;
+            var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
+            if (JsonSupport.ReadString(record, "operation") != EditorBattleHistory.CleanupOperation ||
+                JsonSupport.ReadString(manifest, "operation") != EditorBattleHistory.CleanupOperation ||
+                JsonSupport.ReadString(record, "SessionId") != JsonSupport.ReadString(manifest, "SessionId") ||
+                !ProfileBackupPaths.Matches(manifest, profile))
+                throw new InvalidDataException(EditorText.Format("ManagedBattleEncounterBridgeService_MaintenanceRecovery_006", backup));
+
+            // Preserve the original spelling for encoded package names.
+            var owner = profile with
+            {
+                ProfileId = JsonSupport.ReadString(manifest, "ProfileId"),
+                SteamUserId = JsonSupport.ReadString(manifest, "SteamUserId")
+            };
             var package = Path.Combine(installRoot, GetPackageDirectoryName(owner));
             ValidateManagedPackagePath(installRoot, package);
             EnsureGameIsNotRunning();
@@ -152,7 +142,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     replacement.Replace();
                 }
                 foreach (var replacement in replacements) replacement.Verify();
-                SaveCommitMarker.WriteAtomic(Path.Combine(backup, "maintenance-recovered.json"), new { });
+                // A crash can leave a receipt between target verification and
+                // the history rename. It cannot describe a restored write.
+                File.Delete(Path.Combine(backup, "commit-result.json"));
+                File.Delete(pending);
                 foreach (var replacement in replacements) replacement.Complete();
                 _maintenanceCheckedKey = null;
                 recovered = true;

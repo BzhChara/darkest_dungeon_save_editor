@@ -4,8 +4,15 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-internal sealed record SaveBackup(string Directory, string ProfileDirectory, string Operation, string SessionId)
+internal sealed record SaveBackup(string Directory, SaveEditorLocations Locations, SaveProfile Profile,
+    string Operation, string SessionId)
 {
+    internal string ProfileDirectory => Profile.ProfileDirectory;
+    internal string PendingPath => ProfileBackupPaths.RecordPath(
+        ProfileBackupPaths.Pending(Locations, Profile, Operation == EditorBattleHistory.CleanupOperation), Directory);
+    internal string HistoryPath => ProfileBackupPaths.RecordPath(ProfileBackupPaths.History(Locations, Profile), Directory);
+    internal JsonObject? BattleData { get; init; }
+
     internal JsonObject Record(object details, int version = 1)
     {
         var record = JsonSerializer.SerializeToNode(details, JsonSupport.SerializerOptions)!.AsObject();
@@ -65,9 +72,8 @@ internal static class ProfileSaveFiles
         string operation, object details, params (string TargetPath, string OriginalSha256)[] targets)
     {
         var prefix = operation == "force-town-save-edit" ? "force-town_" : string.Empty;
-        var suffix = EditorBattleHistory.RecordsPlacements(operation) ? string.Empty : ProfileBackupPaths.NonBattleSuffix;
         var directory = Path.Combine(ProfileBackupPaths.Root(locations, profile),
-            $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}{suffix}");
+            $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var files = new JsonArray();
         foreach (var source in Enumerate(profile.ProfileDirectory).Order(StringComparer.OrdinalIgnoreCase))
@@ -88,7 +94,7 @@ internal static class ProfileSaveFiles
             });
         }
 
-        var backup = new SaveBackup(directory, profile.ProfileDirectory, operation, sessionId);
+        var backup = new SaveBackup(directory, locations, profile, operation, sessionId);
         var maintenance = operation == EditorBattleHistory.CleanupOperation;
         var manifest = backup.Record(details, maintenance ? 3 : 1);
         manifest.Add("createdAtUtc", DateTime.UtcNow);
@@ -100,7 +106,9 @@ internal static class ProfileSaveFiles
         manifest.Add(maintenance ? "profileFiles" : "files", files);
         SaveCommitMarker.WriteAtomic(Path.Combine(directory, "backup-manifest.json"), manifest);
         RequireBackedUp(profile, directory, targets);
-        return backup;
+        return EditorBattleHistory.RecordsPlacements(operation)
+            ? backup with { BattleData = EditorBattleHistory.PlacementData(manifest, maintenance) }
+            : backup;
     }
 
     private static string Hash(string path)

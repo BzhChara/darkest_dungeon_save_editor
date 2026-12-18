@@ -10,6 +10,10 @@
     <value>; session log={0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/App.xaml.cs</comment>
   </data>
+  <data xml:space="preserve" name="App_AlreadyRunning">
+    <value>The editor is already running.</value>
+    <comment>src/DarkestDungeonSaveEditor.App/App.xaml.cs</comment>
+  </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_001">
     <value>Select a complete enemy group. Confirming writes it to the current map tile.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml.cs</comment>
@@ -2919,8 +2923,8 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
   <data xml:space="preserve" name="Maintenance_UnsupportedVersion">
-    <value>The battle maintenance record in {0} has a missing or unsupported version. Only versions 2 and 3 are supported.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
+    <value>The battle maintenance record in {0} must specify version 3.</value>
+    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="EncounterBridgeBranding_001">
     <value>The package lacks the save editor icon; a Bridge cover cannot be generated.</value>
@@ -4899,7 +4903,7 @@ Backup directory:
     <value>Cannot read the save transaction record at {0}. Inspect the backup before editing.</value>
   </data>
   <data name="SaveTransaction_Unfinished" xml:space="preserve">
-    <value>Save operation {0} is unfinished ({1}). Inspect or restore the backup at {2} before editing.</value>
+    <value>Save operation {0} is unfinished ({1}). Inspect or restore the backup at {2} before editing. The pending record is at {3}.</value>
   </data>
   <data name="SaveTransaction_PendingMaintenance" xml:space="preserve">
     <value>Battle map maintenance was interrupted. Close the game and reload the profile to resume recovery. Backup at {0}.</value>
