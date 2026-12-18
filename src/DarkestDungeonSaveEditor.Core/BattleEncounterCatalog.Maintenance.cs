@@ -42,48 +42,68 @@ public static partial class BattleEncounterCatalog
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts))));
     }
 
-    internal static IReadOnlyDictionary<string, int?> ReadMaintenanceMonsterSizes(
-        IReadOnlyList<ActiveContentSource> sources, bool usableOnly = false)
+    private static AvailableMonsterDefinitions ReadMaintenanceMonsters(IReadOnlyList<ActiveContentSource> sources)
     {
         var issues = new List<string>();
         var monsters = ResolveAvailableMonsterDefinitions(sources, issues);
         RequireCompleteMaintenanceScan(issues);
-        return usableOnly ? monsters.Sizes.Where(pair => monsters.Ids.Contains(pair.Key))
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) : monsters.Sizes;
+        return monsters;
+    }
+
+    private static IReadOnlyDictionary<string, int?> UsableSizes(AvailableMonsterDefinitions monsters) =>
+        monsters.Sizes.Where(pair => monsters.Ids.Contains(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+
+    internal static IReadOnlyDictionary<string, int?> ReadMaintenanceMonsterSizes(
+        IReadOnlyList<ActiveContentSource> sources, bool usableOnly = false)
+    {
+        var monsters = ReadMaintenanceMonsters(sources);
+        return usableOnly ? UsableSizes(monsters) : monsters.Sizes;
     }
 
     internal static IReadOnlyList<BattleEncounterDefinition> ReadMaintenanceTable(
-        ActiveContentSnapshot content, string dungeonId, int difficulty, int mashType, bool authoredOnly = false)
+        ActiveContentSnapshot content, string dungeonId, int difficulty, int mashType, bool authoredOnly = false) =>
+        new MaintenanceTables(content).Read(dungeonId, difficulty, mashType, authoredOnly);
+
+    // One source set in one reconciliation. Authored rows need no monster lookup.
+    internal sealed class MaintenanceTables(ActiveContentSnapshot content)
     {
-        var issues = new List<string>();
-        var files = ResolveEffectiveMashFiles(content.Sources, dungeonId, difficulty, issues);
-        var fingerprints = files.Select(file => CaptureMashFingerprint(file, issues)).ToArray();
-        if (issues.Count > 0)
-            throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_001", dungeonId, difficulty, mashType, issues[0]));
-        var guard = new BattleEncounterTableGuard(dungeonId, difficulty,
-            Path.Combine(content.Profile.ProfileDirectory, "persist.game.json"), content.SourceGameSha256,
-            content.Sources, fingerprints, ComputeTableFingerprint(fingerprints)) { Resolution = content.Resolution };
-        var unparsed = new HashSet<int>();
-        var rows = files.SelectMany(file => ParseFile(file, content.Sources, guard, issues, unparsed))
-            .Where(row => row.SourceKind == BattleEncounterSourceKind.Standard && row.MashType == mashType).ToArray();
-        if (authoredOnly)
+        private AvailableMonsterDefinitions? _monsters;
+        private AvailableMonsterDefinitions Monsters => _monsters ??= ReadMaintenanceMonsters(content.Sources);
+        internal IReadOnlyList<ActiveContentSource> Sources => content.Sources;
+        internal IReadOnlyDictionary<string, int?> ReadUsableSizes() => UsableSizes(Monsters);
+
+        internal IReadOnlyList<BattleEncounterDefinition> Read(string dungeonId, int difficulty, int mashType,
+            bool authoredOnly = false)
         {
-            if (unparsed.Contains(mashType)) throw new InvalidDataException(EditorText.Get("BattleEncounterCatalog_Maintenance_002"));
-            return rows;
+            var issues = new List<string>();
+            var files = ResolveEffectiveMashFiles(content.Sources, dungeonId, difficulty, issues);
+            var fingerprints = files.Select(file => CaptureMashFingerprint(file, issues)).ToArray();
+            if (issues.Count > 0)
+                throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_001", dungeonId, difficulty, mashType, issues[0]));
+            var guard = new BattleEncounterTableGuard(dungeonId, difficulty,
+                Path.Combine(content.Profile.ProfileDirectory, "persist.game.json"), content.SourceGameSha256,
+                content.Sources, fingerprints, ComputeTableFingerprint(fingerprints)) { Resolution = content.Resolution };
+            var unparsed = new HashSet<int>();
+            var rows = files.SelectMany(file => ParseFile(file, content.Sources, guard, issues, unparsed))
+                .Where(row => row.SourceKind == BattleEncounterSourceKind.Standard && row.MashType == mashType).ToArray();
+            if (authoredOnly)
+            {
+                if (unparsed.Contains(mashType)) throw new InvalidDataException(EditorText.Get("BattleEncounterCatalog_Maintenance_002"));
+                return rows;
+            }
+            var monsters = Monsters;
+            var runtimeRows = RuntimeRows(rows, monsters);
+            if (unparsed.Contains(mashType) || !HasProvenFileOrder(runtimeRows, out _) ||
+                !HasProvenRowCounts(runtimeRows, monsters, out _))
+                throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_003", dungeonId, difficulty, mashType));
+            return runtimeRows.Select((row, index) => row with
+            {
+                MashIndex = index,
+                CanPlaceDirectly = row.MonsterIds.Count > 0 && row.MonsterIds.All(monsters.Ids.Contains),
+                UnavailableReason = row.MonsterIds.Count == 0 ? EditorText.Get("BattleEncounterCatalog_Maintenance_004") : row.UnavailableReason
+            }).ToArray();
         }
-        var monsterIssues = new List<string>();
-        var monsters = ResolveAvailableMonsterDefinitions(content.Sources, monsterIssues);
-        RequireCompleteMaintenanceScan(monsterIssues);
-        var runtimeRows = RuntimeRows(rows, monsters);
-        if (unparsed.Contains(mashType) || !HasProvenFileOrder(runtimeRows, out _) ||
-            !HasProvenRowCounts(runtimeRows, monsters, out _))
-            throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_003", dungeonId, difficulty, mashType));
-        return runtimeRows.Select((row, index) => row with
-        {
-            MashIndex = index,
-            CanPlaceDirectly = row.MonsterIds.Count > 0 && row.MonsterIds.All(monsters.Ids.Contains),
-            UnavailableReason = row.MonsterIds.Count == 0 ? EditorText.Get("BattleEncounterCatalog_Maintenance_004") : row.UnavailableReason
-        }).ToArray();
     }
 
     private static void RequireCompleteMaintenanceScan(IEnumerable<string> issues)

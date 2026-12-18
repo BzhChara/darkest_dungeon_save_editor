@@ -118,6 +118,25 @@ internal static partial class ContractSuite
             "An unrelated malformed local project must not block maintenance or be edited.");
         File.WriteAllText(brokenInactive, "<project><Title>Unused</Title></project>");
 
+        // These markers belonged to test fixtures. A local Mod using them still changes the active sources.
+        const string probeTitle = "DDSE Encounter Bridge - Fixture";
+        var probe = Path.Combine(mods, "probe");
+        WriteMultiMash(probe, "project.xml", $"<project><Title>{probeTitle}</Title></project>");
+        WriteMultiMash(probe, "ddse-encounter-bridge.json", "{}");
+        WriteMultiMash(probe, "ddse-encounter-bridge-probe.json", "{}");
+        WriteFixtureManifest(probe);
+        var withProbe = config.DeepClone();
+        withProbe["base_root"]!["applied_ugcs_1_0"]!["1"] =
+            new JsonObject { ["name"] = probeTitle, ["source"] = "mod_local_source" };
+        File.WriteAllText(gamePath, withProbe.ToJsonString());
+        var active = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
+        var refreshed = await service.ReconcileAsync(active, game, mods);
+        var updated = JsonSupport.ReadObject(installed.ManifestPath);
+        Assert(refreshed.Changed && active.Sources.Any(source => source.DisplayName == probeTitle) &&
+               updated["Tables"]![0]!["ContentFingerprint"]!.GetValue<string>() !=
+               manifest["Tables"]![0]!["ContentFingerprint"]!.GetValue<string>(),
+            "Test package titles and files must not exclude an ordinary Mod from managed Bridge fingerprints.");
+
         // Switching Mods can trigger metadata writes even when this profile's Bridge is disabled.
         WriteFixtureManifest(Path.GetDirectoryName(brokenInactive)!);
         var disabled = config.DeepClone();

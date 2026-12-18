@@ -146,45 +146,38 @@ public static partial class BattleEncounterCatalog
             int? size = 0; // Zero-initialized ActorClass, also observed in the runtime table.
             foreach (var file in new[] { info, art }.OfType<EffectiveContentFile>())
             {
-                size = ReadMonsterSize(file.Path, size);
-                if (DeclaresBossTag(file.Path, issues)) bossIds.Add(id);
+                var definition = ReadMonsterDefinition(file.Path, size, issues);
+                size = definition.Size;
+                if (definition.IsBoss) bossIds.Add(id);
             }
             sizes[id] = size;
         }
         return new AvailableMonsterDefinitions(usableIds, bossIds, sizes);
     }
 
-    private static int? ReadMonsterSize(string path, int? size)
+    private static (int? Size, bool IsBoss) ReadMonsterDefinition(string path, int? size, List<string> issues)
     {
+        var isBoss = false;
         try
         {
+            // A boss tag can precede a later size override in the same file.
             foreach (var (kind, body) in NativeDarkestReader.ReadRecords(path))
             {
-                if (kind != "display" || !body.Contains(".size", StringComparison.Ordinal)) continue;
-                size = NativeDarkestReader.ReadInt(body, ".size");
-                if (size < 0) size = null;
+                if (kind == "display" && body.Contains(".size", StringComparison.Ordinal))
+                {
+                    size = NativeDarkestReader.ReadInt(body, ".size");
+                    if (size < 0) size = null;
+                }
+                else if (kind == "tag" && !isBoss && NativeDarkestReader.ReadString(body, ".id") == "boss")
+                    isBoss = true;
             }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-        return size;
-    }
-
-    private static bool DeclaresBossTag(string path, List<string> issues)
-    {
-        try
-        {
-            return NativeDarkestReader.ReadRecords(path).Any(record => record.Kind == "tag" &&
-                NativeDarkestReader.ReadString(record.Body, ".id") == "boss");
+            return (size, isBoss);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             issues.Add($"Monster definition could not be read for boss classification: {path} ({ex.Message})");
+            return (null, false);
         }
-
-        return false;
     }
 
     private static IReadOnlyList<string> EnumerateMonsterInfoFiles(

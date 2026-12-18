@@ -4884,6 +4884,12 @@ Backup directory:
   <data name="QuestBoard_InvalidGoalType" xml:space="preserve">
     <value>The type of quest objective {0} must be a nonempty string.</value>
   </data>
+  <data name="QuestBoard_InvalidIdList" xml:space="preserve">
+    <value>Quest field {0} must be an array of nonempty string IDs.</value>
+  </data>
+  <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
+    <value>The count (amount) for quest objective {0} must be a nonnegative integer.</value>
+  </data>
   <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>Quest objective {0} has an invalid monster ID list (monster_class_ids).</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">
     <value>Quest objective cannot be resolved: {0}.</value>

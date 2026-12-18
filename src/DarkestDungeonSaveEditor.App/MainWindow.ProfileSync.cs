@@ -344,8 +344,10 @@ public partial class MainWindow : Window
                     // Join even on failure before the reader releases its scratch slot.
                     var diagnosticBatch = _loadingDiagnostics ?? new CatalogDiagnosticBatch();
                     if (firstLoad) CrashDiagnostics.SetStage("LoadCatalog: building content catalogs");
-                    var quantityTask = diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
-                        () => read.LoadQuantityItemsAsync(token), catalog => catalog.Issues);
+                    var quantityTask = contentChanged || read.Scene != _quantitySaveContext
+                        ? diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
+                            () => read.LoadQuantityItemsAsync(token), catalog => catalog.Issues)
+                        : read.LoadQuantityItemsAsync(token);
                     var boardTask = read.LoadQuestBoardAsync(token);
                     var trinketTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"),
                         () => build.LoadTrinkets(state.Content), catalog => catalog.Issues), token) : null;
@@ -353,7 +355,7 @@ public partial class MainWindow : Window
                         () => build.LoadTownEvents(state.Content), catalog => catalog.Issues), token) : null;
                     var heroTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_009"),
                         () => build.LoadHeroes(state.Content), catalog => catalog.Issues), token) : null;
-                    var mapTask = BattleMapPanel.PrepareProfileAsync(state, read.Scene, contentChanged, token, build, _loadingDiagnostics);
+                    var mapTask = BattleMapPanel.PrepareProfileAsync(state, read.Scene, contentChanged, token, build, diagnosticBatch);
                     await Task.WhenAll(quantityTask, boardTask, trinketTask ?? Task.CompletedTask,
                         eventTask ?? Task.CompletedTask, heroTask ?? Task.CompletedTask, mapTask);
                     if (!CanContinue()) continue;
@@ -374,13 +376,13 @@ public partial class MainWindow : Window
                     _allItems = snapshot.QuantityItems.Items;
                     _raidInventoryStorage = snapshot.QuantityItems.RaidStorage;
                     QuestBoardPanel.SynchronizeProfile(snapshot.QuestBoard, snapshot.QuestBoardCatalog, contentChanged);
-                    if (snapshot.QuestBoard is { } board && (contentChanged || changedFiles.Contains("persist.quest.json")))
+                    if (snapshot.QuestBoard is { } board && (contentChanged || sceneChanged ||
+                        changedFiles.Contains("persist.quest.json") || changedFiles.Contains("persist.progression.json")))
                     {
-                        var boardDiagnostics = new CatalogDiagnosticBatch();
-                        boardDiagnostics.Add(EditorText.Get("QuestBoard_WindowTitle"), board.Issues);
+                        var module = EditorText.Get("QuestBoard_WindowTitle");
+                        diagnosticBatch.Add(module, board.Issues);
                         if (snapshot.QuestBoardCatalog is { } questCatalog)
-                            boardDiagnostics.Add(EditorText.Get("QuestBoard_WindowTitle"), questCatalog.Issues);
-                        CrashDiagnostics.RecordCatalogDiagnostics(boardDiagnostics);
+                            diagnosticBatch.Add(module, questCatalog.Issues);
                     }
                     if (trinketTask is not null && heroTask is not null && eventTask is not null)
                     {
@@ -391,12 +393,14 @@ public partial class MainWindow : Window
                         _allHeroes = heroes.HeroClasses;
                         _allEvents = (await eventTask).Events;
                         _heroCatalog = heroes;
-                        if (_loadingDiagnostics is null)
-                        {
+                    }
+                    // Initial loading owns its summary and drains it after synchronization.
+                    if (_loadingDiagnostics is null)
+                    {
+                        if (contentChanged)
                             diagnosticBatch.Add(EditorText.Get("MainWindow_CatalogLoading_005"), snapshot.Content.Issues);
-                            CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch);
-                            AppendStatus(EditorText.Get("MainWindow_ProfileSync_008"));
-                        }
+                        CrashDiagnostics.RecordCatalogDiagnostics(diagnosticBatch);
+                        if (contentChanged) AppendStatus(EditorText.Get("MainWindow_ProfileSync_008"));
                     }
                     LocalizedUi.Set(ItemTab, HeaderedContentControl.HeaderProperty, () => _quantitySaveContext == QuantityItemSaveContext.Raid
                         ? EditorText.Get("MainWindow_CatalogLoading_011") : EditorText.Get("MainWindow_CatalogLoading_012"));

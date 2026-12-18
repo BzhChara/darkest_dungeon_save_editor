@@ -840,7 +840,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
     {
         var normalized = sources
             .OrderBy(source => source.LoadOrder)
-            .Where(source => !IsAnyGeneratedBridgeSource(source))
+            .Where(source => !IsManagedBridgeSource(source))
             .Select((source, index) => string.Join(
                 '|',
                 index.ToString(CultureInfo.InvariantCulture),
@@ -851,12 +851,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 source.VirtualPathPrefix.Replace('\\', '/')));
         return ComputeSha256(Encoding.UTF8.GetBytes(string.Join('\n', normalized)));
     }
-
-    private static bool IsAnyGeneratedBridgeSource(ActiveContentSource source) =>
-        IsManagedBridgeSource(source) ||
-        source.DisplayName.StartsWith("DDSE Encounter Bridge", StringComparison.OrdinalIgnoreCase) ||
-        File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge.json")) ||
-        File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge-probe.json"));
 
     private static void ValidateManagedPackagePath(string installRoot, string packageDirectory)
     {

@@ -116,8 +116,7 @@ internal sealed partial class TownEventInitializer
             display["dungeon"] = ReadQuestId(template["dungeon"]) ?? "";
             display["difficulty"] = JsonSupport.ReadInt(template, "difficulty") ?? 0;
             display["length"] = JsonSupport.ReadInt(template, "length") ?? 0;
-            display["goal_ids"] = new JsonArray((template["goal_ids"] as JsonArray ?? [])
-                .Select(ReadQuestId).OfType<string>().Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+            display["goal_ids"] = StringArray((template["goal_ids"] as JsonArray ?? []).Select(ReadQuestId).OfType<string>());
             // Rewards are rolled only in a guarded preview, never while browsing.
             display["completion_reward"] = new JsonObject();
             board[entry.Key] = display;
@@ -226,8 +225,7 @@ internal sealed partial class TownEventInitializer
                     // Never turn a malformed list into a partially generated quest.
                     // The normal no-goals check disables just this template.
                     if (lists.All(list => list.Goals is not null))
-                        template["goal_ids"] = new JsonArray(lists.SelectMany(list => list.Goals!)
-                            .Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+                        template["goal_ids"] = StringArray(lists.SelectMany(list => list.Goals!));
                 }
                 if (!seen.Add(template.ToJsonString())) continue;
                 var key = "generated:" + ordinal++.ToString(CultureInfo.InvariantCulture);
@@ -236,7 +234,8 @@ internal sealed partial class TownEventInitializer
         }
     }
 
-    private JsonObject ValidateQuestTemplate(JsonObject definition)
+    private (JsonObject Template, string[] Goals, string[] ProgressionGoals, string[] Modifiers)
+        ValidateQuestTemplate(JsonObject definition)
     {
         var template = definition["quest"] as JsonObject
             ?? throw new InvalidDataException($"Missing quest template: {Text(definition, "id")}.");
@@ -256,12 +255,14 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", value));
         if (TownEventSaveEditor.RequiredInt(template, "difficulty") < 0 || TownEventSaveEditor.RequiredInt(template, "length") < 0)
             throw new InvalidDataException("Negative quest difficulty or length.");
-        var goals = types.Goals;
-        if (!Strings(template["goal_ids"]).Any()) throw new InvalidDataException(EditorText.Get("QuestBoard_NoGoals"));
-        foreach (var goal in Strings(template["goal_ids"]).Concat(Strings(template["progression_goal_ids"])))
+        var goals = QuestIds(template, "goal_ids");
+        if (goals.Length == 0) throw new InvalidDataException(EditorText.Get("QuestBoard_NoGoals"));
+        var progressionGoals = QuestIds(template, "progression_goal_ids");
+        var modifiers = QuestIds(definition, "potential_quest_modifiers");
+        foreach (var goal in goals.Concat(progressionGoals))
         {
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", goal));
-            if (!goals.TryGetValue(Hash(goal), out var target))
+            if (!types.Goals.TryGetValue(Hash(goal), out var target))
                 throw new InvalidDataException(EditorText.Format("QuestBoard_MissingGoal", goal));
             if (target.Error is { } error) throw new InvalidDataException(error);
         }
@@ -277,10 +278,10 @@ internal sealed partial class TownEventInitializer
             // Check the same XP and threshold reward data without rolling owned items.
             _ = CreateQuestRewardRecord(reward, new JsonObject());
         }
-        return template;
+        return (template, goals, progressionGoals, modifiers);
     }
 
-    private JsonObject BoardGeneratedReward(IReadOnlyDictionary<string, JsonObject> saves, JsonObject quest)
+    private JsonObject BoardGeneratedReward(JsonObject quest, IReadOnlyDictionary<uint, int> owned)
     {
         var difficulty = TownEventSaveEditor.RequiredInt(quest, "difficulty");
         var length = TownEventSaveEditor.RequiredInt(quest, "length");
@@ -314,7 +315,7 @@ internal sealed partial class TownEventInitializer
         }
         var heirlooms = GenerationRows("heirloom_type_map")
             .Where(row => Hash(Text(row, "dungeon")) == dungeon)
-            .SelectMany(row => Strings(RewardArray(row["types"], "types"))).ToArray();
+            .SelectMany(row => QuestIds(row, "types", "QuestBoard_InvalidRewardField")).ToArray();
         if (heirlooms.Length > 0)
         {
             var id = heirlooms[_random.Next(heirlooms.Length)];
@@ -322,7 +323,6 @@ internal sealed partial class TownEventInitializer
             var amount = Number<int>(rows, "amounts");
             if (amount > 0) items[NextKey(items)] = new JsonObject { ["type"] = "heirloom", ["id"] = id, ["amount"] = amount };
         }
-        var owned = CountOwnedTrinkets(saves);
         var draws = new List<(TrinketDefinition Trinket, float Chance)>();
         static string? AwardCategory(JsonObject item)
         {

@@ -72,15 +72,21 @@ public static class QuestBoardArtwork
         return (BindBoard(board, images, issues), catalog);
     }
 
+    internal static QuestBoardSnapshot? TryBindExisting(QuestBoardSnapshot board, QuestBoardEditCatalog catalog,
+        State prior, out string[] requests)
+    {
+        requests = Requests(board.Quests.Concat(catalog.Templates.Select(entry => entry.Quest)));
+        return requests.Length == prior.Images.Count && requests.All(prior.Images.ContainsKey)
+            ? BindBoard(board, catalog.ImagePaths, []) : null;
+    }
+
     internal static (QuestBoardSnapshot Board, QuestBoardEditCatalog Catalog, State Artwork) RefreshCommitted(
         IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot board, QuestBoardEditCatalog catalog,
         State prior, CancellationToken cancellationToken)
     {
-        var requests = Requests(board.Quests.Concat(catalog.Templates.Select(entry => entry.Quest)));
+        if (TryBindExisting(board, catalog, prior, out var requests) is { } bound)
+            return (bound, catalog, prior);
         var added = requests.Where(request => !prior.Images.ContainsKey(request)).ToArray();
-        // The picker already includes the shared image paths for the last board.
-        if (added.Length == 0 && requests.Length == prior.Images.Count)
-            return (BindBoard(board, catalog.ImagePaths, []), catalog, prior);
 
         var issues = new List<string>();
         var paths = added.Length == 0 ? new Dictionary<string, string>() : Resolve(sources, added, issues);

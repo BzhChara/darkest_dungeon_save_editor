@@ -76,8 +76,12 @@ internal static class NativeJsonReader
         if (node.ValueKind != JsonValueKind.Object) yield break;
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var member in node.EnumerateObject())
-            if (IsSlotKey(member.Name) && keys.Add(member.Name))
-                yield return member.Value;
+        {
+            string key;
+            try { key = member.Name; }
+            catch (InvalidOperationException) { continue; } // An undecodable key cannot be a numeric slot.
+            if (IsSlotKey(key) && keys.Add(key)) yield return member.Value;
+        }
     }
 
     internal static IEnumerable<JsonElement> Array(JsonElement node, string name) =>

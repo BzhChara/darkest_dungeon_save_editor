@@ -106,8 +106,11 @@ internal static partial class ContractSuite
             {
                 var manifest = Path.Combine(root, "modfiles.txt");
                 File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("query.info.DARKEST", "query.info.darkest", StringComparison.Ordinal));
-                Assert(HeroClassCatalog.Load(content).HeroClasses.Single().BaseHp == 27,
-                    "A matching manifest key permits the uppercase Windows physical filename.");
+                File.AppendAllText(manifest, "\nheroes/unregistered/unregistered.override.darkest 1\n");
+                var heroes = HeroClassCatalog.Load(content);
+                Assert(heroes.HeroClasses.Single().BaseHp == 27 &&
+                       heroes.Issues.Count(issue => issue.Contains("unregistered.override.darkest", StringComparison.Ordinal)) == 1,
+                    "Canonical opens must use the registered ID and retain missing override diagnostics even without a matching hero.");
             }
             Assert(!NativeContentFileResolver.DiscoverActorIds(content.Sources, "monsters", []).Contains("alpha_A"),
                 "The monster query escapes both dots; hero wildcard semantics must not leak into monster registration.");

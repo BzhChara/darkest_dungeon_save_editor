@@ -97,8 +97,6 @@ public sealed record BattleEncounterCatalogResult(
 {
     public IReadOnlyList<BattleEncounterDefinition> BridgeEncounters { get; init; } = [];
 
-    public bool HasActiveGeneratedBridge { get; init; }
-
     public IReadOnlyList<BattleEncounterDefinition> DirectEncounters => Encounters
         .Where(encounter => encounter.CanPlaceDirectly)
         .ToArray();
@@ -316,14 +314,7 @@ public static partial class BattleEncounterCatalog
             issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             guard)
         {
-            BridgeEncounters = bridgeEncounters,
-            HasActiveGeneratedBridge = activeContent.Sources.Any(source =>
-                ManagedBattleEncounterBridgeService.IsManagedBridgeSource(source) ||
-                source.DisplayName.StartsWith(
-                    "DDSE Encounter Bridge",
-                    StringComparison.OrdinalIgnoreCase) ||
-                File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge.json")) ||
-                File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge-probe.json")))
+            BridgeEncounters = bridgeEncounters
         };
     }
 
@@ -389,7 +380,7 @@ public static partial class BattleEncounterCatalog
             throw new InvalidOperationException(
                 EditorText.Get("BattleEncounterCatalog_019"));
         }
-        ValidateMonsterDefinitions(encounter);
+        ValidateMonsterDefinitions(encounter, monsters);
     }
 
     public static void ValidateBridgeEncounter(BattleEncounterDefinition encounter)
@@ -404,7 +395,7 @@ public static partial class BattleEncounterCatalog
         }
 
         ValidateGuard(encounter.TableGuard);
-        ValidateMonsterDefinitions(encounter);
+        ValidateMonsterDefinitions(encounter, ResolveAvailableMonsterDefinitions(encounter.TableGuard.ActiveSources, []));
         var issues = new List<string>();
         var matchingFiles = ResolveEffectiveMashFiles(
                 encounter.TableGuard.ActiveSources,
@@ -447,18 +438,17 @@ public static partial class BattleEncounterCatalog
         .Distinct(StringComparer.Ordinal)
         .ToArray();
 
-    private static void ValidateMonsterDefinitions(BattleEncounterDefinition encounter)
+    private static void ValidateMonsterDefinitions(BattleEncounterDefinition encounter, AvailableMonsterDefinitions monsters)
     {
         if (encounter.MonsterIds.Count == 0)
             throw new InvalidOperationException(EditorText.Get("BattleEncounterCatalog_025"));
-        var availableMonsters = ResolveAvailableMonsterDefinitions(encounter.TableGuard.ActiveSources, []);
-        var missingIds = GetMissingMonsterIds(encounter, availableMonsters.Ids);
+        var missingIds = GetMissingMonsterIds(encounter, monsters.Ids);
         if (missingIds.Length > 0)
         {
             throw new InvalidOperationException(
                 EditorText.Get("BattleEncounterCatalog_026") + string.Join(", ", missingIds));
         }
-        if (!HasProvenRowCounts([encounter], availableMonsters, out var reason))
+        if (!HasProvenRowCounts([encounter], monsters, out var reason))
             throw new InvalidOperationException(reason);
     }
 

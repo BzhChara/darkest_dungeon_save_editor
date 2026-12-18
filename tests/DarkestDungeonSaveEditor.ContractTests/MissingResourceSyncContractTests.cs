@@ -35,6 +35,37 @@ internal static partial class ContractSuite
         var original = (BattleRoomAttachmentCatalogResult)Get("_roomAttachmentCatalog")!;
         Assert(original.GetCandidates(BattleRoomAttachmentKind.Trap, "weald").Single().Id == "probe_trap",
             "The sync control must initially publish the readable Mod prop.");
+        var encounters = (BattleEncounterCatalogResult)Get("_encounterCatalog")!;
+        var direct = encounters.DirectEncounters.Single();
+        var bridge = new ManagedBattleEncounterBridgeResult(root, "probe", "", direct.SourcePath,
+            direct.MashType, direct.MashIndex!.Value, direct.MonsterIds, false, false, null, content, encounters, direct);
+        var requests = 0;
+        void RequestSync(ActiveContentSnapshot current)
+        {
+            Assert(ReferenceEquals(current, content), "The host needs the verified bridge content.");
+            requests++;
+        }
+        view.ActiveContentChanged += RequestSync;
+        foreach (var change in new[] { bridge with { PackageChanged = true }, bridge with { ProfileConfigurationChanged = true } })
+        {
+            var before = Get("_roomAttachmentCatalog");
+            await view.ApplyBridgeResultAsync(change);
+            Assert(ReferenceEquals(before, Get("_roomAttachmentCatalog")),
+                "A scheduled content sync owns the attachment rebuild after a bridge change.");
+            await view.SynchronizeProfileAsync(snapshot, contentChanged: true, CancellationToken.None);
+            Assert(Get("_roomAttachmentCatalog") is BattleRoomAttachmentCatalogResult updated &&
+                !ReferenceEquals(before, updated) && updated.Guard.Fingerprint == original.Guard.Fingerprint,
+                "The shared sync must publish the checked attachment catalog.");
+        }
+        Set("_roomAttachmentCatalog", null);
+        await view.ApplyBridgeResultAsync(bridge);
+        Assert(requests == 2 && Get("_roomAttachmentCatalog") is not null,
+            "Reusing a bridge without a queued sync must still refresh the local choices.");
+        view.ActiveContentChanged -= RequestSync;
+        Set("_roomAttachmentCatalog", null);
+        await view.ApplyBridgeResultAsync(bridge with { PackageChanged = true });
+        Assert(Get("_roomAttachmentCatalog") is not null, "A view without a sync owner must refresh locally.");
+        Console.WriteLine("PASS: Bridge package and profile changes defer attachments to one host refresh.");
         File.Delete(propFile);
         await view.SynchronizeProfileAsync(snapshot, contentChanged: true, CancellationToken.None);
         Assert(Get("_roomAttachmentCatalog") is null && ReferenceEquals(view.CurrentSnapshot, map) &&
@@ -42,7 +73,18 @@ internal static partial class ContractSuite
             ReferenceEquals(Get("_activeContentSnapshot"), content),
             "An unreadable prop must clear stale placement choices without throwing into the shared profile retry loop or removing valid battles/maps.");
         File.WriteAllText(propFile, propText);
-        await view.SynchronizeProfileAsync(snapshot, contentChanged: true, CancellationToken.None);
+        const string brokenTable = "map_sync.string_table.xml";
+        WriteMultiMash(baseline, "localization/" + brokenTable, "<root>");
+        var diagnostics = new CatalogDiagnosticBatch();
+        var rebuilt = await view.PrepareProfileAsync(snapshot, quantities.SaveContext, true, default, new CatalogBuild(), diagnostics);
+        Assert(rebuilt is { RebuiltDefinitions: true } && diagnostics.Drain().Any(entry => entry.Message.Contains(brokenTable)),
+            "A map reload must contribute its resource warnings to the current synchronization batch.");
+        rebuilt!.Publish();
+        var quiet = new CatalogDiagnosticBatch();
+        var reused = await view.PrepareProfileAsync(snapshot, quantities.SaveContext, false, default, new CatalogBuild(), quiet);
+        Assert(reused is { RebuiltDefinitions: false } && quiet.Drain().Count == 0,
+            "Reused battle definitions must not replay stale diagnostics during a save-only synchronization.");
+        reused!.Publish();
         var restored = (BattleRoomAttachmentCatalogResult)Get("_roomAttachmentCatalog")!;
         Assert(restored.GetCandidates(BattleRoomAttachmentKind.Trap, "weald").Single().Id == "probe_trap",
             "A restored provider must rebuild the unavailable prop catalog.");

@@ -16,6 +16,7 @@ internal static partial class ContractSuite
 
     private static void VerifyMaintenanceDiscovery(string root, ActiveContentSnapshot content)
     {
+        VerifyMaintenanceMonsterScope(Path.Combine(root, "monster-scope"));
         var directory = Path.Combine(root, "scan-source");
         var source = new ActiveContentSource("probe", "Probe", "base", directory, 0);
         var missing = content with { Sources = [source] };
@@ -62,6 +63,48 @@ internal static partial class ContractSuite
         File.AppendAllText(path, "\n");
         Assert(BattleEncounterCatalog.CaptureContentFingerprint(active.Sources) != fingerprint,
             "A later guard must fingerprint the current raw manifest bytes even when the file list is unchanged.");
+    }
+
+    private static void VerifyMaintenanceMonsterScope(string root)
+    {
+        var game = Path.Combine(root, "game");
+        WriteMultiMash(game, "monsters/alpha/alpha_A/alpha_A.info.darkest",
+            "display: .size 1\ntag: .id boss\ndisplay: .size 2\n");
+        WriteMultiMash(game, "monsters/bravo/bravo_A/bravo_A.info.darkest", "display: .size 4\n");
+        var art = WriteMultiMash(game, "monsters/bravo/bravo_A/bravo_A.art.darkest",
+            "tag: .id boss\ndisplay: .size 2\n");
+        WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", """
+            hall: .chance 1 .types alpha_A bravo_A
+            room: .chance 1 .types bravo_A
+            boss: .chance 1 .types alpha_A
+            """);
+        var content = QueryContent(root, [new("base", "Base", "base", game, 0)]);
+        var catalog = BattleEncounterCatalog.Load(content, EncounterQueryMap(content));
+        Assert(catalog.DirectEncounters.Count == 3 && catalog.DirectEncounters.All(row => row.ContainsBossMonster),
+            "Both info and art boss tags must survive subsequent size records.");
+        var direct = catalog.DirectEncounters.Single(row => row.MashType == 0);
+        BattleEncounterCatalog.ValidateDirectEncounter(direct);
+
+        var installed = new BattleEncounterCatalog.MaintenanceTables(content);
+        var sizes = installed.ReadUsableSizes();
+        Assert(sizes["alpha_A"] == 2 && sizes["bravo_A"] == 2, "The last size in info then art order wins.");
+        var staged = new BattleEncounterCatalog.MaintenanceTables(content);
+        using (File.Open(art, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            foreach (var type in new[] { 0, 1, 2 })
+                Assert(installed.Read("cove", 2, type).Single() is { MashIndex: 0, CanPlaceDirectly: true },
+                    "All runtime tables in one maintenance phase must reuse the checked monster definitions.");
+            Assert(staged.Read("cove", 2, 0, authoredOnly: true).Count == 1,
+                "Authored ordinals do not require runtime monster definitions.");
+            Assert(CaptureSaveFailure(() => staged.Read("cove", 2, 0)) is IOException,
+                "A separate phase must check its own sources and reject an unreadable definition.");
+        }
+        File.WriteAllText(art, "display: .size 3\n");
+        Assert(staged.Read("cove", 2, 0).Count == 0 && staged.Read("cove", 2, 1).Count == 1,
+            "A failed scan must not publish partial sizes. A fresh scan skips only the now-oversized row.");
+        Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ValidateDirectEncounter(direct)) is InvalidOperationException,
+            "A later placement check must independently reject the changed runtime index.");
+        Console.WriteLine("PASS: Independent placement guards, info/art precedence and phase-local monster reads for all encounter types.");
     }
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)

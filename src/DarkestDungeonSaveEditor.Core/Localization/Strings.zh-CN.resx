@@ -4884,6 +4884,12 @@
   <data name="QuestBoard_InvalidGoalType" xml:space="preserve">
     <value>任务目标 {0} 的类型必须是非空字符串。</value>
   </data>
+  <data name="QuestBoard_InvalidIdList" xml:space="preserve">
+    <value>任务字段 {0} 应为数组，每个 ID 都必须是非空字符串。</value>
+  </data>
+  <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
+    <value>任务目标 {0} 的数量（amount）必须是非负整数。</value>
+  </data>
   <data name="QuestBoard_InvalidMonsterIds" xml:space="preserve"><value>任务目标 {0} 的怪物 ID 列表（monster_class_ids）格式异常。</value></data>
   <data name="QuestBoard_MissingGoal" xml:space="preserve">
     <value>无法解析任务目标：{0}。</value>

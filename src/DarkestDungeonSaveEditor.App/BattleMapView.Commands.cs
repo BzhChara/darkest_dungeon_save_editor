@@ -410,11 +410,7 @@ public partial class BattleMapView : UserControl
                 LocalizedUi.Set(MapSelectionTextBlock, TextBlock.TextProperty, () => EditorText.Format("BattleMapView_Commands_021", encounter.DisplayName));
                 var result = await Task.Run(() => managedService.EnsureEncounterAsync(profile, snapshot,
                     activeContent, catalog, encounter, gameDirectory, workshopDirectory, localModDirectory, placementTarget: placement));
-                _activeContentSnapshot = result.ActiveContent;
-                _encounterCatalog = result.Catalog;
-                if (result.ProfileConfigurationChanged || result.PackageChanged)
-                    ActiveContentChanged?.Invoke(result.ActiveContent);
-                await ReloadRoomAttachmentCatalogAsync(result.ActiveContent);
+                await ApplyBridgeResultAsync(result);
                 CrashDiagnostics.RecordStatus(
                     EditorText.Format("BattleMapView_Commands_022", result.PackageDirectory) +
                     EditorText.Format("BattleMapView_Commands_023", catalog.DungeonId, catalog.Difficulty) +
@@ -447,8 +443,18 @@ public partial class BattleMapView : UserControl
             _ => EditorText.Get("BattleMapView_Commands_032")
         };
 
-    private async Task ReloadRoomAttachmentCatalogAsync(ActiveContentSnapshot activeContent)
+    internal async Task ApplyBridgeResultAsync(ManagedBattleEncounterBridgeResult result)
     {
+        var activeContent = result.ActiveContent;
+        _activeContentSnapshot = activeContent;
+        _encounterCatalog = result.Catalog;
+        if ((result.ProfileConfigurationChanged || result.PackageChanged) && ActiveContentChanged is { } requestSync)
+        {
+            // The owner rebuilds attachments after the map edit releases the refresh gate.
+            requestSync(activeContent);
+            return;
+        }
+
         var dungeonId = _currentSnapshot?.DungeonId;
         var difficulty = _currentSnapshot?.Difficulty;
         try

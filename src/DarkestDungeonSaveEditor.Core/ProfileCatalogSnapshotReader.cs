@@ -213,7 +213,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         {
             board = await _questBoard.LoadAsync(Files(content, before, scene, cancellationToken),
                 _lastSnapshot, false, cancellationToken).ConfigureAwait(false);
-            contentChanged = board.ContentChanged;
+            contentChanged = board.ArtworkChanged;
         }
         var state = new ProfileCatalogState(content, key, before, DateTime.UtcNow)
         {

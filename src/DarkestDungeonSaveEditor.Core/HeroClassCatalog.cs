@@ -39,7 +39,7 @@ public static partial class HeroClassCatalog
         var heroIds = sourceFiles.SelectMany(item => item.Files.HeroInfoFiles.Select(path =>
                 NativeContentFileResolver.ReadDiscoveredActorId(Path.GetRelativePath(item.Source.Directory, path))))
             .Distinct(StringComparer.Ordinal).ToArray();
-        var actorFiles = NativeContentFileResolver.ResolveActorFiles(activeContent.Sources, "heroes", issues);
+        var actorFiles = NativeContentFileResolver.ResolveActorFiles(activeContent.Sources, "heroes", heroIds, issues);
         var heroFiles = new List<EffectiveContentFile>();
         var heroOverrideFiles = new List<EffectiveContentFile>();
         foreach (var id in heroIds)

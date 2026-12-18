@@ -52,7 +52,7 @@ internal sealed partial class TownEventInitializer
         }
         // Both entry points are explicit manual edits. Natural generation
         // predicates are advisory; identity and initialization guards still apply.
-        var template = ValidateQuestTemplate(definition);
+        var (template, goals, progressionGoals, requestedModifiers) = ValidateQuestTemplate(definition);
         var unavailable = source == QuestSource.TownEvent ? PlotQuestUnavailableReason(saves, definition) : string.Empty;
         if (unavailable.Length > 0)
         {
@@ -72,8 +72,8 @@ internal sealed partial class TownEventInitializer
             ["difficulty"] = TownEventSaveEditor.RequiredInt(template, "difficulty"),
             ["length"] = TownEventSaveEditor.RequiredInt(template, "length"),
             ["counted_in_generation"] = Flag(template, "counted_in_generation", true),
-            ["goal_ids"] = StringArray(template["goal_ids"]),
-            ["progression_goal_ids"] = StringArray(template["progression_goal_ids"]),
+            ["goal_ids"] = StringArray(goals),
+            ["progression_goal_ids"] = StringArray(progressionGoals),
             ["use_default_progression_goals"] = Flag(definition, "is_town_progression_goals_enabled", true),
             ["completion_threshold"] = JsonSupport.ReadInt(template, "completion_threshold") ?? 0,
             // CreatePlotQuest (0x1405771C1) explicitly clears this flag even
@@ -82,7 +82,7 @@ internal sealed partial class TownEventInitializer
         };
         var owned = CountOwnedTrinkets(saves);
         var rewardTemplate = source == QuestSource.BoardGenerated
-            ? BoardGeneratedReward(saves, template) : template["completion_reward"]?.AsObject() ?? new JsonObject();
+            ? BoardGeneratedReward(template, owned) : template["completion_reward"]?.AsObject() ?? new JsonObject();
         var reward = BuildQuestReward(rewardTemplate, owned);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
         foreach (var additional in AdditionalTrinketRewards(definition))
@@ -120,7 +120,6 @@ internal sealed partial class TownEventInitializer
         foreach (var pair in RewardSlots(template["threshold_rewards"], "threshold_rewards"))
             thresholds[pair.Key] = BuildQuestReward(pair.Value, owned);
         quest["threshold_rewards"] = thresholds;
-        var requestedModifiers = Strings(definition["potential_quest_modifiers"]).ToArray();
         if (requestedModifiers.Length > 0)
         {
             var modifiers = new Dictionary<uint, string>();
@@ -315,9 +314,18 @@ internal sealed partial class TownEventInitializer
     private static bool IsPlotQuest(JsonObject template) => Flag(template, "is_plot_quest", true);
     private static bool Flag(JsonObject node, string key, bool fallback) => node[key]?.GetValue<bool>() ?? fallback;
     private static string Text(JsonObject node, string key) => NativeJsonReader.CString(JsonSupport.ReadRawString(node, key));
-    private static IEnumerable<string> Strings(JsonNode? node) => node is JsonArray array
-        ? array.Select(value => NativeJsonReader.CString(value?.GetValue<string>() ?? throw new InvalidDataException("Invalid quest string."))) : [];
-    private static JsonArray StringArray(JsonNode? node) => new(Strings(node).Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+    private static string[] QuestIds(JsonObject parent, string field, string errorKey = "QuestBoard_InvalidIdList")
+    {
+        if (!parent.TryGetPropertyValue(field, out var value)) return [];
+        InvalidDataException InvalidList() => new(EditorText.Format(errorKey, field));
+        if (value is not JsonArray ids) throw InvalidList();
+        return ids.Select(id => ReadQuestId(id) is { } text && !string.IsNullOrWhiteSpace(text)
+            ? text : throw InvalidList()).ToArray();
+    }
+
+    private static JsonArray StringArray(IEnumerable<string> ids) =>
+        new(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+
     private static IEnumerable<JsonObject> AdditionalTrinketRewards(JsonObject definition) =>
         DefinitionRows(definition, "additional_trinket_completion_rewards", "QuestBoard_InvalidRewardField");
 

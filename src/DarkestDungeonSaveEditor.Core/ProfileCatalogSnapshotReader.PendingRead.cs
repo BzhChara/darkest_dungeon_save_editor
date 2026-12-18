@@ -102,8 +102,8 @@ public sealed partial class ProfileCatalogSnapshotReader
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
             // A new scene may need its first catalog even with unchanged Mod sources.
             checkDefinitions |= check.ContentChanged || !reader._quantityItems.HasScene(check.Scene) ||
-                (candidate.QuestBoardCatalog is not null && !ReferenceEquals(candidate.QuestBoardCatalog, reader._lastSnapshot?.QuestBoardCatalog));
-            if (!candidate.ResourcesMatch(checkDefinitions, board.Rebuilt || checkBoard,
+                board.ReadDefinitions || (check.CheckContent && reader._quantityItems.HasNewSaveOnlyItems(candidate.QuantityItems));
+            if (!candidate.ResourcesMatch(checkDefinitions, board.Refreshed || checkBoard,
                     check.CheckContent || checkMap, token))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
             if (check.CheckContent || checkDefinitions)

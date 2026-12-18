@@ -11,6 +11,15 @@ public static partial class QuestBoardSnapshotReader
     internal static void AddBoardGoals(JsonElement root, Dictionary<uint, BoardGoal> goals) =>
         QuestBoardResources.AddGoals(root, goals, QuestBoardResources.ReadBoardGoal);
 
+    // Both the board and completion use zero for an omitted count. A supplied
+    // count must fit the saved counter, including the item count for gather.
+    internal static int? ReadGoalCount(string type, JsonElement data, JsonElement item)
+    {
+        if (!NativeJsonReader.TryGetProperty(type == "gather" ? item : data, "amount", out var value)) return 0;
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0
+            ? count : null;
+    }
+
     internal static IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal> ReadGoalDefinitions(ActiveContentSnapshot content)
     {
         var issues = new List<string>();
@@ -35,6 +44,9 @@ public static partial class QuestBoardSnapshotReader
         internal uint[]? Thresholds { get; set; }
         internal IReadOnlyList<string> Issues { get; set; } = [];
         internal bool ReadBlocked { get; set; }
+        // Goals, plots, trinkets and regions always exist on a published board.
+        // Only the on-demand lookups below can extend it during a save-only read.
+        internal bool Extended { get; set; }
         private ContentLocalizationCatalog? _localization;
         private IReadOnlySet<string> _textKeys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -43,6 +55,7 @@ public static partial class QuestBoardSnapshotReader
             // Include previously missing keys. A save edit cannot change their translations.
             keys.ExceptWith(_textKeys);
             if (_localization is not null && keys.Count == 0) return _localization;
+            Extended = true;
             _localization = _localization is null
                 ? ContentLocalizationCatalog.Load(content, keys)
                 : _localization.WithAdditionalKeys(content, keys);
@@ -213,7 +226,13 @@ public static partial class QuestBoardSnapshotReader
                 throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", DefinitionId(goal)));
             var data = Child(goal, "data");
             var item = Child(data, "item");
-            var amount = NativeJsonReader.ReadFloat(type == "gather" ? item : data, "amount") ?? 0;
+            var amount = type switch
+            {
+                "kill_monster" or "activate" or "encounter_monster" or "deaths_door" or "trait_applied" or "gather"
+                    or "explore_room" or "battle_room" or "battle" => ReadGoalCount(type, data, item)
+                        ?? throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalAmount", DefinitionId(goal))),
+                _ => NativeJsonReader.ReadFloat(data, "amount") ?? 0
+            };
             var starting = NativeJsonReader.Array(goal, "starting_items");
             string[] monsters = [];
             if (NativeJsonReader.TryGetProperty(data, "monster_class_ids", out var ids))
@@ -276,6 +295,7 @@ public static partial class QuestBoardSnapshotReader
             var requested = requestedIds.Select(NativeResourceIdentity.HashCString).ToHashSet();
             requested.ExceptWith(cache.MonsterIds);
             if (requested.Count == 0) return cache.SharedHealth;
+            cache.Extended = true;
             var result = new Dictionary<uint, uint>(cache.SharedHealth);
             var ids = NativeContentFileResolver.DiscoverActorIds(content.Sources, "monsters", issues)
                 .Where(id => id.Length >= 2 && requested.Contains(HashSaved(id)))
@@ -419,6 +439,7 @@ public static partial class QuestBoardSnapshotReader
             try
             {
                 var saved = JsonSupport.RequireObject(document, "base_root", "dungeon");
+                if (cache.Thresholds is null) cache.Extended = true;
                 var thresholds = cache.Thresholds ??= ReadThresholds();
                 if (thresholds.Length == 0) return regions;
                 return regions.Select(region =>
@@ -442,8 +463,8 @@ public static partial class QuestBoardSnapshotReader
         }
 
         private static bool IsFirewood(JsonElement item, string typeField = "type", string idField = "id") =>
-            HashSaved(Text(item, typeField)) == NativeResourceIdentity.HashCString("supply") &&
-            HashSaved(Text(item, idField)) == NativeResourceIdentity.HashCString("firewood");
+            HashSaved(DefinitionId(item, typeField)) == NativeResourceIdentity.HashCString("supply") &&
+            HashSaved(DefinitionId(item, idField)) == NativeResourceIdentity.HashCString("firewood");
 
         private static int ExtraFirewood(IEnumerable<JsonElement> items)
         {
@@ -485,6 +506,7 @@ public static partial class QuestBoardSnapshotReader
                 extra = unchecked(extra + goal.Firewood);
             }
             if (isPlot && plot?.DisableFirewood == true) return (0, random);
+            if (cache.FirewoodByLength is null) cache.Extended = true;
             var counts = cache.FirewoodByLength ??= ReadLengthFirewood();
             return (unchecked(counts.GetValueOrDefault(length) + extra), random);
         }

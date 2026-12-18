@@ -19,7 +19,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
     }
 
-    private async Task<List<MapMaintenance>> PlanMapsAsync(ActiveContentSnapshot finalContent, SaveProfile profile,
+    private async Task<List<MapMaintenance>> PlanMapsAsync(BattleEncounterCatalog.MaintenanceTables finalTables, SaveProfile profile,
         EditorBattleHistory history, IReadOnlyList<(string Relative, bool Active)> locations,
         Dictionary<(string Dungeon, int Difficulty, int Type), HashSet<int>> oldBridgeBindings,
         HashSet<(string Dungeon, int Difficulty, int Type)> affectedBridgeTables,
@@ -28,7 +28,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var reader = new BattleMapSnapshotReader(_codec);
         var plans = new List<MapMaintenance>();
         var tables = new Dictionary<(string, int, int), IReadOnlyList<BattleEncounterDefinition>>();
-        var foreign = finalContent.Sources.Where(source => IsOtherLocalBridge(profile, source)).ToArray();
+        var foreign = finalTables.Sources.Where(source => IsOtherLocalBridge(profile, source)).ToArray();
 
         foreach (var (relative, active) in locations)
         {
@@ -57,8 +57,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             {
                 var key = (map.DungeonId, map.Difficulty, placement.MashType);
                 if (!tables.TryGetValue(key, out var rows))
-                    tables[key] = rows = BattleEncounterCatalog.ReadMaintenanceTable(finalContent,
-                        map.DungeonId, map.Difficulty, placement.MashType);
+                    tables[key] = rows = finalTables.Read(map.DungeonId, map.Difficulty, placement.MashType);
                 // Duplicates can have different weights. Keep a valid binding, then
                 // use the first equivalent formation in the final runtime order.
                 var match = rows.Where(row => row.CanPlaceDirectly &&

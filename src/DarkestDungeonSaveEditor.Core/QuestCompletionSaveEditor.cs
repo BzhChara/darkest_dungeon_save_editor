@@ -32,17 +32,13 @@ internal static class QuestCompletionSaveEditor
             var type = NativeJsonReader.ReadCString(node, "type");
             NativeJsonReader.TryGetProperty(node, "data", out var data);
             NativeJsonReader.TryGetProperty(data, "item", out var item);
-            var source = type == "gather" ? item : data;
-            int? amount = 0;
-            if (NativeJsonReader.TryGetProperty(source, "amount", out var value))
-                amount = value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0
-                    ? count : null;
+            var amount = QuestBoardSnapshotReader.ReadGoalCount(type, data, item);
             var gathering = type == "gather" && amount > 0;
             return new(NativeJsonReader.ReadCString(node, "id"), type, amount, NativeJsonReader.ReadFloat(data, "percentage"),
                 gathering ? NativeJsonReader.ReadCString(item, "type") : "", gathering ? NativeJsonReader.ReadCString(item, "id") : "");
         }
 
-        internal int RequireAmount() => Amount ?? throw new InvalidDataException("Invalid quest goal amount.");
+        internal int RequireAmount() => Amount ?? throw new InvalidDataException(EditorText.Format("QuestBoard_InvalidGoalAmount", Id));
     }
 
     // Native goal restore/start/predicates: 0x140572710, 0x140579F80, 0x14057A740.

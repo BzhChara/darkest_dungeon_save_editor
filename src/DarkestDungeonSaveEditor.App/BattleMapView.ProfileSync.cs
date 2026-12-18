@@ -119,14 +119,14 @@ public partial class BattleMapView : UserControl
             if (generation != _profileGeneration) return null;
             var encounters = await encountersTask;
             var attachments = await attachmentsTask;
+            var rebuiltEncounters = !ReferenceEquals(encounters, priorEncounters);
+            var rebuiltAttachments = attachments is not null && !ReferenceEquals(attachments, _roomAttachmentCatalog);
             if (diagnostics is not null)
             {
-                RecordEncounterDiagnostics(snapshot, encounters, diagnostics);
-                if (attachments is not null) RecordAttachmentDiagnostics(snapshot, attachments, diagnostics);
+                if (rebuiltEncounters) RecordEncounterDiagnostics(snapshot, encounters, diagnostics);
+                if (rebuiltAttachments) RecordAttachmentDiagnostics(snapshot, attachments!, diagnostics);
             }
 
-            var rebuiltDefinitions = !ReferenceEquals(encounters, priorEncounters) ||
-                (attachments is not null && !ReferenceEquals(attachments, _roomAttachmentCatalog));
             return new PreparedMap(() =>
             {
                 if (generation != _profileGeneration) return;
@@ -155,7 +155,7 @@ public partial class BattleMapView : UserControl
                 }
                 if (!ReferenceEquals(snapshot, _currentSnapshot))
                     RenderSnapshot(snapshot, fitToView: _currentSnapshot is null || _fitToView);
-            }, rebuiltDefinitions);
+            }, rebuiltEncounters || rebuiltAttachments);
 
             async Task<BattleRoomAttachmentCatalogResult?> ReadAttachmentsAsync()
             {

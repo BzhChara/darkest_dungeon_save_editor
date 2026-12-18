@@ -98,7 +98,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             Path.GetFullPath(profile.ProfileDirectory) + fingerprint + history?.Stamp + string.Join('|', hashes.Values);
         if (key is not null && _maintenanceCheckedKey == key) return EditorBattleMaintenanceResult.Unchanged;
 
-        var finalContent = content;
+        var finalTables = new BattleEncounterCatalog.MaintenanceTables(content);
         var reasons = new List<string>();
         var removed = 0;
         var reindexed = 0;
@@ -125,7 +125,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             CopyDirectory(package, stage);
             foreach (var path in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
                 originalFiles[path] = ComputeSha256(path);
-            var monsters = BattleEncounterCatalog.ReadMaintenanceMonsterSizes(content.Sources, usableOnly: true);
+            var monsters = finalTables.ReadUsableSizes();
             var sourceFingerprint = ComputeContentFingerprint(content.Sources);
             var metadataChanged = false;
             foreach (var table in manifest.Tables)
@@ -189,13 +189,13 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 ? new ActiveContentSource($"local:{title}", title, "local", stage,
                     checked(sources.Where(source => source.Kind is "local" or "workshop").Select(source => source.LoadOrder).DefaultIfEmpty(1000).Min() - 1))
                 : installedSource with { Directory = stage });
-            var stagedContent = content with { Sources = sources };
+            var stagedTables = new BattleEncounterCatalog.MaintenanceTables(content with { Sources = sources });
             // An installed but disabled package cannot supply runtime map indexes.
-            if (installedSource is not null) finalContent = stagedContent;
+            if (installedSource is not null) finalTables = stagedTables;
             foreach (var table in manifest.Tables)
             foreach (var type in table.Entries.Select(entry => entry.MashType).Distinct())
             {
-                var rows = BattleEncounterCatalog.ReadMaintenanceTable(stagedContent, table.DungeonId, table.Difficulty, type)
+                var rows = stagedTables.Read(table.DungeonId, table.Difficulty, type)
                     .Where(row => Path.GetFullPath(row.SourcePath).Equals(Path.GetFullPath(Path.Combine(stage, table.RelativeMashPath)), StringComparison.OrdinalIgnoreCase))
                     .OrderBy(row => row.SourceRecordIndex).ToArray();
                 foreach (var entry in table.Entries.Where(entry => entry.MashType == type))
@@ -226,7 +226,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         }
 
         var maps = history is not null && (history.HasRecords || hasPackage)
-            ? await PlanMapsAsync(finalContent, profile, history, locations, allBridgeBindings, affectedBridgeTables,
+            ? await PlanMapsAsync(finalTables, profile, history, locations, allBridgeBindings, affectedBridgeTables,
                 originalFiles, reasons, token).ConfigureAwait(false)
             : [];
         if (maps.Count == 0 && stagedFiles.Count == 0)

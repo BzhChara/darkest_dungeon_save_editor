@@ -120,6 +120,15 @@ internal static partial class ContractSuite
             "Manual replacement bypasses natural eligibility and preserves board position.");
         var initializer = new TownEventInitializer(fixture.Content, 13);
         var copies = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+        var generationPath = Path.Combine(game, "campaign", "quest", "board.quest.generation.json");
+        var generation = File.ReadAllText(generationPath);
+        var limited = JsonNode.Parse(generation)!;
+        limited["generation"]!["rewards"]!["trinket_chance_table"]![0]!["rarity"] = "event_rarity";
+        File.WriteAllText(generationPath, limited.ToJsonString());
+        bool RollPrize() => initializer.CreateBoardQuest(copies, ordinary.Key)["completion_reward"]!["items_definition"]!["items"]!
+            .AsObject().Any(item => item.Value!["id"]!.GetValue<string>() == "quest_prize");
+        Assert(RollPrize() && !RollPrize(), "A new quest roll must count the previous quest's limited trinket reward.");
+        File.WriteAllText(generationPath, generation);
         copies["persist.quest.json"]["base_root"]!["trinket_retention_ids"]!["items"]!["0"] =
             new JsonObject { ["type"] = "trinket", ["id"] = "old_owned", ["amount"] = 1, ["added_buffs"] = 7 };
         var recovery = initializer.CreateBoardQuest(copies, catalog.Templates.Single(item => item.Quest.Id == "recover_board_plot").Key);
@@ -136,7 +145,6 @@ internal static partial class ContractSuite
         await VerifyBoardBackupChecksAsync(root, codec, replacement, Path.Combine(game, "campaign/quest/board.quest.types.json"));
         File.AppendAllText(Path.Combine(game, "campaign/quest/board.quest.types.json"), "\n");
         await AssertBoardRejectedAsync(() => fixture.Service.CommitAsync(created), "Changed resources invalidate a prepared board.");
-        var generationPath = Path.Combine(game, "campaign/quest/board.quest.generation.json");
         File.WriteAllText(generationPath, File.ReadAllText(generationPath).Replace("\"crest\"", "\"missing_crest\"", StringComparison.Ordinal));
         var missingReward = await CaptureSaveFailureAsync(() => fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: ordinary.Key), fixture.Content));
@@ -259,6 +267,39 @@ internal static partial class ContractSuite
         var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        foreach (var field in new[] { "goal_ids", "progression_goal_ids", "potential_quest_modifiers" })
+        foreach (var value in new[] { "\"kill_event\"", """{"0":"kill_event"}""", "null", """["kill_event",42]""", """["  "]""" })
+        {
+            var data = JsonNode.Parse(original[plotPath])!.AsObject();
+            var plot = data["plot_quests"]![0]!;
+            var parent = field == "potential_quest_modifiers" ? plot : plot["quest"]!;
+            parent[field] = JsonNode.Parse(value);
+            JsonSupport.WriteObject(plotPath, data);
+            var expected = EditorText.Format("QuestBoard_InvalidIdList", field);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Templates.Single(t => t.Key == badPlotKey).UnavailableReason == expected &&
+                   picker.Templates.Single(t => t.Quest.Id == "recover_board_plot").UnavailableReason.Length == 0 &&
+                   await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException error && error.Message == expected,
+                $"Malformed {field} must disable only the affected quest, including a direct preview.");
+        }
+        var firstPlot = original[plotPath].IndexOf("\"locked_board_plot\"", StringComparison.Ordinal) + "\"locked_board_plot\"".Length;
+        File.WriteAllText(plotPath, original[plotPath].Insert(firstPlot,
+            ""","additional_provisions":{"items":{"\ud800":{},"1":{"type":"supply","id":"firewood","amount":4}}}"""));
+        var supplied = QuestBoardEditCatalog.Load(content);
+        Assert(supplied.Templates.Count == baseline.Templates.Count &&
+               supplied.Templates.Single(t => t.Key == badPlotKey).Quest.Firewood ==
+                   baseline.Templates.Single(t => t.Key == badPlotKey).Quest.Firewood + 4 &&
+               (await Preview(badPlotKey)).Preview.Result?.Id == "locked_board_plot",
+            "An unreadable provision slot must not hide valid firewood or block quest generation.");
+        var bytes = System.Text.Encoding.UTF8.GetBytes(original[plotPath].Insert(firstPlot, ""","potential_quest_modifiers":["#"]"""));
+        bytes[Array.IndexOf(bytes, (byte)'#')] = 0xff;
+        File.WriteAllBytes(plotPath, bytes);
+        var damagedText = QuestBoardEditCatalog.Load(content);
+        Assert(damagedText.Templates.Single(t => t.Key == badPlotKey).UnavailableReason ==
+                   EditorText.Format("QuestBoard_InvalidIdList", "potential_quest_modifiers") &&
+               damagedText.Templates.Single(t => t.Key == shortKey).UnavailableReason.Length == 0,
+            "Undecodable text in a modifier list must be validated only on the affected plot.");
+        File.WriteAllText(plotPath, original[plotPath]);
         VerifyQuestFilePriority(content, baseline);
         await VerifyPlotQuestPresentationAsync(content, plotPath, badPlotKey, shortKey, Preview);
         foreach (var invalid in new[] { "42", "null", """{"goals":[["regional_goal"]]}""",
@@ -299,6 +340,19 @@ internal static partial class ContractSuite
             (await Preview(longKey)).Preview.Result is { Dungeon: "weald", Length: 2 },
             "A broken destination must not shift another region's template onto the old preview key.");
         File.WriteAllText(generationPath, original[generationPath]);
+        var invalidAmount = EditorText.Format("QuestBoard_InvalidGoalAmount", "kill_event");
+        foreach (var value in new[] { "-1", "\"2\"", "1.5", "null", "2147483648" })
+        {
+            var definition = JsonNode.Parse(original[typesPath])!.AsObject();
+            definition["goals"]![2]!["data"]!["amount"] = JsonNode.Parse(value);
+            JsonSupport.WriteObject(typesPath, definition);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(QuestBoardSnapshotReader.Read(content, saved, "").Issues.Contains(invalidAmount) &&
+                   picker.Templates.Single(t => t.Key == badPlotKey).UnavailableReason == invalidAmount &&
+                   picker.Templates.Single(t => t.Key == longKey).UnavailableReason.Length == 0 &&
+                   await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException error && error.Message == invalidAmount,
+                $"Invalid kill count {value} must affect only quests referring to that objective.");
+        }
         var invalidType = EditorText.Format("QuestBoard_InvalidGoalType", "kill_event");
         foreach (var value in new JsonNode?[] { null, 234, "", "   " })
         {

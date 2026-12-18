@@ -226,6 +226,7 @@ internal static partial class ContractSuite
             <root><language id="english">
             <entry id="town_quest_goal_start_plural_explore_room">Explore %.0f%% of rooms.</entry>
             <entry id="str_inventory_title_trinketnew_prize">New prize</entry>
+            <entry id="str_inventory_title_estateprogress_probe">Progress probe</entry>
             </language></root>
             """);
         var trinketsPath = WriteMultiMash(f.GameRoot, "trinkets/art.entries.trinkets.json", """
@@ -233,7 +234,7 @@ internal static partial class ContractSuite
             """);
         var levelsPath = WriteMultiMash(f.GameRoot, "campaign/progression/progression.json",
             """{"dungeon":{"level_threshold_table":[0,10,20]}}""");
-        var layoutBefore = await reader.ReadAsync(refreshContent: true);
+        var layoutBefore = await VerifyProgressionRefreshAsync(f, reader, progressionPath, levelsPath, pickerPath, stringsPath);
         Assert(layoutBefore.QuestBoard!.Regions.Any(region => region.Id == "carnival") &&
             layoutBefore.QuestBoard.Quests[0].LocalizedObjective.English == "Explore 90% of rooms.",
             "The checked goal must have a real localized description.");
@@ -294,6 +295,93 @@ internal static partial class ContractSuite
             "Layout-only edits must still use definition refresh and replace the displayed coordinates.");
 
         await VerifyQuestBoardArtworkPublicationAsync(f, layoutAfter);
+    }
+
+    private static async Task<ProfileCatalogSnapshot> VerifyProgressionRefreshAsync(ContractFixture f,
+        ProfileCatalogSnapshotReader reader, string progressionPath, string levelsPath, string pickerPath, string stringsPath)
+    {
+        // Start without saved XP. The first visible progress bar needs a new definition
+        // even though the picker and every requested image are already available.
+        var saved = File.ReadAllBytes(progressionPath);
+        File.Delete(progressionPath);
+        var empty = await reader.ReadAsync(refreshContent: true);
+        var input = Path.Combine(f.RunRoot, "first-progress.json");
+        File.WriteAllText(input, """{"base_root":{"dungeon":{"crypts":{"xp":8}}}}""");
+        await f.Codec.EncodeAsync(input, progressionPath, null);
+        ProfileCatalogSnapshot first;
+        using (var pending = await reader.BeginReadAsync(default))
+        {
+            await pending.InspectAsync(new CatalogBuild(), false, default);
+            await pending.BuildAsync(default);
+            using (File.Open(levelsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert(CaptureSaveFailure(() => pending.Validate(default)) is IOException &&
+                    ReferenceEquals(reader.CurrentSnapshot, empty),
+                    "First-time progression thresholds must be verified before publishing the board.");
+            pending.Validate(default);
+            first = pending.Commit(default);
+        }
+        Assert(first.QuestBoard!.Regions.Single(r => r.Id == "crypts").ProgressionFraction == 0.8 &&
+               ReferenceEquals(first.QuestBoardCatalog, empty.QuestBoardCatalog),
+            "New thresholds must not rebuild the unchanged quest picker.");
+
+        File.WriteAllBytes(progressionPath, saved);
+        await VerifyInventoryDuringProgressionAsync(f, reader, stringsPath);
+        using var next = await reader.BeginReadAsync(default);
+        await next.InspectAsync(new CatalogBuild(), true, default);
+        await next.BuildAsync(default);
+        using (File.Open(pickerPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert(CaptureSaveFailure(() => next.Validate(default)) is IOException &&
+                   ReferenceEquals(reader.CurrentSnapshot, first),
+                "A refreshed board still needs its final independent artwork check.");
+        using (File.Open(levelsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            next.Validate(default);
+        var result = next.Commit(default);
+        Assert(result.QuestBoard!.Regions.Single(r => r.Id == "crypts").ProgressionFraction == 0.7 &&
+               ReferenceEquals(result.QuestBoardCatalog, first.QuestBoardCatalog) &&
+               ReferenceEquals(result.QuestBoard.ImagePaths, first.QuestBoard.ImagePaths) &&
+               ReferenceEquals(result.QuantityItems, first.QuantityItems),
+            "A cached XP change must reuse definitions and images without rescanning unrelated resources.");
+        Console.WriteLine("PASS: Progression-only refresh reuses the picker and guards new thresholds and published artwork.");
+        return result;
+    }
+
+    private static async Task VerifyInventoryDuringProgressionAsync(ContractFixture f,
+        ProfileCatalogSnapshotReader reader, string stringsPath)
+    {
+        var original = File.ReadAllBytes(f.EstatePath);
+        var prior = reader.CurrentSnapshot;
+        try
+        {
+            var input = Path.Combine(f.RunRoot, "progress-estate.json");
+            await f.Codec.DecodeAsync(f.EstatePath, input);
+            var estate = JsonSupport.ReadObject(input);
+            var root = estate["base_root"]!;
+            root["wallet"]!["0"]!["amount"] = 1275;
+            foreach (var newItem in new[] { false, true })
+            {
+                if (newItem)
+                    root["estate_items"]!["items"]!["99"] = new JsonObject
+                        { ["type"] = "estate", ["id"] = "progress_probe", ["amount"] = 1 };
+                File.WriteAllText(input, estate.ToJsonString());
+                await f.Codec.EncodeAsync(input, f.EstatePath, null);
+                using var pending = await reader.BeginReadAsync(default);
+                await pending.InspectAsync(new CatalogBuild(), false, default);
+                var items = await pending.BuildAsync(default);
+                Assert(items.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 1275 &&
+                       (!newItem || items.Items.Any(item => item.IsSaveOnly && item.LocalizedName.English == "Progress probe")),
+                    "The mixed read must see the saved amount and localize the new identity when present.");
+                using (File.Open(stringsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    if (newItem)
+                        Assert(CaptureSaveFailure(() => pending.Validate(default)) is IOException,
+                            "A newly translated inventory item must trigger resource verification even when the quest picker is reused.");
+                    else
+                        pending.Validate(default);
+                }
+                Assert(ReferenceEquals(prior, reader.CurrentSnapshot), "A tentative mixed read must not publish its caches.");
+            }
+        }
+        finally { File.WriteAllBytes(f.EstatePath, original); }
     }
 
     private static async Task VerifyQuestBoardArtworkPublicationAsync(ContractFixture f, ProfileCatalogSnapshot initial)

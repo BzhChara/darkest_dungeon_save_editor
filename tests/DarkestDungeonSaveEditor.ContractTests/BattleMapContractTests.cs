@@ -955,7 +955,7 @@ internal static partial class ContractSuite
         Assert(
             bridgedEncounter.MonsterIds.SequenceEqual(["shambler_B"]) &&
             bridgedEncounter.Weight == 0 &&
-            bridgedCatalog.HasActiveGeneratedBridge &&
+            bridgedCatalog.TableGuard.ActiveSources.Any(BattleEncounterBridgeBuilder.IsGeneratedBridgeSource) &&
             bridgedEncounter.SourceLabel.Contains("本地 Mod", StringComparison.Ordinal) &&
             bridgedEncounter.SourcePath == bridgePackage.MashFilePath,
             "The separate Bridge file must append at the expected directly addressable index and preserve its own source provenance.");

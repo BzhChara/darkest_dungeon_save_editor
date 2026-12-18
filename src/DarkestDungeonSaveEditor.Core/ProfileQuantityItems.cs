@@ -7,6 +7,17 @@ internal sealed class ProfileQuantityItems
 
     internal bool HasScene(QuantityItemSaveContext scene) => _byScene.ContainsKey(scene);
 
+    // MergeSavedItems opens translations only for saved identities absent from
+    // the previous catalog. A changed amount alone does not read any resources.
+    internal bool HasNewSaveOnlyItems(QuantityItemCatalogResult current)
+    {
+        if (!_byScene.TryGetValue(current.SaveContext, out var prior) ||
+            current.SourceSaveSha256 == prior.SourceSaveSha256) return false;
+        return current.Items.Where(item => item.IsSaveOnly)
+            .ExceptBy(prior.Items.Select(NativeQuantityItemIdentity.FromDefinition),
+                NativeQuantityItemIdentity.FromDefinition).Any();
+    }
+
     internal static string FileName(QuantityItemSaveContext scene) =>
         scene == QuantityItemSaveContext.Raid ? "persist.raid.json" : "persist.estate.json";
 

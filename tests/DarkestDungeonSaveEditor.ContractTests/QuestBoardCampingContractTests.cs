@@ -38,11 +38,16 @@ internal static partial class ContractSuite
         {"plot_quests":[
           {"id":"supplied_plot","additional_provisions":{"items":{"0":{"type":"supply","id":"firewood","amount":1}}}},
           {"id":"supplied_plot","additional_provisions":{"items":{
+            "\ud800":{"type":"supply","id":"firewood","amount":10},
             "0":{"type":"supply","id":"firewood","amount":2},
             "0":{"type":"supply","id":"firewood","amount":20},
             "notes":{"type":"supply","id":"firewood","amount":40},
+            "1":{"type":"\ud800","id":"firewood","amount":50},
+            "2":{"type":"supply","id":"\ud800","amount":60},
             "3":{"type":"supply","id":"firewood","amount":3}}}},
-          {"id":"plot_endless","disabled_provisions":[{"item_type":"supply","item_id":"firewood"}]},
+          {"id":"unused_plot","disabled_provisions":[{"item_type":"supply","item_id":"\ud800"}]},
+          {"id":"plot_endless","disabled_provisions":[{"item_type":"\ud800","item_id":"firewood"},
+            {"item_type":"supply","item_id":"firewood"}]},
           {"id":"plot_wave_short","disabled_provisions":[{"item_type":"supply","item_id":"firewood"}]}
         ]}
         """);
@@ -80,7 +85,7 @@ internal static partial class ContractSuite
             Quest("not_wave", "explore", 2, true, "survive_endless"),
             Quest("not_plot", "wave", 2, false, "survive_endless"), Quest("no_bucket", "explore", 5, false));
         Assert(board.Quests.Select(quest => quest.Firewood).SequenceEqual(new[] { 0, 3, 2, 12, 0, 0, 3, 3, 0 }),
-            "Camp totals use length, goal and last plot, counting each numeric inventory slot once, and honor disabled firewood.");
+            "Camp totals use length, goal and last plot, skip only unreadable provisions, count each slot once and honor disabled firewood.");
         Assert(board.Quests.Select(quest => quest.HasRandomCamping).SequenceEqual(new[] { false, false, false, false, false, true, false, false, false }),
             "Only a plot of type wave with a zero-amount survival goal uses the native random camp label.");
         Assert(board.Quests[1].LocalizedCampingTooltip.English == "Three camps" &&

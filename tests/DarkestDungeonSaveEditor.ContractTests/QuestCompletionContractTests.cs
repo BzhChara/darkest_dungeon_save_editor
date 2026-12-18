@@ -118,6 +118,21 @@ internal static partial class ContractSuite
             Assert(rejected && raid.ToJsonString() == before && map.ToJsonString() == originalMap,
                 "Unsupported or nonstationary input must fail without any partial mutation.");
         }
+        foreach (var type in new[] { "kill_monster", "activate", "encounter_monster", "deaths_door", "trait_applied",
+                     "gather", "explore_room", "battle_room", "battle" })
+        foreach (var count in new[] { "-1", "1.5", "\"2\"", "null", "2147483648" })
+        {
+            var counter = new { amount = JsonSerializer.Deserialize<JsonElement>(count) };
+            object data = type == "gather" ? new { amount = 2, item = counter } : counter;
+            var invalid = JsonSerializer.SerializeToElement(new { goals = new[] { new { id = "bad_count", type, data } } });
+            var board = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
+            QuestBoardSnapshotReader.AddBoardGoals(invalid, board);
+            var goal = QuestCompletionSaveEditor.Goal.Read(invalid.GetProperty("goals")[0]);
+            var key = NativeResourceIdentity.HashCString("bad_count");
+            Assert(board[key].Error == EditorText.Format("QuestBoard_InvalidGoalAmount", "bad_count") && goal.Amount is null,
+                $"Board and completion must reject {count} as a {type} counter.");
+            Reject(CompletionTestRaid(["bad_count"]), new Dictionary<uint, QuestCompletionSaveEditor.Goal> { [key] = goal });
+        }
         foreach (var data in new[] { "{}", """{"percentage":null}""", """{"percentage":"bad"}""",
                      """{"percentage":-0.5}""", """{"percentage":0}""", """{"percentage":1.1}""",
                      """{"percentage":1e100}""", """{"amount":1,"percentage":1}""" })

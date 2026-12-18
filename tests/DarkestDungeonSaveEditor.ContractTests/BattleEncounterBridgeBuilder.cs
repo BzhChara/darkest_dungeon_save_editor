@@ -164,7 +164,7 @@ internal static class BattleEncounterBridgeBuilder
         };
     }
 
-    private static bool IsGeneratedBridgeSource(ActiveContentSource source) =>
+    internal static bool IsGeneratedBridgeSource(ActiveContentSource source) =>
         source.DisplayName.StartsWith("DDSE Encounter Bridge", StringComparison.OrdinalIgnoreCase) ||
         File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge.json")) ||
         File.Exists(Path.Combine(source.Directory, "ddse-encounter-bridge-probe.json"));

@@ -186,6 +186,12 @@ internal static partial class ContractSuite
         await Reject(plot, "campaign/progression/infestation.progression.json", "sequence_elements",
             """{"infestation":{"sequence_elements":{"0":{"id":"origin"}}}}""");
         definition.Remove("infestation_sequence_element_dependency");
+        definition["potential_quest_modifiers"] = "bonus";
+        JsonSupport.WriteObject(definitionPath, templates);
+        var badModifiers = await CaptureSaveFailureAsync(() => f.Service.PrepareTownEventEditAsync(f.Content.Profile, plot, f.Content));
+        Assert(badModifiers is InvalidDataException && badModifiers.Message ==
+            EditorText.Format("QuestBoard_InvalidIdList", "potential_quest_modifiers"),
+            "A town event cannot silently drop malformed quest modifiers.");
         definition["potential_quest_modifiers"] = new JsonArray("bonus");
         JsonSupport.WriteObject(definitionPath, templates);
         await Reject(plot, "campaign/quest/test.quest.modifiers.json", "modifiers",

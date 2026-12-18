@@ -28,7 +28,6 @@ public static partial class HeroClassCatalog
 
         return new SourceFileSet(
             NativeContentFileResolver.EnumerateActorInfoFiles(source, enabledDlcPrefixes, "heroes", issues),
-            Files("heroes", $"*{HeroOverrideSuffix}"),
             Files("effects", "*darkest")
                 .Where(path => NativeResourceFileRules.IsEffectFile(Path.GetRelativePath(source.Directory, path), [])).ToArray(),
             ResourceFiles(Path.Combine("shared", "quirk"), NativeResourceFileRules.IsQuirkFile),
@@ -49,7 +48,6 @@ public static partial class HeroClassCatalog
     {
         // Preserve raw manifest requests until their consumer resolves them.
         var heroFiles = new HashSet<string>(StringComparer.Ordinal);
-        var heroOverrideFiles = new HashSet<string>(StringComparer.Ordinal);
         var effectFiles = new HashSet<string>(StringComparer.Ordinal);
         var quirkFiles = new HashSet<string>(StringComparer.Ordinal);
         var eventFiles = new HashSet<string>(StringComparer.Ordinal);
@@ -71,7 +69,9 @@ public static partial class HeroClassCatalog
             else if (ContentFileOverlay.IsRootOrEnabledDlcPath(normalizedRelative, "heroes", enabledDlcPrefixes) &&
                      normalizedRelative.EndsWith(HeroOverrideSuffix, StringComparison.OrdinalIgnoreCase))
             {
-                target = heroOverrideFiles;
+                // Overrides are opened by canonical class ID. Still report missing manifest entries.
+                ContentFileDiscovery.ReportMissing(path, label, issues);
+                continue;
             }
             else if (NativeResourceFileRules.IsEffectFile(normalizedRelative, enabledDlcPrefixes, manifestDirectory: true))
             {
@@ -123,7 +123,6 @@ public static partial class HeroClassCatalog
 
         return new SourceFileSet(
             SortPaths(heroFiles),
-            SortPaths(heroOverrideFiles),
             SortPaths(effectFiles),
             SortPaths(quirkFiles),
             SortPaths(eventFiles),

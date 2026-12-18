@@ -406,7 +406,6 @@ public static partial class HeroClassCatalog
         SourceFileSet Files);
     private sealed record SourceFileSet(
         IReadOnlyList<string> HeroInfoFiles,
-        IReadOnlyList<string> HeroOverrideFiles,
         IReadOnlyList<string> EffectFiles,
         IReadOnlyList<string> QuirkFiles,
         IReadOnlyList<string> TownEventFiles,

@@ -14,6 +14,15 @@ internal static partial class ContractSuite
     {
         var f = BuildContractFixture(repositoryRoot);
         await SeedSyncFixtureAsync(f);
+        var boardSeed = WriteMultiMash(f.RunRoot, "sync-board.json", """{"base_root":{"quests":{}}}""");
+        await f.Codec.EncodeAsync(boardSeed, Path.Combine(f.ProfileRoot, "persist.quest.json"), null);
+        WriteMultiMash(f.GameRoot, BoardArtRoot + "sync.quest_select.layout.darkest",
+            "quest_select_dungeon_layout_board_bad: .quest_map_pos 100 100\n" +
+            "quest_select_dungeon_layout_board_good: .quest_map_pos 100 300\n");
+        WriteMultiMash(f.GameRoot, "dungeons/board_bad/board_bad.dungeon.json", "{}");
+        WriteMultiMash(f.GameRoot, "dungeons/board_good/board_good.dungeon.json", """{"requires_quest_to_display":false}""");
+        const string sharedText = "sync_shared.string_table.xml";
+        WriteMultiMash(f.GameRoot, "localization/" + sharedText, "<root>");
         var content = await ActiveContentResolver.ResolveAsync(SteamDiscovery.OpenProfile(f.ProfileRoot),
             f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, f.Codec, f.RunRoot);
         var gold = (await LoadQuantityCatalogAsync(content, f.Codec)).Items.Single(item => item.DisplayId == "gold");
@@ -82,6 +91,7 @@ internal static partial class ContractSuite
 
                 if (scenario == "success")
                 {
+                    var batch = (CatalogDiagnosticBatch)Get("_loadingDiagnostics")!;
                     // The sync gate is still held. All file diagnostics must already be on disk.
                     var inventory = ContentFileInventory.Scan(content);
                     var entries = NewEntries().Split("---" + Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
@@ -117,6 +127,17 @@ internal static partial class ContractSuite
                         log.Text.Contains("当前存档载入完成，首次同步已完成。"),
                         "Successful loading must include the fresh initial snapshot before enabling the screen.");
                     var persisted = NewEntries();
+                    var summary = batch.Summarize();
+                    var boardModule = EditorText.Get("QuestBoard_WindowTitle");
+                    var unique = summary.Single(entry => entry.Message.Contains("board_bad.dungeon.json"));
+                    var shared = summary.Single(entry => entry.Message.Contains(sharedText));
+                    Assert(unique.Message.Contains(boardModule) && persisted.Contains(unique.Message) &&
+                           shared.Message.Contains(boardModule) && shared.Message.Contains(EditorText.Get("MainWindow_CatalogLoading_010")) &&
+                           persisted.Split(shared.Message, StringSplitOptions.None).Length == 2 &&
+                           log.Text.Contains(EditorText.Format("MainWindow_CatalogLoading_019",
+                               summary.Count(entry => entry.Level == DiagnosticLogLevel.Warning))),
+                        "The initial summary must include board-only warnings and emit shared localization failures just once.");
+                    Console.WriteLine("PASS: Initial WPF summary includes the board and groups a shared translation warning once.");
                     var all = (IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!;
                     var hidden = all.Count(item => item.IsHiddenByDefault);
                     var counts = EditorText.Format("MainWindow_CatalogLoading_020", EditorText.Get("MainWindow_Presentation_022"), all.Count - hidden) +

@@ -51,18 +51,24 @@ internal sealed partial class TownEventInitializer
         return FirstMembers(document.RootElement) as JsonObject ?? throw new InvalidDataException($"Invalid resource: {path}.");
     }
 
-    private static JsonNode? FirstMembers(JsonElement element)
+    private static JsonNode? FirstMembers(JsonElement element, string? field = null)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
             var result = new JsonObject();
             foreach (var member in element.EnumerateObject())
-                if (!result.ContainsKey(member.Name)) result[member.Name] = FirstMembers(member.Value);
+            {
+                var key = member.Name;
+                // Only the board reads plot provisions. They are never copied into a generated quest.
+                if (field == "plot_quests" && key is "disabled_provisions" or "additional_provisions") continue;
+                if (!result.ContainsKey(key)) result[key] = FirstMembers(member.Value, key);
+            }
             return result;
         }
         if (element.ValueKind == JsonValueKind.Array)
-            return new JsonArray(element.EnumerateArray().Select(FirstMembers).ToArray());
-        return JsonNode.Parse(element.GetRawText());
+            return new JsonArray(element.EnumerateArray().Select(item => FirstMembers(item, field)).ToArray());
+        // Keep scalars independent of the document and decode strings only when their field is read.
+        return JsonValue.Create(element.Clone());
     }
 
     // A missing optional list is empty. A malformed list cannot be used to roll an edit.
