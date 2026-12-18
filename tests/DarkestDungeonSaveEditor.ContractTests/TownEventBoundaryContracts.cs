@@ -163,20 +163,30 @@ internal static partial class ContractSuite
 
     private static async Task VerifyEventSaveCollectionsAsync(TownEventFixture f, TownEventCatalogResult catalog)
     {
-        void Reject(string effect, string save, Action<JsonNode> damage)
+        void Reject(string effect, string save, Action<JsonNode> damage, string location = "base_root")
         {
             var copies = f.Saves.ToDictionary(p => p.Key, p => p.Value.DeepClone().AsObject());
             damage(copies["persist." + save + ".json"]["base_root"]!);
             var selected = catalog.Events.Single(item => item.Id == "test_" + effect);
             var failure = CaptureSaveFailure(() => TownEventSaveEditor.ReplaceCurrent(copies, selected,
                 new TownEventInitializer(f.Content, 7).Initialize));
-            Assert(failure is InvalidDataException && failure.Message.Contains("base_root", StringComparison.Ordinal),
+            Assert(failure is InvalidDataException && failure.Message.Contains(location, StringComparison.Ordinal),
                 $"A malformed {save} collection must block {effect} and identify its path: {failure.Message}");
         }
 
         Reject("free_activity", "town_event", root => root["bonus_hero_entries"]!["90"] = 5);
         Reject("free_activity", "town_event", root => root["free_upgrade_tags"] = new JsonArray());
         Reject("free_activity", "town_event", root => root["free_upgrade_tags"]!["0"] = false);
+        foreach (var effect in new[] { "stage_coach_bonus_recruits", "quirked_recruit" })
+        {
+            foreach (var invalid in new[] { "null", "true", "\"12\"", "2147483648" })
+                Reject(effect, "town_event", root => root["result_event_history"]![0] = JsonNode.Parse(invalid),
+                    "base_root.result_event_history[0]");
+        }
+        Reject("free_activity", "town_event", root => root["result_event_history"]![1] = false,
+            "base_root.result_event_history[1]");
+        Reject("free_activity", "town_event", root => root["result_event_history"] = new JsonObject(),
+            "base_root.result_event_history");
         Reject("plot_quest", "town", root => root["buildings"]!["nomad_wagon"]!["store"] = new JsonArray());
         Reject("plot_quest", "town", root => root["buildings"]!["nomad_wagon"]!["store"]!["other"] = null);
         Reject("trinket_retention_add_from_storage", "quest", root => root["quests"] = new JsonArray());
@@ -284,6 +294,24 @@ internal static partial class ContractSuite
                invalid.Message == EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event"),
             "An attached event quest must reject the same broken goal as a manual preview.");
         File.WriteAllText(typesPath, originalTypes);
+        definition["dungeon_level"] = 2;
+        File.WriteAllText(path, template.ToJsonString());
+        foreach (var (table, expected) in new[] { ("[0,2,6,10,16,22,32,42]", 2), ("[0,10,5]", 0) })
+        {
+            WriteMultiMash(game, "campaign/progression/progression.json",
+                """{"dungeon":{"level_threshold_table":""" + table + "}}");
+            var saves = f.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+            var dungeons = saves["persist.progression.json"]["base_root"]!["dungeon"]!;
+            // The two names have the same saved hash. Both consumers use the last entry.
+            dungeons["x0ald"] = new JsonObject { ["xp"] = 0 };
+            dungeons["weald"] = new JsonObject { ["xp"] = 6 };
+            var preview = TownEventSaveEditor.ReplaceCurrent(saves, effect, new TownEventInitializer(f.Content, 7).Initialize);
+            var warning = EditorText.Format("TownEvent_QuestEligibilityBypassed", "event_plot",
+                EditorText.Format("TownEvent_QuestDungeonLevel", "weald", 2, expected));
+            Assert(Count(saves) == 2 && (expected == 2 ? preview.Warnings.Count == 0 : preview.Warnings.Contains(warning)),
+                "The plot eligibility warning must use the board's first-greater threshold rule and remain advisory.");
+        }
+        definition.Remove("dungeon_level");
         // Native quest generation reads Roster.highest_resolve_xp (+0x18)
         // at 0x14057661C, rather than recomputing it from current heroes.
         definition["highest_hero_resolve_level_dependency"] = 2;
@@ -307,6 +335,12 @@ internal static partial class ContractSuite
         Assert(Count(inventoryResult) == 2 && JsonNode.DeepEquals(inventoryResult["persist.estate.json"], f.Saves["persist.estate.json"]),
             "An eligible inventory dependency is not consumed during generation.");
         definition.Remove("estate_inventory_dependency");
+        var completion = definition["quest"]!["completion_reward"]!.AsObject();
+        completion["other_dungeon_xp"] = new JsonObject { ["crypts"] = 0, ["mod_region"] = 2 };
+        var withXp = Apply()["persist.quest.json"]["base_root"]!["quests"]!["1"]!["completion_reward"]!;
+        Assert(JsonNode.DeepEquals(withXp["other_dungeon_xp"], completion["other_dungeon_xp"]),
+            "Region experience preserves explicit zero and custom dungeon IDs.");
+        completion.Remove("other_dungeon_xp");
         // Only quest_prize has this rarity. Each row rolls once, even when its amount is greater than one.
         definition["additional_trinket_completion_rewards"]!.AsArray().Add(new JsonObject { ["rarity"] = "event_rarity", ["amount"] = 5 });
         var repeated = Apply()["persist.quest.json"]["base_root"]!["quests"]!["1"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
@@ -342,6 +376,30 @@ internal static partial class ContractSuite
         Directory.CreateDirectory(roundtrip);
         var restored = await RoundtripDirectoryQueryAsync(roundtrip, "quest", retention["persist.quest.json"], DsonSaveCodec.CreateNative());
         Assert(JsonNode.DeepEquals(retention["persist.quest.json"], restored), "Recovery rewards and top-level retained items both use native inventory objects through DSON roundtrip.");
+
+        // Only the last valid loot slot counts. The higher-rarity prize in an
+        // invalid slot must neither displace it nor block ordinary limit-one draws.
+        WriteMultiMash(game, "inventory/retention.inventory.system_configs.darkest",
+            """inventory_system_config: .type "loot" .max_slots 2""");
+        foreach (var key in new[] { "2", "01" })
+        {
+            var saves = f.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+            Retained(saves, "quest_prize", "old_owned");
+            var pool = saves["persist.quest.json"]["base_root"]!["trinket_retention_ids"]!["items"]!.AsObject();
+            pool[key] = pool["0"]!.DeepClone();
+            pool.Remove("0");
+            var before = pool.DeepClone();
+            var preview = TownEventSaveEditor.ReplaceCurrent(saves, effect, new TownEventInitializer(f.Content, 7).Initialize);
+            var reward = saves["persist.quest.json"]["base_root"]!["quests"]!["1"]!["completion_reward"]!;
+            var recovered = reward["trinket_retention_ids"]!["items"]!.AsObject();
+            Assert(preview.Warnings.Contains(InventorySlots.InvalidSlot(pool, key, 2)) &&
+                preview.Warnings.Contains(EditorText.Format("TownEvent_QuestEligibilityBypassed", "event_plot",
+                    EditorText.Format("TownEvent_QuestRetainedCount", 2, 1))) &&
+                recovered.Count == 1 && JsonNode.DeepEquals(recovered["0"], pool["1"]) &&
+                reward["items_definition"]!["items"]!["1"]!["id"]!.GetValue<string>() == "quest_prize" &&
+                JsonNode.DeepEquals(before, pool),
+                "Eligibility, recovery and ownership must all ignore the same invalid slot without cleaning the save.");
+        }
         Console.WriteLine("PASS: manual plot quest dependency bypass, preserved resources and retained reward DSON shape.");
     }
 

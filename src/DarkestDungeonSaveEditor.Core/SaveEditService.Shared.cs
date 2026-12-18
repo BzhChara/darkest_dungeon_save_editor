@@ -126,29 +126,47 @@ public sealed partial class SaveEditService
         return File.Exists(path) ? ComputeSha256(path) : null;
     }
 
-    private static IReadOnlyList<PreparedContentFileFingerprint> CaptureManifestFingerprints(
-        IReadOnlyList<ActiveContentSource> sources, ModManifestBatch? manifests = null)
+    internal static (T Catalog, IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadCatalogInputs<T>(
+        ActiveContentSnapshot content, Func<ActiveContentSnapshot, T> load,
+        IReadOnlyList<PreparedContentFileFingerprint>? expected = null,
+        string changeContext = "after preview; prepare a new preview")
     {
+        var build = new CatalogBuild();
+        using var scope = build.EnterRead();
+        var fingerprints = CheckManifestInputs(content.Sources, expected, build.CaptureManifestHash, changeContext);
+        return (load(content), fingerprints);
+    }
+
+    private static IReadOnlyList<PreparedContentFileFingerprint> CheckManifestInputs(
+        IReadOnlyList<ActiveContentSource> sources, IReadOnlyList<PreparedContentFileFingerprint>? expected,
+        Func<string, string> hash, string changeContext)
+    {
+        if (expected is not null)
+        {
+            ValidateManifestFingerprints(expected, changeContext, hash);
+            return expected;
+        }
         return sources
             .Where(source => source.Kind is "workshop" or "local")
             .Select(source => Path.GetFullPath(Path.Combine(source.Directory, "modfiles.txt")))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .Select(path => File.Exists(path)
-                ? new PreparedContentFileFingerprint(path, true, ManifestHash(path, manifests))
+                ? new PreparedContentFileFingerprint(path, true, hash(path))
                 : new PreparedContentFileFingerprint(path, false, string.Empty))
             .ToArray();
     }
 
     private static void ValidateManifestFingerprints(
         IReadOnlyList<PreparedContentFileFingerprint> fingerprints,
-        string changeContext, ModManifestBatch? manifests = null)
+        string changeContext, Func<string, string>? hash = null)
     {
+        hash ??= ComputeSha256;
         foreach (var fingerprint in fingerprints)
         {
             var exists = File.Exists(fingerprint.Path);
             if (exists != fingerprint.Exists ||
-                (exists && !ManifestHash(fingerprint.Path, manifests).Equals(
+                (exists && !hash(fingerprint.Path).Equals(
                     fingerprint.Sha256,
                     StringComparison.OrdinalIgnoreCase)))
             {
@@ -157,9 +175,6 @@ public sealed partial class SaveEditService
             }
         }
     }
-
-    private static string ManifestHash(string path, ModManifestBatch? manifests) =>
-        manifests is null ? ComputeSha256(path) : manifests.Read(path).Sha256.ToLowerInvariant();
 
     private static bool RevisionMatches(string leftPath, string rightPath)
     {

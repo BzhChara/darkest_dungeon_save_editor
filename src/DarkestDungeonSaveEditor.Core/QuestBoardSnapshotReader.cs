@@ -92,10 +92,14 @@ public static partial class QuestBoardSnapshotReader
                 var rewardType = RequiredText(saved.Item, "type");
                 var rewardId = JsonSupport.ReadRawString(saved.Item, "id");
                 var rarity = string.Empty;
-                if (rewardType == "trinket" && trinkets.TryGetValue(HashSaved(rewardId), out var trinket))
+                if (rewardType == "trinket")
                 {
-                    rewardId = trinket.Id;
-                    rarity = trinket.Rarity;
+                    if (trinkets.TryGetValue(HashSaved(rewardId), out var trinket))
+                    {
+                        rewardId = trinket.Id;
+                        rarity = trinket.Rarity;
+                    }
+                    else issues.Add(EditorText.Format("QuestBoard_MissingTrinket", rewardId));
                 }
                 var amount = RequiredInt(saved.Item, "amount");
                 var icon = $"panels/icons_equip/{rewardType}/inv_{rewardType}+{rewardId}.png";

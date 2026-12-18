@@ -69,8 +69,10 @@ internal sealed partial class TownEventInitializer
         }
         // Both entry points are explicit manual edits. Natural generation
         // predicates are advisory; identity and initialization guards still apply.
-        var (template, goals, progressionGoals, requestedModifiers) = ValidateQuestTemplate(definition);
-        var unavailable = source == QuestSource.TownEvent ? PlotQuestUnavailableReason(saves, definition) : string.Empty;
+        var (template, goals, progressionGoals, requestedModifiers, retentionCount, threshold) = ValidateQuestTemplate(definition);
+        var losses = ReadRetainedTrinkets(saves, changes, warnings);
+        var unavailable = source == QuestSource.TownEvent
+            ? PlotQuestUnavailableReason(saves, definition, retentionCount, losses) : string.Empty;
         if (unavailable.Length > 0)
         {
             var warning = EditorText.Format("TownEvent_QuestEligibilityBypassed", id, unavailable);
@@ -92,14 +94,14 @@ internal sealed partial class TownEventInitializer
             ["goal_ids"] = StringArray(goals),
             ["progression_goal_ids"] = StringArray(progressionGoals),
             ["use_default_progression_goals"] = Flag(definition, "is_town_progression_goals_enabled", true),
-            ["completion_threshold"] = JsonSupport.ReadInt(template, "completion_threshold") ?? 0,
+            ["completion_threshold"] = threshold,
             // CreatePlotQuest (0x1405771C1) explicitly clears this flag even
             // for plots selected by the current event's generation predicate.
             ["is_from_town_event"] = false
         };
-        var owned = CountOwnedTrinkets(saves);
+        var owned = CountOwnedTrinkets(saves, losses);
         var rewardTemplate = source == QuestSource.BoardGenerated
-            ? BoardGeneratedReward(template, owned) : template["completion_reward"]?.AsObject() ?? new JsonObject();
+            ? BoardGeneratedReward(template, owned) : OptionalRewardObject(template, "completion_reward") ?? new JsonObject();
         var omitted = new Dictionary<(string Type, string Id), long>();
         var reward = BuildQuestReward(rewardTemplate, owned, omitted);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
@@ -118,20 +120,18 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.RequireWritable(chosen.SaveIdentityIssue);
             AddCompletionReward(items, TrinketSaveEditor.CreatePristineInstance(chosen), omitted);
         }
-        var retentionCount = JsonSupport.ReadInt(definition, "trinket_retention_count") ?? 0;
-        if (retentionCount < 0) throw new InvalidDataException("Negative quest trinket retention count.");
         if (retentionCount > 0)
         {
             var rewards = new JsonObject();
             // Native 0x140580DD4 initializes a separate quest_rewards inventory.
-            foreach (var retained in OrderedRetainedTrinkets(saves).Take(retentionCount))
+            foreach (var retained in OrderedRetainedTrinkets(losses).Take(retentionCount))
                 AddCompletionReward(rewards, retained, omitted);
             // The top-level retention list remains unchanged until settlement.
             if (rewards.Count > 0) reward["trinket_retention_ids"] = new JsonObject { ["items"] = rewards };
         }
         quest["completion_reward"] = reward;
         var thresholds = new JsonObject();
-        foreach (var pair in RewardSlots(template["threshold_rewards"], "threshold_rewards"))
+        foreach (var pair in RewardSlots(template, "threshold_rewards"))
             thresholds[pair.Key] = BuildQuestReward(pair.Value, owned, completionOverflow: null);
         quest["threshold_rewards"] = thresholds;
         if (requestedModifiers.Length > 0)
@@ -161,7 +161,8 @@ internal sealed partial class TownEventInitializer
         return quest;
     }
 
-    private string PlotQuestUnavailableReason(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition)
+    private string PlotQuestUnavailableReason(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition,
+        int requiredRetained, IReadOnlyList<JsonObject> losses)
     {
         if (!Flag(definition, "is_enabled", true)) return EditorText.Get("TownEvent_QuestDisabled");
         var dungeon = Text(definition["quest"]!.AsObject(), "dungeon");
@@ -182,11 +183,14 @@ internal sealed partial class TownEventInitializer
         var requiredLevel = JsonSupport.ReadInt(definition, "dungeon_level") ?? 0;
         if (requiredLevel > 0)
         {
-            var dungeonState = (progression["dungeon"] as JsonObject)?.FirstOrDefault(pair => Hash(pair.Key) == Hash(dungeon)).Value as JsonObject;
+            var dungeonState = QuestBoardSnapshotReader.SavedDungeon(progression["dungeon"] as JsonObject, dungeon);
             var xp = dungeonState is null ? 0 : JsonSupport.ReadInt(dungeonState, "xp") ?? 0;
             var thresholds = OpenResource("campaign/progression/progression.json")["dungeon"]?["level_threshold_table"] as JsonArray
                 ?? throw new InvalidDataException("Missing dungeon level thresholds.");
-            var level = thresholds.Count(value => value!.GetValue<int>() <= xp) - 1;
+            if (thresholds.Count == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
+            var levels = thresholds.Select(value => JsonSupport.ReadInt(value) is int threshold
+                ? unchecked((uint)threshold) : throw new InvalidDataException("Invalid dungeon progression threshold."));
+            var level = QuestBoardSnapshotReader.DungeonLevel(unchecked((uint)xp), levels.ToArray());
             if (level < requiredLevel) return EditorText.Format("TownEvent_QuestDungeonLevel", dungeon, requiredLevel, level);
         }
         var requiredHeroLevel = JsonSupport.ReadInt(definition, "highest_hero_resolve_level_dependency") ?? 0;
@@ -200,19 +204,17 @@ internal sealed partial class TownEventInitializer
             if (highestLevel < requiredHeroLevel)
                 return EditorText.Format("TownEvent_QuestHeroLevel", requiredHeroLevel, highestLevel);
         }
-        var requiredRetained = JsonSupport.ReadInt(definition, "trinket_retention_count") ?? 0;
         if (requiredRetained > 0)
         {
-            var retainedCount = RetainedTrinkets(saves).Count();
-            if (requiredRetained > retainedCount)
-                return EditorText.Format("TownEvent_QuestRetainedCount", requiredRetained, retainedCount);
+            if (requiredRetained > losses.Count)
+                return EditorText.Format("TownEvent_QuestRetainedCount", requiredRetained, losses.Count);
             if (_generatedRetentionDungeons.Contains(dungeonHash))
                 return EditorText.Format("TownEvent_QuestRecoveryReserved", dungeon);
             var rarity = Text(definition, "trinket_retention_minimum_rarity");
             var threshold = RarityRank(rarity);
             // Lower rarity indices are more valuable. The native predicate
             // requires at least one retained trinket at the minimum rarity.
-            if (!RetainedTrinkets(saves).Any(item => RetainedTrinketRarity(item) <= threshold))
+            if (!losses.Any(item => RetainedTrinketRarity(item) <= threshold))
                 return EditorText.Format("TownEvent_QuestRetainedRarity", rarity);
         }
         var infestationDependencyId = Text(definition, "infestation_sequence_element_dependency");
@@ -254,7 +256,8 @@ internal sealed partial class TownEventInitializer
         .ToDictionary(group => group.Key, group => group.Sum(item => (long)TownEventSaveEditor.RequiredInt(item, "amount")));
 
     private EffectiveInventoryCapacity? _rewardInventory;
-    private EffectiveInventoryCapacity RewardInventory => _rewardInventory ??= ReadRewardInventory();
+    private EffectiveInventoryCapacity RewardInventory => _rewardInventory ??=
+        ReadQuestInventory("quest_rewards", "QuestBoard_RewardInventoryUnavailable");
     private Dictionary<NativeQuantityItemIdentity, int?>? _rewardItems;
 
     // The town wallet would merge typed IDs and omit supplies and expedition-only definitions.
@@ -283,11 +286,11 @@ internal sealed partial class TownEventInitializer
         return null;
     }
 
-    private EffectiveInventoryCapacity ReadRewardInventory()
+    private EffectiveInventoryCapacity ReadQuestInventory(string type, string errorKey)
     {
         var issues = new List<string>();
-        return InventorySystemConfigCatalog.ReadCapacity(content.Sources, "quest_rewards", issues)
-            ?? throw new InvalidDataException(EditorText.Format("QuestBoard_RewardInventoryUnavailable", string.Join(" ", issues)));
+        return InventorySystemConfigCatalog.ReadCapacity(content.Sources, type, issues)
+            ?? throw new InvalidDataException(EditorText.Format(errorKey, string.Join(" ", issues)));
     }
 
     private void AddCompletionReward(JsonObject items, JsonObject item, Dictionary<(string Type, string Id), long> omitted)
@@ -367,24 +370,31 @@ internal sealed partial class TownEventInitializer
     {
         var reward = new JsonObject
         {
-            ["resolve_xp"] = JsonSupport.ReadInt(template, "resolve_xp") ?? 0,
-            ["resolve_xp_per_wave_kill"] = TownEventSaveEditor.Float(template["resolve_xp_per_wave_kill"]?.GetValue<double>() ?? 0),
+            ["resolve_xp"] = OptionalRewardInt(template, "resolve_xp"),
+            ["resolve_xp_per_wave_kill"] = template.ContainsKey("resolve_xp_per_wave_kill")
+                ? RewardFloat(template, "resolve_xp_per_wave_kill") : TownEventSaveEditor.Float(0),
             ["items_definition"] = new JsonObject { ["items"] = items },
-            ["max_times_dungeon_xp_awarded"] = JsonSupport.ReadInt(template, "max_times_dungeon_xp_awarded") ?? 0
+            ["max_times_dungeon_xp_awarded"] = OptionalRewardInt(template, "max_times_dungeon_xp_awarded")
         };
         var additional = new JsonObject();
-        foreach (var pair in RewardSlots(template["additional_threshold_trinket_rewards"], "additional_threshold_trinket_rewards"))
+        foreach (var pair in RewardSlots(template, "additional_threshold_trinket_rewards"))
         {
             var row = pair.Value;
             var rarities = new JsonObject();
-            foreach (var rarity in RewardSlots(row["rarity_table"], "rarity_table"))
-                rarities[rarity.Key] = new JsonObject { ["chance"] = RewardChance(rarity.Value, "chance"),
+            foreach (var rarity in RewardSlots(row, "rarity_table"))
+                rarities[rarity.Key] = new JsonObject { ["chance"] = RewardFloat(rarity.Value, "chance"),
                     ["rarity"] = Text(rarity.Value, "rarity") };
-            additional[pair.Key] = new JsonObject { ["chance_of_loot"] = RewardChance(row, "chance_of_loot"),
+            additional[pair.Key] = new JsonObject { ["chance_of_loot"] = RewardFloat(row, "chance_of_loot"),
                 ["rarity_table"] = rarities };
         }
         reward["additional_threshold_trinket_rewards"] = additional;
-        if (template["other_dungeon_xp"] is JsonObject xp && xp.Count > 0) reward["other_dungeon_xp"] = xp.DeepClone();
+        if (OptionalRewardObject(template, "other_dungeon_xp") is { Count: > 0 } xp)
+        {
+            foreach (var (dungeon, _) in xp)
+                if (JsonSupport.ReadInt(xp, dungeon) is null)
+                    throw InvalidRewardField($"other_dungeon_xp.{dungeon}");
+            reward["other_dungeon_xp"] = xp.DeepClone();
+        }
         return reward;
     }
 
@@ -395,24 +405,28 @@ internal sealed partial class TownEventInitializer
     private static JsonArray StringArray(IEnumerable<string> ids) =>
         new(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
 
-    private static IEnumerable<JsonObject> AdditionalTrinketRewards(JsonObject definition) =>
-        DefinitionRows(definition, "additional_trinket_completion_rewards", "QuestBoard_InvalidRewardField");
-
-    private static IEnumerable<JsonObject> RewardItems(JsonObject reward) => reward["items_definition"] switch
+    private static IEnumerable<JsonObject> AdditionalTrinketRewards(JsonObject definition)
     {
-        null => [],
-        JsonObject definition => RewardSlots(definition["items"], "items_definition.items").Select(pair => pair.Value),
-        _ => throw InvalidRewardField("items_definition")
-    };
+        const string field = "additional_trinket_completion_rewards";
+        if (definition.TryGetPropertyValue(field, out var rows) && rows is null) throw InvalidRewardField(field);
+        return DefinitionRows(definition, field, "QuestBoard_InvalidRewardField");
+    }
 
-    private static IEnumerable<KeyValuePair<string, JsonObject>> RewardSlots(JsonNode? node, string field)
+    private static JsonObject? OptionalRewardObject(JsonObject parent, string field, string? path = null) =>
+        !parent.TryGetPropertyValue(field, out var node) ? null :
+            node as JsonObject ?? throw InvalidRewardField(path ?? field);
+
+    private static IEnumerable<JsonObject> RewardItems(JsonObject reward) =>
+        OptionalRewardObject(reward, "items_definition") is { } definition
+            ? RewardSlots(definition, "items", "items_definition.items").Select(pair => pair.Value) : [];
+
+    private static IEnumerable<KeyValuePair<string, JsonObject>> RewardSlots(JsonObject parent, string field, string? path = null)
     {
-        if (node is null) yield break;
-        if (node is not JsonObject slots) throw InvalidRewardField(field);
+        if (OptionalRewardObject(parent, field, path) is not { } slots) yield break;
         foreach (var (key, value) in slots)
         {
             if (!NativeJsonReader.IsSlotKey(key) || value is not JsonObject row)
-                throw InvalidRewardField($"{field}[{key}]");
+                throw InvalidRewardField($"{path ?? field}[{key}]");
             yield return new(key, row);
         }
     }
@@ -420,7 +434,10 @@ internal sealed partial class TownEventInitializer
     private static InvalidDataException InvalidRewardField(string field) =>
         new(EditorText.Format("QuestBoard_InvalidRewardField", field));
 
-    private static JsonNode RewardChance(JsonObject row, string field) =>
-        row[field] is JsonValue value && value.TryGetValue<double>(out var number)
+    private static int OptionalRewardInt(JsonObject row, string field) =>
+        !row.ContainsKey(field) ? 0 : JsonSupport.ReadInt(row, field) ?? throw InvalidRewardField(field);
+
+    private static JsonNode RewardFloat(JsonObject row, string field) =>
+        row[field] is JsonValue value && value.TryGetValue<double>(out var number) && float.IsFinite((float)number)
             ? TownEventSaveEditor.Float(number) : throw InvalidRewardField(field);
 }

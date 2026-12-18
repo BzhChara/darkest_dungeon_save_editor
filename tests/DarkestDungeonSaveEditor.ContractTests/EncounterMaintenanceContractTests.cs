@@ -74,7 +74,7 @@ internal static partial class ContractSuite
         WriteMultiMash(game, "monsters/bravo/bravo_A/bravo_A.info.darkest", "display: .size 4\n");
         var art = WriteMultiMash(game, "monsters/bravo/bravo_A/bravo_A.art.darkest",
             "tag: .id boss\ndisplay: .size 2\n");
-        WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", """
+        var mash = WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", """
             hall: .chance 1 .types alpha_A bravo_A
             room: .chance 1 .types bravo_A
             boss: .chance 1 .types alpha_A
@@ -90,11 +90,22 @@ internal static partial class ContractSuite
         var sizes = installed.ReadUsableSizes();
         Assert(sizes["alpha_A"] == 2 && sizes["bravo_A"] == 2, "The last size in info then art order wins.");
         var staged = new BattleEncounterCatalog.MaintenanceTables(content);
+        Assert(installed.Read("cove", 2, 0, authoredOnly: true).Single().MonsterIds.Count == 2,
+            "Read the authored hall before selecting other types from the same file.");
         using (File.Open(art, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            foreach (var type in new[] { 0, 1, 2 })
-                Assert(installed.Read("cove", 2, type).Single() is { MashIndex: 0, CanPlaceDirectly: true },
-                    "All runtime tables in one maintenance phase must reuse the checked monster definitions.");
+            using (File.Open(mash, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                foreach (var type in new[] { 0, 1, 2 })
+                {
+                    var rows = installed.Read("cove", 2, type);
+                    Assert(rows.Single() is { MashIndex: 0, CanPlaceDirectly: true } row && row.MashType == type &&
+                           ReferenceEquals(rows, installed.Read("cove", 2, type)),
+                        "One phase must reuse the mash and monster definitions, with separate indexes per type.");
+                }
+                Assert(CaptureSaveFailure(() => staged.Read("cove", 2, 0, authoredOnly: true)) is InvalidOperationException,
+                    "A different phase must read its own mash files.");
+            }
             Assert(staged.Read("cove", 2, 0, authoredOnly: true).Count == 1,
                 "Authored ordinals do not require runtime monster definitions.");
             Assert(CaptureSaveFailure(() => staged.Read("cove", 2, 0)) is IOException,
@@ -105,7 +116,23 @@ internal static partial class ContractSuite
             "A failed scan must not publish partial sizes. A fresh scan skips only the now-oversized row.");
         Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ValidateDirectEncounter(direct)) is InvalidOperationException,
             "A later placement check must independently reject the changed runtime index.");
-        Console.WriteLine("PASS: Independent placement guards, info/art precedence and phase-local monster reads for all encounter types.");
+
+        // The native 31-byte actor ID cuts the last UTF-8 character in the boss row.
+        var mixed = WriteMultiMash(game, "dungeons/cove/cove.1.mash.darkest",
+            "hall: .chance 1 .types alpha_A\nroom: .chance 1 .types bravo_A\nboss: .chance 1 .types " +
+            new string('界', 11) + "\n");
+        var phase = new BattleEncounterCatalog.MaintenanceTables(content);
+        var halls = phase.Read("cove", 1, 0);
+        using (File.Open(mixed, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert(halls.Single().MashIndex == 0 && ReferenceEquals(halls, phase.Read("cove", 1, 0)) &&
+                   phase.Read("cove", 1, 1).Single().MashIndex == 0,
+                "A malformed boss must not force valid hall or room rows to reopen the file.");
+            Assert(CaptureSaveFailure(() => phase.Read("cove", 1, 2, authoredOnly: true)) is InvalidDataException &&
+                   CaptureSaveFailure(() => phase.Read("cove", 1, 2)) is InvalidOperationException,
+                "Reusing the table must still block both authored and runtime reads of the malformed type.");
+        }
+        Console.WriteLine("PASS: Independent placement guards, phase-local monster and mash reads and per-type failures.");
     }
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)

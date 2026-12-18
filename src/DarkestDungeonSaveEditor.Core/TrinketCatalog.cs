@@ -29,6 +29,37 @@ public static class TrinketCatalog
         ArgumentNullException.ThrowIfNull(activeContent);
         using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
+        var definitions = LoadDefinitions(activeContent, issues);
+        var localization = ContentLocalizationCatalog.Load(
+            activeContent,
+            definitions.Select(definition => definition.Id).SelectMany(ContentLocalizationCatalog.GetTrinketKeys));
+        issues.AddRange(localization.Issues);
+
+        var merged = definitions.Select(definition => definition with
+            {
+                LocalizedName = localization.GetTrinketName(definition.Id),
+                LocalizedSource = ContentSourceLabelFormatter.Create(
+                    definition.Source,
+                    definition.AllSources,
+                    activeContent.Sources,
+                    useDeclaredEffectiveSource: true)
+            })
+            .OrderBy(definition => definition.Id, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        foreach (var definition in merged.Where(item => item.SaveIdentityIssue.Length > 0))
+            issues.Add($"Trinket '{definition.Id}' ({definition.SourcePath}): {definition.SaveIdentityIssue}");
+        var storageCatalog = TrinketStorageCatalog.Load(activeContent);
+        issues.AddRange(storageCatalog.Issues);
+        return new TrinketCatalogResult(
+            merged,
+            storageCatalog.Storage,
+            issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
+    // Saved rewards use the same admission and first-ID rules, but need neither
+    // the storage configuration nor translations for every trinket.
+    internal static IReadOnlyList<TrinketDefinition> LoadDefinitions(ActiveContentSnapshot activeContent, List<string> issues)
+    {
         var definitions = new List<TrinketDefinition>();
         var fileCandidates = new List<ContentFileCandidate>();
         var heroes = TrinketHeroDependencies.Load(activeContent, issues);
@@ -52,12 +83,7 @@ public static class TrinketCatalog
             ScanFile(file, heroes, buffs, definitions, issues, reads);
         }
 
-        var localization = ContentLocalizationCatalog.Load(
-            activeContent,
-            definitions.Select(definition => definition.Id).SelectMany(ContentLocalizationCatalog.GetTrinketKeys));
-        issues.AddRange(localization.Issues);
-
-        var merged = definitions.GroupBy(definition => NativeResourceIdentity.HashCString(definition.Id))
+        return definitions.GroupBy(definition => NativeResourceIdentity.HashCString(definition.Id))
             .Select(group =>
             {
                 var winner = MergeDefinitions(group.ToArray());
@@ -67,25 +93,7 @@ public static class TrinketCatalog
                     issues.Add(notice);
                 return winner;
             })
-            .Select(definition => definition with
-            {
-                LocalizedName = localization.GetTrinketName(definition.Id),
-                LocalizedSource = ContentSourceLabelFormatter.Create(
-                    definition.Source,
-                    definition.AllSources,
-                    activeContent.Sources,
-                    useDeclaredEffectiveSource: true)
-            })
-            .OrderBy(definition => definition.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        foreach (var definition in merged.Where(item => item.SaveIdentityIssue.Length > 0))
-            issues.Add($"Trinket '{definition.Id}' ({definition.SourcePath}): {definition.SaveIdentityIssue}");
-        var storageCatalog = TrinketStorageCatalog.Load(activeContent);
-        issues.AddRange(storageCatalog.Issues);
-        return new TrinketCatalogResult(
-            merged,
-            storageCatalog.Storage,
-            issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
     private static void ScanFile(

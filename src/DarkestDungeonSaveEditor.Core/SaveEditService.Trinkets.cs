@@ -36,8 +36,7 @@ public sealed partial class SaveEditService
         }
 
         ValidateActiveContentSnapshot(profile, activeContent);
-        var manifestFingerprints = CaptureManifestFingerprints(activeContent.Sources);
-        var currentCatalog = TrinketCatalog.Load(activeContent);
+        var (currentCatalog, manifestFingerprints) = ReadCatalogInputs(activeContent, TrinketCatalog.Load);
         ValidateManifestFingerprints(manifestFingerprints, "after the catalog was loaded; reload the content catalog");
         var currentStorage = currentCatalog.Storage
             ?? throw new InvalidOperationException(
@@ -180,10 +179,6 @@ public sealed partial class SaveEditService
                 "The active Mod/DLC configuration changed after preview; prepare a new preview.");
         }
 
-        ValidateManifestFingerprints(
-            prepared.ContentGuard.ManifestFingerprints,
-            "after preview; prepare a new preview");
-
         var currentSnapshot = new ActiveContentSnapshot(
             prepared.Profile,
             string.Empty,
@@ -193,7 +188,8 @@ public sealed partial class SaveEditService
             string.Empty,
             0,
             prepared.ContentGuard.SourceGameSha256) { Resolution = prepared.ContentGuard.Resolution };
-        var currentCatalog = TrinketCatalog.Load(currentSnapshot);
+        var (currentCatalog, _) = ReadCatalogInputs(currentSnapshot, TrinketCatalog.Load,
+            prepared.ContentGuard.ManifestFingerprints);
         var currentStorage = currentCatalog.Storage;
         if (currentStorage is null ||
             currentStorage.MaxSlots != prepared.ContentGuard.StorageCapacity ||

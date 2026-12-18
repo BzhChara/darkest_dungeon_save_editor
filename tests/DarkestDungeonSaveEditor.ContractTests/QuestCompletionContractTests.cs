@@ -133,6 +133,30 @@ internal static partial class ContractSuite
                 $"Board and completion must reject {count} as a {type} counter.");
             Reject(CompletionTestRaid(["bad_count"]), new Dictionary<uint, QuestCompletionSaveEditor.Goal> { [key] = goal });
         }
+        foreach (var value in new[] { null, "null", "\"bad\"", "-0.5", "0", "1.1", "1e100" })
+        {
+            var data = value is null ? "{}" : $$"""{"percentage":{{value}}}""";
+            using var invalid = JsonDocument.Parse($$"""
+                {"goals":[{"id":"bad_explore","type":"explore_room","data":{{data}}}]}
+                """);
+            var board = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
+            QuestBoardSnapshotReader.AddBoardGoals(invalid.RootElement, board);
+            var key = NativeResourceIdentity.HashCString("bad_explore");
+            Assert(board[key].Error == EditorText.Format("QuestBoard_InvalidExplorePercentage", "bad_explore"),
+                "An exploration goal without a usable percentage must not be advertised as a zero-room goal.");
+            var raid = CompletionTestRaid(["bad_explore"]);
+            raid["base_root"]!["raid_instance"]!["bad_explore"] = new JsonObject { ["target_room_count"] = 9 };
+            Reject(raid, new Dictionary<uint, QuestCompletionSaveEditor.Goal>
+                { [key] = QuestCompletionSaveEditor.Goal.Read(invalid.RootElement.GetProperty("goals")[0]) });
+        }
+        var fixedGoal = JsonSerializer.SerializeToElement(new
+            { id = "fixed_explore", type = "explore_room", data = new { amount = 3, percentage = "unused" } });
+        var fixedRaid = CompletionTestRaid(["fixed_explore"]);
+        var fixedResult = QuestCompletionSaveEditor.Complete(map, fixedRaid, Snapshot(fixedRaid),
+            new Dictionary<uint, QuestCompletionSaveEditor.Goal>
+            { [NativeResourceIdentity.HashCString("fixed_explore")] = QuestCompletionSaveEditor.Goal.Read(fixedGoal) }, Inventory);
+        Assert(Goal(fixedResult.Raid, "fixed_explore")!["target_room_count"]!.GetValue<int>() == 3,
+            "Fixed room counts do not require a percentage.");
         foreach (var data in new[] { "{}", """{"percentage":null}""", """{"percentage":"bad"}""",
                      """{"percentage":-0.5}""", """{"percentage":0}""", """{"percentage":1.1}""",
                      """{"percentage":1e100}""", """{"amount":1,"percentage":1}""" })

@@ -4870,6 +4870,9 @@
   <data name="Save_InvalidObjectCollection" xml:space="preserve">
     <value>存档中 {0} 的格式错误。集合及其中的每个条目都应为对象。</value>
   </data>
+  <data name="Save_InvalidField" xml:space="preserve">
+    <value>存档字段 {0} 的格式错误。</value>
+  </data>
   <data name="TownEvent_InvalidRecruitField" xml:space="preserve">
     <value>马车招募字段“{0}”的值无效。</value>
   </data>
@@ -4909,6 +4912,7 @@
   <data name="QuestBoard_InvalidIdList" xml:space="preserve">
     <value>任务字段 {0} 应为数组，每个 ID 都必须是非空字符串。</value>
   </data>
+  <data name="QuestBoard_InvalidExplorePercentage" xml:space="preserve"><value>任务目标 {0} 的探索比例（percentage）必须是大于 0 且不超过 1 的数值。</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>任务目标 {0} 的数量（amount）必须是非负整数。</value>
   </data>

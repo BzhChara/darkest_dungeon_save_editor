@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 
 namespace DarkestDungeonSaveEditor.Core;
 
@@ -57,6 +58,15 @@ public sealed class CatalogBuild
 
     internal ParsedModManifest? CheckedManifest(string path) => _checked?.Find(path);
 
+    // Seed a fresh edit guard before loading the catalog. Different queries have
+    // different path filters, so keep the original lines and validate on demand.
+    internal string CaptureManifestHash(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        _lines.Store(path, ModManifestFile.Lines(bytes).ToArray());
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
+
     // Standalone catalog loads do not run the broad fingerprint check. Keep their
     // original per-query validation, including line numbers for malformed paths.
     internal IEnumerable<string> Lines(string path) =>
@@ -71,6 +81,7 @@ public sealed class CatalogBuild
             _files.GetOrAdd(Path.GetFullPath(path), static (file, load) =>
                 new Lazy<T>(() => load(file)), parse).Value;
 
+        internal void Store(string path, T value) => _files[Path.GetFullPath(path)] = new Lazy<T>(value);
         internal void Clear() => _files.Clear();
     }
 

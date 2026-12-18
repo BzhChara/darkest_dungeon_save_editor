@@ -43,6 +43,8 @@ internal sealed class ProfileQuestBoard
         if (catalog is not null && QuestBoardArtwork.TryBindExisting(board, catalog, _townArtwork, out _) is { } bound)
             return new(bound, catalog, resources, _townArtwork, Refreshed: true, ReadDefinitions: resources.Extended);
 
+        // A different set of requested images can still use the same definitions.
+        var readDefinitions = catalog is null || resources.Extended;
         catalog ??= QuestBoardEditCatalog.Load(files.Content, resources);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
@@ -51,7 +53,7 @@ internal sealed class ProfileQuestBoard
         var restored = prior is { QuantityItems.SaveContext: QuantityItemSaveContext.Town, QuestBoard: null };
         var artworkChanged = restored || artwork.Images.Any(pair =>
             _townArtwork.Images.TryGetValue(pair.Key, out var old) && old != pair.Value);
-        return new(board, catalog, resources, artwork, Refreshed: true, ReadDefinitions: true,
+        return new(board, catalog, resources, artwork, Refreshed: true, ReadDefinitions: readDefinitions,
             ArtworkChanged: artworkChanged);
     }
 

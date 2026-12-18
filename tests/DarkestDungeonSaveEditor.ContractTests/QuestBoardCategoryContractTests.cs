@@ -89,7 +89,8 @@ internal static partial class ContractSuite
         foreach (var row in cases.DistinctBy(row => row.Goal))
             resource["goals"]!.AsArray().Add(new JsonObject
             {
-                ["id"] = row.Goal, ["type"] = row.GoalType, ["data"] = new JsonObject(),
+                ["id"] = row.Goal, ["type"] = row.GoalType,
+                ["data"] = row.GoalType == "explore_room" ? new JsonObject { ["percentage"] = 0.9 } : new JsonObject(),
                 ["starting_items"] = row.Item.Length == 0 ? new JsonArray() : new JsonArray(new JsonObject
                 { ["type"] = "quest_item", ["id"] = row.Item, ["amount"] = row.Item == "aqua_regia" ? 1 : 3 })
             });

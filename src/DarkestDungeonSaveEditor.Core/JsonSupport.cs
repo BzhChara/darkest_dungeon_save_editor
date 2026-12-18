@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -61,6 +62,9 @@ internal static class JsonSupport
     internal static string InvalidObjectEntry(JsonObject map, string key) =>
         EditorText.Format("Save_InvalidObjectCollection", map.GetPath() + "." + key);
 
+    internal static string InvalidField(JsonObject parent, string field) =>
+        EditorText.Format("Save_InvalidField", parent.GetPath() + "." + field);
+
     internal static IEnumerable<JsonObject> SavedObjects(JsonNode? node) =>
         node is null ? [] : RequireObjectCollection(node).Select(pair => pair.Value!.AsObject());
 
@@ -73,9 +77,11 @@ internal static class JsonSupport
     internal static string ReadRawString(JsonObject value, string name) =>
         value[name]?.GetValue<string>() ?? string.Empty;
 
-    internal static int? ReadInt(JsonObject value, string name)
+    internal static int? ReadInt(JsonObject? value, string name) => ReadInt(value?[name]);
+
+    internal static int? ReadInt(JsonNode? value)
     {
-        if (value[name] is not JsonValue node)
+        if (value is not JsonValue node)
         {
             return null;
         }
@@ -89,4 +95,22 @@ internal static class JsonSupport
             ? (int)longValue
             : null;
     }
+
+    internal static int HighestNumericKey(JsonObject entries, NumberStyles styles = NumberStyles.None,
+        bool requireNumeric = false)
+    {
+        var highest = -1;
+        foreach (var (key, _) in entries)
+        {
+            if (int.TryParse(key, styles, CultureInfo.InvariantCulture, out var index))
+                highest = Math.Max(highest, index);
+            else if (requireNumeric)
+                throw new InvalidDataException($"Invalid save entry index: {key}.");
+        }
+        return highest;
+    }
+
+    internal static string NextNumericKey(JsonObject entries, NumberStyles styles = NumberStyles.None,
+        bool requireNumeric = false) =>
+        checked(HighestNumericKey(entries, styles, requireNumeric) + 1).ToString(CultureInfo.InvariantCulture);
 }

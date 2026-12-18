@@ -98,7 +98,7 @@ internal static partial class ContractSuite
             "Deleting a physical plot override must restore the ordinary plot-type image lookup.");
 
         // This reduced template is display-only and is not present on the saved board.
-        WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.plot_quests.json", """
+        var pickerDefinition = WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.plot_quests.json", """
         {"plot_quests":[{"id":"art_picker_only","quest":{"type":"explore","dungeon":"crypts",
           "difficulty":1,"length":1,"goal_ids":["explore_all_rooms"]}},
           {"id":"plot_tutorial_crypts","quest":{"type":"explore","dungeon":"crypts",
@@ -234,7 +234,19 @@ internal static partial class ContractSuite
         rewards.Remove("99");
         File.WriteAllText(artSave, questSave.ToJsonString());
         await f.Codec.EncodeAsync(artSave, questPath, null);
-        var fewer = await reader.ReadAsync();
+        ProfileCatalogSnapshot fewer;
+        using (var pending = await reader.BeginReadAsync(default))
+        {
+            await pending.InspectAsync(new CatalogBuild(), false, default);
+            await pending.BuildAsync(default);
+            using (File.Open(pickerPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert(CaptureSaveFailure(() => pending.Validate(default)) is IOException &&
+                       ReferenceEquals(reader.CurrentSnapshot, extra),
+                    "A changed reward image set still requires an independent artwork check.");
+            using (File.Open(pickerDefinition, FileMode.Open, FileAccess.Read, FileShare.None))
+                pending.Validate(default);
+            fewer = pending.Commit(default);
+        }
         Assert(fewer.CatalogRevision == extra.CatalogRevision && ReferenceEquals(fewer.QuantityItems, extra.QuantityItems) &&
             ReferenceEquals(fewer.QuestBoardCatalog!.Templates, extra.QuestBoardCatalog!.Templates) &&
             fewer.QuestBoardArtworkFingerprint == progressionOnly.QuestBoardArtworkFingerprint &&

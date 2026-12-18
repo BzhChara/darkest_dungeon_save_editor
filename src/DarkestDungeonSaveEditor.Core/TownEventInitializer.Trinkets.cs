@@ -27,9 +27,7 @@ internal sealed partial class TownEventInitializer
 
     private void TransferStolenTrinkets(JsonObject storage, JsonObject retained, List<uint> candidates, int count)
     {
-        var issues = new List<string>();
-        var inventory = InventorySystemConfigCatalog.ReadCapacity(content.Sources, "loot", issues)
-            ?? throw new InvalidDataException(EditorText.Format("TownEvent_RetentionUnavailable", string.Join(" ", issues)));
+        var inventory = RetentionInventory;
         var capacity = ActiveTrinkets.Storage?.MaxSlots
             ?? throw new InvalidDataException(EditorText.Get("TownEvent_StorageUnavailable"));
         InventorySlots.Validate(storage, capacity);

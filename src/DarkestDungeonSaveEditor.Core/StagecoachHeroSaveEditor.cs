@@ -241,7 +241,7 @@ public static class StagecoachHeroSaveEditor
                 $"{duplicate.First().TreeId}/{duplicate.First().RequirementCode}.");
         }
 
-        var highestPurchaseKey = FindHighestNumericKey(purchases);
+        var highestPurchaseKey = JsonSupport.HighestNumericKey(purchases);
         if ((long)highestPurchaseKey + normalized.Length > int.MaxValue)
         {
             throw new InvalidDataException("Upgrade purchase keys are outside the supported range.");
@@ -294,28 +294,14 @@ public static class StagecoachHeroSaveEditor
 
     private static void ValidateNextGuidInvariant(int nextGuid, JsonObject heroes, JsonObject store)
     {
-        var highestUsedGuid = FindHighestNumericKey(JsonSupport.RequireObjectCollection(heroes));
+        var highestUsedGuid = JsonSupport.HighestNumericKey(JsonSupport.RequireObjectCollection(heroes));
         foreach (var pool in RecruitPools(store))
-            highestUsedGuid = Math.Max(highestUsedGuid, FindHighestNumericKey(pool));
+            highestUsedGuid = Math.Max(highestUsedGuid, JsonSupport.HighestNumericKey(pool));
 
         if (highestUsedGuid >= nextGuid)
         {
             throw new InvalidDataException(
                 $"Roster nextGuid '{nextGuid}' is not greater than the highest existing hero GUID '{highestUsedGuid}'.");
         }
-    }
-
-    private static int FindHighestNumericKey(JsonObject values)
-    {
-        var highest = -1;
-        foreach (var key in values.Select(pair => pair.Key))
-        {
-            if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 0)
-            {
-                highest = Math.Max(highest, value);
-            }
-        }
-
-        return highest;
     }
 }

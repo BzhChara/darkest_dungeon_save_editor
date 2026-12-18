@@ -265,6 +265,14 @@ internal static partial class ContractSuite
             new(QuestBoardEditKind.Create, questHash, TemplateKey: recoverKey), recover, new CatalogBuild());
         Assert(preview.Result!.Rewards is [{ IsRecovery: true, Amount: 2, Id: "old_owned" }] &&
             preview.Warnings.Count == 0 && pool.Count == 2, "Manual recovery displays a single stack for two lost owners.");
+        pool["99"] = pool["0"]!.DeepClone();
+        var originalPool = pool.DeepClone();
+        var replacement = SaveEditService.BuildQuestBoardPreview(content,
+            new(QuestBoardEditKind.Replace, questHash, preview.Result.SaveKey, recoverKey), recover, new CatalogBuild());
+        Assert(replacement.Result!.Rewards is [{ IsRecovery: true, Amount: 2, Id: "old_owned" }] &&
+            replacement.Warnings.SequenceEqual([InventorySlots.InvalidSlot(pool, "99", 99)]) &&
+            JsonNode.DeepEquals(originalPool, pool),
+            "Manual replacement checks the loss pool against loot capacity independently of the one-slot quest reward.");
 
         File.WriteAllText(path, config + ".max_slots 0");
         var invalid = await CaptureSaveFailureAsync(() => Preview(plotKey));
@@ -397,6 +405,25 @@ internal static partial class ContractSuite
         var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        var invalidExplore = JsonNode.Parse(original[typesPath])!.AsObject();
+        invalidExplore["goals"]![0]!["data"]!["percentage"] = "bad";
+        JsonSupport.WriteObject(typesPath, invalidExplore);
+        var exploreError = EditorText.Format("QuestBoard_InvalidExplorePercentage", "explore_all_rooms");
+        var invalidPicker = QuestBoardEditCatalog.Load(content);
+        Assert(invalidPicker.Templates.Single(t => t.Key == shortKey).UnavailableReason == exploreError &&
+            await CaptureSaveFailureAsync(() => Preview(shortKey)) is InvalidDataException invalidGoal && invalidGoal.Message == exploreError &&
+            (await Preview(badPlotKey)).Preview.Result?.Id == "locked_board_plot",
+            "An invalid exploration percentage only blocks previews using that goal.");
+        File.WriteAllText(typesPath, original[typesPath]);
+        var invalidReward = JsonNode.Parse(original[plotPath])!.AsObject();
+        invalidReward["plot_quests"]![0]!["quest"]!["completion_reward"]!["resolve_xp"] = "bad";
+        JsonSupport.WriteObject(plotPath, invalidReward);
+        var rewardError = EditorText.Format("QuestBoard_InvalidRewardField", "resolve_xp");
+        Assert(QuestBoardEditCatalog.Load(content).Templates.Single(t => t.Key == badPlotKey).UnavailableReason == rewardError &&
+            await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException invalidXp && invalidXp.Message == rewardError &&
+            (await Preview(shortKey)).Preview.Result?.Length == 1,
+            "An invalid plot reward must not become zero or disable an unrelated generated quest.");
+        File.WriteAllText(plotPath, original[plotPath]);
         foreach (var field in new[] { "goal_ids", "progression_goal_ids", "potential_quest_modifiers" })
         foreach (var value in new[] { "\"kill_event\"", """{"0":"kill_event"}""", "null", """["kill_event",42]""", """["  "]""" })
         {

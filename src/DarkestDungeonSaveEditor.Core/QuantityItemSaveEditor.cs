@@ -35,7 +35,7 @@ public static class QuantityItemSaveEditor
 
         var items = GetStorageItems(updated, definition.StorageKind);
         var matches = FindMatches(items, definition).ToArray();
-        var existingAmount = SumAmounts(matches.Select(item => ReadRequiredAmount(item, definition.DisplayId)),
+        var existingAmount = SumAmounts(matches.Select(ReadRequiredAmount),
             definition.StorageKind, definition.DisplayId);
         if (existingAmount == targetAmount)
         {
@@ -49,13 +49,13 @@ public static class QuantityItemSaveEditor
         var createdEntry = false;
         if (matches.Length == 0)
         {
-            var nextKey = checked(FindHighestNumericKey(items) + 1).ToString(CultureInfo.InvariantCulture);
+            var nextKey = JsonSupport.NextNumericKey(items, NumberStyles.Integer);
             items[nextKey] = CreateItem(definition, targetAmount);
             createdEntry = true;
         }
         else if (targetAmount > existingAmount)
         {
-            var firstAmount = ReadRequiredAmount(matches[0], definition.DisplayId);
+            var firstAmount = ReadRequiredAmount(matches[0]);
             matches[0]["amount"] = checked(firstAmount + (targetAmount - existingAmount));
         }
         else
@@ -63,7 +63,7 @@ public static class QuantityItemSaveEditor
             var remaining = targetAmount;
             foreach (var match in matches)
             {
-                var current = ReadRequiredAmount(match, definition.DisplayId);
+                var current = ReadRequiredAmount(match);
                 var next = Math.Min(current, remaining);
                 match["amount"] = next;
                 remaining -= next;
@@ -92,7 +92,7 @@ public static class QuantityItemSaveEditor
         ArgumentNullException.ThrowIfNull(estateRoot);
         ArgumentNullException.ThrowIfNull(definition);
         var items = GetStorageItems(estateRoot, definition.StorageKind);
-        return SumAmounts(FindMatches(items, definition).Select(item => ReadRequiredAmount(item, definition.DisplayId)),
+        return SumAmounts(FindMatches(items, definition).Select(ReadRequiredAmount),
             definition.StorageKind, definition.DisplayId);
     }
 
@@ -128,16 +128,9 @@ public static class QuantityItemSaveEditor
         }
     }
 
-    private static int ReadRequiredAmount(JsonObject item, string itemId)
-    {
-        var amount = JsonSupport.ReadInt(item, "amount");
-        if (amount is null or < 0)
-        {
-            throw new InvalidDataException($"'{itemId}' has a missing, invalid, or negative amount.");
-        }
-
-        return amount.Value;
-    }
+    internal static int ReadRequiredAmount(JsonObject item) =>
+        JsonSupport.ReadInt(item, "amount") is int amount and >= 0
+            ? amount : throw new InvalidDataException(JsonSupport.InvalidField(item, "amount"));
 
     private static JsonObject CreateItem(QuantityItemDefinition definition, int amount)
     {
@@ -161,19 +154,5 @@ public static class QuantityItemSaveEditor
             ["did_transform"] = false,
             ["trinkets_gained_count"] = 0
         };
-    }
-
-    private static int FindHighestNumericKey(JsonObject items)
-    {
-        var highest = -1;
-        foreach (var key in items.Select(pair => pair.Key))
-        {
-            if (int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-            {
-                highest = Math.Max(highest, value);
-            }
-        }
-
-        return highest;
     }
 }

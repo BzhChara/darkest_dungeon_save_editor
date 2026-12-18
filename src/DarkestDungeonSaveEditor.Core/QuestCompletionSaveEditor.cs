@@ -165,7 +165,7 @@ internal static class QuestCompletionSaveEditor
     {
         var amount = definition.RequireAmount();
         if (amount != 0) return amount;
-        var percentage = (float)(definition.Percentage ?? 0);
+        var percentage = QuestBoardSnapshotReader.RequireExplorePercentage(definition.Id, definition.Percentage);
         var target = (float)count * percentage;
         if (!float.IsFinite(target) || target < 0 || target >= int.MaxValue)
             throw new InvalidDataException("Invalid quest goal percentage.");

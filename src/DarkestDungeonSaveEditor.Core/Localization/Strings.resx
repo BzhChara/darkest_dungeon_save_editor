@@ -4870,6 +4870,9 @@ Backup directory:
   <data name="Save_InvalidObjectCollection" xml:space="preserve">
     <value>Invalid save data at {0}. Expected a keyed collection of objects.</value>
   </data>
+  <data name="Save_InvalidField" xml:space="preserve">
+    <value>Invalid save field at {0}.</value>
+  </data>
   <data name="TownEvent_InvalidRecruitField" xml:space="preserve">
     <value>Invalid stagecoach recruitment field “{0}”.</value>
   </data>
@@ -4909,6 +4912,7 @@ Backup directory:
   <data name="QuestBoard_InvalidIdList" xml:space="preserve">
     <value>Quest field {0} must be an array of nonempty string IDs.</value>
   </data>
+  <data name="QuestBoard_InvalidExplorePercentage" xml:space="preserve"><value>The exploration percentage for quest objective {0} must be a number greater than 0 and at most 1.</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>The count (amount) for quest objective {0} must be a nonnegative integer.</value>
   </data>

@@ -57,6 +57,14 @@ public static partial class BattleEncounterCatalog
     // One source set in one reconciliation. Authored rows need no monster lookup.
     internal sealed class MaintenanceTables(ActiveContentSnapshot content)
     {
+        // One set of files contains halls, rooms and bosses. Only runtime indexes
+        // depend on the type and the monsters available in this phase.
+        private sealed record Table(ILookup<int, BattleEncounterDefinition> Authored, HashSet<int> Unparsed)
+        {
+            internal Dictionary<int, BattleEncounterDefinition[]> Runtime { get; } = [];
+        }
+
+        private readonly Dictionary<(string Dungeon, int Difficulty), Table> _tables = [];
         private AvailableMonsterDefinitions? _monsters;
         private AvailableMonsterDefinitions Monsters => _monsters ??= ReadMaintenanceMonsters(content.Sources);
         internal IReadOnlyList<ActiveContentSource> Sources => content.Sources;
@@ -71,8 +79,7 @@ public static partial class BattleEncounterCatalog
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         }
 
-        internal IReadOnlyList<BattleEncounterDefinition> Read(string dungeonId, int difficulty, int mashType,
-            bool authoredOnly = false)
+        private Table ParseTable(string dungeonId, int difficulty, int mashType)
         {
             var issues = new List<string>();
             var files = ResolveEffectiveMashFiles(content.Sources, dungeonId, difficulty, issues);
@@ -84,18 +91,34 @@ public static partial class BattleEncounterCatalog
                 content.Sources, fingerprints, ComputeTableFingerprint(fingerprints)) { Resolution = content.Resolution };
             var unparsed = new HashSet<int>();
             var rows = files.SelectMany(file => ParseFile(file, content.Sources, guard, issues, unparsed))
-                .Where(row => row.SourceKind == BattleEncounterSourceKind.Standard && row.MashType == mashType).ToArray();
+                .Where(row => row.SourceKind == BattleEncounterSourceKind.Standard).ToLookup(row => row.MashType);
+            return new(rows, unparsed);
+        }
+
+        internal IReadOnlyList<BattleEncounterDefinition> Read(string dungeonId, int difficulty, int mashType,
+            bool authoredOnly = false)
+        {
+            var key = (dungeonId, difficulty);
+            if (!_tables.TryGetValue(key, out var table))
+            {
+                table = ParseTable(dungeonId, difficulty, mashType);
+                // An invalid row blocks its own type. Keep the failure markers
+                // alongside the other types when one of those is used.
+                if (!table.Unparsed.Contains(mashType)) _tables.Add(key, table);
+            }
+            var rows = table.Authored[mashType];
             if (authoredOnly)
             {
-                if (unparsed.Contains(mashType)) throw new InvalidDataException(EditorText.Get("BattleEncounterCatalog_Maintenance_002"));
-                return rows;
+                if (table.Unparsed.Contains(mashType)) throw new InvalidDataException(EditorText.Get("BattleEncounterCatalog_Maintenance_002"));
+                return rows.ToArray();
             }
+            if (table.Runtime.TryGetValue(mashType, out var cached)) return cached;
             var monsters = Monsters;
             var runtimeRows = RuntimeRows(rows, monsters);
-            if (unparsed.Contains(mashType) || !HasProvenFileOrder(runtimeRows, out _) ||
+            if (table.Unparsed.Contains(mashType) || !HasProvenFileOrder(runtimeRows, out _) ||
                 !HasProvenRowCounts(runtimeRows, monsters, out _))
                 throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_003", dungeonId, difficulty, mashType));
-            return runtimeRows.Select((row, index) => row with
+            return table.Runtime[mashType] = runtimeRows.Select((row, index) => row with
             {
                 MashIndex = index,
                 CanPlaceDirectly = row.MonsterIds.Count > 0 && row.MonsterIds.All(monsters.Ids.Contains),

@@ -29,12 +29,41 @@ internal sealed partial class TownEventInitializer
     private static JsonObject RetainedTrinketItems(IReadOnlyDictionary<string, JsonObject> saves) =>
         JsonSupport.RequireObject(Root(saves, "quest"), "trinket_retention_ids", "items");
 
-    private static IEnumerable<JsonObject> RetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves) =>
-        JsonSupport.SavedObjects(RetainedTrinketItems(saves)).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
-            NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket"));
+    private EffectiveInventoryCapacity? _retentionInventory;
+    private EffectiveInventoryCapacity RetentionInventory => _retentionInventory ??=
+        ReadQuestInventory("loot", "TownEvent_RetentionUnavailable");
 
-    private IEnumerable<JsonObject> OrderedRetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves) =>
-        RetainedTrinkets(saves).OrderBy(RetainedTrinketRarity)
+    private static bool IsHeldTrinket(JsonObject item) => JsonSupport.ReadInt(item, "amount") > 0 &&
+        NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket");
+
+    private List<JsonObject> ReadRetainedTrinkets(IReadOnlyDictionary<string, JsonObject> saves,
+        List<string> changes, List<string> warnings)
+    {
+        var items = RetainedTrinketItems(saves);
+        if (items.Count == 0) return [];
+        var capacity = RetentionInventory.MaxSlots;
+        var retained = new List<JsonObject>();
+        foreach (var (key, entry) in items)
+        {
+            // The game skips out-of-range slots on load. Leave the original pool untouched.
+            if (!NativeJsonReader.IsSlotKey(key, capacity))
+            {
+                var message = InventorySlots.InvalidSlot(items, key, capacity);
+                if (!warnings.Contains(message))
+                {
+                    warnings.Add(message);
+                    changes.Add(message);
+                }
+                continue;
+            }
+            if (entry is not JsonObject item) throw new InvalidDataException(JsonSupport.InvalidObjectEntry(items, key));
+            if (IsHeldTrinket(item)) retained.Add(item);
+        }
+        return retained;
+    }
+
+    private IEnumerable<JsonObject> OrderedRetainedTrinkets(IEnumerable<JsonObject> retained) =>
+        retained.OrderBy(RetainedTrinketRarity)
             // Native 0x140580E30 visits occupied slots in numeric order, regardless of JSON member order.
             .ThenBy(item => int.Parse(item.GetPropertyName(), System.Globalization.CultureInfo.InvariantCulture));
 
@@ -74,22 +103,23 @@ internal sealed partial class TownEventInitializer
         return count >= definition.Limit;
     }
 
-    private Dictionary<uint, int> CountOwnedTrinkets(IReadOnlyDictionary<string, JsonObject> saves)
+    private Dictionary<uint, int> CountOwnedTrinkets(IReadOnlyDictionary<string, JsonObject> saves,
+        IEnumerable<JsonObject> retained)
     {
         var counts = new Dictionary<uint, int>();
-        void Inventory(JsonNode? items)
+        void CountTrinkets(IEnumerable<JsonObject> trinkets)
         {
-            foreach (var item in JsonSupport.SavedObjects(items).Where(item => JsonSupport.ReadInt(item, "amount") > 0 &&
-                         NativeInventoryIdentity.HashSavedField(Text(item, "type")) == Hash("trinket")))
+            foreach (var item in trinkets)
             {
                 var id = NativeInventoryIdentity.HashSavedField(Text(item, "id"));
                 counts[id] = checked(counts.GetValueOrDefault(id) + 1);
             }
         }
+        void Inventory(JsonNode? items) => CountTrinkets(JsonSupport.SavedObjects(items).Where(IsHeldTrinket));
         Inventory(Root(saves, "estate")["trinkets"]?["items"]);
         foreach (var hero in RosterHeroes(saves).Where(hero => JsonSupport.ReadInt(hero, "roster.status") != 3))
             Inventory(hero["trinkets"]?["items"]);
-        Inventory(RetainedTrinketItems(saves));
+        CountTrinkets(retained);
         foreach (var quest in JsonSupport.SavedObjects(Root(saves, "quest")["quests"]))
             Inventory(quest["completion_reward"]?["items_definition"]?["items"]);
         // Native includes the ordinary Nomad Wagon stock, not shard stock.

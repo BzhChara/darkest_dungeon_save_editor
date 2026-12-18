@@ -164,7 +164,11 @@ internal static partial class ContractSuite
         foreach (var scenario in new[] { "completed", "prerequisite", "invalid-reward", "malformed-reward", "scalar-items",
                      "no-item-type", "unknown-item-type", "unknown-item-id", "invalid-threshold-item", "missing-unlock",
                      "scalar-thresholds", "invalid-extra-reward", "invalid-rarity", "missing-goal",
-                     "array-items", "array-thresholds", "named-slot", "object-trinkets" })
+                     "array-items", "array-thresholds", "named-slot", "object-trinkets",
+                     "trinket_retention_count", "completion_threshold", "resolve_xp", "max_times_dungeon_xp_awarded",
+                     "resolve_xp_per_wave_kill", "other_dungeon_xp", "other_dungeon_xp.crypts",
+                     "completion_reward", "threshold_rewards", "items_definition", "items_definition.items",
+                     "additional_threshold_trinket_rewards", "rarity_table", "additional_trinket_completion_rewards" })
         {
             var run = Path.Combine(root, scenario);
             var f = await BuildTownEventFixtureAsync(run);
@@ -216,6 +220,23 @@ internal static partial class ContractSuite
                     JsonNode.Parse("""{"0":{"chance_of_loot":1.0,"rarity_table":{"0":false}}}""");
             if (scenario == "missing-goal")
                 definition["quest"]!["goal_ids"] = new JsonArray("absent_goal");
+            if (scenario == "trinket_retention_count") definition[scenario] = "8";
+            if (scenario == "completion_threshold") definition["quest"]![scenario] = null;
+            if (scenario is "resolve_xp" or "resolve_xp_per_wave_kill" or "other_dungeon_xp")
+                definition["quest"]!["completion_reward"]![scenario] = "bad";
+            if (scenario == "max_times_dungeon_xp_awarded")
+                definition["quest"]!["threshold_rewards"] = JsonNode.Parse("""{"0":{"max_times_dungeon_xp_awarded":1.5}}""");
+            if (scenario == "other_dungeon_xp.crypts")
+                definition["quest"]!["threshold_rewards"] = JsonNode.Parse("""{"0":{"other_dungeon_xp":{"crypts":"bad"}}}""");
+            if (scenario is "completion_reward" or "threshold_rewards") definition["quest"]![scenario] = null;
+            if (scenario is "items_definition" or "additional_threshold_trinket_rewards")
+                definition["quest"]!["completion_reward"]![scenario] = null;
+            if (scenario == "items_definition.items")
+                definition["quest"]!["completion_reward"]!["items_definition"]!["items"] = null;
+            if (scenario == "rarity_table")
+                definition["quest"]!["completion_reward"]!["additional_threshold_trinket_rewards"] =
+                    JsonNode.Parse("""{"0":{"chance_of_loot":1,"rarity_table":null}}""");
+            if (scenario == "additional_trinket_completion_rewards") definition[scenario] = null;
             File.WriteAllText(plotPath, document.ToJsonString());
             var selected = TownEventCatalog.Load(f.Content).Events.Single(row => row.Id == "test_plot_quest");
             var before = f.Saves.Keys.ToDictionary(name => name, name => ComputeSha256(Path.Combine(profile.ProfileDirectory, name)));
@@ -238,7 +259,8 @@ internal static partial class ContractSuite
                     "array-thresholds" or "scalar-thresholds" => EditorText.Format("QuestBoard_InvalidRewardField", "threshold_rewards"),
                     "invalid-extra-reward" => EditorText.Format("QuestBoard_InvalidRewardField", "additional_threshold_trinket_rewards[0]"),
                     "invalid-rarity" => EditorText.Format("QuestBoard_InvalidRewardField", "rarity_table[0]"),
-                    _ => "Invalid completion reward for quest: event_plot."
+                    "malformed-reward" => EditorText.Format("QuestBoard_InvalidRewardField", "completion_reward"),
+                    _ => EditorText.Format("QuestBoard_InvalidRewardField", scenario)
                 };
                 Assert(failure?.Message == expected,
                     "Bypassing natural eligibility must still reject a quest that cannot be initialized.");

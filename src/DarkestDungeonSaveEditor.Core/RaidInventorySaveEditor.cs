@@ -38,7 +38,7 @@ public static class RaidInventorySaveEditor
             .OrderBy(match => int.Parse(match.Key, CultureInfo.InvariantCulture)).ToArray();
         var existingAmount = SumAmounts(matches.Select(match => match.Item), definition.DisplayId);
         var hasZeroAmountStack = matches.Any(match =>
-            ReadRequiredAmount(match.Item, definition.DisplayId) == 0);
+            QuantityItemSaveEditor.ReadRequiredAmount(match.Item) == 0);
         if (existingAmount == targetAmount && !hasZeroAmountStack)
         {
             throw new InvalidOperationException(
@@ -53,7 +53,7 @@ public static class RaidInventorySaveEditor
             var remaining = targetAmount;
             foreach (var match in matches)
             {
-                var current = ReadRequiredAmount(match.Item, definition.DisplayId);
+                var current = QuantityItemSaveEditor.ReadRequiredAmount(match.Item);
                 var next = Math.Min(current, remaining);
                 remaining -= next;
                 if (next == 0)
@@ -85,7 +85,7 @@ public static class RaidInventorySaveEditor
             var remainingIncrease = targetAmount - existingAmount;
             foreach (var match in matches)
             {
-                var current = ReadRequiredAmount(match.Item, definition.DisplayId);
+                var current = QuantityItemSaveEditor.ReadRequiredAmount(match.Item);
                 var available = Math.Max(0, stackLimit.Value - current);
                 var added = Math.Min(available, remainingIncrease);
                 if (added > 0)
@@ -176,28 +176,9 @@ public static class RaidInventorySaveEditor
             .Select(pair => new SavedRaidItem(pair.Key, pair.Value!.AsObject()));
     }
 
-    private static int SumAmounts(IEnumerable<JsonObject> items, string itemId)
-    {
-        try
-        {
-            return items.Aggregate(0, (sum, item) => checked(sum + ReadRequiredAmount(item, itemId)));
-        }
-        catch (OverflowException ex)
-        {
-            throw new InvalidDataException($"Quantity total exceeds Int32 for '{itemId}'.", ex);
-        }
-    }
-
-    private static int ReadRequiredAmount(JsonObject item, string itemId)
-    {
-        var amount = JsonSupport.ReadInt(item, "amount");
-        if (amount is null or < 0)
-        {
-            throw new InvalidDataException($"'{itemId}' has a missing, invalid, or negative amount.");
-        }
-
-        return amount.Value;
-    }
+    private static int SumAmounts(IEnumerable<JsonObject> items, string itemId) =>
+        QuantityItemSaveEditor.SumAmounts(items.Select(QuantityItemSaveEditor.ReadRequiredAmount),
+            QuantityItemStorageKind.RaidInventory, itemId);
 
     private static JsonObject CreateItem(QuantityItemDefinition definition, int amount) => new()
     {

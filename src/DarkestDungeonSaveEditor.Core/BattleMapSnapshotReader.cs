@@ -211,15 +211,15 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
                 tiles.OrderBy(tile => tile.TileIndex).ToArray()));
         }
 
-        var entranceHash = ReadNullableInt(mapRoot, "entrance_id");
-        var finalRoomHash = ReadNullableInt(mapRoot, "final_room_id");
-        var partyAreaHash = ReadNullableInt(raidRoot, "in_area");
-        var lastRoomHash = ReadNullableInt(raidRoot, "last_room_id");
+        var entranceHash = JsonSupport.ReadInt(mapRoot, "entrance_id");
+        var finalRoomHash = JsonSupport.ReadInt(mapRoot, "final_room_id");
+        var partyAreaHash = JsonSupport.ReadInt(raidRoot, "in_area");
+        var lastRoomHash = JsonSupport.ReadInt(raidRoot, "last_room_id");
         var partyAreaId = ResolveAreaId(areaHashes, partyAreaHash);
         var partyTileIndex = ResolvePartyTileIndex(
             areas,
             partyAreaId,
-            ReadNullableInt(raidRoot, "areatile"),
+            JsonSupport.ReadInt(raidRoot, "areatile"),
             issues);
         if (!partyAreaHash.HasValue || partyAreaHash.Value == 0 || partyAreaId is null)
         {
@@ -364,24 +364,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
     }
 
     private static int ReadInt(JsonObject? value, string name, int fallback) =>
-        ReadNullableInt(value, name) ?? fallback;
-
-    private static int? ReadNullableInt(JsonObject? value, string name)
-    {
-        if (value?[name] is not JsonValue node)
-        {
-            return null;
-        }
-
-        if (node.TryGetValue<int>(out var integer))
-        {
-            return integer;
-        }
-
-        return node.TryGetValue<long>(out var longValue) && longValue is >= int.MinValue and <= int.MaxValue
-            ? (int)longValue
-            : null;
-    }
+        JsonSupport.ReadInt(value, name) ?? fallback;
 
     private static bool ReadBool(JsonObject? value, string name, bool fallback) =>
         value?[name] is JsonValue node && node.TryGetValue<bool>(out var result) ? result : fallback;

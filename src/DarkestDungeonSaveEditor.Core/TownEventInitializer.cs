@@ -136,7 +136,5 @@ internal sealed partial class TownEventInitializer(ActiveContentSnapshot content
         if (value < 0 || value > 4096) throw new InvalidDataException("Town event count must be between 0 and 4096.");
         return checked((int)Math.Ceiling(value));
     }
-    internal static string NextKey(JsonObject map) => checked(map.Select(pair =>
-        int.TryParse(pair.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var key) && key >= 0 ? key :
-            throw new InvalidDataException($"Invalid save entry index: {pair.Key}.")).DefaultIfEmpty(-1).Max() + 1).ToString(CultureInfo.InvariantCulture);
+    internal static string NextKey(JsonObject map) => JsonSupport.NextNumericKey(map, requireNumeric: true);
 }

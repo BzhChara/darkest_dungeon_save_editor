@@ -66,8 +66,7 @@ internal sealed partial class TownEventInitializer
 
     private HeroClassDefinition[] EligibleRecruitClasses(IReadOnlyDictionary<string, JsonObject> saves)
     {
-        var history = (TownEventSaveEditor.Root(saves, "town_event")["result_event_history"] as JsonArray)!
-            .Select(node => node!.GetValue<int>()).ToHashSet();
+        var history = TownEventHistory.ResultIds(TownEventSaveEditor.Root(saves, "town_event"));
         var eligible = Heroes.HeroClasses.Where(hero => !hero.HasProviderConflict && hero.Generation?.IsEnabled == true &&
             (hero.Generation.TownEventDependency.Length == 0 || history.Contains(unchecked((int)Hash(hero.Generation.TownEventDependency)))))
             .ToArray();

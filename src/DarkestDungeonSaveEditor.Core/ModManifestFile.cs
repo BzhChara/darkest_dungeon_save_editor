@@ -39,13 +39,13 @@ internal static class ModManifestFile
             throw Unreadable(manifestPath, ex);
         }
 
-        using var reader = new StreamReader(new MemoryStream(bytes, writable: false));
-        var entries = ParseEntries(manifestPath, Lines(reader), line => ModManifestPath.Extract(line, suffix));
+        var entries = ParseEntries(manifestPath, Lines(bytes), line => ModManifestPath.Extract(line, suffix));
         return new(Convert.ToHexString(SHA256.HashData(bytes)), entries);
     }
 
-    private static IEnumerable<string> Lines(TextReader reader)
+    internal static IEnumerable<string> Lines(byte[] bytes)
     {
+        using var reader = new StreamReader(new MemoryStream(bytes, writable: false));
         while (reader.ReadLine() is { } line) yield return line;
     }
 

@@ -42,6 +42,7 @@ internal static partial class ContractSuite
         }
         Assert(CatalogBuild.Current is null && snapshot.ResourcesMatch(true, true, true, default),
             "A failed check must not retain its scope or prevent an independent retry.");
+        VerifyEditManifestReads(content, path);
         await VerifyCatalogResourceIsolationAsync(snapshot, fixture);
 
         var directory = Path.Combine(fixture.RunRoot, "standalone-catalog");
@@ -70,6 +71,22 @@ internal static partial class ContractSuite
             Assert(ModManifestFile.ReadEntries(manifest, "darkest").Single() == captured.Entries.Single(),
                 "Inventory queries must reuse the exact manifest whose bytes were fingerprinted.");
         }
+        var isolated = content with { Sources = [new("probe", "Probe", "local", directory, 0)] };
+        var (entry, fingerprints) = SaveEditService.ReadCatalogInputs(isolated, _ =>
+        {
+            using var locked = File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None);
+            var failure = CaptureSaveFailure(() => ModManifestFile.ReadEntries(manifest, "json"));
+            Assert(failure is InvalidDataException && failure.Message == EditorText.Format("ModManifestFile_003", 2, manifest),
+                "The edit guard must validate only queried paths and preserve their original line numbers.");
+            return ModManifestFile.ReadEntries(manifest, "darkest").Single();
+        });
+        Assert(entry.RelativePath == Path.Combine("heroes", "Some Class", "Hero.info.darkest") &&
+               fingerprints.Single().Sha256.Equals(ComputeSha256(manifest), StringComparison.OrdinalIgnoreCase),
+            "An edit guard must hash the original bytes and decode BOM-marked lines from those same bytes.");
+        File.AppendAllText(manifest, "other.png 1", Encoding.Unicode);
+        Assert(CaptureSaveFailure(() => SaveEditService.ReadCatalogInputs(isolated, _ => true, fingerprints))
+               is InvalidOperationException && CatalogBuild.Current is null,
+            "The next guard must detect changes even to unqueried lines and release its failed scope.");
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         var cancellation = await CaptureSaveFailureAsync(async () =>
@@ -81,6 +98,27 @@ internal static partial class ContractSuite
         Assert(cancellation is OperationCanceledException && CatalogBuild.Current is null &&
             ModManifestFile.ReadEntries(manifest, "json").Single().RawLine == "inventory/retry.json 1",
             "Cancellation must release the scope so a new build can see changed files.");
+    }
+
+    private static void VerifyEditManifestReads(ActiveContentSnapshot content, string path)
+    {
+        var trinkets = TrinketCatalog.Load(content);
+        var heroes = HeroClassCatalog.Load(content);
+        var (preview, fingerprints) = SaveEditService.ReadCatalogInputs(content, snapshot =>
+        {
+            using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            return TrinketCatalog.Load(snapshot);
+        });
+        var (checkedHeroes, _) = SaveEditService.ReadCatalogInputs(content, snapshot =>
+        {
+            using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            return HeroClassCatalog.Load(snapshot);
+        }, fingerprints);
+        Assert(preview.Trinkets.Select(t => t.Id).SequenceEqual(trinkets.Trinkets.Select(t => t.Id)) &&
+               preview.Issues.SequenceEqual(trinkets.Issues) &&
+               checkedHeroes.HeroClasses.Select(h => h.Id).SequenceEqual(heroes.HeroClasses.Select(h => h.Id)) &&
+               checkedHeroes.Issues.SequenceEqual(heroes.Issues) && CatalogBuild.Current is null,
+            "Trinket and manual hero catalogs must reuse the manifest already read by their own guard.");
     }
 
     private static void VerifyDefinitionSources(ActiveContentSource source)

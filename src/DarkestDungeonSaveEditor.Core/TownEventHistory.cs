@@ -6,10 +6,23 @@ internal static class TownEventHistory
 {
     private static readonly int EventRecordType = unchecked((int)NativeResourceIdentity.HashCString("TownEventStartedLogItem"));
 
+    private static JsonArray History(JsonObject state) => state["result_event_history"] as JsonArray
+        ?? throw new InvalidDataException(JsonSupport.InvalidField(state, "result_event_history"));
+
+    private static int EventId(JsonArray history, int index) => JsonSupport.ReadInt(history[index])
+        ?? throw new InvalidDataException(EditorText.Format("Save_InvalidField", $"{history.GetPath()}[{index}]"));
+
+    internal static HashSet<int> ResultIds(JsonObject state)
+    {
+        var history = History(state);
+        var ids = new HashSet<int>();
+        for (var index = 0; index < history.Count; index++) ids.Add(EventId(history, index));
+        return ids;
+    }
+
     internal static int SetCurrent(JsonObject state, JsonObject log, int oldId, int newId)
     {
-        var history = state["result_event_history"] as JsonArray
-            ?? throw new InvalidDataException("Missing town event history.");
+        var history = History(state);
         var chapters = JsonSupport.RequireObject(log, "chapters");
         var totalWeeks = TownEventSaveEditor.RequiredInt(log, "total_weeks");
         var ordered = chapters.Select(pair => pair.Value as JsonObject ?? throw Mismatch()).ToArray();
@@ -29,7 +42,7 @@ internal static class TownEventHistory
             var last = records.LastOrDefault();
             if (TownEventSaveEditor.RequiredInt(state, "last_town_event_week") != week)
                 throw new InvalidOperationException(EditorText.Get("TownEvent_StaleWeek"));
-            if (last.Record is null || history.Count == 0 || history[^1]?.GetValue<int>() != oldId ||
+            if (last.Record is null || history.Count == 0 || EventId(history, history.Count - 1) != oldId ||
                 JsonSupport.ReadInt(last.Record, "town_event_result_id") != oldId ||
                 JsonSupport.ReadInt(last.Chapter, "chapterIndex") != week) throw Mismatch();
             // The last occurrence owns the active event, even when an earlier

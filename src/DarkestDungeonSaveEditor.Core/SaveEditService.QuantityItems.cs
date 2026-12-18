@@ -223,9 +223,8 @@ public sealed partial class SaveEditService
         // Both inventory queries use the same suffix. Hash all bytes, but validate
         // only their paths. The preview's final on-disk check runs outside this scope.
         using var check = CatalogBuild.BeginManifestCheck(out var manifests, "darkest");
-        if (expected is not null)
-            ValidateManifestFingerprints(expected, "after preview; prepare a new preview", manifests);
-        var fingerprints = expected ?? CaptureManifestFingerprints(content.Sources, manifests);
+        var fingerprints = CheckManifestInputs(content.Sources, expected,
+            path => manifests.Read(path).Sha256.ToLowerInvariant(), "after preview; prepare a new preview");
         var definitions = QuantityItemCatalog.LoadDefinitions(content, context, readFailures: readFailures);
         var storage = context == QuantityItemSaveContext.Raid ? RaidInventoryStorageCatalog.Load(content).Storage : null;
         return (definitions, storage, fingerprints);

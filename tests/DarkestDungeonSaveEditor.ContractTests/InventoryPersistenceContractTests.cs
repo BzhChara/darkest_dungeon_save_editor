@@ -61,7 +61,72 @@ internal static partial class ContractSuite
             refreshed.Issues.Contains(JsonSupport.InvalidObjectEntry(storage, "1")) &&
             QuantityItemSaveEditor.SetAmount(town, gold, 8).Preview.ExistingAmount == 7,
             "Repairing the wallet must clear only its warning and allow wallet edits.");
+        wallet["1"] = new JsonObject { ["type"] = 12, ["amount"] = 5 };
+        wallet["2"] = new JsonObject { ["type"] = "gold", ["amount"] = true };
+        storage["1"] = new JsonObject { ["type"] = "estate", ["id"] = 42, ["amount"] = 2 };
+        bag["1"] = new JsonObject { ["type"] = "estate", ["id"] = false, ["amount"] = 2 };
+        var badType = JsonSupport.InvalidField(wallet["1"]!.AsObject(), "type");
+        var badId = JsonSupport.InvalidField(bag["1"]!.AsObject(), "id");
+        var readable = QuantityItemCatalog.RefreshSavedAmounts(content, refreshed, town, "invalid-fields");
+        var carriedItems = QuantityItemCatalog.LoadRaid(content, raid);
+        Assert(readable.Items.Single(item => item.InventoryType == "gold").CurrentAmount == 7 &&
+               readable.Issues.Contains(badType) &&
+               readable.Issues.Contains(JsonSupport.InvalidField(wallet["2"]!.AsObject(), "amount")) &&
+               readable.Issues.Contains(JsonSupport.InvalidField(storage["1"]!.AsObject(), "id")) &&
+               carriedItems.Issues.Contains(badId) && carriedItems.RaidOccupiedSlots == 2 &&
+               carriedItems.Items.Single(item => item.ItemId == id && item.InventoryType == "estate").CurrentAmount == 1,
+            "Invalid fields must identify their save paths without hiding good entries or freeing occupied slots.");
+        Assert(CaptureSaveFailure(() => QuantityItemSaveEditor.SetAmount(town, gold, 8)) is InvalidDataException walletError &&
+               walletError.Message == badType &&
+               CaptureSaveFailure(() => RaidInventorySaveEditor.SetAmount(raid, carried, 2, 40)) is InvalidDataException bagError &&
+               bagError.Message == badId,
+            "Write guards must report malformed identities instead of matching them as an empty type or ID.");
+        wallet.Remove("1");
+        var amountPath = JsonSupport.InvalidField(wallet["2"]!.AsObject(), "amount");
+        Assert(CaptureSaveFailure(() => QuantityItemSaveEditor.SetAmount(town, gold, 8)) is InvalidDataException amountError &&
+               amountError.Message == amountPath,
+            "An invalid amount on a matched wallet entry must identify that field even without a type error.");
+        bag["1"]!["id"] = id;
+        bag["1"]!["amount"] = -1;
+        Assert(CaptureSaveFailure(() => RaidInventorySaveEditor.CountAmount(raid, carried, 40)) is InvalidDataException raidError &&
+               raidError.Message == JsonSupport.InvalidField(bag["1"]!.AsObject(), "amount"),
+            "Raid totals must report the same amount path as catalog reads.");
+        storage["1"]!["id"] = " ";
+        Assert(CaptureSaveFailure(() => QuantityItemSaveEditor.CountAmount(town, stored)) is InvalidDataException idError &&
+               idError.Message == JsonSupport.InvalidField(storage["1"]!.AsObject(), "id"),
+            "A blank estate ID must remain invalid during write checks.");
+        wallet.Remove("2");
+        Assert(!QuantityItemCatalog.RefreshSavedAmounts(content, readable, town, "fixed").Issues.Contains(badType),
+            "A corrected save must not retain an earlier field warning.");
+        wallet.Remove("0");
+        wallet["+7"] = new JsonObject { ["type"] = "other", ["amount"] = 1 };
+        Assert(QuantityItemSaveEditor.SetAmount(town, gold, 8).UpdatedRoot["base_root"]!["wallet"]!["8"]!["amount"]!.GetValue<int>() == 8 &&
+               JsonSupport.HighestNumericKey(wallet) == -1 &&
+               CaptureSaveFailure(() => TownEventInitializer.NextKey(wallet)) is InvalidDataException,
+            "Town items keep their signed numeric key range. GUID checks and event indexes keep their own syntax.");
+        VerifySaveNumbers();
         Console.WriteLine("PASS: readable inventory entries, per-collection diagnostics and isolated quantity/trinket write guards.");
+    }
+
+    private static void VerifySaveNumbers()
+    {
+        var values = new JsonObject { ["long"] = (long)int.MinValue, ["large"] = 1L + int.MaxValue, ["text"] = "1" };
+        Assert(JsonSupport.ReadInt(null, "x") is null && JsonSupport.ReadInt(values, "long") == int.MinValue &&
+               JsonSupport.ReadInt(values, "large") is null && JsonSupport.ReadInt(values, "text") is null,
+            "Optional map and save fields accept only integers representable by Int32.");
+        var keys = new JsonObject();
+        Assert(JsonSupport.NextNumericKey(keys) == "0", "The first append starts at zero.");
+        keys["7"] = null;
+        keys["2"] = null;
+        keys["8suffix"] = null;
+        Assert(JsonSupport.HighestNumericKey(keys) == 7 && JsonSupport.NextNumericKey(keys) == "8" &&
+               CaptureSaveFailure(() => TownEventInitializer.NextKey(keys)) is InvalidDataException,
+            "Numeric lookup must not parse prefixes. Event append still requires every key to be numeric.");
+        keys.Remove("8suffix");
+        keys["2147483647"] = null;
+        Assert(CaptureSaveFailure(() => JsonSupport.NextNumericKey(keys)) is OverflowException &&
+               CaptureSaveFailure(() => TownEventInitializer.NextKey(keys)) is OverflowException,
+            "An exhausted key range must never wrap to an existing entry.");
     }
 
     private static async Task VerifyInventoryPersistenceAsync(string root, string kind, DsonSaveCodec codec)

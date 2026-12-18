@@ -227,7 +227,8 @@ internal sealed partial class TownEventInitializer
         }
     }
 
-    private (JsonObject Template, string[] Goals, string[] ProgressionGoals, string[] Modifiers)
+    private (JsonObject Template, string[] Goals, string[] ProgressionGoals, string[] Modifiers,
+        int RetentionCount, int CompletionThreshold)
         ValidateQuestTemplate(JsonObject definition)
     {
         var template = definition["quest"] as JsonObject
@@ -260,18 +261,19 @@ internal sealed partial class TownEventInitializer
             if (target.Error is { } error) throw new InvalidDataException(error);
         }
         _ = AdditionalTrinketRewards(definition);
-        var completionReward = template["completion_reward"];
-        if (completionReward is not (null or JsonObject))
-            throw new InvalidDataException($"Invalid completion reward for quest: {Text(definition, "id")}.");
-        foreach (var reward in RewardSlots(template["threshold_rewards"], "threshold_rewards").Select(pair => pair.Value)
-                     .Prepend(completionReward?.AsObject() ?? new JsonObject()))
+        var retentionCount = OptionalRewardInt(definition, "trinket_retention_count");
+        if (retentionCount < 0) throw InvalidRewardField("trinket_retention_count");
+        var completionThreshold = OptionalRewardInt(template, "completion_threshold");
+        var completionReward = OptionalRewardObject(template, "completion_reward");
+        foreach (var reward in RewardSlots(template, "threshold_rewards").Select(pair => pair.Value)
+                     .Prepend(completionReward ?? new JsonObject()))
         {
             foreach (var item in RewardItems(reward).Where(item => TownEventSaveEditor.RequiredInt(item, "amount") > 0))
                 RequireQuestRewardItem(Text(item, "type"), Text(item, "id"));
             // Check the same XP and threshold reward data without rolling owned items.
             _ = CreateQuestRewardRecord(reward, new JsonObject());
         }
-        return (template, goals, progressionGoals, modifiers);
+        return (template, goals, progressionGoals, modifiers, retentionCount, completionThreshold);
     }
 
     private JsonObject BoardGeneratedReward(JsonObject quest, IReadOnlyDictionary<uint, int> owned)

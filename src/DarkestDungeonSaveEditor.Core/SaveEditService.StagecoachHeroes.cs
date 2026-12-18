@@ -22,9 +22,8 @@ public sealed partial class SaveEditService
         _codec.ValidateAvailability();
         ValidateProfile(profile);
         ValidateTownSnapshot(profile, activeContent);
-        var manifestFingerprints = CaptureManifestFingerprints(activeContent.Sources);
         var expectedCatalogSha256 = ComputeHeroCatalogSha256(expectedCatalog);
-        var currentCatalog = HeroClassCatalog.Load(activeContent);
+        var (currentCatalog, manifestFingerprints) = ReadCatalogInputs(activeContent, HeroClassCatalog.Load);
         ValidateManifestFingerprints(
             manifestFingerprints,
             "while the hero catalog was being checked; reload the content catalog");
@@ -260,9 +259,6 @@ public sealed partial class SaveEditService
         // Keep source bindings and the game save current between replacements.
         // A failed closing catalog check still rolls back all three files.
         if (!checkContent) return;
-        ValidateManifestFingerprints(
-            contentGuard.ManifestFingerprints,
-            "after the hero preview; prepare a new preview");
         var currentSnapshot = new ActiveContentSnapshot(
             profile,
             contentGuard.GameMode,
@@ -272,7 +268,8 @@ public sealed partial class SaveEditService
             string.Empty,
             0,
             contentGuard.SourceGameSha256) { Resolution = contentGuard.Resolution };
-        var currentCatalog = HeroClassCatalog.Load(currentSnapshot);
+        var (currentCatalog, _) = ReadCatalogInputs(currentSnapshot, HeroClassCatalog.Load,
+            contentGuard.ManifestFingerprints, "after the hero preview; prepare a new preview");
         ValidateManifestFingerprints(
             contentGuard.ManifestFingerprints,
             "while the hero preview was being revalidated; prepare a new preview");

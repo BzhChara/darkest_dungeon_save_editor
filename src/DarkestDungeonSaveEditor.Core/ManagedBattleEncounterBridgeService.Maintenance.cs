@@ -132,6 +132,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 originalFiles[path] = ComputeSha256(path);
             var monsters = finalTables.ReadUsableSizes();
             var sourceFingerprint = ComputeContentFingerprint(content.Sources);
+            var installedTables = bridgeEnabled ? finalTables : new BattleEncounterCatalog.MaintenanceTables(content with
+            {
+                Sources = content.Sources.Append(new ActiveContentSource($"local:{title}", title, "local", package, -1)).ToArray()
+            });
             var metadataChanged = false;
             foreach (var table in manifest.Tables)
             {
@@ -140,12 +144,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 ValidateExistingTable(table, liveMash, sourceFingerprint, requireCurrentContentFingerprint: false);
                 // Use the installed carrier's authored ordinals to verify ownership,
                 // even when a missing/oversized unit has no usable runtime index.
-                var verificationSources = bridgeEnabled ? content.Sources :
-                    content.Sources.Append(new ActiveContentSource($"local:{title}", title, "local", package, -1)).ToArray();
                 foreach (var type in table.Entries.Select(entry => entry.MashType).Distinct())
                 {
-                    var authored = BattleEncounterCatalog.ReadMaintenanceTable(content with { Sources = verificationSources },
-                        table.DungeonId, table.Difficulty, type, authoredOnly: true)
+                    var authored = installedTables.Read(table.DungeonId, table.Difficulty, type, authoredOnly: true)
                         .Where(row => Path.GetFullPath(row.SourcePath).Equals(liveMash, StringComparison.OrdinalIgnoreCase))
                         .OrderBy(row => row.SourceRecordIndex).ToArray();
                     var entries = table.Entries.Where(entry => entry.MashType == type).OrderBy(entry => entry.FileRowIndex).ToArray();

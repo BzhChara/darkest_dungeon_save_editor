@@ -111,7 +111,13 @@ internal static partial class ContractSuite
         {"entries":[{"id":"bleed_stone","rarity":"common"}]}
         """);
         Write(mod, "trinkets/base.entries.trinkets.json", """
-        {"entries":[{"id":"bleed_stone","rarity":"rare"},{"id":"bleed_stone","rarity":"very_rare"}]}
+        {"entries":[
+          {"id":"bleed_stone","rarity":"uncommon","hero_class_requirements":["not_installed"]},
+          {"id":"bleed_stone","rarity":"common","buffs":["missing_buff"]},
+          {"id":"bleed_stone","rarity":"rare"},{"id":"bleed_stone","rarity":"very_rare"},
+          {"id":"nul_stone\u0000tail","rarity":"common\u0000tail"},
+          {"id":"lost_class","rarity":"rare","hero_class_requirements":["not_installed"]},
+          {"id":"lost_buff","rarity":"uncommon","buffs":["missing_buff"]}]}
         """);
         Write(game, "localization/board.string_table.xml", """
         <root><language id="english">
@@ -174,6 +180,22 @@ internal static partial class ContractSuite
         Assert(generated.Rewards[0].Amount == 3000 && generated.Rewards[1].Rarity == "rare" && generated.Firewood == 0 &&
                board.Quests[1].Rewards.Count == 0,
             "Keep saved rewards/empty inventories; rarity uses the effective file's first native identity.");
+        var unavailable = document.DeepClone().AsObject();
+        var rewards = unavailable["base_root"]!["quests"]!["0"]!["completion_reward"]!.AsObject();
+        rewards["items_definition"]!["items"]!["1"]!["id"] = "lost_class";
+        rewards["trinket_retention_ids"] = JsonNode.Parse("""
+            {"items":{"0":{"type":"trinket","id":"lost_buff","amount":2},"1":{"type":"trinket","id":"nul_stone","amount":1}}}
+            """);
+        var before = unavailable.ToJsonString();
+        var unresolved = QuestBoardSnapshotReader.Read(content, unavailable, "lost-rewards");
+        Assert(TrinketCatalog.Load(content).Trinkets.Single(t => t.Id == "bleed_stone").Rarity == "rare" &&
+            unresolved.Quests[0].Rewards.Skip(1).Select(item => (item.Id, item.Amount, item.Rarity))
+                .SequenceEqual([("lost_class", 1, ""), ("lost_buff", 2, ""), ("nul_stone", 1, "common")]) &&
+            unresolved.Quests[0].Rewards.Last().IconPath.EndsWith("inv_trinket+nul_stone.png", StringComparison.Ordinal) &&
+            new[] { "lost_class", "lost_buff" }.All(id =>
+                unresolved.Issues.Contains(EditorText.Format("QuestBoard_MissingTrinket", id))) &&
+            unavailable.ToJsonString() == before,
+            "Both reward lists keep unknown IDs and amounts without borrowing rarity from rejected definitions.");
         Assert(board.ImagePaths[icon] == Path.Combine(mod, icon.Replace('/', Path.DirectorySeparatorChar)) &&
                board.ImagePaths[plotIcon] == Path.Combine(dlc, plotIcon.Replace('/', Path.DirectorySeparatorChar)) &&
                board.Quests[1].IconPath == plotIcon,

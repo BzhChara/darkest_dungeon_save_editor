@@ -85,7 +85,9 @@ For reference, native weekly generation orders recovery variants by their minimu
 
 In the current native save format, `persist.quest.json` stores `trinket_retention_ids` as an inventory with an `items` object. The game loads it as `loot` (`0x14057C926`–`0x14057C940` on the checked Windows x64 build). The editor reads the effective `loot.max_slots` and `use_stack_limits`. With the default settings, each stolen trinket uses one of 99 slots. If a Mod disables stack limits, matching items merge in numeric slot order and retain the destination's owner and counters. New entries use the lowest free slot.
 
-The game's theft effect removes a trinket from storage at `0x140598BC4`, attempts to add it to the recovery pool at `0x140598C3D`, then continues without refunding overflow. The editor checks that the entire draw fits before deducting any trinkets. If space runs out, it rejects the event preview and leaves the save unchanged. Event quest ownership, recovery eligibility and reward ordering read positive trinket entries. Generating a quest leaves every original loss intact, and replacing the event preserves already stolen items.
+The game's theft effect removes a trinket from storage at `0x140598BC4`, attempts to add it to the recovery pool at `0x140598C3D`, then continues without refunding overflow. The editor checks that the entire draw fits before deducting any trinkets. If space runs out, it rejects the event preview and leaves the save unchanged.
+
+Manual and event quest generation use the same positive trinket entries for ownership counts, recovery eligibility and reward ordering. A preview reports and skips invalid slot keys and slots at or above the effective `loot.max_slots`. Generation leaves every original loss intact, including skipped records. Replacing the event preserves already stolen items.
 
 On the checked Windows x64 build, the recovery quest creates a separate `quest_rewards` inventory and adds copies of the selected entries (`0x140580DD4`–`0x140580E70`). Ties in rarity follow numeric slot order. Matching type and ID hashes allow stacking even when owners and counters differ (`0x1405DFD9B`). A new stack copies the first instance. Later additions increase its amount and transfer any per-unit unlock flag (`0x1405E1496`–`0x1405E1576`), retaining its owner, counters, buffs and transformation history. [Reward capacity and stack rules](quest-board-preview.md) apply to both manual and event-generated quests.
 
@@ -96,6 +98,8 @@ Random recruit quirks retain every effective definition in native file order, in
 ## Write protection
 
 Event initialization reads saved records such as quests, inventories, purchases, recruits and hero buffs as keyed objects. Each member must itself be an object. A malformed collection stops the preview and identifies the affected save path. This rule applies to record collections only. Event history and historical integer vectors such as `trinket_retention_ids` keep their native array encoding.
+
+Replacing the current event checks the last result in `result_event_history`. Random event recruits and ordinary stagecoach bonuses consult the whole array for class eligibility. Each result they read must be a signed 32-bit integer. An invalid member stops the preview and identifies its index, for example `$.base_root.result_event_history[0]`. This check is independent of the stagecoach draw counts in `deck_history_version_0`.
 
 Preview works on private copies and distinguishes insertion from replacement. Changed files must pass DSON encode/decode equality and retain their original DSON revision. The event fields `heirloom_gain_multiplier` and `nomad_wagon_trinket_discount` are explicitly encoded as floats, including when their numeric value is zero or one. Game, town event, campaign log, estate, roster, town, upgrades, quest and progression saves are guarded even when unchanged by a particular effect.
 
