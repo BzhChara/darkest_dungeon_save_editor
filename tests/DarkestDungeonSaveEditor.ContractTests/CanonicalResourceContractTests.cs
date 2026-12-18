@@ -50,6 +50,17 @@ internal static partial class ContractSuite
             Assert(ReferenceEquals(rebound.SelectRegionalContent(BattleRoomAttachmentKind.Trap, "COVE", 0)!.CatalogGuard, reboundGuard),
                 "Rebinding after synchronization must retain the original region request and current choice guards.");
             var manifest = Path.Combine(mod, "modfiles.txt");
+            var build = new CatalogBuild();
+            build.CaptureFingerprint(content.Sources);
+            using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var selection = build.LoadRoomAttachments(content, "Cove", 1)
+                    .GetCandidates(BattleRoomAttachmentKind.Trap, "Cove").Single(row => row.Id == "mod_trap");
+                var rejected = false;
+                try { BattleRoomAttachmentCatalog.ValidateDefinition(selection); }
+                catch (InvalidDataException error) when (error.Message.Contains(manifest)) { rejected = true; }
+                Assert(rejected, "A map write guard must reopen the manifest after a cached catalog build.");
+            }
             File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("Cove", "cove", StringComparison.Ordinal));
             var updated = BattleRoomAttachmentCatalog.Load(content, "cove");
             Assert(updated.GetCandidates(BattleRoomAttachmentKind.Trap, "cove").Select(row => row.Id).ToHashSet().SetEquals(["mod_trap", "shared"]),

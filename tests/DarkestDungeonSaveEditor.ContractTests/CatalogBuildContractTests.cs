@@ -1,0 +1,70 @@
+internal static partial class ContractSuite
+{
+    private static async Task VerifyCatalogBuildAsync(CatalogBuild build, ProfileCatalogSnapshot snapshot, ContractFixture fixture)
+    {
+        var content = snapshot.Content;
+        var path = Path.Combine(fixture.ActiveWorkshopRoot, "modfiles.txt");
+        var expected = ModManifestFile.ReadEntries(path, "json", "darkest");
+        Assert(!typeof(CatalogBuild).GetMethods().SelectMany(method => method.GetParameters())
+                .Any(parameter => typeof(Delegate).IsAssignableFrom(parameter.ParameterType)),
+            "Catalog callers must not be able to run arbitrary write guards inside the manifest cache.");
+        var startup = new CatalogBuild();
+        Assert(startup.CaptureFingerprint(content.Sources) == snapshot.ContentFingerprint,
+            "Initial load and profile sync must use the same manifest fingerprint.");
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            // Independent UI workers must reuse the same manifest after an await.
+            await Task.WhenAll(new[] { startup, build }.Select(async batch =>
+            {
+                await Task.Yield();
+                Assert(batch.CheckedManifest(path)!.Matching("json", "darkest").SequenceEqual(expected),
+                    "A build must retain the manifest order, path spelling and original lines.");
+                await Task.WhenAll(Task.Run(() => batch.LoadHeroes(content)),
+                    Task.Run(() => batch.LoadTrinkets(content)), Task.Run(() => batch.LoadTownEvents(content)));
+                Assert(BattleMapArtwork.CaptureResolved(batch.ResolveMapArtwork(content, [])) == snapshot.BattleMapArtworkFingerprint,
+                    "Exact map image requests must use the same captured manifests.");
+            }));
+        }
+        using (CatalogBuild.BeginIfNeeded())
+        {
+            CatalogBuild.Current!.CaptureFingerprint(content.Sources);
+            using var locked = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            foreach (var definitions in new[] { true, false })
+            {
+                var error = await CaptureSaveFailureAsync(() => Task.Run(() =>
+                    snapshot.ResourcesMatch(definitions, false, true, default)));
+                Assert(error is InvalidDataException && error.Message.Contains(path, StringComparison.OrdinalIgnoreCase),
+                    "A publication check must reopen the manifest even when only map artwork is checked.");
+            }
+        }
+        Assert(CatalogBuild.Current is null && snapshot.ResourcesMatch(true, true, true, default),
+            "A failed check must not retain its scope or prevent an independent retry.");
+
+        var directory = Path.Combine(fixture.RunRoot, "standalone-catalog");
+        Directory.CreateDirectory(directory);
+        var manifest = Path.Combine(directory, "modfiles.txt");
+        File.WriteAllText(manifest, "heroes/Some Class/Hero.info.darkest 7\nbad\0path.json 8\n", Encoding.Unicode);
+        using (CatalogBuild.BeginIfNeeded())
+        {
+            var hero = ModManifestFile.ReadEntries(manifest, ".darkest").Single();
+            Assert(hero.RelativePath == Path.Combine("heroes", "Some Class", "Hero.info.darkest"),
+                "Standalone loads must ignore invalid unrelated paths and preserve spaces and BOM decoding.");
+            using var locked = File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert(ModManifestFile.ReadEntries(manifest, "INFO.DARKEST").Single() == hero,
+                "A later standalone query must filter the captured lines without reopening the file.");
+            var failed = await CaptureSaveFailureAsync(() => Task.Run(() =>
+                ModManifestFile.ReadEntries(manifest, "json")));
+            Assert(failed is InvalidDataException && failed.Message == EditorText.Format("ModManifestFile_003", 2, manifest),
+                "A malformed requested path must retain the original line number and manifest name.");
+        }
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        var cancellation = await CaptureSaveFailureAsync(() =>
+            build.LoadQuantityItemsAsync(content, fixture.Codec, cancelled.Token));
+        File.WriteAllText(manifest, "inventory/retry.json 1\n");
+        Assert(cancellation is OperationCanceledException && CatalogBuild.Current is null &&
+            ModManifestFile.ReadEntries(manifest, "json").Single().RawLine == "inventory/retry.json 1",
+            "Cancellation must release the scope so a new build can see changed files.");
+    }
+}

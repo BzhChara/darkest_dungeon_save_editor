@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         _catalogContentFingerprint = contentFingerprint;
         _catalogSnapshotReader = new(content, items, codec, gameDirectory, workshopDirectory, localModDirectory,
             workspaceRoot: locations?.WorkspaceDirectory, initialContentFingerprint: contentFingerprint);
-        _battleMaintenance = new ManagedBattleEncounterBridgeService(codec, locations, _gameRunningProbe);
+        _battleMaintenance = null;
         _maintenanceGameDirectory = gameDirectory;
         _maintenanceLocalModDirectory = localModDirectory;
         _catalogSyncCancellation = new CancellationTokenSource();
@@ -243,7 +243,8 @@ public partial class MainWindow : Window
                     if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
                     _waitForStableProfile = false;
                 }
-                var snapshot = await Task.Run(() => reader.ReadAsync(token, refreshContent), token);
+                var build = new CatalogBuild();
+                var snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent), token);
                 if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                 if (ObserveGameProcess()) return;
                 if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
@@ -316,7 +317,8 @@ public partial class MainWindow : Window
                             // Unproven encounter indexes must not disable inventory/hero
                             // workflows. Map writes repeat maintenance before committing.
                             refreshContent = true;
-                            snapshot = await Task.Run(() => reader.ReadAsync(token, refreshContent: true), token);
+                            build = new CatalogBuild();
+                            snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent: true), token);
                         }
                         finally { _bridgeMaintenanceTask = null; }
                         if (_catalogCloseRequested || generation != _catalogGeneration || token.IsCancellationRequested) return;
@@ -335,7 +337,8 @@ public partial class MainWindow : Window
                             InvalidatePreparedEdit();
                             BattleMapPanel.DismissProfileMenu();
                             refreshContent = true;
-                            snapshot = await Task.Run(() => reader.ReadAsync(token, refreshContent: true), token);
+                            build = new CatalogBuild();
+                            snapshot = await Task.Run(() => build.ReadProfileAsync(reader, token, refreshContent: true), token);
                         }
                         if (result is { Deferred: false }) _lastMaintenanceMessage = null;
                     }
@@ -356,32 +359,26 @@ public partial class MainWindow : Window
                     var changedFiles = _catalogFileHashes is null ? [] : ProfileCatalogSnapshotReader.WatchedFileNames
                         .Where(name => snapshot.FileHashes[name] != _catalogFileHashes[name]).ToArray();
                     var trinkets = contentChanged
-                        ? await Task.Run(() => TrinketCatalog.Load(snapshot.Content), token) : null;
+                        ? await Task.Run(() => build.LoadTrinkets(snapshot.Content), token) : null;
                     var events = contentChanged
-                        ? await Task.Run(() => TownEventCatalog.Load(snapshot.Content), token) : null;
+                        ? await Task.Run(() => build.LoadTownEvents(snapshot.Content), token) : null;
                     var heroes = contentChanged
-                        ? await Task.Run(() => HeroClassCatalog.Load(snapshot.Content), token) : null;
+                        ? await Task.Run(() => build.LoadHeroes(snapshot.Content), token) : null;
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     if (ObserveGameProcess()) return;
                     if (gameStateVersion != _gameStateVersion) { _syncRequested = true; continue; }
                     if (_busyDepth > 0) { _syncRequested = true; return; }
 
-                    await BattleMapPanel.SynchronizeProfileAsync(snapshot, contentChanged, token);
+                    await BattleMapPanel.SynchronizeProfileAsync(snapshot, contentChanged, token, build);
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     var currentHashes = await Task.Run(() => ProfileCatalogSnapshotReader.CaptureHashes(
                         snapshot.Content.Profile), token);
                     if (!ProfileCatalogSnapshotReader.HashesEqual(snapshot.FileHashes, currentHashes))
                         throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
-                    if (contentChanged && snapshot.ContentFingerprint != await Task.Run(() =>
-                            ProfileCatalogContentFingerprint.Capture(snapshot.Content.Sources, token), token))
-                        throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-                    if (snapshot.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint &&
-                        snapshot.QuestBoardArtworkFingerprint != await Task.Run(() => QuestBoardArtwork.Capture(
-                            snapshot.Content.Sources, snapshot.QuestBoard, snapshot.QuestBoardCatalog, token), token))
-                        throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-                    if (snapshot.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint &&
-                        snapshot.BattleMapArtworkFingerprint != await Task.Run(() => BattleMapArtwork.Capture(
-                            snapshot.Content.Sources, token), token))
+                    var checkBoard = snapshot.QuestBoardArtworkFingerprint != _catalogQuestBoardArtworkFingerprint;
+                    var checkMap = snapshot.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint;
+                    if ((contentChanged || checkBoard || checkMap) && !await Task.Run(() =>
+                            snapshot.ResourcesMatch(contentChanged, checkBoard, checkMap, token), token))
                         throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
                     if (generation != _catalogGeneration || token.IsCancellationRequested) return;
                     if (ObserveGameProcess()) return;

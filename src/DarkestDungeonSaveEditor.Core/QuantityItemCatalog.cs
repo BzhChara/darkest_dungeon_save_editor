@@ -101,6 +101,7 @@ public static partial class QuantityItemCatalog
     {
         ArgumentNullException.ThrowIfNull(activeContent);
         ArgumentNullException.ThrowIfNull(estateRoot);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var readFailures = new List<string>();
         var referenceDefinitions = new List<QuantityItemDefinition>();
@@ -203,6 +204,7 @@ public static partial class QuantityItemCatalog
     {
         ArgumentNullException.ThrowIfNull(activeContent);
         ArgumentNullException.ThrowIfNull(raidRoot);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var occupiedSlots = JsonSupport.RequireObject(
             raidRoot,

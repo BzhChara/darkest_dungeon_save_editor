@@ -27,6 +27,11 @@ internal static class ContentFileDiscovery
     internal static IReadOnlyList<string> EnumerateQuery(ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, string label,
         Func<string, bool>? eligible, params ContentFileRule[] rules)
+        => EnumerateQuery(source, enabledDlcPrefixes, issues, label, eligible, null, rules);
+
+    internal static IReadOnlyList<string> EnumerateQuery(ActiveContentSource source,
+        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, string label,
+        Func<string, bool>? eligible, ParsedModManifest? manifest, params ContentFileRule[] rules)
     {
         if (!Directory.Exists(source.Directory))
         {
@@ -40,9 +45,9 @@ internal static class ContentFileDiscovery
         var result = new HashSet<string>(isMod ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         if (isMod)
         {
-            ModManifestFile.Require(manifestPath);
-            foreach (var entry in ModManifestFile.ReadEntries(manifestPath,
-                         rules.Select(rule => rule.Pattern.TrimStart('*')).Distinct().ToArray()))
+            if (manifest is null) ModManifestFile.Require(manifestPath);
+            var suffixes = rules.Select(rule => rule.Pattern.TrimStart('*')).Distinct().ToArray();
+            foreach (var entry in manifest?.Matching(suffixes) ?? ModManifestFile.ReadEntries(manifestPath, suffixes))
             {
                 var path = Path.GetFullPath(Path.Combine(source.Directory, entry.RelativePath));
                 var relative = Path.GetRelativePath(Path.GetFullPath(source.Directory), path).Replace('\\', '/');

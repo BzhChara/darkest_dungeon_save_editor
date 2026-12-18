@@ -16,6 +16,7 @@ public sealed record QuestBoardEditCatalog(IReadOnlyList<QuestBoardTemplate> Tem
 
     internal static QuestBoardEditCatalog Load(ActiveContentSnapshot content, QuestBoardSnapshotReader.ResourceCache? resources)
     {
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         try { return new TownEventInitializer(content, 0).ReadQuestBoardCatalog(resources); }
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
         {

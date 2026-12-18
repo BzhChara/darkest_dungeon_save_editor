@@ -115,6 +115,7 @@ internal static partial class ContractSuite
         await AssertBoardRejectedAsync(() => fixture.Service.CommitAsync(replacement), "An interrupted commit must recover.");
         fixture.Service.AfterTargetReplace = null;
         Assert(ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"] == questHash, "Commit recovery restores the original quest save.");
+        await VerifyBoardBackupChecksAsync(root, codec, replacement, Path.Combine(game, "campaign/quest/board.quest.types.json"));
         File.AppendAllText(Path.Combine(game, "campaign/quest/board.quest.types.json"), "\n");
         await AssertBoardRejectedAsync(() => fixture.Service.CommitAsync(created), "Changed resources invalidate a prepared board.");
         var generationPath = Path.Combine(game, "campaign/quest/board.quest.generation.json");
@@ -133,6 +134,39 @@ internal static partial class ContractSuite
         });
         Console.WriteLine("PASS: Quest board catalog, native-shaped generation, manual eligibility, deletion/replacement, DSON, backup and guarded recovery.");
         Console.WriteLine("Artifacts: " + root);
+    }
+
+    private static async Task VerifyBoardBackupChecksAsync(string root, DsonSaveCodec codec,
+        PreparedQuestBoardEdit edit, string definition)
+    {
+        foreach (var changeSave in new[] { true, false })
+        {
+            var backups = Path.Combine(root, changeSave ? "save-change" : "definition-change");
+            var path = changeSave ? Path.Combine(edit.Profile.ProfileDirectory, "persist.town.json") : definition;
+            var before = File.ReadAllBytes(path);
+            var changed = false;
+            var replaced = false;
+            // The first game check after backup runs inside the pre-replacement guard.
+            var service = new SaveEditService(codec, new(root, Path.Combine(root, "work"), backups), () =>
+            {
+                if (!changed && Directory.Exists(backups) &&
+                    Directory.EnumerateFiles(backups, "backup-manifest.json", SearchOption.AllDirectories).Any())
+                {
+                    File.AppendAllText(path, "\n");
+                    changed = true;
+                }
+                return false;
+            }) { AfterTargetReplace = _ => replaced = true };
+            Exception failure;
+            try { failure = await CaptureSaveFailureAsync(() => service.CommitAsync(edit)); }
+            finally { File.WriteAllBytes(path, before); }
+            Assert(changed && replaced == !changeSave &&
+                failure.GetBaseException().Message == EditorText.Get(changeSave ? "QuestBoard_SaveChanged" : "QuestBoard_DefinitionChanged"),
+                $"After backup, reject changed saves before replacement and changed resources afterwards. Changed {path}, replaced={replaced}, error={failure}");
+            Assert(ProfileFilesHash(edit.Profile.ProfileDirectory)["persist.quest.json"]
+                    .Equals(edit.File.OriginalSha256, StringComparison.OrdinalIgnoreCase),
+                "A failed board guard must leave the original quest bytes on disk.");
+        }
     }
 
     private static async Task AssertBoardRejectedAsync(Func<Task> action, string message)

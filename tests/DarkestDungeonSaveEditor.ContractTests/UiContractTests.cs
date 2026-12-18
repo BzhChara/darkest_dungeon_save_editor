@@ -729,7 +729,7 @@ internal static partial class ContractSuite
             catalogTabHeaders.SequenceEqual(
                 new[] { "物品", "饰品", "事件", "人物", "战斗" },
                 StringComparer.Ordinal) &&
-            mainWindowCode.Contains("QuantityItemCatalog.LoadAsync(activeContent, codec, token)", StringComparison.Ordinal) &&
+            mainWindowCode.Contains("build.LoadQuantityItemsAsync(activeContent, codec, token)", StringComparison.Ordinal) &&
             showUnusedItemsCheckBox.Attribute("Checked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             showUnusedItemsCheckBox.Attribute("Unchecked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             mainWindowCode.Contains("definition.IsHiddenByDefault", StringComparison.Ordinal) &&

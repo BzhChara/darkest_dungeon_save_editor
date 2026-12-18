@@ -81,7 +81,7 @@ public sealed partial class SaveEditService
         var file = new PreparedSaveFile(fileName, GetProfileSavePath(profile, fileName), source, proposed,
             encoded, roundTrip, hashes[fileName]!, ComputeSha256(encoded), isDson);
         var prepared = new PreparedQuestBoardEdit(session, profile, preview, content, fingerprint, hashes, workspace, file, DateTime.UtcNow);
-        ValidateQuestBoardGuard(prepared, false, cancellationToken);
+        ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: true);
         WriteJson(Path.Combine(workspace, "session.json"), prepared);
         return prepared;
     }
@@ -96,16 +96,16 @@ public sealed partial class SaveEditService
         ValidatePreparedStagecoachFile(prepared.Profile, file, "persist.quest.json");
         if (ComputeSha256(file.EncodedPath) != file.EncodedSha256)
             throw new InvalidDataException("The prepared quest board changed after validation.");
-        ValidateQuestBoardGuard(prepared, false, cancellationToken);
+        ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: true);
         var backup = CreateQuestBoardBackup(prepared);
         ProfileSaveFiles.RequireBackedUp(prepared.Profile, backup, [file]);
-        ValidateQuestBoardGuard(prepared, false, cancellationToken);
+        ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: false);
         using var replacement = CreateReplacement(file.TargetPath, file.EncodedPath,
             file.OriginalSha256, file.EncodedSha256);
         try
         {
             replacement.Replace();
-            ValidateQuestBoardGuard(prepared, true, cancellationToken);
+            ValidateQuestBoardGuard(prepared, true, cancellationToken, checkContent: true);
             var result = new SaveCommitResult(prepared.Profile.ProfileDirectory, file.TargetPath, backup,
                 file.OriginalSha256, replacement.Verify(), DateTime.UtcNow);
             WriteJson(Path.Combine(backup, "commit-result.json"), result);
@@ -126,7 +126,8 @@ public sealed partial class SaveEditService
         }
     }
 
-    private void ValidateQuestBoardGuard(PreparedQuestBoardEdit prepared, bool replaced, CancellationToken token)
+    private void ValidateQuestBoardGuard(PreparedQuestBoardEdit prepared, bool replaced, CancellationToken token,
+        bool checkContent)
     {
         token.ThrowIfCancellationRequested();
         RequireGameStopped();
@@ -140,7 +141,7 @@ public sealed partial class SaveEditService
             if ((File.Exists(path) ? ComputeSha256(path) : null) != expected)
                 throw new InvalidOperationException(EditorText.Get("QuestBoard_SaveChanged"));
         }
-        if (ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)
+        if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)
             throw new InvalidOperationException(EditorText.Get("QuestBoard_DefinitionChanged"));
     }
 

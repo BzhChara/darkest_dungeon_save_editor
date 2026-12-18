@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -22,41 +23,72 @@ public static class ProfileCatalogContentFingerprint
         .ToArray();
 
     public static string Capture(IReadOnlyList<ActiveContentSource> sources,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Capture(sources, cancellationToken, new ModManifestBatch());
+
+    internal static string Capture(IReadOnlyList<ActiveContentSource> sources,
+        CancellationToken cancellationToken, ModManifestBatch manifests)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
-        var issues = new List<string>();
+        var parts = new (List<string> Lines, List<string> Issues)[sources.Count];
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken };
+        try
+        {
+            Parallel.For(0, sources.Count, options, (index, state) =>
+            {
+                var source = sources[index];
+                var lines = new List<string>();
+                var issues = new List<string>();
+                var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
+                var manifest = (source.Kind is "local" or "workshop") && Directory.Exists(source.Directory)
+                    ? manifests.Read(manifestPath) : null;
+                lines.Add($"{source.Id}|{source.Kind}|{source.LoadOrder}|{Path.GetFullPath(source.Directory)}|{source.VirtualPathPrefix}");
+                var paths = ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Catalog refresh", null, manifest, Rules)
+                    .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues, manifest))
+                    .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "heroes", issues, manifest))
+                    .Concat(BattleRoomAttachmentCatalog.EnumerateCanonicalPropFiles(source, prefixes, issues, manifest).Where(File.Exists))
+                    .Concat(new[] { manifestPath, Path.Combine(source.Directory, "project.xml"),
+                        Path.Combine(source.Directory, ManagedBattleEncounterBridgeService.ManifestFileName) }.Where(File.Exists));
+                foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))
+                {
+                    if (state.IsExceptional) return;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var digest = manifest is not null && path == manifestPath ? manifest.Sha256 : HashFile(path);
+                    lines.Add($"{Path.GetFullPath(path)}|{digest}");
+                }
+                if (state.IsExceptional) return;
+                cancellationToken.ThrowIfCancellationRequested();
+                // Empty physical directories and virtual directories are also skin slots.
+                foreach (var path in HeroSkinDirectoryDiscovery.Enumerate(source, prefixes, issues, manifest))
+                    lines.Add($"Hero skin directory: {Path.GetFullPath(path)}");
+                parts[index] = (lines, issues);
+            });
+        }
+        catch (AggregateException error)
+        {
+            // Preserve the same error type and diagnostic as a serial read. No partial result is published.
+            cancellationToken.ThrowIfCancellationRequested();
+            ExceptionDispatchInfo.Capture(error.Flatten().InnerExceptions[0]).Throw();
+        }
+
+        // Keep the original byte stream, including source order and globally sorted diagnostics.
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         void Add(string value) => hash.AppendData(Encoding.UTF8.GetBytes(value + "\n"));
-        void AddFile(string path)
+        foreach (var part in parts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!File.Exists(path))
-            {
-                Add($"{Path.GetFullPath(path)}|missing");
-                return;
-            }
-            using var stream = File.OpenRead(path);
-            Add($"{Path.GetFullPath(path)}|{Convert.ToHexString(SHA256.HashData(stream))}");
+            foreach (var line in part.Lines) Add(line);
         }
-        foreach (var source in sources)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Add($"{source.Id}|{source.Kind}|{source.LoadOrder}|{Path.GetFullPath(source.Directory)}|{source.VirtualPathPrefix}");
-            var paths = ContentFileDiscovery.Enumerate(source, prefixes, issues, "Catalog refresh", Rules)
-                .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues))
-                .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "heroes", issues))
-                .Concat(BattleRoomAttachmentCatalog.EnumerateCanonicalPropFiles(source, prefixes, issues).Where(File.Exists))
-                .Concat(new[] { "modfiles.txt", "project.xml", ManagedBattleEncounterBridgeService.ManifestFileName }
-                    .Select(name => Path.Combine(source.Directory, name)).Where(File.Exists));
-            foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))
-                AddFile(path);
-            // The native skin list depends on directories, including empty
-            // physical directories and virtual ones built from manifest entries.
-            foreach (var path in HeroSkinDirectoryDiscovery.Enumerate(source, prefixes, issues))
-                Add($"Hero skin directory: {Path.GetFullPath(path)}");
-        }
-        foreach (var issue in issues.Distinct().Order(StringComparer.Ordinal)) Add(issue);
+        foreach (var issue in parts.SelectMany(part => part.Issues).Distinct().Order(StringComparer.Ordinal)) Add(issue);
+        cancellationToken.ThrowIfCancellationRequested();
         return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static string HashFile(string path)
+    {
+        if (!File.Exists(path)) return "missing";
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 }

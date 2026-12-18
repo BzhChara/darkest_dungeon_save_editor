@@ -13,6 +13,7 @@ public static partial class QuestBoardSnapshotReader
     public static QuestBoardSnapshot Read(ActiveContentSnapshot content, JsonObject document, string sourceSha256,
         JsonObject? progression = null)
     {
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var board = ReadData(content, document, sourceSha256, progression);
         return QuestBoardArtwork.Refresh(content.Sources, board, null).Board;
     }

@@ -39,10 +39,10 @@ internal static class NativeContentFileResolver
     }
 
     internal static IReadOnlyList<string> EnumerateActorOpenFiles(ActiveContentSource source,
-        IReadOnlyList<string> prefixes, string directory, List<string> issues)
+        IReadOnlyList<string> prefixes, string directory, List<string> issues, ParsedModManifest? manifest = null)
     {
         if (source.Kind is "local" or "workshop")
-            return ContentFileDiscovery.Enumerate(source, prefixes, issues, "Actor definition",
+            return ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Actor definition", null, manifest,
                 new ContentFileRule(directory, "*.info.darkest"),
                 new ContentFileRule(directory, "*.art.darkest"),
                 new ContentFileRule(directory, "*.override.darkest"));
@@ -98,7 +98,8 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> sources,
         IEnumerable<string> requests,
         string contentLabel,
-        List<string> issues)
+        List<string> issues,
+        ModManifestBatch? batch = null)
     {
         var comparer = Comparer<ActiveContentSource>.Create(ContentFileOverlay.ComparePriority);
         var ordered = sources.DistinctBy(source => source.Id, StringComparer.OrdinalIgnoreCase)
@@ -112,10 +113,12 @@ internal static class NativeContentFileResolver
             if (!manifests.TryGetValue(source.Id, out var keys))
             {
                 var manifest = Path.Combine(source.Directory, "modfiles.txt");
-                ModManifestFile.Require(manifest);
-                keys = ModManifestFile.ReadEntries(manifest, raw =>
-                    ModManifestPath.Extract(raw, "") is { } entry && manifestRequests.Contains(entry.Replace('\\', '/')) ? entry : null)
-                    .Select(entry => entry.RelativePath.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+                if (batch is null) ModManifestFile.Require(manifest);
+                var parsed = batch?.Read(manifest) ?? CatalogBuild.Current?.CheckedManifest(manifest);
+                var entries = parsed?.Entries ?? ModManifestFile.ReadEntries(manifest, raw =>
+                    ModManifestPath.Extract(raw, "") is { } entry && manifestRequests.Contains(entry.Replace('\\', '/')) ? entry : null);
+                keys = entries.Select(entry => entry.RelativePath.Replace('\\', '/'))
+                    .Where(manifestRequests.Contains).ToHashSet(StringComparer.Ordinal);
                 manifests.Add(source.Id, keys);
             }
             // A listed missing winner must remain selected so its consumer

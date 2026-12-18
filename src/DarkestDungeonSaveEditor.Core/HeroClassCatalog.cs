@@ -16,6 +16,7 @@ public static partial class HeroClassCatalog
     public static HeroClassCatalogResult Load(ActiveContentSnapshot activeContent)
     {
         ArgumentNullException.ThrowIfNull(activeContent);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var candidates = new Dictionary<string, List<HeroCandidate>>(StringComparer.Ordinal);
         var eventCandidates = new Dictionary<string, List<RecruitEventGroup>>(StringComparer.Ordinal);

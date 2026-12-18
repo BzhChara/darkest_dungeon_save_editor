@@ -9,6 +9,7 @@ public static class TownEventCatalog
     public static TownEventCatalogResult Load(ActiveContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
         var candidates = new List<ContentFileCandidate>();

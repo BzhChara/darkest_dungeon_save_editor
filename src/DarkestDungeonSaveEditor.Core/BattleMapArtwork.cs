@@ -17,9 +17,10 @@ public static class BattleMapArtwork
     public static IReadOnlyDictionary<string, string> Resolve(ActiveContentSnapshot content, List<string> issues) =>
         Resolve(content.Sources, issues);
 
-    internal static IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<ActiveContentSource> sources, List<string> issues)
+    internal static IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<ActiveContentSource> sources,
+        List<string> issues, ModManifestBatch? manifests = null)
     {
-        return NativeContentFileResolver.ResolveOpenRequests(sources, Requests, "Battle map artwork", issues)
+        return NativeContentFileResolver.ResolveOpenRequests(sources, Requests, "Battle map artwork", issues, manifests)
             .ToDictionary(pair => pair.Key, pair => pair.Value.Path, StringComparer.Ordinal);
     }
 

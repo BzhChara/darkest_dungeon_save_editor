@@ -7,7 +7,7 @@ namespace DarkestDungeonSaveEditor.Core;
 internal static class HeroSkinDirectoryDiscovery
 {
     internal static IReadOnlyList<string> Enumerate(ActiveContentSource source,
-        IReadOnlyList<string> prefixes, List<string> issues)
+        IReadOnlyList<string> prefixes, List<string> issues, ParsedModManifest? snapshot = null)
     {
         if (!Directory.Exists(source.Directory))
         {
@@ -18,11 +18,11 @@ internal static class HeroSkinDirectoryDiscovery
         if (source.Kind is "local" or "workshop")
         {
             var manifest = Path.Combine(source.Directory, "modfiles.txt");
-            ModManifestFile.Require(manifest);
+            if (snapshot is null) ModManifestFile.Require(manifest);
             var paths = new HashSet<string>(StringComparer.Ordinal);
             // Manifest devices build their directory tree from every listed
             // descendant, without testing its extension or physical existence.
-            foreach (var entry in ModManifestFile.ReadEntries(manifest, ""))
+            foreach (var entry in snapshot?.Entries ?? ModManifestFile.ReadEntries(manifest, ""))
             {
                 var relative = entry.RelativePath.Replace('\\', '/');
                 if (Path.IsPathRooted(relative) || relative.Split('/').Any(part => part is "." or "..")) continue;

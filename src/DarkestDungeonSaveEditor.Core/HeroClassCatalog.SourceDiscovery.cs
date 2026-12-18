@@ -62,7 +62,8 @@ public static partial class HeroClassCatalog
         var upgradeFiles = new HashSet<string>(StringComparer.Ordinal);
         var rosterVariableFiles = new HashSet<string>(StringComparer.Ordinal);
         var sharedRuleFiles = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, ExtractManifestPath))
+        foreach (var entry in ModManifestFile.ReadEntries(manifestPath, HeroInfoSuffix, HeroOverrideSuffix,
+                     "darkest", "json", ".string_table.xml", HeroUpgradeSuffix, "roster.variables.json"))
         {
             var rawLine = entry.RawLine;
             var relativePath = entry.RelativePath;
@@ -153,19 +154,6 @@ public static partial class HeroClassCatalog
             SortPaths(upgradeFiles),
             SortPaths(rosterVariableFiles),
             SortPaths(sharedRuleFiles));
-    }
-
-    private static string? ExtractManifestPath(string rawLine)
-    {
-        return ModManifestPath.Extract(
-            rawLine,
-            HeroInfoSuffix,
-            HeroOverrideSuffix,
-            "darkest",
-            "json",
-            ".string_table.xml",
-            HeroUpgradeSuffix,
-            "roster.variables.json");
     }
 
     private static IReadOnlyList<string> EnumerateFiles(string root, string relativeDirectory, string pattern)

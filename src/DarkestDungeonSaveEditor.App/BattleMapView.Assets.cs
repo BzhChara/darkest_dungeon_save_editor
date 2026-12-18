@@ -15,7 +15,7 @@ public partial class BattleMapView : UserControl
     private string? _mapArtworkFingerprint;
 
     private void ConfigureOriginalMapAssets(string? gameDirectory, ActiveContentSnapshot? content = null,
-        IReadOnlyDictionary<string, string>? resolvedImages = null)
+        IReadOnlyDictionary<string, string>? resolvedImages = null, CatalogBuild? build = null)
     {
         string? normalizedDirectory = null;
         if (!string.IsNullOrWhiteSpace(gameDirectory))
@@ -44,7 +44,7 @@ public partial class BattleMapView : UserControl
             try
             {
                 var issues = new List<string>();
-                _resolvedMapImages = BattleMapArtwork.Resolve(content, issues);
+                _resolvedMapImages = (build ?? new CatalogBuild()).ResolveMapArtwork(content, issues);
                 if (issues.Count > 0)
                     CrashDiagnostics.RecordStatus(string.Join(Environment.NewLine, issues), DiagnosticLogLevel.Warning);
             }

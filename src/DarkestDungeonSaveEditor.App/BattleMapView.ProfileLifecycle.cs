@@ -62,7 +62,8 @@ public partial class BattleMapView : UserControl
         string? workshopDirectory = null,
         string? localModDirectory = null,
         CancellationToken cancellationToken = default,
-        CatalogDiagnosticBatch? diagnosticBatch = null)
+        CatalogDiagnosticBatch? diagnosticBatch = null,
+        CatalogBuild? build = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(codec);
@@ -93,7 +94,8 @@ public partial class BattleMapView : UserControl
         _encounterCatalog = null;
         _roomAttachmentCatalog = null;
         _currentSnapshot = null;
-        ConfigureOriginalMapAssets(gameDirectory, activeContent);
+        build ??= new CatalogBuild();
+        ConfigureOriginalMapAssets(gameDirectory, activeContent, build: build);
         ShowUnavailableState("BattleMapView_ProfileLifecycle_006", "BattleMapView_ProfileLifecycle_007");
 
         BattleMapSnapshot? snapshot = null;
@@ -116,7 +118,7 @@ public partial class BattleMapView : UserControl
                     try
                     {
                         _encounterCatalog = await Task.Run(
-                            () => BattleEncounterCatalog.Load(activeContent, snapshot),
+                            () => build.LoadEncounters(activeContent, snapshot),
                             cancellationToken);
                         cancellationToken.ThrowIfCancellationRequested();
                         var directByType = _encounterCatalog.DirectEncounters
@@ -156,7 +158,7 @@ public partial class BattleMapView : UserControl
                     try
                     {
                         _roomAttachmentCatalog = await Task.Run(
-                            () => BattleRoomAttachmentCatalog.Load(activeContent, snapshot.DungeonId, snapshot.Difficulty),
+                            () => build.LoadRoomAttachments(activeContent, snapshot.DungeonId, snapshot.Difficulty),
                             cancellationToken);
                         cancellationToken.ThrowIfCancellationRequested();
                         diagnosticBatch.Add(EditorText.Get("BattleMapView_ProfileLifecycle_015"), _roomAttachmentCatalog.Issues);

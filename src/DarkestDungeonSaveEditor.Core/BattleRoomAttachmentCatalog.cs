@@ -144,6 +144,7 @@ public static partial class BattleRoomAttachmentCatalog
     public static BattleRoomAttachmentCatalogResult Load(ActiveContentSnapshot activeContent, string? dungeonId = null, int? difficulty = null)
     {
         ArgumentNullException.ThrowIfNull(activeContent);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var profileDirectory = Path.GetFullPath(activeContent.Profile.ProfileDirectory);
         var gameSavePath = Path.Combine(profileDirectory, "persist.game.json");
         if (!File.Exists(gameSavePath))
@@ -442,8 +443,8 @@ public static partial class BattleRoomAttachmentCatalog
     }
 
     internal static IReadOnlyList<string> EnumerateCanonicalPropFiles(ActiveContentSource source,
-        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues) =>
-        EnumeratePropFiles(source, enabledDlcPrefixes, issues)
+        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, ParsedModManifest? manifest = null) =>
+        EnumeratePropFiles(source, enabledDlcPrefixes, issues, manifest: manifest)
             .Where(path => IsCanonicalPropPath(source, path, enabledDlcPrefixes)).ToArray();
 
     private static bool IsCanonicalPropPath(ActiveContentSource source, string path,
@@ -469,7 +470,8 @@ public static partial class BattleRoomAttachmentCatalog
         string contentDirectory = "dungeons",
         string pattern = "*.props.darkest",
         string extension = ".props.darkest",
-        Func<string, bool>? eligible = null)
+        Func<string, bool>? eligible = null,
+        ParsedModManifest? manifest = null)
     {
         if (!Directory.Exists(source.Directory))
         {
@@ -480,10 +482,11 @@ public static partial class BattleRoomAttachmentCatalog
         if (source.Kind is "workshop" or "local")
         {
             var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
-            ModManifestFile.Require(manifestPath);
+            if (manifest is null) ModManifestFile.Require(manifestPath);
             return EnumerateManifestPropFiles(
                 source,
                 manifestPath,
+                manifest,
                 enabledDlcPrefixes,
                 issues, contentDirectory, extension, eligible);
         }
@@ -513,6 +516,7 @@ public static partial class BattleRoomAttachmentCatalog
     private static IReadOnlyList<string> EnumerateManifestPropFiles(
         ActiveContentSource source,
         string manifestPath,
+        ParsedModManifest? manifest,
         IReadOnlyList<string> enabledDlcPrefixes,
         List<string> issues,
         string contentDirectory,
@@ -522,7 +526,7 @@ public static partial class BattleRoomAttachmentCatalog
         var result = new HashSet<string>(StringComparer.Ordinal);
         try
         {
-            foreach (var entry in ModManifestFile.ReadEntries(manifestPath, extension))
+            foreach (var entry in manifest?.Matching(extension) ?? ModManifestFile.ReadEntries(manifestPath, extension))
             {
                 var rawLine = entry.RawLine;
                 var relativePath = entry.RelativePath;

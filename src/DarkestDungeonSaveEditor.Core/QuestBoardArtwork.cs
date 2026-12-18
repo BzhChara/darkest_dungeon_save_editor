@@ -46,8 +46,8 @@ public static class QuestBoardArtwork
         Resolve(sources, Requests(quests), issues);
 
     private static IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<ActiveContentSource> sources,
-        IEnumerable<string> requests, List<string> issues) =>
-        NativeContentFileResolver.ResolveOpenRequests(sources, requests, "Quest board artwork", issues)
+        IEnumerable<string> requests, List<string> issues, ModManifestBatch? manifests = null) =>
+        NativeContentFileResolver.ResolveOpenRequests(sources, requests, "Quest board artwork", issues, manifests)
             .ToDictionary(pair => pair.Key, pair => pair.Value.Path, StringComparer.Ordinal);
 
     internal static QuestBoardQuest WithResolvedIcon(QuestBoardQuest quest, IReadOnlyDictionary<string, string> images) =>
@@ -103,11 +103,15 @@ public static class QuestBoardArtwork
     // The artwork-only refresh policy is retained as commented alternatives in
     // ProfileCatalogSnapshotReader and MainWindow.ProfileSync, not enabled here.
     public static string Capture(IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot? board,
-        QuestBoardEditCatalog? catalog, CancellationToken cancellationToken = default)
+        QuestBoardEditCatalog? catalog, CancellationToken cancellationToken = default) =>
+        Capture(sources, board, catalog, cancellationToken, null);
+
+    internal static string Capture(IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot? board,
+        QuestBoardEditCatalog? catalog, CancellationToken cancellationToken, ModManifestBatch? manifests)
     {
         if (board is null) return string.Empty;
         var requests = Requests(board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? []));
-        return Capture(requests, Resolve(sources, requests, []), cancellationToken).Fingerprint;
+        return Capture(requests, Resolve(sources, requests, [], manifests), cancellationToken).Fingerprint;
     }
 
     internal static State CaptureResolved(QuestBoardSnapshot? board, QuestBoardEditCatalog? catalog,

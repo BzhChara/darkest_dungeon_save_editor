@@ -16,6 +16,21 @@ public sealed record ProfileCatalogSnapshot(
     public IReadOnlyDictionary<string, string> BattleMapImagePaths { get; init; } = new Dictionary<string, string>();
     public QuestBoardSnapshot? QuestBoard { get; init; }
     public QuestBoardEditCatalog? QuestBoardCatalog { get; init; }
+
+    // Both the reader and the UI recheck independently before publishing, even
+    // if only one artwork group needs verification during a catalog build.
+    public bool ResourcesMatch(bool checkDefinitions, bool checkBoard, bool checkMap, CancellationToken token)
+    {
+        using var independent = CatalogBuild.Suspend();
+        var sources = Content.Sources;
+        var manifests = checkDefinitions || (checkBoard && checkMap) ? new ModManifestBatch() : null;
+        if (checkDefinitions && ContentFingerprint != ProfileCatalogContentFingerprint.Capture(sources, token, manifests!))
+            return false;
+        if (checkBoard && QuestBoardArtworkFingerprint != QuestBoardArtwork.Capture(sources, QuestBoard, QuestBoardCatalog, token, manifests))
+            return false;
+        return !checkMap || BattleMapArtworkFingerprint == BattleMapArtwork.CaptureResolved(
+            BattleMapArtwork.Resolve(sources, [], manifests), token);
+    }
 }
 
 /// <summary>One read-only, stable disk snapshot shared by the catalog pages.</summary>
@@ -123,14 +138,16 @@ public sealed partial class ProfileCatalogSnapshotReader
                     _localModDirectory, workspace, gamePath, before["persist.game.json"]!, cancellationToken)
                 : content;
             ActiveContentResolver.RequireResolvedModSources(content);
-            var contentFingerprint = checkContent
-                ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken)
+            using var buildScope = CatalogBuild.BeginIfNeeded();
+            var manifests = checkContent ? CatalogBuild.Current!.StartCheck() : null;
+            var contentFingerprint = manifests is not null
+                ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, manifests)
                 : _contentFingerprint;
             var definitionsChanged = _lastSnapshot is null || key != _configurationKey || contentFingerprint != _contentFingerprint;
             var artworkChanged = checkContent && !definitionsChanged && _lastSnapshot is not null &&
-                QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken)
+                QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken, manifests)
                     != _lastSnapshot.QuestBoardArtworkFingerprint;
-            var mapImages = checkContent ? BattleMapArtwork.Resolve(content.Sources, []) : _lastSnapshot!.BattleMapImagePaths;
+            var mapImages = checkContent ? BattleMapArtwork.Resolve(content.Sources, [], manifests) : _lastSnapshot!.BattleMapImagePaths;
             var mapArtworkFingerprint = checkContent ? BattleMapArtwork.CaptureResolved(mapImages, cancellationToken)
                 : _lastSnapshot!.BattleMapArtworkFingerprint;
             var mapArtworkChanged = _lastSnapshot is null || mapArtworkFingerprint != _lastSnapshot.BattleMapArtworkFingerprint;
@@ -222,11 +239,16 @@ public sealed partial class ProfileCatalogSnapshotReader
             {
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
             }
-            if (contentChanged && contentFingerprint != ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken))
-                throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-            if (artworkRebuilt && artwork.Fingerprint != QuestBoardArtwork.Capture(content.Sources, questBoard, questBoardCatalog, cancellationToken))
-                throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
-            if (checkContent && mapArtworkFingerprint != BattleMapArtwork.Capture(content.Sources, cancellationToken))
+            var candidate = new ProfileCatalogSnapshot(content, key, quantities, before, DateTime.UtcNow)
+            {
+                ContentFingerprint = contentFingerprint,
+                QuestBoardArtworkFingerprint = artwork.Fingerprint,
+                BattleMapArtworkFingerprint = mapArtworkFingerprint,
+                BattleMapImagePaths = mapImages,
+                QuestBoard = questBoard,
+                QuestBoardCatalog = questBoardCatalog
+            };
+            if (!candidate.ResourcesMatch(contentChanged, artworkRebuilt, checkContent, cancellationToken))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_007"));
             if (checkContent)
                 ActiveContentResolver.ValidateSourceBindings(content.Resolution, content.Sources, cancellationToken);
@@ -238,15 +260,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             _configurationKey = key;
             _contentFingerprint = contentFingerprint;
             _slot = nextSlot;
-            return _lastSnapshot = new(content, key, quantities, before, DateTime.UtcNow)
-            {
-                ContentFingerprint = contentFingerprint,
-                QuestBoardArtworkFingerprint = artwork.Fingerprint,
-                BattleMapArtworkFingerprint = mapArtworkFingerprint,
-                BattleMapImagePaths = mapImages,
-                QuestBoard = questBoard,
-                QuestBoardCatalog = questBoardCatalog
-            };
+            return _lastSnapshot = candidate with { ReadAtUtc = DateTime.UtcNow };
         }
         finally
         {

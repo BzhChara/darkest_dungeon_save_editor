@@ -5,6 +5,7 @@ internal static partial class ContractSuite
 {
     private static async Task RunProfileSyncContractsAsync(ContractFixture fixture)
     {
+        await VerifyContentFingerprintAsync(Path.Combine(fixture.RunRoot, "content-fingerprint"));
         await VerifyPostCommitRefreshAsync(Path.Combine(fixture.RunRoot, "post-commit"));
         var root = Path.Combine(fixture.RunRoot, "profile-sync");
         var profileRoot = Path.Combine(root, "profile_8");
@@ -21,7 +22,9 @@ internal static partial class ContractSuite
         var initial = await QuantityItemCatalog.LoadAsync(content, fixture.Codec);
         var reader = new ProfileCatalogSnapshotReader(content, initial, fixture.Codec,
             fixture.GameRoot, fixture.WorkshopRoot, fixture.LocalModDirectory, root);
-        var first = await reader.ReadAsync();
+        var build = new CatalogBuild();
+        var first = await build.ReadProfileAsync(reader);
+        await VerifyCatalogBuildAsync(build, first, fixture);
         Assert(first.Content.SourceGameSha256 == content.SourceGameSha256 &&
             first.FileHashes["persist.game.json"] == content.SourceGameSha256,
             "The shared reader must use the same hash representation as existing content/map readers.");

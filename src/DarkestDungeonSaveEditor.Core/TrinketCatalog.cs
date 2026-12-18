@@ -27,6 +27,7 @@ public static class TrinketCatalog
     public static TrinketCatalogResult Load(ActiveContentSnapshot activeContent)
     {
         ArgumentNullException.ThrowIfNull(activeContent);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var definitions = new List<TrinketDefinition>();
         var fileCandidates = new List<ContentFileCandidate>();

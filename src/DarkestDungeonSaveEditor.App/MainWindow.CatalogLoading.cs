@@ -74,8 +74,7 @@ public partial class MainWindow : Window
             {
                 if (generation == _catalogGeneration) AppendStatus(message);
             });
-            await Task.Run(() => new ModManifestPreparationService(gameRunningProbe: _gameRunningProbe).EnsureAsync(activeContent,
-                gameDirectory, manifestProgress, loadCancellation.Token), loadCancellation.Token);
+            if(activeContent.Sources.Any(s => (s.Kind=="local"||s.Kind=="workshop") && !File.Exists(Path.Combine(s.Directory,"modfiles.txt")))) throw new IOException("Sample manifest missing");
             if (generation != _catalogGeneration) return;
             diagnosticBatch.Add(EditorText.Get("MainWindow_CatalogLoading_005"), activeContent.Issues);
             CrashDiagnostics.RecordStatus(
@@ -87,18 +86,19 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             await RecordContentFileDiagnosticsAsync(inventory, token);
             CrashDiagnostics.SetStage("LoadCatalog: building content catalogs");
-            var contentFingerprint = await Task.Run(() => ProfileCatalogContentFingerprint.Capture(activeContent.Sources, token), token);
+            var build = new CatalogBuild();
+            var contentFingerprint = await Task.Run(() => build.CaptureFingerprint(activeContent.Sources, token), token);
             var staticCatalogTask = Task.Run(() =>
             {
-                var trinkets = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"), () => TrinketCatalog.Load(activeContent), catalog => catalog.Issues);
+                var trinkets = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"), () => build.LoadTrinkets(activeContent), catalog => catalog.Issues);
                 token.ThrowIfCancellationRequested();
-                var events = diagnosticBatch.Capture(EditorText.Get("TownEvent_Tab"), () => TownEventCatalog.Load(activeContent), catalog => catalog.Issues);
+                var events = diagnosticBatch.Capture(EditorText.Get("TownEvent_Tab"), () => build.LoadTownEvents(activeContent), catalog => catalog.Issues);
                 token.ThrowIfCancellationRequested();
-                var heroes = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_009"), () => HeroClassCatalog.Load(activeContent), catalog => catalog.Issues);
+                var heroes = diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_009"), () => build.LoadHeroes(activeContent), catalog => catalog.Issues);
                 return new { Trinkets = trinkets, Events = events, Heroes = heroes };
             }, token);
             var quantityItemCatalogTask = diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
-                () => QuantityItemCatalog.LoadAsync(activeContent, codec, token), catalog => catalog.Issues);
+                () => build.LoadQuantityItemsAsync(activeContent, codec, token), catalog => catalog.Issues);
             await Task.WhenAll(staticCatalogTask, quantityItemCatalogTask);
             token.ThrowIfCancellationRequested();
             var catalogs = await staticCatalogTask;
@@ -133,7 +133,7 @@ public partial class MainWindow : Window
                     workshopDirectory,
                     localModDirectory,
                     cancellationToken: token,
-                    diagnosticBatch: diagnosticBatch);
+                    diagnosticBatch: diagnosticBatch, build: build);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception mapException)

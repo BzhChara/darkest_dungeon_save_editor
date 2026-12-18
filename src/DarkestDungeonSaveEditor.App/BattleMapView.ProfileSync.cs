@@ -46,7 +46,7 @@ public partial class BattleMapView : UserControl
         map.RaidSha256.Equals(profile.FileHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase);
 
     public async Task SynchronizeProfileAsync(ProfileCatalogSnapshot profileSnapshot, bool contentChanged,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, CatalogBuild? build = null)
     {
         var generation = _profileGeneration;
         if (_profileDirectory is null || _snapshotReader is null ||
@@ -111,11 +111,12 @@ public partial class BattleMapView : UserControl
                 return;
             }
 
+            build ??= new CatalogBuild();
             var encounters = _encounterCatalog;
             if (contentChanged || encounters is null || encounters.DungeonId != snapshot.DungeonId ||
                 encounters.Difficulty != snapshot.Difficulty)
             {
-                encounters = await Task.Run(() => BattleEncounterCatalog.Load(content, snapshot), cancellationToken);
+                encounters = await Task.Run(() => build.LoadEncounters(content, snapshot), cancellationToken);
             }
             var attachments = _roomAttachmentCatalog;
             if (contentChanged || attachments is null || attachments.Guard.RequestedDungeonId != snapshot.DungeonId ||
@@ -123,7 +124,8 @@ public partial class BattleMapView : UserControl
             {
                 try
                 {
-                    attachments = await Task.Run(() => BattleRoomAttachmentCatalog.Load(content, snapshot.DungeonId, snapshot.Difficulty), cancellationToken);
+                    attachments = await Task.Run(() =>
+                        build.LoadRoomAttachments(content, snapshot.DungeonId, snapshot.Difficulty), cancellationToken);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception error)

@@ -117,6 +117,7 @@ public static partial class BattleEncounterCatalog
     {
         ArgumentNullException.ThrowIfNull(activeContent);
         ArgumentNullException.ThrowIfNull(snapshot);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         if (!Path.GetFullPath(activeContent.Profile.ProfileDirectory).Equals(
                 Path.GetFullPath(snapshot.ProfileDirectory),
                 StringComparison.OrdinalIgnoreCase))
