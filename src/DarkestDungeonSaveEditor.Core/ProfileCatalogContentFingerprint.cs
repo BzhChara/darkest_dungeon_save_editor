@@ -44,7 +44,8 @@ public static class ProfileCatalogContentFingerprint
                 var manifest = (source.Kind is "local" or "workshop") && Directory.Exists(source.Directory)
                     ? manifests.Read(manifestPath) : null;
                 lines.Add($"{source.Id}|{source.Kind}|{source.LoadOrder}|{Path.GetFullPath(source.Directory)}|{source.VirtualPathPrefix}");
-                var paths = ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Catalog refresh", null, manifest, Rules)
+                var definitions = ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Catalog refresh", null, manifest, Rules);
+                var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, definitions, issues, manifests)
                     .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues, manifest))
                     .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "heroes", issues, manifest))
                     .Concat(BattleRoomAttachmentCatalog.EnumerateCanonicalPropFiles(source, prefixes, issues, manifest).Where(File.Exists))

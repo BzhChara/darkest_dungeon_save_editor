@@ -5,6 +5,8 @@ internal static partial class ContractSuite
     public static async Task RunModDirectoriesOnlyAsync(string repositoryRoot)
     {
         var root = Path.Combine(repositoryRoot, "artifacts", "mod-directories-" + Guid.NewGuid().ToString("N"));
+        RunDlcModeContracts(Path.Combine(root, "dlc-modes"));
+        await RunModModeContractsAsync(Path.Combine(root, "mod-modes"));
         var game = Path.Combine(root, "game");
         var mods = Path.Combine(game, "mods");
         var workshop = Path.Combine(root, "workshop");

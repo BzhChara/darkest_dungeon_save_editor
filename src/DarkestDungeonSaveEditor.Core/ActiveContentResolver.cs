@@ -185,8 +185,8 @@ public static class ActiveContentResolver
             gameDirectory
         };
 
-        AddGameModeSource(gameDirectory, gameMode, sources, seenDirectories, issues);
         AddEnabledDlcSources(gameDirectory, baseRoot, sources, seenDirectories, issues);
+        AddGameModeSources(gameDirectory, gameMode, sources, seenDirectories, issues);
 
         var appliedEntries = ReadAppliedEntries(ProfileContentConfiguration.ReadAppliedMods(baseRoot), issues);
         var localSources = DiscoverLocalModSources(
@@ -266,7 +266,7 @@ public static class ActiveContentResolver
         return (gameMode, sources.OrderBy(source => source.LoadOrder).ToArray(), issues, appliedEntries.Count, localSources);
     }
 
-    private static void AddGameModeSource(
+    private static void AddGameModeSources(
         string gameDirectory,
         string gameMode,
         List<ActiveContentSource> sources,
@@ -286,24 +286,31 @@ public static class ActiveContentResolver
             return;
         }
 
-        var modeDirectory = Path.GetFullPath(Path.Combine(gameDirectory, "modes", gameMode));
-        if (!Directory.Exists(modeDirectory))
+        // Only the game and enabled DLC roots have been registered at this point.
+        // A mode can be supplied entirely by DLC, with no game-root counterpart.
+        var rootCount = sources.Count;
+        for (var index = 0; index < rootCount; index++)
         {
-            issues.Add($"The selected game mode directory is missing: {gameMode} -> {modeDirectory}");
-            return;
+            var root = sources[index];
+            var directory = Path.Combine(root.Directory, "modes", gameMode);
+            if (!Directory.Exists(directory) || !seenDirectories.Add(directory)) continue;
+
+            sources.Add(root.Kind == "base"
+                ? new ActiveContentSource($"mode:{gameMode}", gameMode, "mode", directory, 50)
+                : root with
+                {
+                    Id = $"{root.Id}:mode:{gameMode}",
+                    DisplayName = $"{root.DisplayName} ({gameMode})",
+                    Directory = directory,
+                    VirtualPathPrefix = GetVirtualPathPrefix(gameDirectory, directory),
+                    LoadOrder = root.LoadOrder + 1
+                });
         }
 
-        if (!seenDirectories.Add(modeDirectory))
+        if (sources.Count == rootCount)
         {
-            return;
+            issues.Add($"The selected game mode directory is missing: {gameMode} (game and enabled DLC).");
         }
-
-        sources.Add(new ActiveContentSource(
-            $"mode:{gameMode}",
-            gameMode,
-            "mode",
-            modeDirectory,
-            50));
     }
 
     private static void AddEnabledDlcSources(
@@ -363,7 +370,8 @@ public static class ActiveContentResolver
                                 feature.Name,
                                 "dlc-feature",
                                 feature.Directory,
-                                101 + (enabledOrder[feature.Name] * 10))
+                                // Reserve the slot after each package and feature for its mode.
+                                102 + (enabledOrder[feature.Name] * 10))
                             {
                                 VirtualPathPrefix = GetVirtualPathPrefix(gameDirectory, feature.Directory)
                             },

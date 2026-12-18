@@ -15,7 +15,8 @@ public static partial class BattleEncounterCatalog
         foreach (var source in sources)
         {
             parts.Add($"{source.Id}|{source.Kind}|{source.LoadOrder}|{Path.GetFullPath(source.Directory)}|{source.VirtualPathPrefix}");
-            var paths = EnumerateMashFiles(source, prefixes, issues)
+            var mashFiles = EnumerateMashFiles(source, prefixes, issues);
+            var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, mashFiles, issues)
                 .Concat(EnumerateMonsterInfoFiles(source, prefixes, issues))
                 .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues))
                 .Concat(new[] { "modfiles.txt", "project.xml", ManagedBattleEncounterBridgeService.ManifestFileName }

@@ -173,6 +173,37 @@ internal static class NativeContentFileResolver
         => ResolveCore(candidates, activeSources, contentLabel, issues, reportCaseDifferences: true,
             flags: 9);
 
+    // The mode directory enumerates the names. Only the subsequent file open
+    // asks Mod manifests for modes/<mode>/<path>. A Mod's modes tree is not
+    // another root for discovery or for canonical actor/roster requests.
+    private static IReadOnlyDictionary<string, EffectiveContentFile> ResolveModeOverrides(
+        IReadOnlyList<ActiveContentSource> sources, IEnumerable<ContentFileCandidate> modeFiles,
+        string label, List<string> issues, ModManifestBatch? batch = null)
+    {
+        var requests = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (mode, path) in modeFiles)
+        {
+            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(mode.Directory));
+            var relative = ContentFileOverlay.NormalizeRelativePath(mode, path);
+            if (relative is not null) requests[$"modes/{name}/{relative}"] = path;
+        }
+
+        var mods = sources.Where(source => source.Kind is "local" or "workshop").ToArray();
+        return ResolveOpenRequests(mods, requests.Keys, label, issues, batch)
+            .ToDictionary(pair => requests[pair.Key], pair => pair.Value, StringComparer.Ordinal);
+    }
+
+    internal static IEnumerable<string> IncludeModeOverrides(ActiveContentSource source,
+        IReadOnlyList<ActiveContentSource> sources, IEnumerable<string> paths, List<string> issues,
+        ModManifestBatch? batch = null)
+    {
+        if (source.Kind != "mode") return paths;
+        var files = paths.ToArray();
+        var overrides = ResolveModeOverrides(sources, files.Select(path => new ContentFileCandidate(source, path)),
+            "Mode resource", issues, batch);
+        return files.Concat(overrides.Values.SelectMany(file => file.ProviderPaths));
+    }
+
     private static IReadOnlyList<EffectiveContentFile> ResolveCore(
         IReadOnlyList<ContentFileCandidate> candidates,
         IReadOnlyList<ActiveContentSource> activeSources,
@@ -248,15 +279,18 @@ internal static class NativeContentFileResolver
                 result.Add(file);
                 continue;
             }
-            var prior = result[slot];
-            var providers = prior.Providers.Concat(file.Providers)
-                .DistinctBy(provider => $"{provider.SourceId}\n{provider.Path}", StringComparer.OrdinalIgnoreCase).ToArray();
-            result[slot] = file with
+            result[slot] = ReplaceSlot(result[slot], file);
+        }
+        if (result.Any(file => file.Source.Kind == "mode"))
+        {
+            var overrides = ResolveModeOverrides(activeSources, result.Where(file => file.Source.Kind == "mode")
+                .Select(file => new ContentFileCandidate(file.Source, file.Path)), contentLabel, issues);
+            for (var index = 0; index < result.Count; index++)
             {
-                Providers = providers,
-                ProviderSources = providers.Select(provider => provider.SourceId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-                ProviderPaths = providers.Select(provider => provider.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
-            };
+                var prior = result[index];
+                if (prior.Source.Kind == "mode" && overrides.TryGetValue(prior.Path, out var winner))
+                    result[index] = ReplaceSlot(prior, winner with { RelativePath = prior.RelativePath });
+            }
         }
         if (flags != 9 && result.Any(file => file.Source.Kind == "base"))
         {
@@ -276,4 +310,15 @@ internal static class NativeContentFileResolver
         return result;
     }
 
+    private static EffectiveContentFile ReplaceSlot(EffectiveContentFile prior, EffectiveContentFile file)
+    {
+        var providers = prior.Providers.Concat(file.Providers)
+            .DistinctBy(provider => $"{provider.SourceId}\n{provider.Path}", StringComparer.OrdinalIgnoreCase).ToArray();
+        return file with
+        {
+            Providers = providers,
+            ProviderSources = providers.Select(provider => provider.SourceId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+            ProviderPaths = providers.Select(provider => provider.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+        };
+    }
 }
