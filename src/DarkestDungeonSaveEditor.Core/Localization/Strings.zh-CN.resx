@@ -4698,6 +4698,11 @@
   <data name="TownEvent_RevivalOffers" xml:space="preserve"><value>新复活候选：{0} 人。</value></data>
   <data name="TownEvent_CuredVampires" xml:space="preserve"><value>清除 {0} 名名单英雄的猩红诅咒。</value></data>
   <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>将仓库中的 {0} 件饰品移入失物找回池。</value></data>
+  <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>无法确定遗失饰品清单的容量（loot）。{0}</value></data>
+  <data name="TownEvent_StorageUnavailable" xml:space="preserve"><value>无法确定饰品仓库的容量（trinket_storage）。</value></data>
+  <data name="TownEvent_RetentionFull" xml:space="preserve"><value>遗失饰品清单共 {0} 格，剩余空间不足以存放本次被盗的 {1} 件饰品。已停止预览，仓库中的饰品未扣除。</value></data>
+  <data name="Inventory_InvalidSlot" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。有效格号为 0 至 {2}，不能带前导零。请检查存档和当前启用的库存容量配置。</value></data>
+  <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。格号应为不带前导零的非负整数。</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>死亡候选仍佩戴饰品，无法验证复活生命值。</value></data>
   <data name="TownEvent_RevivalConditionalHp" xml:space="preserve"><value>死亡候选带有无法在原战斗之外计算的条件生命值效果。</value></data>
   <data name="TownEvent_QuestCreated" xml:space="preserve"><value>新增事件任务：{0}。</value></data>
@@ -4865,8 +4870,17 @@
   <data name="Save_InvalidObjectCollection" xml:space="preserve">
     <value>存档中 {0} 的格式错误。集合及其中的每个条目都应为对象。</value>
   </data>
+  <data name="TownEvent_InvalidRecruitField" xml:space="preserve">
+    <value>马车招募字段“{0}”的值无效。</value>
+  </data>
+  <data name="TownEvent_InvalidRecruitIds" xml:space="preserve">
+    <value>马车招募字段“{0}”应为由非空字符串 ID 组成的数组。</value>
+  </data>
   <data name="TownEvent_InvalidDefinitionList" xml:space="preserve">
     <value>定义字段“{0}”应为由对象组成的数组。</value>
+  </data>
+  <data name="QuestBoard_ExpectedObject" xml:space="preserve">
+    <value>任务字段 {0} 应为对象，已忽略该字段。</value>
   </data>
   <data name="QuestBoard_ExpectedArray" xml:space="preserve">
     <value>任务字段 {0} 应为数组，已忽略该字段。</value>

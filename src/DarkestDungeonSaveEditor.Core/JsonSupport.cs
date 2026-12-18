@@ -54,9 +54,12 @@ internal static class JsonSupport
             throw new InvalidDataException(EditorText.Format("Save_InvalidObjectCollection", node.GetPath()));
         foreach (var (key, value) in map)
             if (value is not JsonObject)
-                throw new InvalidDataException(EditorText.Format("Save_InvalidObjectCollection", map.GetPath() + "." + key));
+                throw new InvalidDataException(InvalidObjectEntry(map, key));
         return map;
     }
+
+    internal static string InvalidObjectEntry(JsonObject map, string key) =>
+        EditorText.Format("Save_InvalidObjectCollection", map.GetPath() + "." + key);
 
     internal static IEnumerable<JsonObject> SavedObjects(JsonNode? node) =>
         node is null ? [] : RequireObjectCollection(node).Select(pair => pair.Value!.AsObject());

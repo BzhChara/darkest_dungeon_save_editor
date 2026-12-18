@@ -79,6 +79,18 @@ internal static partial class ContractSuite
             "Use levels across files and concatenate all and regional goals from the first matching type.");
         await VerifyQuestDefinitionIsolationAsync(fixture.Content, fixture.Service, catalog, original["persist.quest.json"]);
         var locked = catalog.Templates.Single(item => item.Quest.Id == "locked_board_plot");
+        var identitySaves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+        var existing = identitySaves["persist.quest.json"]["base_root"]!["quests"]!.AsObject();
+        Assert(TownEventInitializer.Hash("h0nerated_0") == TownEventInitializer.Hash("generated_0"), "Expected a native ID alias.");
+        existing["0"]!["id"] = "h0nerated_0";
+        var identityMaker = new TownEventInitializer(fixture.Content, 13);
+        var next = identityMaker.CreateBoardQuest(identitySaves, ordinary.Key, []);
+        Assert(next["id"]!.GetValue<string>() == "generated_3" && ReferenceEquals(existing["3"], next),
+            "A generated task must skip both aliases and exact IDs and return the inserted row.");
+        identityMaker.CreateBoardQuest(identitySaves, locked.Key, []);
+        var duplicate = CaptureSaveFailure(() => identityMaker.CreateBoardQuest(identitySaves, locked.Key, []));
+        Assert(duplicate is InvalidOperationException && duplicate.Message == EditorText.Format("QuestBoard_Duplicate", locked.Quest.Id)
+            && existing.Count == 5, "A repeated manual plot must leave the board unchanged.");
         await VerifyBoardPreviewReadsAsync(fixture, locked.Key, original["persist.quest.json"]);
         await VerifyQuestRewardInventoryAsync(fixture, ordinary.Key, locked.Key, original["persist.quest.json"]);
         var deleted = await fixture.Service.PrepareQuestBoardEditAsync(profile, new(QuestBoardEditKind.Delete, original["persist.quest.json"], "1"), fixture.Content);
@@ -587,6 +599,25 @@ internal static partial class ContractSuite
                 $"Malformed generated quest groups {value} must be reported without losing independent plots.");
         }
         File.WriteAllText(generationPath, original[generationPath]);
+        foreach (var (file, field) in new[] { (generationPath, "generation"), (generationPath, "difficulty"), (levelsPath, "type") })
+        {
+            var document = JsonSupport.ReadObject(file);
+            var parent = field == "generation" ? document : document["generation"]!.AsObject();
+            var diagnostic = EditorText.Format("QuestBoard_ExpectedObject", field);
+            foreach (var invalid in new[] { "null", "[]", "23" })
+            {
+                parent[field] = JsonNode.Parse(invalid);
+                JsonSupport.WriteObject(file, document);
+                var result = QuestBoardEditCatalog.Load(content);
+                Assert(result.Issues.Contains(diagnostic) && result.Templates.Any(t => t.Key == badPlotKey) &&
+                    (field == "generation" || result.Templates.Any(t => t.Key == shortKey && t.UnavailableReason.Length == 0)),
+                    $"Malformed {field} must be reported without dropping independent definitions.");
+            }
+            parent.Remove(field);
+            JsonSupport.WriteObject(file, document);
+            Assert(!QuestBoardEditCatalog.Load(content).Issues.Contains(diagnostic), "An omitted section is valid: " + field);
+            File.WriteAllText(file, original[file]);
+        }
         foreach (var (file, field) in new[] { (typesPath, "types"), (typesPath, "goal_lists"), (plotPath, "plot_quests"),
                      (generationPath, "available_quests_table"), (levelsPath, "generated_resolve_level_difficulties") })
         {

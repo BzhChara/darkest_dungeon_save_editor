@@ -15,7 +15,7 @@ Targets come from the current expedition's `raid_instance.goal_ids`, resolved ag
 | Fixed positive battle count | Reject: startup resets the current count and retains the fixed target, so deleting battles does not solve this objective. |
 | `kill_monster` | Raise the saved kill count to the definition amount. A boss encounter does not count as killed merely because it was deleted. The Flesh's native requirement is four kills despite displaying as one boss. |
 | `activate` | Raise the activation count. Do not simulate curio scripts or additional loot. `gather_bloodcrate` is this type despite its ID. |
-| `gather` | Add missing actual items using the existing native inventory identities, stack limits and capacity checks. Never discard unrelated inventory to make room. |
+| `gather` | Check the active bag capacity and all slot numbers before counting existing items. Add missing items using native inventory identities and stack limits. Never discard unrelated inventory to make room. |
 | Old Road / `tutorial_room` | Unsupported. Complete the tutorial in the game; map editing and force return to town are also disabled on the Old Road. The first Ruins quest is not the Old Road. |
 | `encounter_monster`, `deaths_door`, `trait_applied` | Update the corresponding saved counter only if explicitly present in the main objective list. Ordinary town-progression goals are never edited. These native serializers are verified statically, not claimed as observed ordinary missions. |
 | Wave/survival or another unsupported type | Reject the entire operation without a partial write. Force return to town remains available for waves. |

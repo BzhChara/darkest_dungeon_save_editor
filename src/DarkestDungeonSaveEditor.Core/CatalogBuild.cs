@@ -18,11 +18,11 @@ public sealed class CatalogBuild
     internal IDisposable EnterRead() => new Scope(this);
     internal static IDisposable? Suspend() => Current is null ? null : new Scope(null);
 
-    // A maintenance check must not inherit a catalog's manifests, even on the same async flow.
-    internal static IDisposable BeginManifestCheck(out ModManifestBatch manifests)
+    // Each guard needs a fresh batch, even when invoked inside a catalog read.
+    internal static IDisposable BeginManifestCheck(out ModManifestBatch manifests, string suffix = "")
     {
-        var build = new CatalogBuild();
-        manifests = build.StartCheck();
+        manifests = new ModManifestBatch(suffix);
+        var build = new CatalogBuild { _checked = manifests };
         return build.EnterRead();
     }
 

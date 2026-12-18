@@ -4698,6 +4698,11 @@ Backup directory:
   <data name="TownEvent_RevivalOffers" xml:space="preserve"><value>New revival offers: {0}.</value></data>
   <data name="TownEvent_CuredVampires" xml:space="preserve"><value>Remove Crimson Curse from {0} roster heroes.</value></data>
   <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>Move {0} trinkets from storage into the recovery pool.</value></data>
+  <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>Cannot determine the active capacity of the trinket recovery pool (loot). {0}</value></data>
+  <data name="TownEvent_StorageUnavailable" xml:space="preserve"><value>Cannot determine the active trinket storage capacity (trinket_storage).</value></data>
+  <data name="TownEvent_RetentionFull" xml:space="preserve"><value>The {0}-slot recovery pool has insufficient space for all {1} stolen trinkets. Preview stopped. No trinkets were removed from storage.</value></data>
+  <data name="Inventory_InvalidSlot" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Valid slots range from 0 to {2} without leading zeros. Check the save and the active inventory capacity settings.</value></data>
+  <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Use a nonnegative integer without leading zeros.</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>A dead candidate still has equipped trinkets; revival HP cannot be verified.</value></data>
   <data name="TownEvent_RevivalConditionalHp" xml:space="preserve"><value>A dead candidate has a conditional HP effect that cannot be evaluated outside its original combat.</value></data>
   <data name="TownEvent_QuestCreated" xml:space="preserve"><value>New event quest: {0}.</value></data>
@@ -4865,8 +4870,17 @@ Backup directory:
   <data name="Save_InvalidObjectCollection" xml:space="preserve">
     <value>Invalid save data at {0}. Expected a keyed collection of objects.</value>
   </data>
+  <data name="TownEvent_InvalidRecruitField" xml:space="preserve">
+    <value>Invalid stagecoach recruitment field “{0}”.</value>
+  </data>
+  <data name="TownEvent_InvalidRecruitIds" xml:space="preserve">
+    <value>Stagecoach recruitment field “{0}” must be an array of nonempty string IDs.</value>
+  </data>
   <data name="TownEvent_InvalidDefinitionList" xml:space="preserve">
     <value>Definition field “{0}” must be an array of objects.</value>
+  </data>
+  <data name="QuestBoard_ExpectedObject" xml:space="preserve">
+    <value>Ignored quest field {0} because it must be an object.</value>
   </data>
   <data name="QuestBoard_ExpectedArray" xml:space="preserve">
     <value>Ignored quest field {0} because it must be an array.</value>

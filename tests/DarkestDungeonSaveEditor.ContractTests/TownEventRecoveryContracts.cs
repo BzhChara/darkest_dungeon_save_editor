@@ -68,6 +68,75 @@ internal static partial class ContractSuite
         void Apply(Dictionary<string, JsonObject> saves) =>
             TownEventSaveEditor.ReplaceCurrent(saves, theft, new TownEventInitializer(f.Content, 7).Initialize);
 
+        void RejectTransfer(Dictionary<string, JsonObject> saves, string? reason = null)
+        {
+            var before = Storage(saves).DeepClone();
+            var losses = Pool(saves).DeepClone();
+            var error = CaptureSaveFailure(() => Apply(saves));
+            Assert((reason is null ? error is InvalidDataException : error is InvalidOperationException && error.Message == reason) &&
+                JsonNode.DeepEquals(before, Storage(saves)) && JsonNode.DeepEquals(losses, Pool(saves)),
+                "Rejected theft must not touch either inventory, even when some draws would fit.");
+        }
+
+        var holes = Saves("rare", 8);
+        Pool(holes)["98"] = Item("keep");
+        Pool(holes)["2"] = Item("empty");
+        Pool(holes)["2"]!["amount"] = 0;
+        Apply(holes);
+        Assert(Storage(holes).Count == 0 && Pool(holes).Count == 9 &&
+            Enumerable.Range(0, 8).All(i => Pool(holes)[i.ToString()]!["amount"]!.GetValue<int>() == 1) &&
+            JsonNode.DeepEquals(Pool(holes)["98"], Item("keep")), "Theft fills holes without moving the last occupied slot.");
+        var sequential = Saves("rare", 104);
+        for (var step = 0; step < 12; step++) Apply(sequential);
+        Assert(Storage(sequential).Count == 8 && Pool(sequential).Count == 96,
+            "Twelve eight-item thefts fit the default loot inventory.");
+        RejectTransfer(sequential, EditorText.Format("TownEvent_RetentionFull", 99, 8));
+        RejectTransfer(Saves("rare", 1, 99), EditorText.Format("TownEvent_RetentionFull", 99, 1));
+        var exact = Saves("rare", 3, 96);
+        Apply(exact);
+        Assert(Storage(exact).Count == 0 && Pool(exact).Count == 99 && Pool(exact).ContainsKey("98"),
+            "Check the actual eligible count, not the maximum requested by the effect.");
+        foreach (var key in new[] { "99", "01" })
+        {
+            var invalid = Saves("rare", 1);
+            Pool(invalid)[key] = Item();
+            RejectTransfer(invalid);
+        }
+        var config = WriteMultiMash(game, "inventory/retention.inventory.system_configs.darkest",
+            """inventory_system_config: .type "loot" .max_slots 2""");
+        RejectTransfer(Saves("rare", 2, 1), EditorText.Format("TownEvent_RetentionFull", 2, 2));
+        File.AppendAllText(config, "\ninventory_system_config: .type \"loot\" .use_stack_limits false\n");
+        var merged = Saves("rare", 8);
+        Pool(merged)["1"] = Item("second");
+        Pool(merged)["0"] = Item("first");
+        Pool(merged)["0"]!["quest_uses_remaining"] = 4;
+        Apply(merged);
+        Assert(Storage(merged).Count == 0 && Pool(merged).Count == 2 &&
+            Pool(merged)["0"]!["amount"]!.GetValue<int>() == 9 &&
+            Pool(merged)["0"]!["hero_name"]!.GetValue<string>() == "first" &&
+            Pool(merged)["0"]!["quest_uses_remaining"]!.GetValue<int>() == 4 &&
+            JsonNode.DeepEquals(Pool(merged)["1"], Item("second")),
+            "A Mod can allow stacking even with no empty slots. Keep the lowest matching slot's instance state.");
+        var fresh = Saves("rare", 8);
+        Apply(fresh);
+        Assert(Pool(fresh).Count == 1 && Pool(fresh)["0"]!["amount"]!.GetValue<int>() == 8,
+            "Later draws can merge into an earlier draw from this same event.");
+        var saturated = Saves("rare", 1, 2);
+        Pool(saturated)["0"]!["amount"] = int.MaxValue;
+        Pool(saturated)["1"]!["id"] = "quest_prize";
+        RejectTransfer(saturated, EditorText.Format("TownEvent_RetentionFull", 2, 1));
+        var reversed = Saves("rare", 0);
+        Storage(reversed)["7"] = Item("seventh");
+        Storage(reversed)["2"] = Item("second");
+        TownEventSaveEditor.ReplaceCurrent(reversed, events.Events.Single(item => item.Id == theft.Id),
+            new TownEventInitializer(f.Content, 7).Initialize);
+        Assert(Storage(reversed).Count == 1 && Storage(reversed).ContainsKey("7"),
+            "Debit a matching copy by native slot order even when the warehouse members are reversed.");
+        File.WriteAllText(config, """inventory_system_config: .type "loot" .max_slots 0""");
+        RejectTransfer(Saves("rare", 1));
+        File.WriteAllText(config, string.Empty);
+        Console.WriteLine("PASS: theft respects sparse loot slots, stacked Mod overrides, repeated losses and all-or-nothing capacity.");
+
         var sparse = Saves("very_rare", 5);
         foreach (var key in new[] { "0", "2", "4" }) Storage(sparse)[key]!["id"] = "protected";
         Apply(sparse);
@@ -224,6 +293,25 @@ internal static partial class ContractSuite
             JsonNode.DeepEquals(retained["1"], poolBefore["1"]) && JsonNode.DeepEquals(Pool(limited), poolBefore) &&
             limitedPreview.Warnings.Contains(notice) && limitedPreview.Changes.Contains(notice),
             "Limited recovery keeps separate owners, reports overflow and never consumes omitted items.");
+
+        // Exercise the service on an isolated encoded profile. Use the actual one-item event.
+        var single = events.Events.Single(item => item.Id == theft.Id);
+        var profile = f.Content.Profile;
+        File.WriteAllText(config, """inventory_system_config: .type "loot" .max_slots 1""");
+        var preview = await f.Service.PrepareTownEventEditAsync(profile, single, f.Content);
+        File.WriteAllText(config, """inventory_system_config: .type "loot" .max_slots 2""");
+        Assert(await CaptureSaveFailureAsync(() => f.Service.CommitAsync(preview)) is InvalidOperationException,
+            "A changed loot configuration must invalidate an earlier theft preview.");
+        var full = Saves("rare", 1, 2);
+        var questPath = Path.Combine(profile.ProfileDirectory, "persist.quest.json");
+        await DsonSaveCodec.CreateNative().EncodeAsync(
+            WriteMultiMash(root, "seed/full-quest.json", full["persist.quest.json"].ToJsonString()), questPath, null);
+        var hashes = f.Saves.Keys.ToDictionary(name => name, name => ComputeSha256(Path.Combine(profile.ProfileDirectory, name)));
+        var failure = await CaptureSaveFailureAsync(() => f.Service.PrepareTownEventEditAsync(profile, single, f.Content));
+        Assert(failure is InvalidOperationException && failure.Message == EditorText.Format("TownEvent_RetentionFull", 2, 1) &&
+            hashes.All(pair => ComputeSha256(Path.Combine(profile.ProfileDirectory, pair.Key)) == pair.Value) &&
+            !Directory.Exists(Path.Combine(root, "backups")), "Full loot must stop before any backup or live event write.");
+        Console.WriteLine("PASS: changed loot config blocks commit and full loot blocks preview without changing any save.");
         Console.WriteLine("PASS: theft without automatic recovery quests, explicit event plots, preserved quests/losses and unchanged weeks.");
     }
 }

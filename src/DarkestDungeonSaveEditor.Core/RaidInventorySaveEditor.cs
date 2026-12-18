@@ -32,13 +32,10 @@ public static class RaidInventorySaveEditor
         var updated = raidRoot.DeepClone() as JsonObject
             ?? throw new InvalidDataException("Failed to clone decoded expedition save.");
         var items = GetItems(updated);
-        if (items.Count > inventoryCapacity)
-        {
-            throw new InvalidDataException(
-                $"The current expedition inventory already contains {items.Count} slots, above the active capacity {inventoryCapacity}.");
-        }
+        var slots = new InventorySlots(items, inventoryCapacity);
 
-        var matches = FindMatches(items, definition).ToArray();
+        var matches = FindMatches(items, definition)
+            .OrderBy(match => int.Parse(match.Key, CultureInfo.InvariantCulture)).ToArray();
         var existingAmount = SumAmounts(matches.Select(match => match.Item), definition.DisplayId);
         var hasZeroAmountStack = matches.Any(match =>
             ReadRequiredAmount(match.Item, definition.DisplayId) == 0);
@@ -103,7 +100,6 @@ public static class RaidInventorySaveEditor
                 }
             }
 
-            var slots = new InventorySlots(items, inventoryCapacity);
             while (remainingIncrease > 0)
             {
                 if (items.Count >= inventoryCapacity)
@@ -121,7 +117,8 @@ public static class RaidInventorySaveEditor
             }
         }
 
-        var resultingAmount = CountAmount(updated, definition);
+        var resultingMatches = FindMatches(items, definition).ToArray();
+        var resultingAmount = SumAmounts(resultingMatches.Select(match => match.Item), definition.DisplayId);
         if (resultingAmount != targetAmount)
         {
             throw new InvalidDataException(
@@ -129,7 +126,6 @@ public static class RaidInventorySaveEditor
                 $"expected {targetAmount}, actual {resultingAmount}.");
         }
 
-        var resultingMatches = FindMatches(items, definition).Count();
         return (
             updated,
             new QuantityItemMutationPreview(
@@ -140,7 +136,7 @@ public static class RaidInventorySaveEditor
                 matches.Length,
                 createdEntries > 0)
             {
-                ResultingMatchingEntries = resultingMatches,
+                ResultingMatchingEntries = resultingMatches.Length,
                 ExistingInventoryEntries = existingInventoryEntries,
                 ResultingInventoryEntries = items.Count,
                 CreatedEntries = createdEntries,
@@ -149,6 +145,15 @@ public static class RaidInventorySaveEditor
             });
     }
 
+    public static int CountAmount(JsonObject raidRoot, QuantityItemDefinition definition, int inventoryCapacity)
+    {
+        ArgumentNullException.ThrowIfNull(raidRoot);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(inventoryCapacity);
+        InventorySlots.Validate(GetItems(raidRoot), inventoryCapacity);
+        return CountAmount(raidRoot, definition);
+    }
+
+    // Raw totals for callers without an active resource catalog.
     public static int CountAmount(JsonObject raidRoot, QuantityItemDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(raidRoot);
@@ -166,12 +171,9 @@ public static class RaidInventorySaveEditor
         QuantityItemDefinition definition)
     {
         var identity = NativeQuantityItemIdentity.FromDefinition(definition);
-        return items
-            .Where(pair => pair.Value is JsonObject item &&
-                           identity.Matches(item))
-            .Select(pair => new SavedRaidItem(pair.Key, (JsonObject)pair.Value!))
-            .OrderBy(match => TryParseSlot(match.Key, out var slot) ? slot : int.MaxValue)
-            .ThenBy(match => match.Key, StringComparer.OrdinalIgnoreCase);
+        return JsonSupport.RequireObjectCollection(items)
+            .Where(pair => identity.Matches(pair.Value!.AsObject()))
+            .Select(pair => new SavedRaidItem(pair.Key, pair.Value!.AsObject()));
     }
 
     private static int SumAmounts(IEnumerable<JsonObject> items, string itemId)
@@ -203,9 +205,6 @@ public static class RaidInventorySaveEditor
         ["type"] = definition.PersistedType,
         ["amount"] = amount
     };
-
-    private static bool TryParseSlot(string key, out int slot) =>
-        int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out slot) && slot >= 0;
 
     private sealed record SavedRaidItem(string Key, JsonObject Item);
 }

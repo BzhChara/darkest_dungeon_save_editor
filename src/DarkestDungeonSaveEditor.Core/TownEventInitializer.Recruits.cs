@@ -25,8 +25,9 @@ internal sealed partial class TownEventInitializer
                     ?? throw new InvalidDataException(EditorText.Format("TownEvent_MissingHero", effect.StringData));
             // The event retains the full string hash, but its comma-separated
             // quirk list is read from a separate 64-byte character buffer.
-            var forcedIds = type == "quirked_recruit" ? NativeJsonReader.BoundedCString(effect.StringData, 63).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) :
-                upgrade?["starting_quirks"] is JsonArray initial ? initial.Select(id => id!.GetValue<string>()).ToArray() : [];
+            var forcedIds = type == "quirked_recruit"
+                ? NativeJsonReader.BoundedCString(effect.StringData, 63).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : upgrade is null ? [] : DefinitionIds(upgrade, "starting_quirks", "TownEvent_InvalidRecruitIds");
             var forced = forcedIds
                 .Select(id => Heroes.InitialQuirks.FirstOrDefault(quirk => Hash(quirk.Id) == Hash(id))?.Id
                     ?? throw new InvalidDataException($"Unresolved event quirk: {id}.")).ToArray();
@@ -56,11 +57,8 @@ internal sealed partial class TownEventInitializer
                 // Native ordinary-store generation inserts into that store
                 // before upgrade quirks are applied. A forced shard_hungry
                 // must not reroute an event bonus into the shard shop.
-                var result = StagecoachHeroSaveEditor.AddCandidateToPool(saves["persist.town.json"], saves["persist.roster.json"],
+                StagecoachHeroSaveEditor.AddCandidateInPlace(saves["persist.town.json"], saves["persist.roster.json"],
                     saves["persist.upgrades.json"], generated.Candidate, purchases, StagecoachRecruitPool.Ordinary);
-                CopyContents(saves["persist.town.json"], result.UpdatedTown);
-                CopyContents(saves["persist.roster.json"], result.UpdatedRoster);
-                CopyContents(saves["persist.upgrades.json"], result.UpdatedUpgrades);
             }
         }
         changes.Add(EditorText.Format(ordinary ? "TownEvent_StagecoachCandidates" : "TownEvent_EventCandidates", count));
@@ -94,9 +92,8 @@ internal sealed partial class TownEventInitializer
         // Native GetQuirksToExclude (0x1405C6D90) queries the roster and
         // stagecoach. Event-owned offers do not enter either query; counting
         // them here would add a singleton restriction absent from the game.
-        var used = RosterHeroes(saves)
-            .Concat(JsonSupport.SavedObjects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store"))
-                .SelectMany(pool => JsonSupport.SavedObjects(pool["generated"]))).ToArray();
+        var store = JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "town"), "buildings", "stage_coach", "store");
+        var used = RosterHeroes(saves).Concat(StagecoachHeroSaveEditor.StagecoachCandidates(store)).ToArray();
         foreach (var positive in new[] { true, false })
         {
             var min = positive ? generation.PositiveQuirksMin : generation.NegativeQuirksMin;
@@ -134,9 +131,8 @@ internal sealed partial class TownEventInitializer
         {
             foreach (var positive in new[] { true, false })
             {
-                var extra = JsonSupport.ReadInt(upgrade,
-                    positive ? "number_of_extra_positive_quirks" : "number_of_extra_negative_quirks") ?? 0;
-                if (extra < 0 || extra > 4096) throw new InvalidDataException("Invalid extra recruit quirk count.");
+                var extra = ExtraRecruitCount(upgrade,
+                    positive ? "number_of_extra_positive_quirks" : "number_of_extra_negative_quirks", 4096);
                 var limit = positive ? Heroes.InitialQuirkLimits.Positive : Heroes.InitialQuirkLimits.Negative;
                 var existing = selected.Count(q => q.IsPositive == positive);
                 AddRandom(positive, Math.Min(extra, Math.Max(0, (limit ?? 0) - existing)));
@@ -181,16 +177,12 @@ internal sealed partial class TownEventInitializer
         var building = OpenResource("campaign/town/buildings/stage_coach/stage_coach.building.json");
         var store = DefinitionRows(building["data"], "stores")
             .Single(store => Hash(JsonSupport.ReadRawString(store, "id")) == Hash("hero_recruit"));
-        return DefinitionRows(store["data"]!.AsObject(), "upgraded_recruits_upgrades");
+        if (store["data"] is not JsonObject data)
+            throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitField", "hero_recruit.data"));
+        return DefinitionRows(data, "upgraded_recruits_upgrades");
     }
 
     private int HighestStagecoachLevel(IReadOnlyDictionary<string, JsonObject> saves) =>
         StagecoachUpgrades().Where(upgrade => Purchased(saves, upgrade))
             .Select(upgrade => TownEventSaveEditor.RequiredInt(upgrade, "level")).DefaultIfEmpty(0).Max();
-
-    private static void CopyContents(JsonObject target, JsonObject source)
-    {
-        target.Clear();
-        foreach (var pair in source) target[pair.Key] = pair.Value?.DeepClone();
-    }
 }

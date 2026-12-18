@@ -13,9 +13,9 @@ internal sealed partial class TownEventInitializer
         // only when a later row starts with an exhausted pool (0x14058E5B0).
         if (_revivalCandidates is not { Count: > 0 })
         {
-            var roster = JsonSupport.RequireObject(Root(saves, "roster"), "heroes");
+            var roster = JsonSupport.RequireObjectCollection(JsonSupport.RequireObject(Root(saves, "roster"), "heroes"));
             _revivalCandidates = roster.Select(pair => (Key: pair.Key,
-                    Hero: pair.Value?["hero_file_data"]?["raw_data"]?["base_root"] as JsonObject))
+                    Hero: pair.Value!["hero_file_data"]?["raw_data"]?["base_root"] as JsonObject))
                 .Where(pair => pair.Hero is not null && JsonSupport.ReadInt(pair.Hero, "roster.status") == 3)
                 .Select(pair => (pair.Key, pair.Hero!)).ToList();
         }

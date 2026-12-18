@@ -139,10 +139,10 @@ internal static class QuestCompletionSaveEditor
                         NativeQuantityItemIdentity.FromDefinition(candidate) == identity).ToArray();
                     if (matches.Length != 1 || matches[0].HasProviderConflict || catalog.DefinitionReadFailures.Count > 0)
                         throw new InvalidOperationException(EditorText.Format("QuestCompletion_Item", definition.ItemId));
-                    var currentAmount = RaidInventorySaveEditor.CountAmount(updatedRaid, matches[0]);
-                    if (currentAmount >= amount) break;
                     var capacity = catalog.RaidStorage?.MaxSlots
                         ?? throw new InvalidOperationException(EditorText.Get("QuestCompletion_Storage"));
+                    var currentAmount = RaidInventorySaveEditor.CountAmount(updatedRaid, matches[0], capacity);
+                    if (currentAmount >= amount) break;
                     updatedRaid = RaidInventorySaveEditor.SetAmount(updatedRaid, matches[0], amount, capacity).UpdatedRoot;
                     instance = JsonSupport.RequireObject(updatedRaid, "base_root", "raid_instance");
                     addedItems += amount - currentAmount;

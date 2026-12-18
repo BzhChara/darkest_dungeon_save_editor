@@ -5,6 +5,8 @@ namespace DarkestDungeonSaveEditor.Core;
 internal sealed partial class TownEventInitializer
 {
     private sealed record EventTrinket(TrinketDefinition Definition, string Dungeon, IReadOnlyList<uint> Transforms);
+    private TrinketCatalogResult? _trinketCatalog;
+    private TrinketCatalogResult ActiveTrinkets => _trinketCatalog ??= TrinketCatalog.Load(content);
     private Dictionary<uint, EventTrinket>? _eventTrinkets;
     private Dictionary<uint, EventTrinket> EventTrinkets => _eventTrinkets ??= LoadEventTrinkets();
     private Dictionary<uint, int>? _rarityRanks;
@@ -22,8 +24,8 @@ internal sealed partial class TownEventInitializer
             throw new InvalidDataException($"Unresolved event quest rarity: {id}.");
     }
 
-    // Quest::Load (0x140572D33) opens this node and calls the ordinary
-    // inventory loader (0x1405D5420): despite its name, it is not an ID array.
+    // Quest::Load (0x14057C926) passes the loot type to the inventory reader
+    // at 0x14057C940. The recovery quest's separate reward uses quest_rewards.
     private static JsonObject RetainedTrinketItems(IReadOnlyDictionary<string, JsonObject> saves) =>
         JsonSupport.RequireObject(Root(saves, "quest"), "trinket_retention_ids", "items");
 
@@ -40,7 +42,7 @@ internal sealed partial class TownEventInitializer
         RarityRank(RequireEventTrinket(NativeInventoryIdentity.HashSavedField(Text(item, "id"))).Rarity);
 
     private Dictionary<uint, EventTrinket> LoadEventTrinkets() =>
-        TrinketCatalog.Load(content).Trinkets.ToDictionary(definition => Hash(definition.Id),
+        ActiveTrinkets.Trinkets.ToDictionary(definition => Hash(definition.Id),
             definition => new EventTrinket(definition, definition.OriginDungeon,
                 definition.TransformTargetIds.Select(Hash).Where(hash => hash != 0).ToArray()));
 

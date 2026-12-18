@@ -17,6 +17,7 @@ public static partial class QuantityItemCatalog
         {
             if (pair.Value is not JsonObject item)
             {
+                issues.Add(JsonSupport.InvalidObjectEntry(wallet, pair.Key));
                 continue;
             }
 
@@ -40,6 +41,7 @@ public static partial class QuantityItemCatalog
         {
             if (pair.Value is not JsonObject item)
             {
+                issues.Add(JsonSupport.InvalidObjectEntry(estateItems, pair.Key));
                 continue;
             }
 
@@ -64,17 +66,23 @@ public static partial class QuantityItemCatalog
     }
 
     private static IReadOnlyList<SavedQuantityEntry> ReadSavedRaidEntries(
-        JsonObject raidRoot,
+        JsonObject raidRoot, int? capacity,
         List<string> issues, out int occupiedSlots)
     {
         var result = new List<SavedQuantityEntry>();
         var items = JsonSupport.RequireObject(raidRoot, "base_root", "party", "inventory", "items");
-        occupiedSlots = items.Count;
+        occupiedSlots = 0;
         foreach (var pair in items)
         {
+            if (!NativeJsonReader.IsSlotKey(pair.Key, capacity))
+            {
+                issues.Add(InventorySlots.InvalidSlot(items, pair.Key, capacity));
+                continue;
+            }
+            occupiedSlots++;
             if (pair.Value is not JsonObject item)
             {
-                issues.Add($"Ignored invalid expedition inventory entry '{pair.Key}'.");
+                issues.Add(JsonSupport.InvalidObjectEntry(items, pair.Key));
                 continue;
             }
 

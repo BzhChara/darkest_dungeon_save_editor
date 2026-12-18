@@ -109,7 +109,7 @@ public static class QuantityItemSaveEditor
         QuantityItemDefinition definition)
     {
         var identity = NativeQuantityItemIdentity.FromDefinition(definition);
-        return items.Select(pair => pair.Value).OfType<JsonObject>().Where(identity.Matches);
+        return JsonSupport.SavedObjects(items).Where(identity.Matches);
     }
 
     internal static int SumAmounts(IEnumerable<int> amounts, QuantityItemStorageKind storageKind, string itemId)

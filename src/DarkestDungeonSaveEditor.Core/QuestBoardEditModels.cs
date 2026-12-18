@@ -11,6 +11,8 @@ public sealed record QuestBoardEditCatalog(IReadOnlyList<QuestBoardTemplate> Tem
     IReadOnlyDictionary<string, string> ImagePaths, IReadOnlyList<string> Issues)
 {
     public IReadOnlyList<QuestBoardRegionSnapshot> Regions { get; init; } = [];
+    // Rebinding artwork replaces the previous image diagnostics.
+    internal IReadOnlyList<string> DefinitionIssues { get; } = Issues;
 
     public static QuestBoardEditCatalog Load(ActiveContentSnapshot content) => Load(content, null);
 

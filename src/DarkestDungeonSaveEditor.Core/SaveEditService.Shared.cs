@@ -127,7 +127,7 @@ public sealed partial class SaveEditService
     }
 
     private static IReadOnlyList<PreparedContentFileFingerprint> CaptureManifestFingerprints(
-        IReadOnlyList<ActiveContentSource> sources)
+        IReadOnlyList<ActiveContentSource> sources, ModManifestBatch? manifests = null)
     {
         return sources
             .Where(source => source.Kind is "workshop" or "local")
@@ -135,20 +135,20 @@ public sealed partial class SaveEditService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
             .Select(path => File.Exists(path)
-                ? new PreparedContentFileFingerprint(path, true, ComputeSha256(path))
+                ? new PreparedContentFileFingerprint(path, true, ManifestHash(path, manifests))
                 : new PreparedContentFileFingerprint(path, false, string.Empty))
             .ToArray();
     }
 
     private static void ValidateManifestFingerprints(
         IReadOnlyList<PreparedContentFileFingerprint> fingerprints,
-        string changeContext)
+        string changeContext, ModManifestBatch? manifests = null)
     {
         foreach (var fingerprint in fingerprints)
         {
             var exists = File.Exists(fingerprint.Path);
             if (exists != fingerprint.Exists ||
-                (exists && !ComputeSha256(fingerprint.Path).Equals(
+                (exists && !ManifestHash(fingerprint.Path, manifests).Equals(
                     fingerprint.Sha256,
                     StringComparison.OrdinalIgnoreCase)))
             {
@@ -157,6 +157,9 @@ public sealed partial class SaveEditService
             }
         }
     }
+
+    private static string ManifestHash(string path, ModManifestBatch? manifests) =>
+        manifests is null ? ComputeSha256(path) : manifests.Read(path).Sha256.ToLowerInvariant();
 
     private static bool RevisionMatches(string leftPath, string rightPath)
     {

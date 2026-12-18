@@ -61,6 +61,15 @@ internal static partial class ContractSuite
             Assert(failed is InvalidDataException && failed.Message == EditorText.Format("ModManifestFile_003", 2, manifest),
                 "A malformed requested path must retain the original line number and manifest name.");
         }
+        using (CatalogBuild.BeginManifestCheck(out var inventory, "darkest"))
+        {
+            var captured = inventory.Read(manifest);
+            Assert(captured.Sha256 == ComputeSha256(manifest) && captured.Entries.Count == 1,
+                "An inventory check fingerprints the whole file while validating only matching paths.");
+            using var locked = File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert(ModManifestFile.ReadEntries(manifest, "darkest").Single() == captured.Entries.Single(),
+                "Inventory queries must reuse the exact manifest whose bytes were fingerprinted.");
+        }
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         var cancellation = await CaptureSaveFailureAsync(async () =>

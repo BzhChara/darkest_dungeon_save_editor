@@ -71,6 +71,26 @@ internal sealed partial class TownEventInitializer
         return JsonValue.Create(element.Clone());
     }
 
+    private static string? ReadDefinitionId(JsonNode? node)
+    {
+        // A JSON string can still fail to decode. Reject only the affected ID.
+        try
+        {
+            return node is JsonValue value && value.TryGetValue<string>(out var text) &&
+                NativeJsonReader.CString(text) is { Length: > 0 } id ? id : null;
+        }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private static string[] DefinitionIds(JsonObject parent, string field, string errorKey)
+    {
+        if (!parent.TryGetPropertyValue(field, out var value)) return [];
+        InvalidDataException InvalidList() => new(EditorText.Format(errorKey, field));
+        if (value is not JsonArray ids) throw InvalidList();
+        return ids.Select(id => ReadDefinitionId(id) is { } text && !string.IsNullOrWhiteSpace(text)
+            ? text : throw InvalidList()).ToArray();
+    }
+
     // A missing optional list is empty. A malformed list cannot be used to roll an edit.
     private static IEnumerable<JsonObject> DefinitionRows(JsonNode? parent, string field,
         string errorKey = "TownEvent_InvalidDefinitionList") => parent?[field] switch
@@ -81,8 +101,8 @@ internal sealed partial class TownEventInitializer
     };
 
     private static IEnumerable<JsonObject> RosterHeroes(IReadOnlyDictionary<string, JsonObject> saves) =>
-        JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "roster"), "heroes").Select(pair =>
-            pair.Value?["hero_file_data"]?["raw_data"]?["base_root"] as JsonObject
+        JsonSupport.SavedObjects(JsonSupport.RequireObject(TownEventSaveEditor.Root(saves, "roster"), "heroes")).Select(hero =>
+            hero["hero_file_data"]?["raw_data"]?["base_root"] as JsonObject
             ?? throw new InvalidDataException("Missing roster hero data."));
 
     private static bool Purchased(IReadOnlyDictionary<string, JsonObject> saves, JsonObject upgrade)

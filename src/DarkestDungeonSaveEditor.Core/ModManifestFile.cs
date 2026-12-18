@@ -14,13 +14,13 @@ internal sealed record ParsedModManifest(string Sha256, IReadOnlyList<ModManifes
 
 // Lifetime is one check and the catalogs built from it. Publication checks start fresh.
 // Concurrent sources can point at the same physical Mod directory.
-internal sealed class ModManifestBatch
+internal sealed class ModManifestBatch(string suffix = "")
 {
     private readonly ConcurrentDictionary<string, Lazy<ParsedModManifest>> _files = new(StringComparer.OrdinalIgnoreCase);
 
     public ParsedModManifest Read(string manifestPath) =>
-        _files.GetOrAdd(Path.GetFullPath(manifestPath), static path =>
-            new Lazy<ParsedModManifest>(() => ModManifestFile.Capture(path))).Value;
+        _files.GetOrAdd(Path.GetFullPath(manifestPath), static (path, filter) =>
+            new Lazy<ParsedModManifest>(() => ModManifestFile.Capture(path, filter)), suffix).Value;
 
     public ParsedModManifest? Find(string path) =>
         _files.TryGetValue(Path.GetFullPath(path), out var file) ? file.Value : null;
@@ -29,7 +29,7 @@ internal sealed class ModManifestBatch
 internal static class ModManifestFile
 {
     // The fingerprint and all filtered queries must describe the very same bytes.
-    internal static ParsedModManifest Capture(string manifestPath)
+    internal static ParsedModManifest Capture(string manifestPath, string suffix = "")
     {
         Require(manifestPath);
         byte[] bytes;
@@ -40,7 +40,7 @@ internal static class ModManifestFile
         }
 
         using var reader = new StreamReader(new MemoryStream(bytes, writable: false));
-        var entries = ParseEntries(manifestPath, Lines(reader), line => ModManifestPath.Extract(line, ""));
+        var entries = ParseEntries(manifestPath, Lines(reader), line => ModManifestPath.Extract(line, suffix));
         return new(Convert.ToHexString(SHA256.HashData(bytes)), entries);
     }
 

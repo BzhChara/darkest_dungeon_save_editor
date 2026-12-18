@@ -187,6 +187,16 @@ internal static partial class ContractSuite
         Reject("trinket_retention_add_from_storage", "quest", root => root["trinket_retention_ids"]!["items"]!["0"] = 7);
         Reject("bonus_recruit", "town", root =>
             root["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["generated"] = new JsonArray());
+        Reject("bonus_recruit", "town", root =>
+            root["buildings"]!["stage_coach"]!["store"]!["shard_hero_recruit"]!["generated"]!["9"] = 42);
+        foreach (var effect in new[] { "bonus_recruit", "dead_recruit" })
+        {
+            Reject(effect, "roster", root => root["heroes"]!["9"] = null);
+            Reject(effect, "roster", root => root["heroes"]!["9"] = false);
+        }
+        foreach (var invalid in new[] { "null", "23", "{}", """{"count":"1"}""", """{"count":-1}""" })
+            Reject("stage_coach_bonus_recruits", "town", root =>
+                root["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["deck_history_version_0"]!["1"] = JsonNode.Parse(invalid));
         // Check both the matching upgrade lookup and recruits that only append purchases.
         foreach (var effect in new[] { "bonus_recruit_stage_coach_level", "bonus_recruit", "specific_recruit" })
             Reject(effect, "upgrades", root => root["purchases"]!["1"] = false);
@@ -347,11 +357,58 @@ internal static partial class ContractSuite
         File.WriteAllText(quirksPath, quirks.ToJsonString());
         var stagecoachPath = Path.Combine(game, "campaign", "town", "buildings", "stage_coach", "stage_coach.building.json");
         var stagecoach = JsonNode.Parse(File.ReadAllText(stagecoachPath))!;
-        stagecoach["data"]!["stores"]![0]!["data"]!["upgraded_recruits_upgrades"]![0]!["starting_quirks"] = new JsonArray("shard_hungry");
+        var upgrade = stagecoach["data"]!["stores"]![0]!["data"]!["upgraded_recruits_upgrades"]![0]!.AsObject();
+        var selected = TownEventCatalog.Load(f.Content).Events.Single(item => item.Id == "test_stage_coach_bonus_recruits");
+        JsonObject Generate(string? deckOption = null)
+        {
+            File.WriteAllText(stagecoachPath, stagecoach.ToJsonString());
+            var work = f.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
+            if (deckOption is not null)
+                work["persist.game.json"]["base_root"]!["profile_options"] = new JsonObject
+                {
+                    ["values"] = new JsonObject { ["deck_based_stage_coach"] = JsonNode.Parse(deckOption) }
+                };
+            TownEventSaveEditor.ReplaceCurrent(work, selected, new TownEventInitializer(f.Content, 7).Initialize);
+            return work["persist.town.json"];
+        }
+        var defaults = Generate();
+        foreach (var valid in new[] { "true", "[true,false]" })
+            Assert(JsonNode.DeepEquals(defaults, Generate(valid)), "Explicit enabled deck options preserve the default draw.");
+        foreach (var invalid in new[] { "null", "[null,false]", "1" })
+        {
+            var error = CaptureSaveFailure(() => Generate(invalid));
+            Assert(error is InvalidDataException && error.Message.Contains("deck_based_stage_coach"),
+                "An invalid deck setting must identify the field.");
+        }
+        foreach (var invalid in new[] { "null", "\"1\"", "-1" })
+        {
+            upgrade["chance"] = JsonNode.Parse(invalid);
+            var error = CaptureSaveFailure(() => Generate());
+            Assert(error is InvalidDataException && error.Message.Contains("chance"), "An invalid upgrade weight must identify chance.");
+        }
+        upgrade["chance"] = 1;
+        foreach (var field in new[] { "starting_quirks", "number_of_extra_combat_skills", "number_of_extra_camping_skills",
+            "number_of_extra_positive_quirks", "number_of_extra_negative_quirks" })
+        {
+            var valid = upgrade[field]!.DeepClone();
+            upgrade.Remove(field);
+            Assert(JsonNode.DeepEquals(defaults, Generate()), "Missing optional field must keep the default: " + field);
+            string[] invalidValues = field == "starting_quirks"
+                ? ["null", "{}", "432", "[null]", "[7]", "[\"\"]"] : ["null", "\"2\"", "1.5", "-1"];
+            foreach (var invalid in invalidValues)
+            {
+                upgrade[field] = JsonNode.Parse(invalid);
+                var failure = CaptureSaveFailure(() => Generate());
+                Assert(failure is InvalidDataException && failure.Message.Contains(field, StringComparison.Ordinal),
+                    $"Expected a field diagnostic for {field} = {invalid}, got {failure.Message}.");
+            }
+            upgrade[field] = valid;
+        }
+        Console.WriteLine("PASS: optional stagecoach counts, starting quirks, upgrade weights and deck option validation.");
+        upgrade["starting_quirks"] = new JsonArray("shard_hungry");
         File.WriteAllText(stagecoachPath, stagecoach.ToJsonString());
         var saves = f.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
         saves["persist.town.json"]["base_root"]!["buildings"]!["stage_coach"]!["store"]!.AsObject().Remove("shard_hero_recruit");
-        var selected = TownEventCatalog.Load(f.Content).Events.Single(item => item.Id == "test_stage_coach_bonus_recruits");
         TownEventSaveEditor.ReplaceCurrent(saves, selected, new TownEventInitializer(f.Content, 7).Initialize);
         var store = saves["persist.town.json"]["base_root"]!["buildings"]!["stage_coach"]!["store"]!;
         var generated = store["hero_recruit"]!["generated"]!.AsObject();

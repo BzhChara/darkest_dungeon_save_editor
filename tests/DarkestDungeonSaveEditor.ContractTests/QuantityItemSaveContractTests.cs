@@ -52,6 +52,29 @@ internal static partial class ContractSuite
             ReadRevision(preparedQuantity.SourceCopyPath).SequenceEqual(ReadRevision(preparedQuantity.EncodedPath)),
             "The service preview must roundtrip a zero-held Mod estate item and preserve DSON revision bytes.");
 
+        var manifest = Path.Combine(quantityActiveContent.Sources.Single(s => s.Id == catalogModEssence.Source).Directory, "modfiles.txt");
+        var originalManifest = File.ReadAllBytes(manifest);
+        var outer = new CatalogBuild();
+        try
+        {
+            var lines = File.ReadAllText(manifest);
+            File.WriteAllText(manifest, "");
+            outer.StartCheck().Read(manifest);
+            using var scope = outer.EnterRead();
+            File.WriteAllText(manifest, lines + "\nbad\0image.png 7\n", Encoding.Unicode);
+            var fresh = await quantityService.PrepareQuantityItemEditAsync(quantityProfile, catalogModEssence, 11, quantityActiveContent);
+            var fingerprint = fresh.ContentGuard.ManifestFingerprints.Single(file => file.Path == manifest);
+            Assert(fingerprint.Sha256 == ComputeSha256(manifest).ToLowerInvariant() &&
+                ReferenceEquals(CatalogBuild.Current, outer),
+                "Quantity preview must ignore a stale outer batch, hash the original bytes and parse only inventory paths.");
+            File.WriteAllBytes(manifest, originalManifest);
+            var stale = await CaptureSaveFailureAsync(() => quantityService.CommitAsync(fresh));
+            Assert(stale is InvalidOperationException && stale.Message.Contains("manifest changed after preview") &&
+                !Directory.Exists(quantityLocations.BackupDirectory),
+                "A manifest-only change must block the next independent quantity check before backup.");
+        }
+        finally { File.WriteAllBytes(manifest, originalManifest); }
+
         var quantityDefinitionBytes = File.ReadAllBytes(catalogModEssence.SourcePath);
         File.AppendAllText(catalogModEssence.SourcePath, Environment.NewLine + "// stale quantity definition", new UTF8Encoding(false));
         var staleQuantityDefinitionBlocked = false;

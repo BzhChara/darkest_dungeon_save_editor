@@ -96,9 +96,9 @@ internal static class NativeJsonReader
     }
 
     // Plot quest rewards embed inventories with the same numeric slots as saves.
-    internal static bool IsSlotKey(string key) =>
+    internal static bool IsSlotKey(string key, int? capacity = null) =>
         int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var slot) &&
-        slot >= 0 && key == slot.ToString(CultureInfo.InvariantCulture);
+        slot >= 0 && (capacity is null || slot < capacity.Value) && key == slot.ToString(CultureInfo.InvariantCulture);
 
     // Serialized inventory entries are numeric slots, not arbitrary child objects.
     // Use lookup for each distinct slot so a repeated JSON member is first-match.

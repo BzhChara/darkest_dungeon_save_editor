@@ -56,8 +56,11 @@ internal static partial class ContractSuite
                        {"id":"vampire","is_positive":false,"random_chance":0,"buffs":[]},
                        {"id":"singleton","is_positive":false,"random_chance":0,"buffs":[]}]}
             """);
-        Write("inventory/base.inventory.system_configs.darkest",
-            """inventory_system_config: .type "quest_rewards" .max_slots 16 .use_stack_limits false""");
+        Write("inventory/base.inventory.system_configs.darkest", """
+            inventory_system_config: .type "quest_rewards" .max_slots 16 .use_stack_limits false
+            inventory_system_config: .type "loot" .max_slots 99 .use_stack_limits true
+            inventory_system_config: .type "trinket_storage" .max_slots 9999 .use_stack_limits true
+            """);
         Write("inventory/event.inventory.items.darkest", """
             inventory_item: .type "gold" .id "" .base_stack_limit 1750
             inventory_item: .type "heirloom" .id "crest" .base_stack_limit 12
@@ -172,7 +175,11 @@ internal static partial class ContractSuite
             Directory.CreateDirectory(Path.Combine(root, "roundtrip", test.Type));
             var saves = fixture.Saves.ToDictionary(pair => pair.Key, pair => pair.Value.DeepClone().AsObject());
             var selected = catalog.Events.Single(item => item.Id == "test_" + test.Type);
+            var workingRoots = test.Files.Select(name => saves["persist." + name + ".json"]["base_root"]).ToArray();
             var changes = TownEventSaveEditor.ReplaceCurrent(saves, selected, new TownEventInitializer(fixture.Content, 7).Initialize);
+            if (test.Type == "stage_coach_bonus_recruits")
+                Assert(workingRoots.SequenceEqual(test.Files.Select(name => saves["persist." + name + ".json"]["base_root"])),
+                    "Each bonus recruit must use the same private town, roster and upgrade documents.");
             Assert(changes is { RemovedEventCandidates: 1, RemovedRevivalOffers: 1, RemovedFreeUpgrades: 2,
                     RemovedUnclaimedInteraction: true, RemovedWagonDiscount: true },
                 test.Type + ": the preview must report pending offers before replacing them with the new event.");
@@ -261,7 +268,11 @@ internal static partial class ContractSuite
         if (type == "stage_coach_bonus_recruits")
         {
             var pool = Root("town")["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["generated"]!.AsObject();
-            Assert(pool.Count == 3 && pool["50"]!["marker"]!.GetValue<string>() == "old coach" && pool["100"]!["resolveXp"]!.GetValue<int>() == 10,
+            var purchases = Root("upgrades")["purchases"]!.AsObject().Select(pair => pair.Value!["instance_number"]!.GetValue<int>()).ToHashSet();
+            Assert(pool.Count == 3 && pool["50"]!["marker"]!.GetValue<string>() == "old coach" &&
+                Root("roster")["nextGuid"]!.GetValue<int>() == 102 &&
+                new[] { 100, 101 }.All(id => purchases.Contains(id) && pool[id.ToString()]!["resolveXp"]!.GetValue<int>() == 10 &&
+                    !pool[id.ToString()]!["is_from_town_event"]!.GetValue<bool>()),
                 "Additional coach slots preserve existing candidates and use purchased upgraded-recruit rules.");
         }
         if (type == "dead_recruit")

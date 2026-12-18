@@ -180,6 +180,12 @@ internal static partial class ContractSuite
                laterCatalog.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon,
             "This fixture must represent two real reads on opposite sides of an image addition.");
         var coherent = QuestBoardArtwork.Refresh(pickerAfter.Content.Sources, pickerAfter.QuestBoard, laterCatalog);
+        var rebound = QuestBoardArtwork.Refresh(pickerAfter.Content.Sources, pickerAfter.QuestBoard,
+            pickerAfter.QuestBoardCatalog! with { Issues = ["obsolete artwork diagnostic"] });
+        Assert(rebound.Catalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon &&
+               pickerAfter.QuestBoardCatalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath != plotIcon &&
+               !rebound.Catalog.Issues.Contains("obsolete artwork diagnostic"),
+            "A fresh binding must update changed picker icons and diagnostics without editing an earlier snapshot.");
         Assert(coherent.Board.Quests[1].IconPath == plotIcon &&
                coherent.Catalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon &&
                QuestBoardArtwork.CaptureResolved(coherent.Board, coherent.Catalog).Fingerprint ==
@@ -220,6 +226,7 @@ internal static partial class ContractSuite
         var extra = await reader.ReadAsync(refreshContent: true);
         Assert(extra.CatalogRevision == progressionOnly.CatalogRevision &&
             ReferenceEquals(extra.QuantityItems, progressionOnly.QuantityItems) &&
+            ReferenceEquals(extra.QuestBoardCatalog!.Templates, progressionOnly.QuestBoardCatalog!.Templates) &&
             extra.QuestBoardArtworkFingerprint != progressionOnly.QuestBoardArtworkFingerprint &&
             extra.QuestBoard!.Quests[0].Rewards.Any(item => item.IconPath == newReward) &&
             extra.QuestBoard.ImagePaths.ContainsKey(newReward) && extra.QuestBoardCatalog!.ImagePaths.ContainsKey(newReward),
@@ -229,11 +236,12 @@ internal static partial class ContractSuite
         await f.Codec.EncodeAsync(artSave, questPath, null);
         var fewer = await reader.ReadAsync();
         Assert(fewer.CatalogRevision == extra.CatalogRevision && ReferenceEquals(fewer.QuantityItems, extra.QuantityItems) &&
+            ReferenceEquals(fewer.QuestBoardCatalog!.Templates, extra.QuestBoardCatalog!.Templates) &&
             fewer.QuestBoardArtworkFingerprint == progressionOnly.QuestBoardArtworkFingerprint &&
             !fewer.QuestBoard!.ImagePaths.ContainsKey(newReward) && !fewer.QuestBoardCatalog!.ImagePaths.ContainsKey(newReward) &&
             ReferenceEquals(fewer.QuestBoard, (await reader.ReadAsync(refreshContent: true)).QuestBoard),
             "Dropping the last reward request must publish a stable image set without rebuilding other catalogs.");
-        Console.WriteLine("PASS: Town reward icon additions and removals update both board views and reuse other catalogs.");
+        Console.WriteLine("PASS: Town reward icon additions and removals update both views and reuse picker templates and other catalogs.");
 
         var layoutPath = WriteMultiMash(f.GameRoot, BoardArtRoot + "art.quest_select.layout.darkest",
             "quest_select_dungeon_layout_crypts: .quest_map_pos 940 220 .quest_number_of_quests_in_row 4 .has_visible_progression 1\n" +

@@ -158,6 +158,16 @@ internal static partial class ContractSuite
         for (var i = 0; i < 16; i++) full["base_root"]!["party"]!["inventory"]!["items"]![i.ToString()] =
             new JsonObject { ["type"] = "gold", ["id"] = "", ["amount"] = 100 };
         Reject(full);
+        var unreachable = CompletionTestRaid(["gather_holy_relic"]);
+        var bag = unreachable["base_root"]!["party"]!["inventory"]!["items"]!.AsObject();
+        foreach (var slot in new[] { "0", "1", "16" })
+            bag[slot] = new JsonObject { ["type"] = "quest_item", ["id"] = "holy_relic", ["amount"] = 1 };
+        Reject(unreachable);
+        bag.Remove("16");
+        bag["15"] = new JsonObject { ["type"] = "quest_item", ["id"] = "holy_relic", ["amount"] = 1 };
+        Assert(QuestCompletionSaveEditor.Complete(map, unreachable, Snapshot(unreachable), definitions, Inventory)
+            .Preview.AddedItems == 0, "Three addressable items already meet the gather goal.");
+        Console.WriteLine("PASS: an unreachable slot cannot satisfy gather before the inventory capacity check.");
 
         async Task Encode(string name, JsonObject document)
         {

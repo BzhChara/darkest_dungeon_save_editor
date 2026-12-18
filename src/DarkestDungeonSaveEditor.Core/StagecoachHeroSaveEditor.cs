@@ -17,19 +17,6 @@ public static class StagecoachHeroSaveEditor
             JsonObject upgradesRoot,
             JsonObject candidate,
             IReadOnlyList<HeroUpgradePurchase> upgradePurchases)
-        => AddCandidateToPool(townRoot, rosterRoot, upgradesRoot, candidate, upgradePurchases, null);
-
-    internal static (
-        JsonObject UpdatedTown,
-        JsonObject UpdatedRoster,
-        JsonObject UpdatedUpgrades,
-        StagecoachHeroMutationPreview Preview) AddCandidateToPool(
-            JsonObject townRoot,
-            JsonObject rosterRoot,
-            JsonObject upgradesRoot,
-            JsonObject candidate,
-            IReadOnlyList<HeroUpgradePurchase> upgradePurchases,
-            StagecoachRecruitPool? requestedPool)
     {
         ArgumentNullException.ThrowIfNull(townRoot);
         ArgumentNullException.ThrowIfNull(rosterRoot);
@@ -37,6 +24,19 @@ public static class StagecoachHeroSaveEditor
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(upgradePurchases);
 
+        var town = townRoot.DeepClone().AsObject();
+        var roster = rosterRoot.DeepClone().AsObject();
+        var upgrades = upgradesRoot.DeepClone().AsObject();
+        var pool = IsShardRecruitCandidate(candidate) ? StagecoachRecruitPool.Shard : StagecoachRecruitPool.Ordinary;
+        var preview = AddCandidateInPlace(town, roster, upgrades, candidate, upgradePurchases, pool);
+        return (town, roster, upgrades, preview);
+    }
+
+    // Callers own the working saves and discard the entire preview on failure.
+    internal static StagecoachHeroMutationPreview AddCandidateInPlace(
+        JsonObject town, JsonObject roster, JsonObject upgrades, JsonObject candidate,
+        IReadOnlyList<HeroUpgradePurchase> upgradePurchases, StagecoachRecruitPool targetPool)
+    {
         var heroClass = JsonSupport.ReadString(candidate, "heroClass");
         if (string.IsNullOrWhiteSpace(heroClass) || candidate["actor"] is not JsonObject)
         {
@@ -47,14 +47,7 @@ public static class StagecoachHeroSaveEditor
         var weaponRank = ReadRequiredNonNegativeInt(candidate, "weapon_rank");
         var armourRank = ReadRequiredNonNegativeInt(candidate, "armour_rank");
 
-        var updatedTown = townRoot.DeepClone() as JsonObject
-            ?? throw new InvalidDataException("Failed to clone decoded town save.");
-        var updatedRoster = rosterRoot.DeepClone() as JsonObject
-            ?? throw new InvalidDataException("Failed to clone decoded roster save.");
-        var updatedUpgrades = upgradesRoot.DeepClone() as JsonObject
-            ?? throw new InvalidDataException("Failed to clone decoded upgrades save.");
-
-        var rosterBase = JsonSupport.RequireObject(updatedRoster, "base_root");
+        var rosterBase = JsonSupport.RequireObject(roster, "base_root");
         var heroes = JsonSupport.RequireObject(rosterBase, "heroes");
         var nextGuid = JsonSupport.ReadInt(rosterBase, "nextGuid")
             ?? throw new InvalidDataException("Required roster value is missing or invalid: base_root.nextGuid");
@@ -64,46 +57,39 @@ public static class StagecoachHeroSaveEditor
         }
 
         var store = JsonSupport.RequireObject(
-            updatedTown,
+            town,
             "base_root",
             "buildings",
             "stage_coach",
             "store");
-        var targetPool = requestedPool ?? (IsShardRecruitCandidate(candidate)
-            ? StagecoachRecruitPool.Shard
-            : StagecoachRecruitPool.Ordinary);
+        ValidateNextGuidInvariant(nextGuid, heroes, store);
         var targetRecruitKey = targetPool == StagecoachRecruitPool.Shard
             ? "shard_hero_recruit"
             : "hero_recruit";
         var targetRecruit = JsonSupport.RequireObject(store, targetRecruitKey);
         var generated = JsonSupport.RequireObject(targetRecruit, "generated");
-        ValidateNextGuidInvariant(nextGuid, heroes, store);
 
         var candidateKey = nextGuid.ToString(CultureInfo.InvariantCulture);
         var existingCandidates = generated.Count;
+        AddUpgradePurchases(upgrades, nextGuid, upgradePurchases);
         generated[candidateKey] = candidate.DeepClone();
         rosterBase["nextGuid"] = nextGuid + 1;
-        AddUpgradePurchases(updatedUpgrades, nextGuid, upgradePurchases);
 
-        return (
-            updatedTown,
-            updatedRoster,
-            updatedUpgrades,
-            new StagecoachHeroMutationPreview(
-                nextGuid,
-                heroClass,
-                resolveXp,
-                weaponRank,
-                armourRank,
-                upgradePurchases.Count,
-                existingCandidates,
-                generated.Count,
-                nextGuid,
-                nextGuid + 1,
-                heroes.Count)
-            {
-                TargetPool = targetPool
-            });
+        return new StagecoachHeroMutationPreview(
+            nextGuid,
+            heroClass,
+            resolveXp,
+            weaponRank,
+            armourRank,
+            upgradePurchases.Count,
+            existingCandidates,
+            generated.Count,
+            nextGuid,
+            nextGuid + 1,
+            heroes.Count)
+        {
+            TargetPool = targetPool
+        };
     }
 
     public static IReadOnlyList<HeroQuirkLimitPreview> AnalyzeQuirkLimits(
@@ -122,13 +108,14 @@ public static class StagecoachHeroSaveEditor
             return [];
         }
 
-        var rosterHeroes = JsonSupport.RequireObject(rosterRoot, "base_root", "heroes");
+        var rosterHeroes = JsonSupport.SavedObjects(JsonSupport.RequireObject(rosterRoot, "base_root", "heroes"));
         var stagecoachStore = JsonSupport.RequireObject(
             townRoot,
             "base_root",
             "buildings",
             "stage_coach",
             "store");
+        var candidates = StagecoachCandidates(stagecoachStore).ToArray();
         var previews = new List<HeroQuirkLimitPreview>();
 
         foreach (var candidateQuirkId in candidateQuirks
@@ -151,18 +138,8 @@ public static class StagecoachHeroSaveEditor
             }
 
             var definition = matchingDefinitions[0];
-            var existingRosterHeroes = rosterHeroes
-                .Select(pair => pair.Value)
-                .OfType<JsonObject>()
-                .Count(hero => ContainsQuirk(hero, definition.Id));
-            var existingStagecoachCandidates = stagecoachStore
-                .Select(pair => pair.Value)
-                .OfType<JsonObject>()
-                .Select(pool => pool["generated"])
-                .OfType<JsonObject>()
-                .SelectMany(pool => pool.Select(pair => pair.Value))
-                .OfType<JsonObject>()
-                .Count(hero => ContainsQuirk(hero, definition.Id));
+            var existingRosterHeroes = rosterHeroes.Count(hero => ContainsQuirk(hero, definition.Id));
+            var existingStagecoachCandidates = candidates.Count(hero => ContainsQuirk(hero, definition.Id));
             previews.Add(new HeroQuirkLimitPreview(
                 definition.Id,
                 existingRosterHeroes,
@@ -186,7 +163,7 @@ public static class StagecoachHeroSaveEditor
         var heroes = JsonSupport.RequireObject(root, "heroes");
         var store = JsonSupport.RequireObject(town, "base_root", "buildings", "stage_coach", "store");
         ValidateNextGuidInvariant(guid, heroes, store);
-        var offers = JsonSupport.RequireObject(townEvent, "base_root", "bonus_hero_entries");
+        var offers = JsonSupport.RequireObjectCollection(JsonSupport.RequireObject(townEvent, "base_root", "bonus_hero_entries"));
         if (offers.Any(pair => !int.TryParse(pair.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id >= guid))
             throw new InvalidDataException("Roster nextGuid does not follow the event candidates.");
         AddUpgradePurchases(upgrades, guid, purchases);
@@ -270,15 +247,9 @@ public static class StagecoachHeroSaveEditor
             throw new InvalidDataException("Upgrade purchase keys are outside the supported range.");
         }
 
-        var nextPurchaseKey = highestPurchaseKey + 1;
         foreach (var purchase in normalized)
         {
-            var purchaseKey = nextPurchaseKey.ToString(CultureInfo.InvariantCulture);
-            if (purchases.ContainsKey(purchaseKey))
-            {
-                throw new InvalidDataException($"Upgrade purchase key '{purchaseKey}' already exists.");
-            }
-
+            var purchaseKey = (++highestPurchaseKey).ToString(CultureInfo.InvariantCulture);
             purchases[purchaseKey] = new JsonObject
             {
                 ["instance_number"] = candidateGuid,
@@ -286,7 +257,6 @@ public static class StagecoachHeroSaveEditor
                 ["requirement_code"] = purchase.RequirementCode,
                 ["is_purchased"] = true
             };
-            nextPurchaseKey++;
         }
     }
 
@@ -312,16 +282,21 @@ public static class StagecoachHeroSaveEditor
         return value;
     }
 
+    private static IEnumerable<JsonObject> RecruitPools(JsonObject store)
+    {
+        foreach (var pool in JsonSupport.SavedObjects(store))
+            if (pool["generated"] is { } generated)
+                yield return JsonSupport.RequireObjectCollection(generated);
+    }
+
+    internal static IEnumerable<JsonObject> StagecoachCandidates(JsonObject store) =>
+        RecruitPools(store).SelectMany(pool => pool.Select(pair => pair.Value!.AsObject()));
+
     private static void ValidateNextGuidInvariant(int nextGuid, JsonObject heroes, JsonObject store)
     {
-        var highestUsedGuid = FindHighestNumericKey(heroes);
-        foreach (var pair in store)
-        {
-            if (pair.Value is JsonObject recruitPool && recruitPool["generated"] is JsonObject pool)
-            {
-                highestUsedGuid = Math.Max(highestUsedGuid, FindHighestNumericKey(pool));
-            }
-        }
+        var highestUsedGuid = FindHighestNumericKey(JsonSupport.RequireObjectCollection(heroes));
+        foreach (var pool in RecruitPools(store))
+            highestUsedGuid = Math.Max(highestUsedGuid, FindHighestNumericKey(pool));
 
         if (highestUsedGuid >= nextGuid)
         {

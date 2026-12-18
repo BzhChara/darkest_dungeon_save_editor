@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -40,17 +41,31 @@ internal sealed partial class TownEventInitializer
                 _generatedRetentionDungeons.Add(Hash(Text(quest, "dungeon")));
     }
 
-    private void AddPlotQuest(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition,
+    private JsonObject AddPlotQuest(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition,
         List<string> changes, List<string> warnings, QuestSource source = QuestSource.TownEvent)
     {
-        var id = Text(definition, "id");
         var board = JsonSupport.RequireObject(Root(saves, "quest"), "quests");
-        if (JsonSupport.SavedObjects(board).Any(quest => Hash(Text(quest, "id")) == Hash(id)))
+        var quests = JsonSupport.SavedObjects(board);
+        var id = Text(definition, "id");
+        if (source == QuestSource.BoardGenerated)
         {
+            // The first free generated_N must also be free of native-hash aliases.
+            var identities = quests.Select(quest => Hash(Text(quest, "id"))).ToHashSet();
+            for (var index = 0; ; index = checked(index + 1))
+            {
+                id = "generated_" + index.ToString(CultureInfo.InvariantCulture);
+                if (!identities.Contains(Hash(id))) break;
+            }
+            definition["id"] = id;
+        }
+        else if (quests.FirstOrDefault(quest => Hash(Text(quest, "id")) == Hash(id)) is { } existing)
+        {
+            if (source == QuestSource.BoardPlot)
+                throw new InvalidOperationException(EditorText.Format("QuestBoard_Duplicate", id));
             var warning = EditorText.Format("TownEvent_QuestAlreadyPresent", id);
             changes.Add(warning);
             warnings.Add(warning);
-            return;
+            return existing;
         }
         // Both entry points are explicit manual edits. Natural generation
         // predicates are advisory; identity and initialization guards still apply.
@@ -143,6 +158,7 @@ internal sealed partial class TownEventInitializer
             changes.Add(warning);
             warnings.Add(warning);
         }
+        return quest;
     }
 
     private string PlotQuestUnavailableReason(IReadOnlyDictionary<string, JsonObject> saves, JsonObject definition)
@@ -376,15 +392,6 @@ internal sealed partial class TownEventInitializer
     private static bool IsPlotQuest(JsonObject template) => Flag(template, "is_plot_quest", true);
     private static bool Flag(JsonObject node, string key, bool fallback) => node[key]?.GetValue<bool>() ?? fallback;
     private static string Text(JsonObject node, string key) => NativeJsonReader.CString(JsonSupport.ReadRawString(node, key));
-    private static string[] QuestIds(JsonObject parent, string field, string errorKey = "QuestBoard_InvalidIdList")
-    {
-        if (!parent.TryGetPropertyValue(field, out var value)) return [];
-        InvalidDataException InvalidList() => new(EditorText.Format(errorKey, field));
-        if (value is not JsonArray ids) throw InvalidList();
-        return ids.Select(id => ReadQuestId(id) is { } text && !string.IsNullOrWhiteSpace(text)
-            ? text : throw InvalidList()).ToArray();
-    }
-
     private static JsonArray StringArray(IEnumerable<string> ids) =>
         new(ids.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
 

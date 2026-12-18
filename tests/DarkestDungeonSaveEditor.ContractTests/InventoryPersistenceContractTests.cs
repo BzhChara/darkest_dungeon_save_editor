@@ -16,6 +16,54 @@ internal static partial class ContractSuite
             await VerifyInventoryPersistenceAsync(Path.Combine(runRoot, "inventory-persistence", kind), kind, codec);
     }
 
+    private static void VerifyInventoryCollections(ActiveContentSnapshot content, string id, TrinketDefinition trinket)
+    {
+        var town = JsonNode.Parse("""
+            {"base_root":{"wallet":{"0":{"type":"gold","amount":7},"1":null},
+            "estate_items":{"items":{"0":{"type":"estate","amount":1},"1":false}},
+            "trinkets":{"items":{"0":42}}}}
+            """)!.AsObject();
+        var raid = JsonNode.Parse("""
+            {"base_root":{"party":{"inventory":{"items":{"0":{"type":"estate","amount":1},"1":[]}}}}}
+            """)!.AsObject();
+        var wallet = town["base_root"]!["wallet"]!.AsObject();
+        var storage = town["base_root"]!["estate_items"]!["items"]!.AsObject();
+        var bag = raid["base_root"]!["party"]!["inventory"]!["items"]!.AsObject();
+        storage["0"]!["id"] = id;
+        bag["0"]!["id"] = id;
+        var estate = QuantityItemCatalog.Load(content, town);
+        var backpack = QuantityItemCatalog.LoadRaid(content, raid);
+        var gold = estate.Items.Single(item => item.InventoryType == "gold");
+        var stored = estate.Items.Single(item => item.ItemId == id && item.StorageKind == QuantityItemStorageKind.EstateItems);
+        var carried = backpack.Items.Single(item => item.ItemId == id && item.InventoryType == "estate");
+        Assert(gold.CurrentAmount == 7 && stored.CurrentAmount == 1 && carried.CurrentAmount == 1 &&
+            estate.Issues.Contains(JsonSupport.InvalidObjectEntry(wallet, "1")) &&
+            estate.Issues.Contains(JsonSupport.InvalidObjectEntry(storage, "1")) &&
+            backpack.Issues.Contains(JsonSupport.InvalidObjectEntry(bag, "1")) && backpack.RaidOccupiedSlots == 2,
+            "Catalogs must report malformed entries without hiding readable stacks or treating occupied slots as empty.");
+
+        void Reject(Action action, JsonObject items, string key = "1")
+        {
+            var error = CaptureSaveFailure(action);
+            Assert(error is InvalidDataException && error.Message == JsonSupport.InvalidObjectEntry(items, key),
+                $"Expected the path of the invalid entry in {items.GetPath()}, got {error.Message}.");
+        }
+        Reject(() => QuantityItemSaveEditor.SetAmount(town, gold, 8), wallet);
+        Reject(() => QuantityItemSaveEditor.SetAmount(town, stored, 2), storage);
+        Reject(() => RaidInventorySaveEditor.SetAmount(raid, carried, 2, 40), bag);
+        Reject(() => RaidInventorySaveEditor.CountAmount(raid, carried, 40), bag);
+        var trinkets = town["base_root"]!["trinkets"]!["items"]!.AsObject();
+        Reject(() => TrinketSaveEditor.Summarize(town), trinkets, "0");
+        Reject(() => TrinketSaveEditor.AddCopies(town, trinket, 1, 100), trinkets, "0");
+        wallet.Remove("1");
+        var refreshed = QuantityItemCatalog.RefreshSavedAmounts(content, estate, town, "repaired");
+        Assert(!refreshed.Issues.Contains(JsonSupport.InvalidObjectEntry(wallet, "1")) &&
+            refreshed.Issues.Contains(JsonSupport.InvalidObjectEntry(storage, "1")) &&
+            QuantityItemSaveEditor.SetAmount(town, gold, 8).Preview.ExistingAmount == 7,
+            "Repairing the wallet must clear only its warning and allow wallet edits.");
+        Console.WriteLine("PASS: readable inventory entries, per-collection diagnostics and isolated quantity/trinket write guards.");
+    }
+
     private static async Task VerifyInventoryPersistenceAsync(string root, string kind, DsonSaveCodec codec)
     {
         var contentRoot = Path.Combine(root, "content");
@@ -83,6 +131,7 @@ internal static partial class ContractSuite
         var town = QuantityItemCatalog.Load(content, estate);
         var raidCatalog = QuantityItemCatalog.LoadRaid(content, raid);
         var trinkets = TrinketCatalog.Load(content);
+        if (kind == "base") VerifyInventoryCollections(content, ascii, trinkets.Trinkets.Single(item => item.Id == ascii));
 
         foreach (var id in validIds.Concat(invalidIds))
         {

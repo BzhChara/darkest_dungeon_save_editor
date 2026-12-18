@@ -12,10 +12,9 @@ public static class TrinketSaveEditor
         var items = JsonSupport.RequireObject(baseRoot, "trinkets", "items");
         var ids = new HashSet<uint>();
         var copies = 0;
-        foreach (var pair in items)
+        foreach (var item in JsonSupport.SavedObjects(items))
         {
-            if (pair.Value is not JsonObject item ||
-                NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) != TrinketTypeHash)
+            if (NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) != TrinketTypeHash)
             {
                 continue;
             }
@@ -95,8 +94,7 @@ public static class TrinketSaveEditor
     private static int CountCopiesInItems(JsonObject items, string trinketId)
     {
         var hash = NativeResourceIdentity.HashCString(trinketId);
-        return items.Count(pair =>
-            pair.Value is JsonObject item &&
+        return JsonSupport.SavedObjects(items).Count(item =>
             NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "type")) == TrinketTypeHash &&
             NativeInventoryIdentity.HashSavedField(JsonSupport.ReadRawString(item, "id")) == hash);
     }

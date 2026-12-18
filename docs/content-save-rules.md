@@ -295,6 +295,7 @@ It is also not a raid-reachability or unconditional catalog-hiding flag. A defin
 ### 4.4 Raid write rules
 
 - The input remains an absolute total for the exact `(type, id)` identity across all matching bag stacks.
+- Slot keys must be decimal integers from zero through the active `raid.max_slots` minus one, with no leading zeros. The catalog reports invalid slots and excludes them from occupancy and item totals. Editing the bag, verifying the encoded result and checking a gather objective all require valid slot keys. The editor leaves any invalid entries in the original save untouched.
 - Increasing first fills existing matching stacks up to the active `.base_stack_limit`, then creates the minimum required new stacks in the lowest numbered empty slots.
 - Resolve inventory config files through the base/DLC/Mod overlay, then apply `.max_slots` assignments for the exact type `raid` in native file/record order. A later assignment replaces the prior value; omission retains it. Do not select a highest-priority Mod again across different files. Unknown, invalid final, ambiguous-path, or changed capacity disables the write rather than assuming 16 or reviving an earlier value. See [inventory config semantics](resource-duplicate-semantics.md#7-inventory-system-capacity).
 - No occupied slot is replaced. If the requested total needs more stacks than the available slots, preview fails with a concise full-bag message.

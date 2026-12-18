@@ -52,8 +52,6 @@ public static partial class QuantityItemCatalog
         var definitions = LoadDefinitions(content, scene, issues, failures, walletVariants);
         var references = QuantityItemReferenceAnalyzer.Analyze(content, walletVariants ?? definitions, scene, issues);
         var saveIssues = new List<string>();
-        var items = MergeSavedItems(content, root, scene, definitions, failures.Count > 0,
-            issues, saveIssues, out var occupiedSlots, references);
         RaidInventoryStorageDefinition? storage = null;
         if (scene == QuantityItemSaveContext.Raid)
         {
@@ -61,6 +59,8 @@ public static partial class QuantityItemCatalog
             storage = raid.Storage;
             issues.AddRange(raid.Issues);
         }
+        var items = MergeSavedItems(content, root, scene, storage?.MaxSlots, definitions, failures.Count > 0,
+            issues, saveIssues, out var occupiedSlots, references);
         var resources = issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return new QuantityItemCatalogResult(items, CombineIssues(resources, saveIssues), hash)
         {

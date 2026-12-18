@@ -11,9 +11,13 @@ internal sealed partial class TownEventInitializer
         // have already been delivered. Only roll the newly added event slots.
         var choices = StagecoachUpgrades()
             .Where(upgrade => Purchased(saves, upgrade)).ToArray();
-        var weights = choices.Select(choice => choice["chance"]?.GetValue<double>() ?? 0).ToArray();
-        if (weights.Any(weight => !double.IsFinite(weight) || weight < 0))
-            throw new InvalidDataException("Invalid stagecoach upgrade chance.");
+        var weights = choices.Select(choice =>
+        {
+            if (!choice.TryGetPropertyValue("chance", out var chance)) return 0d;
+            if (chance is JsonValue value && value.TryGetValue<double>(out var weight) && double.IsFinite(weight) && weight >= 0)
+                return weight;
+            throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitField", "chance"));
+        }).ToArray();
         var roll = _random.NextDouble() * Math.Max(1, weights.Sum());
         for (var index = 0; index < choices.Length; index++)
         {
@@ -27,14 +31,20 @@ internal sealed partial class TownEventInitializer
     {
         var eligible = EligibleRecruitClasses(saves);
         var deck = JsonSupport.RequireObject(Root(saves, "town"), "buildings", "stage_coach", "store", "hero_recruit", "deck_history_version_0");
-        var option = Root(saves, "game")["profile_options"]?["values"]?["deck_based_stage_coach"];
-        var useDeck = option switch
+        // An exhausted deck can be cleared, including entries for classes outside today's pool.
+        foreach (var entry in JsonSupport.SavedObjects(deck))
+            if (JsonSupport.ReadInt(entry, "count") is null or < 0)
+                throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitField", entry.GetPath() + ".count"));
+        int DrawCount(string key) => deck[key] is JsonObject entry ? TownEventSaveEditor.RequiredInt(entry, "count") : 0;
+
+        var options = Root(saves, "game")["profile_options"]?["values"];
+        var useDeck = true;
+        if (options is not null && options.AsObject().TryGetPropertyValue("deck_based_stage_coach", out var option))
         {
-            null => true,
-            JsonArray { Count: 2 } values => values[0]!.GetValue<bool>(),
-            JsonValue value when value.TryGetValue<bool>(out var enabled) => enabled,
-            _ => throw new InvalidDataException("Invalid stagecoach deck option.")
-        };
+            if (option is JsonArray { Count: 2 } values) option = values[0];
+            if (option is not JsonValue value || !value.TryGetValue(out useDeck))
+                throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitField", "deck_based_stage_coach"));
+        }
         var weights = new double[eligible.Length];
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -53,9 +63,9 @@ internal sealed partial class TownEventInitializer
                         cards -= reductionCards;
                 }
                 var key = Hash(hero.Id).ToString(CultureInfo.InvariantCulture);
-                var used = (deck[key] as JsonObject) is { } entry ? TownEventSaveEditor.RequiredInt(entry, "count") : 0;
+                var used = DrawCount(key);
                 var chance = generation.CardChance ?? throw new InvalidDataException("Missing hero deck chance.");
-                if (cards < 0 || chance < 0 || !double.IsFinite(chance) || used < 0)
+                if (cards < 0 || chance < 0 || !double.IsFinite(chance))
                     throw new InvalidDataException("Invalid hero deck.");
                 weights[index] = useDeck ? Math.Max(0, cards - used) * chance : 1;
             }
@@ -73,9 +83,15 @@ internal sealed partial class TownEventInitializer
         }
         var selected = eligible[choice];
         var selectedKey = Hash(selected.Id).ToString(CultureInfo.InvariantCulture);
-        var previous = (deck[selectedKey] as JsonObject) is { } saved ? TownEventSaveEditor.RequiredInt(saved, "count") : 0;
-        deck[selectedKey] = new JsonObject { ["count"] = checked(previous + 1) };
+        deck[selectedKey] = new JsonObject { ["count"] = checked(DrawCount(selectedKey) + 1) };
         return selected;
+    }
+
+    private static int ExtraRecruitCount(JsonObject upgrade, string field, int maximum = int.MaxValue)
+    {
+        if (!upgrade.ContainsKey(field)) return 0;
+        return JsonSupport.ReadInt(upgrade, field) is int count && count >= 0 && count <= maximum
+            ? count : throw new InvalidDataException(EditorText.Format("TownEvent_InvalidRecruitField", field));
     }
 
     private (IReadOnlyList<string> Combat, IReadOnlyList<string> Camping) AddExtraRecruitSkills(
@@ -84,8 +100,7 @@ internal sealed partial class TownEventInitializer
         if (upgrade is null) return ([], []);
         string[] Pick(IEnumerable<string> all, IReadOnlyCollection<string> unlocked, string countKey)
         {
-            var count = JsonSupport.ReadInt(upgrade, countKey) ?? 0;
-            if (count < 0) throw new InvalidDataException("Negative additional recruit skill count.");
+            var count = ExtraRecruitCount(upgrade, countKey);
             return all.Where(id => !unlocked.Contains(id, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)
                 .OrderBy(_ => _random.Next()).Take(count).ToArray();
         }

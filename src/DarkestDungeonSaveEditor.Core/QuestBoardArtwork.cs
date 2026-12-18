@@ -50,9 +50,24 @@ public static class QuestBoardArtwork
         NativeContentFileResolver.ResolveOpenRequests(sources, requests, "Quest board artwork", issues, manifests)
             .ToDictionary(pair => pair.Key, pair => pair.Value.Path, StringComparer.Ordinal);
 
-    internal static QuestBoardQuest WithResolvedIcon(QuestBoardQuest quest, IReadOnlyDictionary<string, string> images) =>
-        quest with { IconPath = quest.IsPlotQuest && images.ContainsKey(QuestArt + $"quest_select_{quest.Id}.png")
-            ? QuestArt + $"quest_select_{quest.Id}.png" : QuestArt + $"quest_select_{quest.Type}_{quest.Difficulty}.png" };
+    private static string IconPath(QuestBoardQuest quest, IReadOnlyDictionary<string, string> images) =>
+        quest.IsPlotQuest && images.ContainsKey(QuestArt + $"quest_select_{quest.Id}.png")
+            ? QuestArt + $"quest_select_{quest.Id}.png" : QuestArt + $"quest_select_{quest.Type}_{quest.Difficulty}.png";
+
+    private static IReadOnlyList<QuestBoardTemplate> BindTemplates(
+        IReadOnlyList<QuestBoardTemplate> templates, IReadOnlyDictionary<string, string> images)
+    {
+        QuestBoardTemplate[]? updated = null;
+        for (var i = 0; i < templates.Count; i++)
+        {
+            var entry = templates[i];
+            var icon = IconPath(entry.Quest, images);
+            if (icon == entry.Quest.IconPath) continue;
+            updated ??= templates.ToArray();
+            updated[i] = entry with { Quest = entry.Quest with { IconPath = icon } };
+        }
+        return updated ?? templates;
+    }
 
     internal static (QuestBoardSnapshot Board, QuestBoardEditCatalog? Catalog) Refresh(
         IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot board, QuestBoardEditCatalog? catalog)
@@ -65,9 +80,9 @@ public static class QuestBoardArtwork
         if (catalog is not null)
             catalog = catalog with
             {
-                Templates = catalog.Templates.Select(entry => entry with { Quest = WithResolvedIcon(entry.Quest, images) }).ToArray(),
+                Templates = BindTemplates(catalog.Templates, images),
                 ImagePaths = images,
-                Issues = catalog.Issues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
+                Issues = catalog.DefinitionIssues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
             };
         return (BindBoard(board, images, issues), catalog);
     }
@@ -100,7 +115,7 @@ public static class QuestBoardArtwork
         IReadOnlyDictionary<string, string> images, List<string> issues) =>
         board with
         {
-            Quests = board.Quests.Select(quest => WithResolvedIcon(quest, images)).ToArray(),
+            Quests = board.Quests.Select(quest => quest with { IconPath = IconPath(quest, images) }).ToArray(),
             ImagePaths = images,
             Issues = board.Issues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
         };

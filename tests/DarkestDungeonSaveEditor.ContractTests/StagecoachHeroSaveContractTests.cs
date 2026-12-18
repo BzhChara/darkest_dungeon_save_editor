@@ -90,6 +90,26 @@ internal static partial class ContractSuite
       }
     }
     """) as JsonObject ?? throw new InvalidDataException("Stagecoach mutation upgrades fixture is invalid.");
+        foreach (var collection in new[] { "heroes", "store", "generated" })
+        {
+            var town = existingCandidateTown.DeepClone().AsObject();
+            var roster = existingCandidateRoster.DeepClone().AsObject();
+            var store = town["base_root"]!["buildings"]!["stage_coach"]!["store"]!;
+            var target = collection switch
+            {
+                "heroes" => roster["base_root"]!["heroes"]!,
+                "store" => store,
+                _ => store["shard_hero_recruit"]!["generated"]!
+            };
+            target["10"] = 42;
+            var analysis = CaptureSaveFailure(() => StagecoachHeroSaveEditor.AnalyzeQuirkLimits(
+                town, roster, contextLimitedCandidate.Candidate, heroCatalog.InitialQuirks));
+            var addition = CaptureSaveFailure(() => StagecoachHeroSaveEditor.AddCandidate(
+                town, roster, existingCandidateUpgrades, stagecoachCandidate, levelFourCandidate.UpgradePurchases));
+            Assert(analysis is InvalidDataException && addition is InvalidDataException && analysis.Message == addition.Message &&
+                analysis.Message.Contains(target.GetPath() + ".10", StringComparison.Ordinal),
+                "Quirk analysis and candidate insertion must identify the same malformed member in " + collection);
+        }
         var contextualLimitPreviews = StagecoachHeroSaveEditor.AnalyzeQuirkLimits(
             existingCandidateTown,
             existingCandidateRoster,
@@ -278,6 +298,17 @@ internal static partial class ContractSuite
         Assert(
             collidingTreeIdsBlocked,
             "Different upgrade tree ids with the same game hash must be rejected even when their requirement codes differ.");
+
+        var lastUpgrade = existingCandidateUpgrades.DeepClone().AsObject();
+        var records = lastUpgrade["base_root"]!["purchases"]!.AsObject();
+        records["2147483646"] = records["7"]!.DeepClone();
+        var finalKey = StagecoachHeroSaveEditor.AddCandidate(existingCandidateTown, existingCandidateRoster,
+            lastUpgrade, stagecoachCandidate, [new HeroUpgradePurchase("tree_1e", "0")]);
+        Assert(finalKey.UpdatedUpgrades["base_root"]!["purchases"]!["2147483647"]!["instance_number"]!.GetValue<int>() == 364 &&
+            CaptureSaveFailure(() => StagecoachHeroSaveEditor.AddCandidate(existingCandidateTown, existingCandidateRoster,
+                lastUpgrade, stagecoachCandidate, levelFourCandidate.UpgradePurchases)) is InvalidDataException &&
+            !records.ContainsKey("2147483647"),
+            "Upgrade allocation must permit the final key and reject overflow without changing the input.");
 
         var invalidGuidRoster = JsonNode.Parse(
             """

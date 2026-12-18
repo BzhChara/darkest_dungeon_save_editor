@@ -14,7 +14,7 @@ public static partial class QuantityItemCatalog
         // Keep diagnostics for reused definitions and translations. Recompute saved-entry warnings.
         var newResourceIssues = new List<string>();
         var saveIssues = new List<string>();
-        var items = MergeSavedItems(content, saveRoot, cached.SaveContext, cached.Items,
+        var items = MergeSavedItems(content, saveRoot, cached.SaveContext, cached.RaidStorage?.MaxSlots, cached.Items,
             cached.DefinitionReadFailures.Count > 0, newResourceIssues, saveIssues, out var occupiedSlots);
         var resources = CombineIssues(cached.ResourceIssues, newResourceIssues);
         return cached with
@@ -31,13 +31,13 @@ public static partial class QuantityItemCatalog
         added.Count == 0 ? existing : existing.Union(added, StringComparer.OrdinalIgnoreCase).ToArray();
 
     private static QuantityItemDefinition[] MergeSavedItems(ActiveContentSnapshot content, JsonObject root,
-        QuantityItemSaveContext scene, IReadOnlyList<QuantityItemDefinition> definitions, bool incomplete,
+        QuantityItemSaveContext scene, int? raidCapacity, IReadOnlyList<QuantityItemDefinition> definitions, bool incomplete,
         List<string> resourceIssues, List<string> saveIssues, out int occupiedSlots,
         IReadOnlyDictionary<string, QuantityItemReferenceAnalysis>? references = null)
     {
         var raid = scene == QuantityItemSaveContext.Raid;
         occupiedSlots = 0;
-        var entries = raid ? ReadSavedRaidEntries(root, saveIssues, out occupiedSlots) : ReadSavedEntries(root, saveIssues);
+        var entries = raid ? ReadSavedRaidEntries(root, raidCapacity, saveIssues, out occupiedSlots) : ReadSavedEntries(root, saveIssues);
         var saved = entries.GroupBy(entry => entry.NativeIdentity).ToDictionary(group => group.Key,
             group => (Entry: group.First(), Count: group.Count(),
                 Amount: SumAmounts(group.Select(entry => entry.Amount), group.Key)));

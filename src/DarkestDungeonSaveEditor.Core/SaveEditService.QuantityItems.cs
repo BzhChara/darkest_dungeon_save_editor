@@ -47,9 +47,9 @@ public sealed partial class SaveEditService
                 : EditorText.Get("SaveEditService_QuantityItems_002"));
         }
         ValidateQuantityItemSaveContext(profile, saveContext);
-        var manifestFingerprints = CaptureManifestFingerprints(activeContent.Sources);
         var readFailures = new List<string>();
-        var currentDefinitions = QuantityItemCatalog.LoadDefinitions(activeContent, saveContext, readFailures: readFailures);
+        var (currentDefinitions, raidStorage, manifestFingerprints) =
+            ReadQuantityItemInputs(activeContent, saveContext, readFailures);
         ValidateManifestFingerprints(
             manifestFingerprints,
             "after the quantity-item catalog was loaded; reload the content catalog");
@@ -73,12 +73,10 @@ public sealed partial class SaveEditService
                 "The selected quantity-item definition changed after the catalog was loaded; reload the content catalog.");
         }
 
-        RaidInventoryStorageDefinition? raidStorage = null;
-        if (saveContext == QuantityItemSaveContext.Raid)
+        if (saveContext == QuantityItemSaveContext.Raid && raidStorage is null)
         {
-            raidStorage = RaidInventoryStorageCatalog.Load(activeContent).Storage
-                ?? throw new InvalidOperationException(
-                    "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics.");
+            throw new InvalidOperationException(
+                "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics.");
         }
 
         var itemSourceSha256 = item.IsSaveOnly ? string.Empty : ComputeSha256(item.SourcePath);
@@ -133,7 +131,7 @@ public sealed partial class SaveEditService
         await _codec.DecodeAsync(encodedPath, roundTripPath, cancellationToken).ConfigureAwait(false);
         var roundTripRoot = JsonSupport.ReadObject(roundTripPath);
         var roundTripAmount = saveContext == QuantityItemSaveContext.Raid
-            ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item)
+            ? RaidInventorySaveEditor.CountAmount(roundTripRoot, item, raidStorage!.MaxSlots)
             : QuantityItemSaveEditor.CountAmount(roundTripRoot, item);
         if (roundTripAmount != targetAmount || !JsonNode.DeepEquals(updatedRoot, roundTripRoot))
         {
@@ -217,6 +215,22 @@ public sealed partial class SaveEditService
 
     }
 
+    private static (IReadOnlyList<QuantityItemDefinition> Definitions, RaidInventoryStorageDefinition? Storage,
+        IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadQuantityItemInputs(
+        ActiveContentSnapshot content, QuantityItemSaveContext context, List<string> readFailures,
+        IReadOnlyList<PreparedContentFileFingerprint>? expected = null)
+    {
+        // Both inventory queries use the same suffix. Hash all bytes, but validate
+        // only their paths. The preview's final on-disk check runs outside this scope.
+        using var check = CatalogBuild.BeginManifestCheck(out var manifests, "darkest");
+        if (expected is not null)
+            ValidateManifestFingerprints(expected, "after preview; prepare a new preview", manifests);
+        var fingerprints = expected ?? CaptureManifestFingerprints(content.Sources, manifests);
+        var definitions = QuantityItemCatalog.LoadDefinitions(content, context, readFailures: readFailures);
+        var storage = context == QuantityItemSaveContext.Raid ? RaidInventoryStorageCatalog.Load(content).Storage : null;
+        return (definitions, storage, fingerprints);
+    }
+
     private static void ValidateQuantityItemContentGuard(PreparedQuantityItemEdit prepared)
     {
         ActiveContentResolver.ValidateSourceBindings(prepared.ContentGuard.Resolution, prepared.ContentGuard.Sources);
@@ -231,9 +245,6 @@ public sealed partial class SaveEditService
                 "The active Mod/DLC configuration changed after preview; prepare a new preview.");
         }
 
-        ValidateManifestFingerprints(
-            prepared.ContentGuard.ManifestFingerprints,
-            "after preview; prepare a new preview");
         NativeInventoryIdentity.RequireWritable(prepared.Item.SaveIdentityIssue);
         var currentSnapshot = new ActiveContentSnapshot(
             prepared.Profile,
@@ -245,12 +256,10 @@ public sealed partial class SaveEditService
             0,
             prepared.ContentGuard.SourceGameSha256);
         var readFailures = new List<string>();
-        var currentDefinitions = QuantityItemCatalog.LoadDefinitions(
-            currentSnapshot,
-            prepared.ContentGuard.SaveContext, readFailures: readFailures);
+        var (currentDefinitions, currentStorage, _) = ReadQuantityItemInputs(currentSnapshot,
+            prepared.ContentGuard.SaveContext, readFailures, prepared.ContentGuard.ManifestFingerprints);
         if (prepared.ContentGuard.SaveContext == QuantityItemSaveContext.Raid)
         {
-            var currentStorage = RaidInventoryStorageCatalog.Load(currentSnapshot).Storage;
             if (currentStorage is null ||
                 currentStorage.MaxSlots != prepared.ContentGuard.RaidInventoryCapacity ||
                 !Path.GetFullPath(currentStorage.SourcePath).Equals(

@@ -146,6 +146,54 @@ internal static partial class ContractSuite
         Assert(raidRejected && raidJson["base_root"]!["party"]!["inventory"]!["items"]!.AsObject().Count == 0,
             "One item beyond the parsed capacity must reject without mutating the input save.");
 
+        var sparseRaid = raidJson.DeepClone().AsObject();
+        var bag = sparseRaid["base_root"]!["party"]!["inventory"]!["items"]!.AsObject();
+        var stack = new JsonObject { ["type"] = "provision", ["id"] = "food", ["amount"] = 1 };
+        bag["1"] = stack;
+        var valid = QuantityItemCatalog.LoadRaid(content, sparseRaid);
+        var filled = RaidInventorySaveEditor.SetAmount(sparseRaid, item, 3, raidCapacity).UpdatedRoot;
+        Assert(valid.RaidOccupiedSlots == 1 && valid.Items.Single().CurrentAmount == 1 &&
+            filled["base_root"]!["party"]!["inventory"]!["items"]!["0"]!["amount"]!.GetValue<int>() == 1 &&
+            RaidInventorySaveEditor.CountAmount(filled, item, raidCapacity) == 3,
+            "The last addressable slot remains usable and a new stack fills the first hole.");
+        var refreshed = valid;
+        foreach (var key in new[] { "2", "01", "-1", " 1", "2147483648" })
+        {
+            bag.Clear();
+            bag[key] = stack;
+            var original = sparseRaid.ToJsonString();
+            var loaded = QuantityItemCatalog.LoadRaid(content, sparseRaid);
+            refreshed = QuantityItemCatalog.RefreshSavedAmounts(content, refreshed, sparseRaid, "changed");
+            var issue = EditorText.Format("Inventory_InvalidSlot", bag.GetPath(), key, raidCapacity - 1);
+            foreach (var catalog in new[] { loaded, refreshed })
+                Assert(catalog.RaidOccupiedSlots == 0 && !catalog.Items.Any(entry => entry.CurrentAmount > 0) &&
+                    catalog.Issues.Contains(issue), "Invalid raid slots must not count during either load or refresh.");
+            foreach (var target in new[] { 0, 2, 3 })
+                Assert(CaptureSaveFailure(() => RaidInventorySaveEditor.SetAmount(sparseRaid, item, target, raidCapacity))
+                    is InvalidDataException error && error.Message == issue,
+                    "Deletion, topping up an existing stack and adding a stack must check the same inventory bounds.");
+            Assert(CaptureSaveFailure(() => RaidInventorySaveEditor.CountAmount(sparseRaid, item, raidCapacity))
+                is InvalidDataException && sparseRaid.ToJsonString() == original,
+                "Roundtrip verification must reject the same invalid slot and preserve the input.");
+        }
+        bag.Clear();
+        bag["1"] = stack;
+        var repaired = QuantityItemCatalog.RefreshSavedAmounts(content, refreshed, sparseRaid, "restored");
+        Assert(repaired.RaidOccupiedSlots == 1 && repaired.Items.Single().CurrentAmount == 1 &&
+            repaired.Issues.SequenceEqual(valid.Issues),
+            "A later valid backpack must show its full quantity.");
+        WriteMultiMash(baseRoot, lastPath, Both(".max_slots invalid"));
+        bag["1"]!["amount"] = 2;
+        bag["01"] = stack.DeepClone();
+        bag["01"]!["amount"] = 4;
+        var unresolved = QuantityItemCatalog.LoadRaid(content, sparseRaid);
+        var formatIssue = EditorText.Format("Inventory_InvalidSlotFormat", bag.GetPath(), "01");
+        foreach (var catalog in new[] { unresolved, QuantityItemCatalog.RefreshSavedAmounts(content, unresolved, sparseRaid, "alias") })
+            Assert(catalog.RaidStorage is null && catalog.RaidOccupiedSlots == 1 && catalog.Items.Single().CurrentAmount == 2 &&
+                catalog.Issues.Contains(formatIssue), "Unknown capacity must not let a malformed slot alias double the count.");
+        WriteMultiMash(baseRoot, lastPath, string.Empty);
+        Console.WriteLine("PASS: raid slot bounds agree on load, refresh, stack edits, deletion and roundtrip counts.");
+
         var townCapacity = TrinketStorageCatalog.Load(content).Storage!.MaxSlots;
         var trinket = new TrinketDefinition("capacity_ring", "common", null, 100, "base", first, false, [], false, ["base"]);
         var townJson = JsonNode.Parse("""{"base_root":{"trinkets":{"items":{}}}}""")!.AsObject();

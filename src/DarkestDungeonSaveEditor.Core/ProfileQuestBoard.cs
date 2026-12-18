@@ -38,13 +38,12 @@ internal sealed class ProfileQuestBoard
         var resources = !contentChanged && _resources is not null
             ? _resources with { Extended = false } : new QuestBoardSnapshotReader.ResourceCache();
         var board = await ReadBoardAsync(files, questHash, resources).ConfigureAwait(false);
-        // Inspection already verified the previous image set. Rebind saved rows without
-        // reopening those files or recreating picker templates when the requests match.
-        if (!contentChanged && prior?.QuestBoardCatalog is { } cached &&
-            QuestBoardArtwork.TryBindExisting(board, cached, _townArtwork, out _) is { } bound)
-            return new(bound, cached, resources, _townArtwork, Refreshed: true, ReadDefinitions: resources.Extended);
+        // The saved rows determine which images are needed, not the available templates.
+        var catalog = contentChanged ? null : prior?.QuestBoardCatalog;
+        if (catalog is not null && QuestBoardArtwork.TryBindExisting(board, catalog, _townArtwork, out _) is { } bound)
+            return new(bound, catalog, resources, _townArtwork, Refreshed: true, ReadDefinitions: resources.Extended);
 
-        QuestBoardEditCatalog? catalog = QuestBoardEditCatalog.Load(files.Content, resources);
+        catalog ??= QuestBoardEditCatalog.Load(files.Content, resources);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
         // Restoring a missing quest file in town still requires a full refresh.
