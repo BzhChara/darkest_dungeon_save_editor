@@ -18,7 +18,7 @@ Download a **Windows x64 ZIP** from [GitHub Releases](https://github.com/BzhChar
 
 See [Installation and first use](docs/release-installation.md) for requirements, checksum verification, backups and updates. This is a prerelease: keep a separate save backup and check the selected profile before editing. The **Source code** archives on GitHub require building the project.
 
-The current source version is `0.1.0-beta.10`. This prerelease fixes a Mod manifest error that could stop save loading and retires the optional MO2 components. [Read the beta.10 release notes](docs/releases/v0.1.0-beta.10.md).
+The current source version is `0.1.0-beta.11`. This prerelease adds multi-selection for items, trinkets and heroes, reduces repeated work during synchronization and updates editor-placed battles across saved expeditions. [Read the beta.11 release notes and upgrade guidance](docs/releases/v0.1.0-beta.11.md).
 
 ## License
 
