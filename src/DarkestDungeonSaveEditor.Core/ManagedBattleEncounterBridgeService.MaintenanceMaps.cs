@@ -9,8 +9,19 @@ public sealed partial class ManagedBattleEncounterBridgeService
     private sealed record MapMaintenance(BattleMapSnapshot Snapshot, string RelativeDirectory, bool Active,
         IReadOnlyList<BattleChange> Changes, IReadOnlyList<EditorBattlePlacement> Survivors);
 
+    private static IEnumerable<(string Relative, bool Active)> MaintenanceMaps(SaveProfile profile, bool inRaid)
+    {
+        if (inRaid) yield return (profile.RaidSaveRelativeDirectory, true);
+        foreach (var retained in ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory))
+        {
+            if (inRaid && retained.MapPath.Equals(profile.MapSavePath, StringComparison.OrdinalIgnoreCase)) continue;
+            yield return (retained.RelativeDirectory, false);
+        }
+    }
+
     private async Task<List<MapMaintenance>> PlanMapsAsync(ActiveContentSnapshot finalContent, SaveProfile profile,
-        bool inRaid, Dictionary<(string Dungeon, int Difficulty, int Type), HashSet<int>> oldBridgeBindings,
+        EditorBattleHistory history, IReadOnlyList<(string Relative, bool Active)> locations,
+        Dictionary<(string Dungeon, int Difficulty, int Type), HashSet<int>> oldBridgeBindings,
         HashSet<(string Dungeon, int Difficulty, int Type)> affectedBridgeTables,
         Dictionary<string, string> originalFiles, List<string> reasons, CancellationToken token)
     {
@@ -19,12 +30,16 @@ public sealed partial class ManagedBattleEncounterBridgeService
         var tables = new Dictionary<(string, int, int), IReadOnlyList<BattleEncounterDefinition>>();
         var foreign = finalContent.Sources.Where(source => IsOtherLocalBridge(profile, source)).ToArray();
 
-        void Inspect(BattleMapSnapshot map, string relative, bool active)
+        foreach (var (relative, active) in locations)
         {
+            var map = active
+                ? await reader.LoadAsync(profile.ProfileDirectory, token).ConfigureAwait(false)
+                : await reader.LoadPersistentAsync(profile.ProfileDirectory, relative, token).ConfigureAwait(false);
             // Even an unchanged pair can be a dependency of a package update.
             originalFiles[map.MapSavePath] = map.MapSha256;
             originalFiles[map.RaidSavePath] = map.RaidSha256;
-            var placements = EditorBattleHistory.Read(_locations, profile, map, token);
+            token.ThrowIfCancellationRequested();
+            var placements = history.ForMap(map);
             foreach (var area in map.Areas)
             foreach (var tile in area.Tiles)
             {
@@ -61,17 +76,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
             if (changes.Count > 0) plans.Add(new(map, relative, active, changes, survivors));
         }
 
-        if (inRaid)
-        {
-            var current = await reader.LoadAsync(profile.ProfileDirectory, token).ConfigureAwait(false);
-            Inspect(current, profile.RaidSaveRelativeDirectory, true);
-        }
-        foreach (var retained in ProfileSaveFiles.PersistentMaps(profile.ProfileDirectory))
-        {
-            if (inRaid && retained.MapPath.Equals(profile.MapSavePath, StringComparison.OrdinalIgnoreCase)) continue;
-            var map = await reader.LoadPersistentAsync(profile.ProfileDirectory, retained.RelativeDirectory, token).ConfigureAwait(false);
-            Inspect(map, retained.RelativeDirectory, false);
-        }
         return plans;
     }
 

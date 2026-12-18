@@ -409,6 +409,7 @@ internal static partial class ContractSuite
             contentRaceWasBlocked,
             "A Mod manifest writer triggered by the prepared temporary file must be blocked until replacement completes.");
         var commit = guardedCommit ?? throw new InvalidOperationException("The guarded trinket commit did not complete.");
+        VerifySaveJournal(commit.BackupDirectory, "add-trinket");
         Assert(File.Exists(Path.Combine(commit.BackupDirectory, "persist.estate.json")), "Estate backup is missing.");
         Assert(File.Exists(Path.Combine(commit.BackupDirectory, "backup-manifest.json")), "Backup manifest is missing.");
         Assert(File.Exists(Path.Combine(commit.BackupDirectory, "commit-result.json")), "Commit result is missing.");

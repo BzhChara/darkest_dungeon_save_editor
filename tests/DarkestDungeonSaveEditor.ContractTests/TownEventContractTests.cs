@@ -304,11 +304,16 @@ internal static partial class ContractSuite
             var writes = 0;
             fixture.Service.AfterTargetReplace = _ => { if (++writes == failureIndex) throw new IOException("injected event write failure"); };
             var failed = false;
-            try { await fixture.Service.CommitAsync(prepared); } catch (Exception) { failed = true; }
+            try { await fixture.Service.CommitAsync(prepared); }
+            catch (InvalidOperationException error) when (error.Message.Contains("replace-town-event", StringComparison.Ordinal))
+            {
+                failed = true;
+            }
             Assert(failed && before.All(pair => ComputeSha256(Path.Combine(fixture.Content.Profile.ProfileDirectory, pair.Key)) == pair.Value), "A failure after each replaced file must restore every original file.");
         }
         fixture.Service.AfterTargetReplace = null;
         var result = await fixture.Service.CommitAsync(prepared);
+        VerifySaveJournal(result.BackupDirectory, "replace-town-event", prepared.Files.Select(file => file.FileName).ToArray());
         Assert(Directory.Exists(result.BackupDirectory) && before.All(pair => ComputeSha256(Path.Combine(result.BackupDirectory, pair.Key)) == pair.Value), "Successful write retains a complete verified backup.");
         var repeatFailed = false;
         try { await fixture.Service.CommitAsync(prepared); } catch (InvalidOperationException) { repeatFailed = true; }

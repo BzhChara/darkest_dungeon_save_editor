@@ -104,6 +104,57 @@ public sealed partial class SaveEditService
         }
     }
 
+    private static void ValidateUnchangedDuringCopy(
+        string livePath,
+        string sourceCopyPath,
+        string originalHash,
+        string saveLabel)
+    {
+        var copyHash = ComputeSha256(sourceCopyPath);
+        var currentHash = ComputeSha256(livePath);
+        if (!copyHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||
+            !currentHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"The {saveLabel} save changed while the edit workspace was being prepared.");
+        }
+    }
+
+    private static string GetProfileSavePath(SaveProfile profile, string fileName)
+    {
+        return Path.GetFullPath(Path.Combine(profile.ProfileDirectory, fileName));
+    }
+
+    private static void ValidateRequiredSaveFile(string path, string fileName)
+    {
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException($"{fileName} was not found in the selected profile.", path);
+        }
+    }
+
+    private static void ValidatePreparedFile(
+        SaveProfile profile,
+        PreparedSaveFile preparedFile,
+        string expectedFileName)
+    {
+        var expectedPath = GetProfileSavePath(profile, expectedFileName);
+        if (!preparedFile.FileName.Equals(expectedFileName, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFullPath(preparedFile.TargetPath).Equals(expectedPath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Prepared {expectedFileName} target is outside the selected profile directory.");
+        }
+
+        ValidateRequiredSaveFile(expectedPath, expectedFileName);
+        if (!File.Exists(preparedFile.EncodedPath))
+        {
+            throw new FileNotFoundException(
+                $"Prepared encoded {expectedFileName} was not found.",
+                preparedFile.EncodedPath);
+        }
+    }
+
     private static void ValidateActiveContentSnapshot(
         SaveProfile profile,
         ActiveContentSnapshot activeContent)

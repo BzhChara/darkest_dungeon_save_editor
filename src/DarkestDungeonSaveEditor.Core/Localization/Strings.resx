@@ -1714,18 +1714,6 @@ Backup directory:
     <value>The save changed and is synchronizing automatically. Generate a new preview after synchronization; no catalog reload is needed.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_State_006">
-    <value>Profile state changed and is synchronizing automatically. Generate a new preview shortly.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_State_007">
-    <value>The profile's town/raid state or item quantities changed. Synchronizing automatically.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_State_008">
-    <value>The profile's item quantities changed. Synchronizing automatically; generate a new preview shortly.</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_State_009">
     <value>Preview hero</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
@@ -2062,18 +2050,6 @@ Backup directory:
     <value>The written map/raid save pair differs from the verified result. Automatic recovery will be attempted.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapEditService_006">
-    <value>Map save write failed; {0}.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapEditService_007">
-    <value>Full backup: {0}; displaced versions: {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapEditService_008">
-    <value>Map save write failed and automatic recovery was incomplete. Full backup: {0}; displaced versions: {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapEditService_009">
     <value>Only encounter placement operations may carry an encounter definition.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
@@ -2154,7 +2130,7 @@ Backup directory:
     <value>The map or raid save changed during "{0}". Run the operation again to avoid overwriting newer game data.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapEditService_029">
+  <data xml:space="preserve" name="ProfileBackup_Changed">
     <value>The save changed during backup: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
@@ -2958,10 +2934,6 @@ Backup directory:
     <value>Historical commit record is incomplete and cannot justify removing a map battle: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
-  <data xml:space="preserve" name="EditorBattleHistory_003">
-    <value>Write record lacks a completion timestamp: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
-  </data>
   <data xml:space="preserve" name="EditorBattleHistory_004">
     <value>Automatic battle cleanup deferred; historical writes lack a verifiable expedition instance identifier.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
@@ -3018,28 +2990,8 @@ Backup directory:
     <value>That version is preserved at: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
-  <data xml:space="preserve" name="ForceTownSaveService_012">
-    <value>persist.game.json changed at final replacement. The changed version was restored; forced return to town was not applied.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_013">
-    <value>Another process updated persist.game.json after atomic replacement. The updated version was preserved; forced return to town did not take effect.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
   <data xml:space="preserve" name="ForceTownSaveService_014">
     <value>The written return-to-town state differs from the verified result. Automatic recovery will be attempted.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_015">
-    <value>Forced return write failed and the original persist.game.json was restored. Full profile backup: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_016">
-    <value>Forced return write failed and automatic recovery was incomplete. Preserve and use the full backup: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_017">
-    <value>; displaced file: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_018">
@@ -3052,10 +3004,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_020">
     <value>The game, map, or raid save changed during "{0}". Run the operation again to avoid overwriting newer data.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_021">
-    <value>The full profile backup is missing {0}. Nothing was written.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_022">
@@ -3536,10 +3484,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_024">
     <value>Encoded persist.game.json did not preserve the original DSON revision field.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_025">
-    <value>persist.game.json in the full profile backup differs from the catalog snapshot.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_026">
@@ -4042,14 +3986,6 @@ Backup directory:
     <value>The profile is no longer in an expedition. Reload the catalog; raid inventory edits will not be applied to the town save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
   </data>
-  <data xml:space="preserve" name="SaveEditService_QuantityItems_003">
-    <value>Item write failed; {0}.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_QuantityItems_004">
-    <value>Item write failed and automatic recovery was incomplete. Full backup: {0}; actual displaced version: {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
-  </data>
   <data xml:space="preserve" name="SaveEditService_QuantityItems_005">
     <value>Active item definitions were not read completely; the selected entry cannot be verified as save-only. Check catalog diagnostics and reload.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
@@ -4057,22 +3993,6 @@ Backup directory:
   <data xml:space="preserve" name="SaveEditService_StagecoachHeroes_001">
     <value>Initial quirk '{0}' has evolution time remaining outside the current configuration ({1}–{2}). Generate a new candidate.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachHeroes.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_StagecoachTransaction_001">
-    <value>Full restoration of all three files cannot be confirmed. Actual displaced versions: {0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachTransaction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_StagecoachTransaction_002">
-    <value>Recovery of {0} was incomplete; actual displaced version: {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachTransaction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_Trinkets_001">
-    <value>Trinket write failed; {0}.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.Trinkets.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_Trinkets_002">
-    <value>Trinket write failed and automatic recovery was incomplete. Full backup: {0}; actual displaced version: {1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.Trinkets.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_CombatUpgrades_001">
     <value>Class '{0}', combat skill '{1}' lacks a purchasable base code '0' at level {2} (upgrade tree '{3}'). A locked skill cannot be generated.</value>
@@ -4998,6 +4918,21 @@ Backup directory:
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>The quest reward field '{0}' has an invalid format.</value>
   </data>
+  <data name="SaveTransaction_SingleFailed" xml:space="preserve">
+    <value>Operation {0} failed while writing {1}. Recovery outcome was {2}. The full backup is at {3} and the displaced file is at {4}.</value>
+  </data>
+  <data name="SaveTransaction_SingleRecoveryFailed" xml:space="preserve">
+    <value>Operation {0} failed while writing {1} and recovery was incomplete. Check the full backup at {2} and the displaced file at {3}.</value>
+  </data>
+  <data name="SaveTransaction_RecoveryFailed" xml:space="preserve">
+    <value>Operation {0} failed and automatic recovery was incomplete. Check the backup at {1}.</value>
+  </data>
+  <data name="SaveTransaction_Restored" xml:space="preserve">
+    <value>Operation {0} failed. All replaced files were restored. The backup is at {1}.</value>
+  </data>
+  <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
+    <value>Could not fully restore {0}. The displaced file is at {1}.</value>
+  </data>
   <data name="SaveTransaction_Unreadable" xml:space="preserve">
     <value>Cannot read the save transaction record at {0}. Inspect the backup before editing.</value>
   </data>
@@ -5103,12 +5038,6 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   </data>
   <data name="QuestCompletion_Already" xml:space="preserve">
     <value>The supported objective states already meet their requirements. No changes are needed.</value>
-  </data>
-  <data name="QuestCompletion_RecoveryFailed" xml:space="preserve">
-    <value>Quest completion failed and automatic recovery was incomplete. Inspect the backup: {0}.</value>
-  </data>
-  <data name="QuestCompletion_Restored" xml:space="preserve">
-    <value>Quest completion failed; replaced files were restored. Backup: {0}.</value>
   </data>
   <data name="QuestCompletion_Preparing" xml:space="preserve">
     <value>Preparing quest completion preview…</value>

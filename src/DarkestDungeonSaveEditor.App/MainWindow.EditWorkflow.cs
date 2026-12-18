@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
@@ -38,8 +37,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var profile = await GetPreviewProfileAsync(ProfileDirectoryTextBox.Text.Trim(),
-                requireCurrentQuantitySnapshot: tab == 0, requireCurrentEstateSnapshot: tab == 1, token: token);
+            var profile = await GetPreviewProfileAsync(ProfileDirectoryTextBox.Text.Trim(), token);
             if (!IsCurrent()) return;
             var content = _activeContentSnapshot;
             var editService = new SaveEditService(_codecSession.Codec, _saveLocations, _gameRunningProbe);

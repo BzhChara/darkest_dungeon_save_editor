@@ -1714,18 +1714,6 @@
     <value>存档已变化，正在自动同步；同步完成后请重新生成预览，无需重新加载目录。</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
-  <data xml:space="preserve" name="MainWindow_State_006">
-    <value>档案状态已变化，正在自动同步，请稍后重新生成预览。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_State_007">
-    <value>当前档案的小镇/副本状态或物品数量已变化，正在自动同步。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
-  <data xml:space="preserve" name="MainWindow_State_008">
-    <value>当前档案的物品数量已变化，正在自动同步，请稍后重新生成预览。</value>
-    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
-  </data>
   <data xml:space="preserve" name="MainWindow_State_009">
     <value>生成候选人物安全预览</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
@@ -2062,18 +2050,6 @@
     <value>写入后的地图与副本存档组合不符合已验证结果，程序将尝试自动恢复。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapEditService_006">
-    <value>地图存档写入失败；{0}。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapEditService_007">
-    <value>完整备份：{0}；实际被替换版本：{1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapEditService_008">
-    <value>地图存档写入失败，自动恢复也未能完成。完整备份：{0}；实际被替换版本：{1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
-  </data>
   <data xml:space="preserve" name="BattleMapEditService_009">
     <value>只有遭遇写入操作可以携带遭遇定义。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
@@ -2154,7 +2130,7 @@
     <value>地图或副本存档在“{0}”阶段发生了变化。为避免覆盖较新的游戏数据，请重新执行操作。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
-  <data xml:space="preserve" name="BattleMapEditService_029">
+  <data xml:space="preserve" name="ProfileBackup_Changed">
     <value>备份期间存档发生了变化：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
@@ -2958,10 +2934,6 @@
     <value>历史写入提交记录不完整，不能据此删除地图战斗：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
   </data>
-  <data xml:space="preserve" name="EditorBattleHistory_003">
-    <value>写入记录缺少完成时间：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
-  </data>
   <data xml:space="preserve" name="EditorBattleHistory_004">
     <value>战斗自动清理暂缓，历史写入记录缺少可核对的副本实例标识。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/EditorBattleHistory.cs</comment>
@@ -3018,28 +2990,8 @@
     <value>该版本保留在：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
-  <data xml:space="preserve" name="ForceTownSaveService_012">
-    <value>persist.game.json 在最终写入瞬间发生了变化；程序已恢复变化后的版本，本次强制回城未应用。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_013">
-    <value>persist.game.json 在原子替换后又被其他进程更新；程序保留了更新后的版本，本次强制回城未生效。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
   <data xml:space="preserve" name="ForceTownSaveService_014">
     <value>写入后的回城状态不符合已验证结果，程序将尝试自动恢复。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_015">
-    <value>强制回城写入失败，已恢复原 persist.game.json；完整档案备份位于：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_016">
-    <value>强制回城写入失败，自动恢复也未能完成。请保留并使用完整备份：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_017">
-    <value>；被替换文件：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_018">
@@ -3052,10 +3004,6 @@
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_020">
     <value>游戏、地图或副本存档在“{0}”阶段发生了变化。为避免覆盖较新的游戏数据，请重新执行操作。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ForceTownSaveService_021">
-    <value>完整档案备份缺少 {0}，本次修改未写入。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_022">
@@ -3536,10 +3484,6 @@
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_024">
     <value>编码后的 persist.game.json 未保留原始 DSON 修订字段。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
-  </data>
-  <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_025">
-    <value>完整档案备份中的 persist.game.json 与目录快照不一致。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_026">
@@ -4042,14 +3986,6 @@
     <value>当前档案已不在副本中；请重新加载内容目录，程序不会把背包修改误写到小镇存档。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
   </data>
-  <data xml:space="preserve" name="SaveEditService_QuantityItems_003">
-    <value>物品写入失败；{0}。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_QuantityItems_004">
-    <value>物品写入失败，自动恢复未能完成。完整备份：{0}；实际被替换版本：{1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
-  </data>
   <data xml:space="preserve" name="SaveEditService_QuantityItems_005">
     <value>活动物品定义读取不完整，无法确认所选条目仅存在于存档；请检查目录诊断并重新加载。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
@@ -4057,22 +3993,6 @@
   <data xml:space="preserve" name="SaveEditService_StagecoachHeroes_001">
     <value>初始怪癖 '{0}' 的进化剩余时间不符合当前配置（{1}–{2}），请重新生成候选。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachHeroes.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_StagecoachTransaction_001">
-    <value>不能声明三个文件全部恢复原状。实际被替换版本：{0}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachTransaction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_StagecoachTransaction_002">
-    <value>恢复 {0} 未完成；实际被替换版本：{1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.StagecoachTransaction.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_Trinkets_001">
-    <value>饰品写入失败；{0}。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.Trinkets.cs</comment>
-  </data>
-  <data xml:space="preserve" name="SaveEditService_Trinkets_002">
-    <value>饰品写入失败，自动恢复未能完成。完整备份：{0}；实际被替换版本：{1}</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.Trinkets.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_CombatUpgrades_001">
     <value>职业 '{0}' 的战斗技能 '{1}' 在 {2} 级缺少可购买的基础购买码 '0'（升级树 '{3}'），不能生成未解锁的技能。</value>
@@ -4998,6 +4918,21 @@
   <data name="QuestBoard_InvalidRewardField" xml:space="preserve">
     <value>任务奖励字段“{0}”的格式不正确。</value>
   </data>
+  <data name="SaveTransaction_SingleFailed" xml:space="preserve">
+    <value>操作 {0} 写入 {1} 失败。{2}。完整备份位于 {3}，替换时移出的文件位于 {4}。</value>
+  </data>
+  <data name="SaveTransaction_SingleRecoveryFailed" xml:space="preserve">
+    <value>操作 {0} 写入 {1} 失败，自动恢复未完成。请检查完整备份 {2} 和替换时移出的文件 {3}。</value>
+  </data>
+  <data name="SaveTransaction_RecoveryFailed" xml:space="preserve">
+    <value>操作 {0} 失败，自动恢复未完成。请检查备份 {1}。</value>
+  </data>
+  <data name="SaveTransaction_Restored" xml:space="preserve">
+    <value>操作 {0} 失败，已恢复所有被替换的文件。备份位于 {1}。</value>
+  </data>
+  <data name="SaveTransaction_FileRecoveryFailed" xml:space="preserve">
+    <value>未能完整恢复 {0}。替换时移出的文件位于 {1}。</value>
+  </data>
   <data name="SaveTransaction_Unreadable" xml:space="preserve">
     <value>无法读取存档事务记录 {0}。请先检查备份再编辑。</value>
   </data>
@@ -5103,12 +5038,6 @@
   </data>
   <data name="QuestCompletion_Already" xml:space="preserve">
     <value>支持的任务目标状态已满足要求，无需修改。</value>
-  </data>
-  <data name="QuestCompletion_RecoveryFailed" xml:space="preserve">
-    <value>任务目标写入失败，自动恢复未完成。请检查备份：{0}。</value>
-  </data>
-  <data name="QuestCompletion_Restored" xml:space="preserve">
-    <value>任务目标写入失败，已恢复替换的文件。备份：{0}。</value>
   </data>
   <data name="QuestCompletion_Preparing" xml:space="preserve">
     <value>正在生成任务完成预览……</value>

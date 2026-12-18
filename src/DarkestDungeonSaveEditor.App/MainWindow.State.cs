@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.IO;
-using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,9 +21,6 @@ public partial class MainWindow : Window
         _battleMapLogTracker.Reset();
         InvalidatePreparedEdit();
         _catalogProfileDirectory = null;
-        _catalogGameSaveSha256 = null;
-        _catalogEstateSaveSha256 = null;
-        _catalogQuantitySaveSha256 = null;
         _quantitySaveContext = QuantityItemSaveContext.Town;
         if (ItemTab is not null)
         {
@@ -186,14 +181,10 @@ public partial class MainWindow : Window
              _preparedHeroEdit is not null || _preparedTownEventEdit is not null);
     }
 
-    private async Task<SaveProfile> GetPreviewProfileAsync(
-        string profileDirectory,
-        bool requireCurrentQuantitySnapshot,
-        bool requireCurrentEstateSnapshot,
-        CancellationToken token)
+    private async Task<SaveProfile> GetPreviewProfileAsync(string profileDirectory, CancellationToken token)
     {
-        var gameHash = _catalogGameSaveSha256;
-        if (_catalogProfileDirectory is null || gameHash is null ||
+        var loadedProfile = _activeContentSnapshot?.Profile;
+        if (_catalogProfileDirectory is null || loadedProfile is null ||
             (_allItems.Count == 0 && _allTrinkets.Count == 0 && _heroCatalog is null))
         {
             throw new InvalidOperationException(EditorText.Get("MainWindow_State_003"));
@@ -213,39 +204,20 @@ public partial class MainWindow : Window
             throw new InvalidOperationException(EditorText.Get("MainWindow_State_005"));
         }
 
-        var loadedProfile = _activeContentSnapshot?.Profile;
-        var expectedInRaid = _quantitySaveContext == QuantityItemSaveContext.Raid;
-        var quantityHash = _catalogQuantitySaveSha256;
-        var estateHash = _catalogEstateSaveSha256;
-        var (selectedProfile, errorKey) = await Task.Run(() =>
+        var selectedProfile = await Task.Run(() =>
         {
             var selected = SteamDiscovery.OpenProfile(profileDirectory);
-            return (selected, CheckSaveHashes(loadedProfile ?? selected));
+            // Use the published raid_save route, including when the expedition is in a subdirectory.
+            var current = ProfileCatalogSnapshotReader.CaptureHashes(loadedProfile);
+            return ProfileCatalogSnapshotReader.HashesEqual(fileHashes, current) ? selected : null;
         }, token);
         token.ThrowIfCancellationRequested();
-        if (errorKey is not null)
+        if (selectedProfile is null)
         {
             RequestProfileSync();
-            throw new InvalidOperationException(EditorText.Get(errorKey));
+            throw new InvalidOperationException(EditorText.Get("MainWindow_State_005"));
         }
         return selectedProfile;
-
-        string? CheckSaveHashes(SaveProfile profile)
-        {
-            if (!ProfileCatalogSnapshotReader.HashesEqual(fileHashes, ProfileCatalogSnapshotReader.CaptureHashes(profile)))
-                return "MainWindow_State_005";
-            if (!MatchesHash(Path.Combine(profile.ProfileDirectory, "persist.game.json"), gameHash))
-                return "MainWindow_State_006";
-            // Town saves may retain an old expedition. Check the file supplying the displayed quantities.
-            if (requireCurrentQuantitySnapshot && !MatchesHash(expectedInRaid ? profile.RaidSavePath : profile.EstateSavePath, quantityHash))
-                return "MainWindow_State_007";
-            if (requireCurrentEstateSnapshot && !MatchesHash(profile.EstateSavePath, estateHash))
-                return "MainWindow_State_008";
-            return null;
-        }
-
-        static bool MatchesHash(string path, string? expected) => expected is not null && File.Exists(path) &&
-            ComputeSha256(path).Equals(expected, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool CanPreviewCurrentTab()

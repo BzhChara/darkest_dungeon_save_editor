@@ -48,8 +48,6 @@ public partial class MainWindow
                     throw;
                 }
             }
-            _catalogEstateSaveSha256 = snapshot.FileHashes["persist.estate.json"];
-            _catalogQuantitySaveSha256 = snapshot.QuantityItems.SourceSaveSha256;
             _catalogQuestBoardArtworkFingerprint = snapshot.QuestBoardArtworkFingerprint;
             _catalogFileHashes = snapshot.FileHashes;
             CompleteUnchangedSync(snapshot);

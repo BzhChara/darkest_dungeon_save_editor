@@ -41,9 +41,6 @@ public partial class MainWindow : Window
     private StagecoachHeroCandidatePreview? _preparedHeroCandidatePreview;
     private SaveEditService? _editService;
     private string? _catalogProfileDirectory;
-    private string? _catalogGameSaveSha256;
-    private string? _catalogEstateSaveSha256;
-    private string? _catalogQuantitySaveSha256;
     private QuantityItemSaveContext _quantitySaveContext = QuantityItemSaveContext.Town;
     private int _editRevision;
     private DispatcherTimer? _titleLogoTimer;

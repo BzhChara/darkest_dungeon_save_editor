@@ -139,8 +139,38 @@ public sealed class BattleMapEditService
             throw new InvalidOperationException(EditorText.Get("BattleMapEditService_002"));
         }
 
-        var backupDirectory = CreateBackup(prepared.Profile, prepared);
-        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, [prepared.TargetFile]);
+        var backup = ProfileSaveFiles.CreateBackup(_locations, prepared.Profile, prepared.SessionId,
+            prepared.Preview.Kind.ToString(), new
+        {
+            prepared.RaidIdentity,
+            prepared.Preview.AreaId,
+            prepared.Preview.TileId,
+            prepared.MapOriginalSha256,
+            prepared.RaidOriginalSha256,
+            encounter = prepared.Encounter is null
+                ? null
+                : new
+                {
+                    prepared.Encounter.MashType,
+                    prepared.Encounter.MashIndex,
+                    prepared.Encounter.MonsterIds,
+                    prepared.Encounter.SourceLabel,
+                    prepared.Encounter.SourcePath,
+                    prepared.Encounter.SourceLine,
+                    prepared.Encounter.SourceRecordIndex,
+                    tableFingerprint = prepared.Encounter.TableGuard.Fingerprint
+                },
+            mapContent = prepared.Attachment is null ? null : new
+            {
+                prepared.Attachment.Id,
+                prepared.Attachment.Kind,
+                prepared.Attachment.PropHash,
+                prepared.Attachment.SourcePath,
+                prepared.Attachment.SourceLine,
+                prepared.Attachment.SourceRecordIndex,
+                catalogFingerprint = prepared.Attachment.CatalogGuard.Fingerprint
+            }
+        }, (prepared.TargetFile.TargetPath, prepared.TargetFile.OriginalSha256));
         ValidateLivePair(prepared, mapPath, raidPath, EditorText.Get("BattleMapEditService_003"));
         RequireGameStopped();
 
@@ -150,76 +180,31 @@ public sealed class BattleMapEditService
             prepared.TargetFile.OriginalSha256, prepared.TargetFile.EncodedSha256,
             BeforeTargetReplace, AfterTargetReplace, RequireGameStopped);
 
-        try
+        using var guardLock = new FileStream(
+            guardPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 4096,
+            FileOptions.SequentialScan);
+        var expectedGuardHash = EditsMap(prepared.Preview.Kind)
+            ? prepared.RaidOriginalSha256
+            : prepared.MapOriginalSha256;
+        if (!ComputeSha256(guardLock).Equals(expectedGuardHash, StringComparison.OrdinalIgnoreCase))
         {
-            using var guardLock = new FileStream(
-                guardPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                bufferSize: 4096,
-                FileOptions.SequentialScan);
-            var expectedGuardHash = EditsMap(prepared.Preview.Kind)
-                ? prepared.RaidOriginalSha256
-                : prepared.MapOriginalSha256;
+            throw new InvalidOperationException(
+                EditorText.Get("BattleMapEditService_004"));
+        }
+        // Validate resources once at the actual write boundary, after backup and
+        // save locking.
+        ValidateContentGuards(prepared);
+        await Task.CompletedTask.ConfigureAwait(false);
+        return SaveEditService.CommitSingle(backup, replacement, () =>
+        {
             if (!ComputeSha256(guardLock).Equals(expectedGuardHash, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    EditorText.Get("BattleMapEditService_004"));
-            }
-            // Validate resources once at the actual write boundary, after backup and
-            // save locking.
+                throw new IOException(EditorText.Get("BattleMapEditService_005"));
             ValidateContentGuards(prepared);
-
-            replacement.Replace();
-            var finalHash = replacement.Verify();
-            if (!finalHash.Equals(prepared.TargetFile.EncodedSha256, StringComparison.OrdinalIgnoreCase) ||
-                !ComputeSha256(guardLock).Equals(expectedGuardHash, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new IOException(
-                    EditorText.Get("BattleMapEditService_005"));
-            }
-            ValidateContentGuards(prepared);
-
-            var result = new SaveCommitResult(
-                prepared.Profile.ProfileDirectory,
-                targetPath,
-                backupDirectory,
-                prepared.TargetFile.OriginalSha256,
-                finalHash,
-                DateTime.UtcNow);
-            SaveCommitMarker.Publish(Path.Combine(backupDirectory, "commit-result.json"), result);
-            replacement.Complete();
-            await Task.CompletedTask.ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception commitError)
-        {
-            if (replacement.HasReplaced)
-            {
-                try
-                {
-                    var recovery = replacement.Recover();
-                    throw new InvalidOperationException(
-                        EditorText.Format("BattleMapEditService_006", GuardedSaveReplacement.DescribeRecovery(recovery)) +
-                        EditorText.Format("BattleMapEditService_007", backupDirectory, replacement.DisplacedPath),
-                        commitError);
-                }
-                catch (InvalidOperationException ex) when (ReferenceEquals(ex.InnerException, commitError))
-                {
-                    throw;
-                }
-                catch (Exception restoreError)
-                {
-                    throw new AggregateException(
-                        EditorText.Format("BattleMapEditService_008", backupDirectory, replacement.DisplacedPath),
-                        commitError,
-                        restoreError);
-                }
-            }
-
-            throw;
-        }
+        });
     }
 
     private async Task<PreparedBattleMapEdit> PrepareAsync(
@@ -579,79 +564,6 @@ public sealed class BattleMapEditService
             throw new InvalidOperationException(
                 EditorText.Format("BattleMapEditService_028", phase));
         }
-    }
-
-    private string CreateBackup(SaveProfile profile, PreparedBattleMapEdit prepared)
-    {
-        var backupDirectory = Path.Combine(
-            ProfileBackupPaths.Root(_locations, profile),
-            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(backupDirectory);
-        var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path =>
-            {
-                var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, backupDirectory, path);
-                var before = ComputeSha256(path);
-                File.Copy(path, destination, overwrite: false);
-                var backup = ComputeSha256(destination);
-                var after = ComputeSha256(path);
-                if (!before.Equals(backup, StringComparison.OrdinalIgnoreCase) ||
-                    !after.Equals(backup, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new IOException(EditorText.Format("BattleMapEditService_029", path));
-                }
-
-                return new
-                {
-                    fileName = Path.GetRelativePath(profile.ProfileDirectory, path),
-                    sha256 = backup,
-                    length = new FileInfo(destination).Length,
-                    lastWriteTimeUtc = File.GetLastWriteTimeUtc(destination)
-                };
-            })
-            .ToArray();
-        WriteJson(Path.Combine(backupDirectory, "backup-manifest.json"), new
-        {
-            version = 1,
-            operation = prepared.Preview.Kind.ToString(),
-            createdAtUtc = DateTime.UtcNow,
-            profile.ProfileId,
-            profile.SteamUserId,
-            profile.ProfileDirectory,
-            profile.RaidSaveRelativeDirectory,
-            prepared.SessionId,
-            prepared.RaidIdentity,
-            prepared.Preview.AreaId,
-            prepared.Preview.TileId,
-            prepared.MapOriginalSha256,
-            prepared.RaidOriginalSha256,
-            encounter = prepared.Encounter is null
-                ? null
-                : new
-                {
-                    prepared.Encounter.MashType,
-                    prepared.Encounter.MashIndex,
-                    prepared.Encounter.MonsterIds,
-                    prepared.Encounter.SourceLabel,
-                    prepared.Encounter.SourcePath,
-                    prepared.Encounter.SourceLine,
-                    prepared.Encounter.SourceRecordIndex,
-                    tableFingerprint = prepared.Encounter.TableGuard.Fingerprint
-                },
-            mapContent = prepared.Attachment is null ? null : new
-            {
-                prepared.Attachment.Id,
-                prepared.Attachment.Kind,
-                prepared.Attachment.PropHash,
-                prepared.Attachment.SourcePath,
-                prepared.Attachment.SourceLine,
-                prepared.Attachment.SourceRecordIndex,
-                catalogFingerprint = prepared.Attachment.CatalogGuard.Fingerprint
-            },
-            files
-        });
-        return backupDirectory;
     }
 
     private static bool RevisionMatches(string leftPath, string rightPath)

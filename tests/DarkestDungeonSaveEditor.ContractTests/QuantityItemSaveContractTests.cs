@@ -89,6 +89,7 @@ internal static partial class ContractSuite
             finally { quantityService.BeforeTargetReplace = quantityService.AfterTargetReplace = null; }
         });
         var quantityCommit = await quantityService.CommitAsync(preparedQuantity);
+        VerifySaveJournal(quantityCommit.BackupDirectory, "set-quantity-item");
         Assert(
             File.Exists(Path.Combine(quantityCommit.BackupDirectory, "persist.estate.json")) &&
             !File.Exists(Path.Combine(quantityCommit.BackupDirectory, "persist.raid.json")) &&

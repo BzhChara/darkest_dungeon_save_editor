@@ -9,7 +9,7 @@ internal static partial class ContractSuite
 
     private static async Task RunEncounterMaintenanceContractsAsync(string runRoot, DsonSaveCodec codec, bool nested = false)
     {
-        foreach (var scenario in new[] { "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-root", "shared-rollback", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "mixed", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
+        foreach (var scenario in new[] { "town-only", "standalone-reuse", "standalone-interrupted", "raid-state-deferred", "shared-root", "shared-rollback", "shared-interrupted-package", "shared-interrupted-raid", "shared-interrupted", "town-other-raid", "shared-persistent", "town-persistent", "town-reset-route", "cleanup", "mixed", "binary", "new-raid", "ambiguous-new-raid", "missing-history", "partial-history",
             "unmapped-local", "rollback", "deferred", "direct-only", "unknown", "stats-only", "interrupted", "truncated-marker", "incomplete-marker", "external" })
         {
             var sharedPersistent = scenario.StartsWith("shared-", StringComparison.Ordinal);
@@ -53,6 +53,7 @@ internal static partial class ContractSuite
             }
             else CreateBattleMonsterDefinitions(game, ["lost"]);
             var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
+            EditorBattleHistory History() => new(locations, profile, CancellationToken.None);
             var snapshotReader = new BattleMapSnapshotReader(codec);
             var snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
             var content = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
@@ -88,6 +89,7 @@ internal static partial class ContractSuite
                     () => mapService.CommitAsync(localPlacement), () => bridge.ReconcileAsync(content, game, mods),
                     () => bridge.ReconcileAsync(content, game, mods, inspectOnly: true));
             var localCommit = await mapService.CommitAsync(localPlacement);
+            VerifySaveJournal(localCommit.BackupDirectory, "PlaceBattle");
             Assert(SaveCommitMarker.IsComplete(Path.Combine(localCommit.BackupDirectory, "commit-result.json"), profile.ProfileDirectory),
                 "A successful map placement publishes a complete ownership marker.");
             snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
@@ -118,6 +120,7 @@ internal static partial class ContractSuite
             var nativeTile = originalMap["base_root"]!["map"]!["static_dynamic"]!["areas"]!["rooC"]!.DeepClone();
             var stable = await bridge.ReconcileAsync(content, game, mods);
             Assert(!stable.Changed && !stable.Deferred, "Placing valid direct/Bridge encounters must not invalidate their own history.");
+            if (scenario == "cleanup") VerifyBattleHistoryScope(locations, profile, snapshot, localCommit);
             if (scenario == "unmapped-local")
             {
                 var packageHashes = Directory.EnumerateFiles(installed!.PackageDirectory, "*", SearchOption.AllDirectories)
@@ -180,7 +183,7 @@ internal static partial class ContractSuite
                     "A missing placement identity must stop maintenance even with an intact map and raid backup.");
                 File.WriteAllText(manifestPath, originalRecord);
             }
-            if (sharedPersistent || scenario is "town-persistent" or "town-reset-route" or "town-other-raid")
+            if (sharedPersistent || scenario is "town-only" or "town-persistent" or "town-reset-route" or "town-other-raid")
             {
                 snapshot = await snapshotReader.LoadAsync(profile.ProfileDirectory);
                 var gamePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
@@ -193,7 +196,17 @@ internal static partial class ContractSuite
                     File.WriteAllText(gamePath, townGame.ToJsonString());
                 }
                 var townContent = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
-                Assert(EditorBattleHistory.Read(locations, profile, snapshot, CancellationToken.None).Count == 2,
+                if (scenario == "town-only")
+                {
+                    using var held = File.Open(Path.Combine(localCommit.BackupDirectory, "backup-manifest.json"),
+                        FileMode.Open, FileAccess.Read, FileShare.None);
+                    var packageOnly = await bridge.ReconcileAsync(townContent, game, mods);
+                    Assert(packageOnly.Changed && packageOnly.RemovedCombinations == 1 &&
+                        packageOnly.ClearedBattles == 0 && packageOnly.ReindexedBattles == 0 && ComputeSha256(mapPath) == beforeMap,
+                        "In town with no retained maps, maintain the Bridge without reading placement history or touching raid residue.");
+                    continue;
+                }
+                Assert(History().ForMap(snapshot).Count == 2,
                     "Persistent raid placements must remain owned after force-town.");
                 var inspection = await bridge.ReconcileAsync(townContent, game, mods, inspectOnly: true);
                 Assert(inspection.RequiresWrite && !inspection.Deferred && !inspection.Changed &&
@@ -208,10 +221,10 @@ internal static partial class ContractSuite
                         version = 2, operation = EditorBattleHistory.CleanupOperation, profile.ProfileId, profile.SteamUserId,
                         profile.ProfileDirectory, profile.RaidSaveRelativeDirectory, Invalidated = true, RaidIdentity = identity
                     }));
-                    SaveCommitMarker.Publish(Path.Combine(journal, "commit-result.json"), new SaveCommitResult(profile.ProfileDirectory,
+                    SaveCommitMarker.WriteAtomic(Path.Combine(journal, "commit-result.json"), new SaveCommitResult(profile.ProfileDirectory,
                         gamePath, journal, ComputeSha256(gamePath), ComputeSha256(gamePath), DateTime.UtcNow));
                 }
-                Assert(EditorBattleHistory.Read(locations, profile, snapshot, CancellationToken.None).Count == 2,
+                Assert(History().ForMap(snapshot).Count == 2,
                     "A cleanup without a matching raid instance must not retire another persistent map's placements.");
                 if (otherRaid is { } other) File.WriteAllBytes(gamePath, other.Game);
                 var context = await ActiveContentResolver.ResolveAsync(profile, game, null, mods, codec, locations.WorkspaceDirectory);
@@ -263,16 +276,22 @@ internal static partial class ContractSuite
                     "Town or another active expedition must update retained maps and the Bridge together without changing the route.");
                 var retained = await snapshotReader.LoadPersistentAsync(profile.ProfileDirectory,
                     profile.RaidSaveRelativeDirectory, CancellationToken.None);
-                var rows = EditorBattleHistory.Read(locations, profile, retained, CancellationToken.None);
+                var history = History();
+                var rows = history.ForMap(retained);
                 Assert(rows.Count == 2 && rows.Any(row => row.MashType == 1 && row.MashIndex == 1) &&
                     rows.Any(row => row.MashType == 0 && row.MashIndex == 3),
                     "The retained raid must still own both the direct and Bridge battles at their corrected indexes.");
                 if (sharedPersistent)
                 {
                     var active = await snapshotReader.LoadAsync(profile.ProfileDirectory);
-                    Assert(EditorBattleHistory.Read(locations, profile, active, CancellationToken.None).Single() is { MashType: 0, MashIndex: 3 } &&
+                    using var heldManifest = File.Open(Path.Combine(result.BackupDirectory!, "backup-manifest.json"),
+                        FileMode.Open, FileAccess.Read, FileShare.None);
+                    using var heldMarker = File.Open(Path.Combine(result.BackupDirectory!, "commit-result.json"),
+                        FileMode.Open, FileAccess.Read, FileShare.None);
+                    Assert(history.ForMap(active).Single() is { MashType: 0, MashIndex: 3 } &&
+                        history.ForMap(retained).Count == 2 &&
                         File.Exists(Path.Combine(result.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, otherPath!))),
-                        "The other expedition has its own updated placement, even when both maps use the same tile ID.");
+                        "Both maps must resolve their own placements without rereading the shared maintenance backup.");
                 }
                 else if (otherPath is not null)
                     Assert(ComputeSha256(otherPath) == otherHash, "An unrelated active expedition must remain unchanged.");
@@ -287,10 +306,11 @@ internal static partial class ContractSuite
                     var current = await snapshotReader.LoadAsync(profile.ProfileDirectory);
                     var saved = await snapshotReader.LoadPersistentAsync(profile.ProfileDirectory,
                         profile.RaidSaveRelativeDirectory, CancellationToken.None);
+                    history = History();
                     Assert(removed.Changed && !removed.Deferred && removed.RemovedCombinations == 1 &&
                         removed.ClearedBattles == 2 && removed.ReindexedBattles == 0 &&
-                        EditorBattleHistory.Read(locations, profile, saved, CancellationToken.None).Single() is { MashType: 1, MashIndex: 1 } &&
-                        !EditorBattleHistory.Read(locations, profile, current, CancellationToken.None).Any() &&
+                        history.ForMap(saved).Single() is { MashType: 1, MashIndex: 1 } &&
+                        !history.ForMap(current).Any() &&
                         new[] { current, saved }.All(map => map.Areas.Single(area => area.AreaId == "coAB").Tiles
                             .Single(tile => tile.TileId == "tile1").MashIndex == -1),
                         "An unavailable shared formation is cleared in both maps and leaves the valid room battle owned.");
@@ -460,6 +480,7 @@ internal static partial class ContractSuite
             }
             Assert(File.Exists(Path.Combine(cleaned.BackupDirectory!, Path.GetRelativePath(profile.ProfileDirectory, profile.MapSavePath))) &&
                 File.Exists(Path.Combine(cleaned.BackupDirectory!, "commit-result.json")), "Successful cleanup must retain a complete profile backup and completion record.");
+            VerifySaveJournal(cleaned.BackupDirectory!, EditorBattleHistory.CleanupOperation);
             Assert(!(await bridge.ReconcileAsync(content, game, mods)).Changed, "A committed maintenance update must not repeat on the next check.");
             if (scenario is "mixed" or "cleanup")
             {
@@ -468,7 +489,7 @@ internal static partial class ContractSuite
                 bridge = new ManagedBattleEncounterBridgeService(codec, locations, () => false);
                 var second = await bridge.ReconcileAsync(content, game, mods);
                 var rebound = await snapshotReader.LoadAsync(profile.ProfileDirectory);
-                var stillOwned = EditorBattleHistory.Read(locations, profile, rebound, CancellationToken.None);
+                var stillOwned = History().ForMap(rebound);
                 Assert(second.Changed && second.ReindexedBattles == (scenario == "mixed" ? 1 : 2) && second.ClearedBattles == 0 &&
                     stillOwned.Count == second.ReindexedBattles && stillOwned.Any(cell => cell.MashType == 0 && cell.MashIndex == 1) &&
                     !(await bridge.ReconcileAsync(content, game, mods)).Changed,
@@ -577,6 +598,40 @@ internal static partial class ContractSuite
         Console.WriteLine(nested
             ? "PASS: retained-raid maintenance: direct/Bridge cleanup, town and active/retained reindexing, shared tables, DSON, rollback, history, interrupted recovery and external preservation."
             : "PASS: encounter maintenance: direct + Bridge cleanup, native/attachment preservation, history identity and loss, raid isolation, missing/shifted rows, reuse, unresolved local Mods, deferral, rollback, malformed commit recovery, external preservation, uncertainty and stats-only changes.");
+    }
+
+    private static void VerifyBattleHistoryScope(SaveEditorLocations locations, SaveProfile profile,
+        BattleMapSnapshot snapshot, SaveCommitResult placement)
+    {
+        var isolated = locations with { BackupDirectory = Path.Combine(locations.BackupDirectory, "history-scope") };
+        EditorBattleHistory Read() => new(isolated, profile, CancellationToken.None);
+        var backup = Path.Combine(ProfileBackupPaths.Root(isolated, profile), "receipt");
+        Directory.CreateDirectory(backup);
+        var manifest = JsonSupport.ReadObject(Path.Combine(placement.BackupDirectory, "backup-manifest.json"));
+        var path = Path.Combine(backup, "backup-manifest.json");
+        var marker = Path.Combine(backup, "commit-result.json");
+        var empty = Read();
+        SaveCommitMarker.WriteAtomic(marker, placement with { BackupDirectory = backup });
+        foreach (var operation in new[] { "add-stagecoach-hero", "MoveParty" })
+        {
+            manifest["operation"] = operation;
+            JsonSupport.WriteObject(path, manifest);
+            var ignored = Read();
+            Assert(!ignored.HasRecords && ignored.Stamp == empty.Stamp,
+                "Successful edits unrelated to battle placements must not invalidate maintenance.");
+        }
+        foreach (var operation in new[] { "DeleteContent", "PlaceContent", "PlaceBattle" })
+        {
+            manifest["operation"] = operation;
+            JsonSupport.WriteObject(path, manifest);
+            var history = Read();
+            Assert(history.HasRecords && history.Stamp != empty.Stamp &&
+                history.ForMap(snapshot).Count == (operation == "PlaceBattle" ? 1 : 0),
+                "Only a confirmed battle placement can claim a tile.");
+        }
+        manifest["ProfileDirectory"] = Path.Combine(profile.ProfileDirectory, "other");
+        JsonSupport.WriteObject(path, manifest);
+        Assert(Read().Stamp == empty.Stamp, "A different save directory cannot supply this profile's battle history.");
     }
 
     private static async Task VerifyIncompleteBattleHistoryAsync(string backup, string retainedMap, string activeMap,

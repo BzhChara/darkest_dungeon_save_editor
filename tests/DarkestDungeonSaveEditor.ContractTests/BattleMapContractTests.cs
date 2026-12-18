@@ -1251,6 +1251,7 @@ internal static partial class ContractSuite
             managedApplied["2"]!["name"]!.GetValue<string>() == "Existing Managed Test B" &&
             managedApplied["2"]!["custom_payload"]!.GetValue<string>() == "keep-me",
             "The managed Bridge must install into the configured local-Mod root, enable itself at the top of the selected profile, preserve every existing Mod's relative order and payload, preserve the native row indexes, and immediately return a guarded direct encounter without any manual copy/reload step.");
+        VerifySaveJournal(firstManagedResult.ProfileBackupDirectory!, "EnableManagedEncounterBridge");
 
         var managedFixedBossSource = firstManagedResult.Catalog.BridgeEncounters.Single(encounter =>
             encounter.OriginDungeonId == "weald" &&
@@ -1518,6 +1519,7 @@ internal static partial class ContractSuite
             ComputeSha256(battleGameFixturePath).Equals(gameHashBeforeForceTown, StringComparison.OrdinalIgnoreCase),
             "Force-town must refuse to write while the game is running.");
         var forceTownResult = await forceTownService.CommitAsync(preparedForceTown);
+        VerifySaveJournal(forceTownResult.BackupDirectory, "force-town-save-edit");
         var forceTownDocument = JsonNode.Parse(File.ReadAllText(battleGameFixturePath))!.AsObject();
         var forceTownManifest = JsonNode.Parse(File.ReadAllText(
             Path.Combine(forceTownResult.BackupDirectory, "backup-manifest.json")))!.AsObject();
@@ -1574,7 +1576,8 @@ internal static partial class ContractSuite
         {
             _ = await raceForceTownService.CommitAsync(preparedForceTownRace);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("最终写入瞬间", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message.Contains(
+            GuardedSaveReplacement.DescribeRecovery(SaveFileRecovery.RestoredExternal), StringComparison.Ordinal))
         {
             rejectedForceTownRace = true;
         }

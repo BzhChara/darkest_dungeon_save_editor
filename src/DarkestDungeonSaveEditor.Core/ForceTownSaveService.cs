@@ -156,8 +156,17 @@ public sealed class ForceTownSaveService
             throw new InvalidOperationException(EditorText.Get("ForceTownSaveService_007"));
         }
 
-        var backupDirectory = CreateBackup(prepared.Profile, prepared);
-        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, [prepared.GameFile]);
+        var backup = ProfileSaveFiles.CreateBackup(_locations, prepared.Profile, prepared.SessionId, "force-town-save-edit", new
+        {
+            previousInRaid = prepared.Preview.PreviousInRaid,
+            previousRaidDungeon = prepared.Preview.PreviousRaidDungeon,
+            resultInRaid = prepared.Preview.ResultInRaid,
+            resultRaidDungeon = prepared.Preview.ResultRaidDungeon,
+            gameOriginalSha256 = prepared.GameFile.OriginalSha256,
+            prepared.MapOriginalSha256,
+            prepared.RaidOriginalSha256
+        }, (paths.GamePath, prepared.GameFile.OriginalSha256), (paths.MapPath, prepared.MapOriginalSha256),
+            (paths.RaidPath, prepared.RaidOriginalSha256), (prepared.Profile.EstateSavePath, ComputeSha256(prepared.Profile.EstateSavePath)));
         ValidateLiveState(prepared, paths, EditorText.Get("BattleMapEditService_003"));
         EnsureGameIsNotRunning();
 
@@ -170,37 +179,13 @@ public sealed class ForceTownSaveService
         using var replacement = new GuardedSaveReplacement(paths.GamePath, prepared.GameFile.EncodedPath,
             prepared.GameFile.OriginalSha256, prepared.GameFile.EncodedSha256, _beforeTargetReplace,
             requireGameStopped: EnsureGameIsNotRunning) { AtomicReplaceOverride = AtomicReplaceOverride };
-        try
+        await Task.CompletedTask.ConfigureAwait(false);
+        return SaveEditService.CommitSingle(backup, replacement, () =>
         {
-            replacement.Replace();
-            var finalHash = replacement.Verify();
             if (!ComputeSha256(mapLock).Equals(prepared.MapOriginalSha256, StringComparison.OrdinalIgnoreCase) ||
                 !ComputeSha256(raidLock).Equals(prepared.RaidOriginalSha256, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(EditorText.Get("ForceTownSaveService_014"));
-
-            var result = new SaveCommitResult(prepared.Profile.ProfileDirectory, paths.GamePath, backupDirectory,
-                prepared.GameFile.OriginalSha256, finalHash, DateTime.UtcNow);
-            replacement.Complete();
-            await Task.CompletedTask.ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception error) when (replacement.HasReplaced)
-        {
-            SaveFileRecovery recovery;
-            try { recovery = replacement.Recover(); }
-            catch (Exception restoreError)
-            {
-                throw new AggregateException(EditorText.Format("ForceTownSaveService_016", backupDirectory) +
-                    EditorText.Format("ForceTownSaveService_017", replacement.DisplacedPath), error, restoreError);
-            }
-            var message = recovery switch
-            {
-                SaveFileRecovery.RestoredExternal => EditorText.Get("ForceTownSaveService_012"),
-                SaveFileRecovery.KeptExternal => EditorText.Get("ForceTownSaveService_013"),
-                _ => EditorText.Format("ForceTownSaveService_015", backupDirectory)
-            };
-            throw new InvalidOperationException(message, error);
-        }
+        });
     }
 
     private ForceTownProfilePaths ValidateProfile(
@@ -287,71 +272,6 @@ public sealed class ForceTownSaveService
             throw new InvalidOperationException(
                 EditorText.Format("ForceTownSaveService_020", phase));
         }
-    }
-
-    private string CreateBackup(SaveProfile profile, PreparedForceTownEdit prepared)
-    {
-        var backupDirectory = Path.Combine(
-            ProfileBackupPaths.Root(_locations, profile),
-            $"force-town_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(backupDirectory);
-        var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path =>
-            {
-                var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, backupDirectory, path);
-                var before = ComputeSha256(path);
-                File.Copy(path, destination, overwrite: false);
-                var backup = ComputeSha256(destination);
-                var after = ComputeSha256(path);
-                if (!before.Equals(backup, StringComparison.OrdinalIgnoreCase) ||
-                    !after.Equals(backup, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new IOException(EditorText.Format("BattleMapEditService_029", path));
-                }
-
-                return new
-                {
-                    fileName = Path.GetRelativePath(profile.ProfileDirectory, path),
-                    sha256 = backup,
-                    length = new FileInfo(destination).Length,
-                    lastWriteTimeUtc = File.GetLastWriteTimeUtc(destination)
-                };
-            })
-            .ToArray();
-        foreach (var required in new[]
-                 {
-                     "persist.game.json",
-                     Path.GetRelativePath(profile.ProfileDirectory, profile.MapSavePath),
-                     Path.GetRelativePath(profile.ProfileDirectory, profile.RaidSavePath),
-                     "persist.estate.json"
-                 })
-        {
-            if (!files.Any(file => file.fileName.Equals(required, StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new InvalidOperationException(EditorText.Format("ForceTownSaveService_021", required));
-            }
-        }
-
-        WriteJson(Path.Combine(backupDirectory, "backup-manifest.json"), new
-        {
-            version = 1,
-            operation = "force-town-save-edit",
-            createdAtUtc = DateTime.UtcNow,
-            profile.ProfileId,
-            profile.SteamUserId,
-            profile.ProfileDirectory,
-            prepared.SessionId,
-            previousInRaid = prepared.Preview.PreviousInRaid,
-            previousRaidDungeon = prepared.Preview.PreviousRaidDungeon,
-            resultInRaid = prepared.Preview.ResultInRaid,
-            resultRaidDungeon = prepared.Preview.ResultRaidDungeon,
-            gameOriginalSha256 = prepared.GameFile.OriginalSha256,
-            prepared.MapOriginalSha256,
-            prepared.RaidOriginalSha256,
-            files
-        });
-        return backupDirectory;
     }
 
     private void EnsureGameIsNotRunning()

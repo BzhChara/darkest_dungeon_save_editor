@@ -61,7 +61,8 @@ internal static partial class ContractSuite
         var map = CompletionTestMap();
         var codec = DsonSaveCodec.CreateNative();
         var gameRunning = false;
-        var service = new SaveEditService(codec, new(root, Path.Combine(root, "work"), Path.Combine(root, "backups")), () => gameRunning);
+        var locations = new SaveEditorLocations(root, Path.Combine(root, "work"), Path.Combine(root, "backups"));
+        var service = new SaveEditService(codec, locations, () => gameRunning);
         var item = new QuantityItemDefinition("quest_item", "holy_relic", QuantityItemStorageKind.RaidInventory,
             1, false, 0, "base", "fixture.inventory.items.darkest", false, ["base"]);
         QuantityItemCatalogResult Inventory(JsonObject _) => new([item], [], "")
@@ -172,10 +173,27 @@ internal static partial class ContractSuite
             "A game launch at the second replacement must block that write and still permit recovery of the first.");
         gameRunning = false;
         service.BeforeTargetReplace = null;
+        var blockedLocations = locations with { BackupDirectory = Path.Combine(root, "receipt-failure") };
+        var blockedWriter = new SaveEditService(codec, blockedLocations, () => false);
+        string BlockedBackup() => ProfileBackupPaths.Directories(blockedLocations, profile).Single();
+        blockedWriter.AfterTargetReplace = path =>
+        {
+            if (path == profile.RaidSavePath) Directory.CreateDirectory(Path.Combine(BlockedBackup(), "commit-result.json"));
+        };
+        var publicationError = await CaptureSaveFailureAsync(() => blockedWriter.CommitAsync(prepared));
+        var journal = JsonSupport.ReadObject(Path.Combine(BlockedBackup(), "transaction-state.json"));
+        Assert(publicationError is InvalidOperationException && JsonSupport.ReadString(journal, "status") == "restored" &&
+            JsonSupport.ReadString(journal, "operation") == "complete-quest-objectives" && journal["replacedFiles"]!.AsArray().Count == 2 &&
+            !File.Exists(Path.Combine(BlockedBackup(), "commit-result.json")) && !Directory.EnumerateFiles(BlockedBackup(), "*.tmp").Any() &&
+            ProfileFilesHash(profileRoot).OrderBy(p => p.Key).SequenceEqual(originals.OrderBy(p => p.Key)),
+            "Receipt publication failure after both nested writes must roll back both files and record recovery.");
+
         var reader = new ProfileCatalogSnapshotReader(content, await QuantityItemCatalog.LoadAsync(content, codec),
             codec, gameDirectory, null, null, root);
         var before = await reader.ReadAsync();
         var result = await service.CommitAsync(prepared);
+        VerifySaveJournal(result.BackupDirectory, "complete-quest-objectives",
+            Path.Combine("plot_trial", "persist.map.json"), Path.Combine("plot_trial", "persist.raid.json"));
         var refreshed = await reader.RefreshCommittedAsync(new ProfileCatalogCommit(result), before.FileHashes)
             ?? throw new InvalidOperationException("A completed quest must refresh both expedition files together.");
         var relics = refreshed.QuantityItems.Items.Single(entry => entry.ItemId == "holy_relic");
@@ -262,7 +280,15 @@ internal static partial class ContractSuite
             if (path == profile.MapSavePath) File.Copy(externalBinary, path, overwrite: true);
         };
         failed = false;
-        try { await service.CommitAsync(prepared); } catch (AggregateException) { failed = true; }
+        try { await service.CommitAsync(prepared); }
+        catch (AggregateException error) when (error.Message.Contains("complete-quest-objectives", StringComparison.Ordinal))
+        {
+            failed = true;
+        }
+        var pending = CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedTransaction(locations, profile));
+        Assert(pending.Message.Contains("complete-quest-objectives", StringComparison.Ordinal) &&
+            pending.Message.Contains("restore_failed", StringComparison.Ordinal),
+            "The next edit must be blocked by the actual incomplete quest transaction.");
         Assert(failed && ComputeSha256(profile.MapSavePath) == ComputeSha256(externalBinary) &&
                ComputeSha256(profile.RaidSavePath).Equals(prepared.SourceHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase),
             "Recovery preserves a newer external map and leaves the unwritten raid untouched.");

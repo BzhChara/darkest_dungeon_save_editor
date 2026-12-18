@@ -9,7 +9,7 @@ internal sealed record EditorBattlePlacement(string AreaId, string TileId, int M
     IReadOnlyList<string> MonsterIds);
 
 /// <summary>Successful map commits are the placement journal; failed previews/backups never grant ownership.</summary>
-internal static class EditorBattleHistory
+internal sealed class EditorBattleHistory
 {
     internal const string CleanupOperation = "ReconcileEditorBattles";
 
@@ -46,58 +46,78 @@ internal static class EditorBattleHistory
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToJsonString())));
     }
 
-    internal static IReadOnlyList<EditorBattlePlacement> Read(SaveEditorLocations locations, SaveProfile profile,
-        BattleMapSnapshot snapshot, CancellationToken cancellationToken)
+    private sealed record Entry(string Backup, DateTime? Time, string Operation, JsonObject Data, bool MultiMap);
+    private readonly Dictionary<string, List<Entry>> _byDirectory = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _profileDirectory;
+    internal string Stamp { get; }
+    internal bool HasRecords => _byDirectory.Count != 0;
+
+    internal EditorBattleHistory(SaveEditorLocations locations, SaveProfile profile, CancellationToken cancellationToken)
     {
-        var relative = Path.GetRelativePath(profile.ProfileDirectory, Path.GetDirectoryName(snapshot.MapSavePath)!);
-        var raidDirectory = relative == "." ? string.Empty : RaidSaveLocation.NormalizeRelative(relative);
-        var records = new List<(JsonObject Manifest, string Directory, DateTime Time, JsonArray? Placements)>();
+        _profileDirectory = profile.ProfileDirectory;
+        var stamp = new StringBuilder();
         foreach (var backup in ProfileBackupPaths.Directories(locations, profile).Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var marker = Path.Combine(backup, "commit-result.json");
-            var manifestPath = Path.Combine(backup, "backup-manifest.json");
-            if (!File.Exists(marker) || !File.Exists(manifestPath)) continue;
-            var manifest = JsonSupport.ReadObject(manifestPath);
+            var marker = new FileInfo(Path.Combine(backup, "commit-result.json"));
+            var manifestPath = new FileInfo(Path.Combine(backup, "backup-manifest.json"));
+            if (!marker.Exists || !manifestPath.Exists) continue;
+            var manifest = JsonSupport.ReadObject(manifestPath.FullName);
             var operation = JsonSupport.ReadString(manifest, "operation");
             if (operation is not ("PlaceBattle" or "DeleteContent" or "PlaceContent" or CleanupOperation)) continue;
             if (!ProfileBackupPaths.Matches(manifest, profile)) continue;
             if (operation == CleanupOperation && File.Exists(Path.Combine(backup, "maintenance-recovered.json"))) continue;
-            bool SameRaidDirectory(JsonObject entry, bool required = false)
+
+            var commit = SaveCommitMarker.ReadComplete(marker.FullName, _profileDirectory);
+            var time = commit?["CommittedAtUtc"]?.GetValue<DateTime>();
+            stamp.Append(backup).Append('|').Append(manifestPath.LastWriteTimeUtc.Ticks).Append('|')
+                .Append(marker.LastWriteTimeUtc.Ticks).Append('|').Append(time?.Ticks).AppendLine();
+
+            var multiMap = operation == CleanupOperation && MaintenanceVersion(manifest, backup) == 3;
+            if (multiMap)
             {
-                var path = entry["RaidSaveRelativeDirectory"]?.GetValue<string>();
-                if (required && path is null) throw new InvalidDataException(manifestPath);
-                return RaidSaveLocation.NormalizeRelative(path ?? string.Empty).Equals(raidDirectory, StringComparison.OrdinalIgnoreCase);
+                var maps = manifest["Maps"] as JsonArray ?? throw new InvalidDataException(manifestPath.FullName);
+                foreach (var node in maps) Add(node as JsonObject ?? throw new InvalidDataException(manifestPath.FullName));
             }
-            JsonArray? updated = null;
-            if (operation == CleanupOperation && MaintenanceVersion(manifest, backup) == 3)
+            else Add(manifest);
+
+            void Add(JsonObject data)
             {
-                var maps = manifest["Maps"] as JsonArray ?? throw new InvalidDataException(manifestPath);
-                var map = maps.Select(node => node as JsonObject ?? throw new InvalidDataException(manifestPath))
-                    .SingleOrDefault(entry => SameRaidDirectory(entry, required: true) && snapshot.RaidIdentity.Length != 0 &&
-                        JsonSupport.ReadString(entry, "RaidIdentity") == snapshot.RaidIdentity);
-                if (map is null) continue;
-                updated = map["Placements"] as JsonArray ?? throw new InvalidDataException(manifestPath);
+                var path = data["RaidSaveRelativeDirectory"]?.GetValue<string>();
+                if (multiMap && path is null) throw new InvalidDataException(manifestPath.FullName);
+                var directory = RaidSaveLocation.NormalizeRelative(path ?? string.Empty);
+                if (!_byDirectory.TryGetValue(directory, out var entries)) _byDirectory[directory] = entries = [];
+                entries.Add(new(backup, time, operation, data, multiMap));
             }
-            else
-            {
-                if (!SameRaidDirectory(manifest)) continue;
-                if (operation == CleanupOperation && (snapshot.RaidIdentity.Length == 0 ||
-                        JsonSupport.ReadString(manifest, "RaidIdentity") != snapshot.RaidIdentity)) continue;
-            }
-            if (!SaveCommitMarker.IsComplete(marker, profile.ProfileDirectory))
-                throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", marker));
-            var commit = JsonSupport.ReadObject(marker);
-            var time = commit["CommittedAtUtc"]?.GetValue<DateTime>() ?? throw new InvalidDataException(EditorText.Format("EditorBattleHistory_003", marker));
-            records.Add((manifest, backup, time, updated));
+        }
+        Stamp = stamp.ToString();
+    }
+
+    internal IReadOnlyList<EditorBattlePlacement> ForMap(BattleMapSnapshot snapshot)
+    {
+        var relative = Path.GetRelativePath(_profileDirectory, Path.GetDirectoryName(snapshot.MapSavePath)!);
+        var directory = relative == "." ? string.Empty : RaidSaveLocation.NormalizeRelative(relative);
+        if (!_byDirectory.TryGetValue(directory, out var entries)) return [];
+
+        var records = new List<Entry>();
+        foreach (var entry in entries)
+        {
+            if (entry.Operation == CleanupOperation && (snapshot.RaidIdentity.Length == 0 ||
+                JsonSupport.ReadString(entry.Data, "RaidIdentity") != snapshot.RaidIdentity)) continue;
+            if (entry.Time is null)
+                throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", Path.Combine(entry.Backup, "commit-result.json")));
+            // The same maintenance commit may affect several maps, but each only once.
+            if (entry.MultiMap && (entry.Data["Placements"] is not JsonArray || records.LastOrDefault()?.Backup == entry.Backup))
+                throw new InvalidDataException(Path.Combine(entry.Backup, "backup-manifest.json"));
+            records.Add(entry);
         }
         var placements = new Dictionary<(string, string), EditorBattlePlacement>();
-        var ordered = records.OrderBy(record => record.Time).ThenBy(record => record.Directory, StringComparer.Ordinal).ToArray();
+        var ordered = records.OrderBy(record => record.Time).ThenBy(record => record.Backup, StringComparer.Ordinal).ToArray();
         // Older cleanups retired every placement. A multi-map commit replaces only
         // the matching expedition's history with its surviving, reindexed cells.
-        var retired = Array.FindLastIndex(ordered, record => record.Placements is not null ||
-            (JsonSupport.ReadString(record.Manifest, "operation") == CleanupOperation && record.Manifest["Invalidated"]?.GetValue<bool>() == true));
-        if (retired >= 0 && ordered[retired].Placements is { } survivors)
+        var retired = Array.FindLastIndex(ordered, record => record.MultiMap ||
+            (record.Operation == CleanupOperation && record.Data["Invalidated"]?.GetValue<bool>() == true));
+        if (retired >= 0 && ordered[retired].MultiMap && ordered[retired].Data["Placements"] is JsonArray survivors)
         {
             foreach (var node in survivors)
             {
@@ -110,20 +130,20 @@ internal static class EditorBattleHistory
                     placement.MonsterIds.Any(string.IsNullOrWhiteSpace) ||
                     string.IsNullOrWhiteSpace(placement.AreaId) || string.IsNullOrWhiteSpace(placement.TileId) ||
                     !placements.TryAdd((placement.AreaId, placement.TileId), placement))
-                    throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", ordered[retired].Directory));
+                    throw new InvalidDataException(EditorText.Format("EditorBattleHistory_002", ordered[retired].Backup));
             }
         }
         foreach (var record in ordered.Skip(retired + 1))
         {
-            var data = record.Manifest;
-            if (JsonSupport.ReadString(data, "operation") == CleanupOperation) continue;
+            var data = record.Data;
+            if (record.Operation == CleanupOperation) continue;
             var identity = JsonSupport.ReadString(data, "RaidIdentity");
             if (identity.Length == 0 || snapshot.RaidIdentity.Length == 0)
                 throw new InvalidOperationException(EditorText.Get("EditorBattleHistory_004"));
             if (identity != snapshot.RaidIdentity) continue;
             var area = JsonSupport.ReadString(data, "AreaId");
             var tile = JsonSupport.ReadString(data, "TileId");
-            if (JsonSupport.ReadString(data, "operation") != "PlaceBattle")
+            if (record.Operation != "PlaceBattle")
             {
                 placements.Remove((area, tile));
                 continue;

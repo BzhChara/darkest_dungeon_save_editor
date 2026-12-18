@@ -430,7 +430,7 @@ internal static partial class ContractSuite
             {
                 _ = await stagecoachService.CommitAsync(preparedStagecoach);
             }
-            catch (InvalidOperationException ex) when (ex.Message.Contains("restored", StringComparison.Ordinal))
+            catch (InvalidOperationException ex) when (ex.Message.Contains("add-stagecoach-hero", StringComparison.Ordinal))
             {
                 rollbackObserved = true;
                 rollbackBackupDirectory = Directory.EnumerateDirectories(
@@ -467,6 +467,8 @@ internal static partial class ContractSuite
             }
         });
         var stagecoachCommit = await stagecoachService.CommitAsync(preparedStagecoach);
+        VerifySaveJournal(stagecoachCommit.BackupDirectory, "add-stagecoach-hero",
+            "persist.upgrades.json", "persist.roster.json", "persist.town.json");
         Assert(File.Exists(Path.Combine(stagecoachCommit.BackupDirectory, "persist.town.json")), "Town backup is missing.");
         Assert(File.Exists(Path.Combine(stagecoachCommit.BackupDirectory, "persist.roster.json")), "Roster backup is missing.");
         Assert(File.Exists(Path.Combine(stagecoachCommit.BackupDirectory, "persist.upgrades.json")), "Upgrades backup is missing.");

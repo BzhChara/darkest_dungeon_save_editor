@@ -65,6 +65,11 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 throw new IOException(EditorText.Format("GuardedSaveReplacement_005", path));
         }
 
+        internal void Verify()
+        {
+            foreach (var replacement in _replacements) replacement.Verify();
+        }
+
         internal void Complete()
         {
             foreach (var replacement in _replacements) replacement.Complete();

@@ -96,7 +96,7 @@ internal static partial class ContractSuite
             !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, copy).Any(),
             "Pending maintenance belongs only to the recorded profile directory.");
         var marker = Path.Combine(journal, "commit-result.json");
-        SaveCommitMarker.Publish(marker, new SaveCommitResult(@"\\?\" + original.ProfileDirectory + "\\",
+        SaveCommitMarker.WriteAtomic(marker, new SaveCommitResult(@"\\?\" + original.ProfileDirectory + "\\",
             @"\\?\" + original.MapSavePath, @"\\?\" + journal, new string('0', 64), new string('1', 64), DateTime.UtcNow));
         Assert(SaveCommitMarker.IsComplete(marker, original.ProfileDirectory) &&
             !ManagedBattleEncounterBridgeService.PendingMaintenance(locations, original).Any(),
@@ -118,8 +118,98 @@ internal static partial class ContractSuite
         Assert(CaptureSaveFailure(Check) is InvalidOperationException, "The recorded original hash must match.");
         WriteEntry(nested, hash);
         Check();
+        File.WriteAllText(savedCopy, "tampered");
+        Assert(CaptureSaveFailure(Check) is InvalidOperationException, "A matching manifest does not excuse damaged backup bytes.");
         File.Delete(savedCopy);
         Assert(CaptureSaveFailure(Check) is InvalidOperationException, "A manifest cannot replace a missing backup file.");
+        VerifyAtomicJournal(locations, original);
         Console.WriteLine("PASS: original profile IDs, directory-matched historical journals and exact backup targets.");
+    }
+
+    private static void VerifyAtomicJournal(SaveEditorLocations locations, SaveProfile profile)
+    {
+        var target = profile.EstateSavePath;
+        var original = ComputeSha256(target);
+        var backup = ProfileSaveFiles.CreateBackup(locations, profile, "session", "set-quantity-item",
+            new { itemId = "gold" }, (target, original));
+        var state = Path.Combine(backup.Directory, "transaction-state.json");
+        SaveCommitMarker.WriteAtomic(state, new { status = "backup_complete" });
+        using (File.OpenRead(state))
+        {
+            var error = CaptureSaveFailure(() => SaveCommitMarker.WriteAtomic(state, new { status = "committed" }, update: true));
+            Assert(error is IOException && JsonSupport.ReadString(JsonSupport.ReadObject(state), "status") == "backup_complete",
+                "A failed journal update must leave the last complete state readable.");
+        }
+        SaveCommitMarker.WriteAtomic(state, new { status = "restored" }, update: true);
+        var path = Path.Combine(backup.Directory, "commit-result.json");
+        var encoded = Path.Combine(backup.Directory, "test.encoded");
+        File.WriteAllText(encoded, "proposed");
+        Directory.CreateDirectory(path);
+        using (var replacement = new GuardedSaveReplacement(target, encoded, original, ComputeSha256(encoded),
+                   requireGameStopped: () => { }))
+        {
+            var failure = CaptureSaveFailure(() => SaveEditService.CommitSingle(backup, replacement, () => { }));
+            Assert(failure is InvalidOperationException && replacement.HasReplaced &&
+                failure.Message.Contains(backup.Operation, StringComparison.Ordinal) &&
+                failure.Message.Contains(target, StringComparison.Ordinal),
+                "A publication failure after replacement must identify both the operation and the file.");
+        }
+        Assert(ComputeSha256(target) == original &&
+            !File.Exists(path) && !Directory.EnumerateFiles(backup.Directory, "*.tmp").Any(),
+            "Failure to publish a single-file receipt must restore the original and discard temporary records.");
+
+        var trinket = ProfileSaveFiles.CreateBackup(locations, profile, "trinket-session", "add-trinket",
+            new { Id = "test" }, (target, original));
+        using var blocked = new GuardedSaveReplacement(target, encoded, original, ComputeSha256(encoded),
+            requireGameStopped: () => { }) { BeforeRecoveryLock = _ => throw new IOException("Recovery blocked") };
+        var errorDuringRecovery = CaptureSaveFailure(() => SaveEditService.CommitSingle(trinket, blocked,
+            () => throw new IOException("Validation failed")));
+        Assert(errorDuringRecovery is AggregateException &&
+            new[] { trinket.Operation, target, trinket.Directory, blocked.DisplacedPath }.All(value =>
+                errorDuringRecovery.Message.Contains(value, StringComparison.Ordinal)) &&
+            !File.Exists(Path.Combine(trinket.Directory, "commit-result.json")) && ComputeSha256(blocked.DisplacedPath) == original,
+            "Incomplete recovery of the same estate file must identify the trinket edit and both recovery paths.");
+    }
+
+    private static void VerifySaveJournal(string directory, string operation, params string[] writeOrder)
+    {
+        var manifest = JsonSupport.ReadObject(Path.Combine(directory, "backup-manifest.json"));
+        var receipt = JsonSupport.ReadObject(Path.Combine(directory, "commit-result.json"));
+        var session = JsonSupport.ReadString(manifest, "SessionId");
+        var profile = JsonSupport.ReadString(manifest, "ProfileDirectory");
+        Assert(session.Length > 0 && JsonSupport.ReadString(receipt, "SessionId") == session &&
+            JsonSupport.ReadString(manifest, "operation") == operation && JsonSupport.ReadString(receipt, "operation") == operation &&
+            JsonSupport.ReadString(receipt, "ProfileDirectory") == profile &&
+            JsonSupport.ReadString(receipt, "BackupDirectory") == directory &&
+            receipt["CommittedAtUtc"]!.GetValue<DateTime>() != default &&
+            !Directory.EnumerateFiles(directory, "*.tmp").Any(), $"Incomplete receipt for {operation}.");
+
+        var entries = manifest[operation == EditorBattleHistory.CleanupOperation ? "profileFiles" : "files"]!.AsArray();
+        Assert(entries.Count > 0 && entries.Count == ProfileSaveFiles.Enumerate(profile).Count(),
+            $"The backup for {operation} must include the whole profile.");
+        foreach (var entry in entries.OfType<JsonObject>())
+        {
+            var copy = Path.Combine(directory, JsonSupport.ReadString(entry, "fileName"));
+            Assert(ComputeSha256(copy).Equals(JsonSupport.ReadString(entry, "sha256"), StringComparison.OrdinalIgnoreCase) &&
+                new FileInfo(copy).Length == entry["length"]!.GetValue<long>() &&
+                File.GetLastWriteTimeUtc(copy) == entry["lastWriteTimeUtc"]!.GetValue<DateTime>(),
+                $"Invalid backup metadata for {copy}.");
+        }
+        var files = receipt["Files"]!.AsArray();
+        Assert(files.Count > 0 && files.All(file => ComputeSha256(file!["TargetPath"]!.GetValue<string>())
+            .Equals(file["FinalSha256"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase)),
+            $"All committed hashes must match the targets of {operation}.");
+        var statePath = Path.Combine(directory, "transaction-state.json");
+        if (writeOrder.Length == 0)
+        {
+            Assert(!File.Exists(statePath) && SaveCommitMarker.IsComplete(Path.Combine(directory, "commit-result.json"), profile),
+                $"The single-target marker for {operation} must remain readable.");
+            return;
+        }
+        var state = JsonSupport.ReadObject(statePath);
+        Assert(JsonSupport.ReadString(state, "operation") == operation && JsonSupport.ReadString(state, "SessionId") == session &&
+            JsonSupport.ReadString(state, "status") == "committed" && state["updatedAtUtc"]!.GetValue<DateTime>() != default &&
+            state["replacedFiles"]!.AsArray().Select(node => node!.GetValue<string>()).SequenceEqual(writeOrder),
+            $"The transaction journal for {operation} must identify the real relative targets in write order.");
     }
 }

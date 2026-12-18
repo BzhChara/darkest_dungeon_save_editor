@@ -84,6 +84,7 @@ internal static partial class ContractSuite
         var reader = new ProfileCatalogSnapshotReader(fixture.Content, items, codec, game, null, null, root);
         var initial = await reader.ReadAsync();
         var result = await fixture.Service.CommitAsync(deleted);
+        VerifySaveJournal(result.BackupDirectory, "edit-quest-board");
         var updated = await reader.RefreshCommittedAsync(new ProfileCatalogCommit(result), initial.FileHashes);
         Assert(updated?.QuestBoard?.Quests.Count == 2 &&
             updated.QuestBoard.SourceSha256 == updated.FileHashes["persist.quest.json"] &&

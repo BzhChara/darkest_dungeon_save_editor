@@ -80,6 +80,33 @@ internal static partial class ContractSuite
             await (Task)Call("StartProfileSyncAsync", content, items, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, fingerprint, locations)!;
             await Settled();
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
+            Task<SaveProfile> CheckPreview() =>
+                (Task<SaveProfile>)Call("GetPreviewProfileAsync", f.ProfileRoot, CancellationToken.None)!;
+            Call("SetBusy", true);
+            try
+            {
+                await CheckPreview();
+                foreach (var path in new[] { f.GameSavePath, f.EstatePath })
+                {
+                    var original = File.ReadAllBytes(path);
+                    try
+                    {
+                        File.WriteAllBytes(path, [.. original, 0]);
+                        await CheckPreview();
+                        throw new InvalidOperationException("A changed save was accepted for preview.");
+                    }
+                    catch (InvalidOperationException error) when (error.Message == EditorText.Get("MainWindow_State_005"))
+                    {
+                        Assert(Flag("_syncRequested") && !Flag("_syncReady"), "Stale preview input must queue a sync.");
+                    }
+                    finally { File.WriteAllBytes(path, original); }
+                    Call("SetBusy", false);
+                    await Settled();
+                    Call("SetBusy", true);
+                    await CheckPreview();
+                }
+            }
+            finally { Call("SetBusy", false); }
             var service = new SaveEditService(f.Codec, new(f.RunRoot, Path.Combine(f.RunRoot, "ui-work"), Path.Combine(f.RunRoot, "ui-backups")));
             var prepared = await service.PrepareQuantityItemEditAsync(content.Profile,
                 items.Items.Single(item => item.DisplayId == "gold"), 17, content);
@@ -112,12 +139,13 @@ internal static partial class ContractSuite
             // the save. A global third read would fail here.
             var originalEstate = File.ReadAllBytes(f.EstatePath);
             FileStream? unrelated = null;
+            string? goldBackup = null;
             try
             {
                 await (Task)Call("RunProfileEditAsync", (Func<Task>)(async () =>
                 {
-                    var backup = await (Task<string?>)Call("CommitPreparedEditAsync", service, "local gold refresh")!;
-                    Assert(backup is not null, "The isolated gold edit must succeed.");
+                    goldBackup = await (Task<string?>)Call("CommitPreparedEditAsync", service, "local gold refresh")!;
+                    Assert(goldBackup is not null, "The isolated gold edit must succeed.");
                     unrelated = File.Open(f.RosterSavePath, FileMode.Open, FileAccess.Read, FileShare.None);
                 }))!;
                 var appliedGold = ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold");
@@ -127,6 +155,14 @@ internal static partial class ContractSuite
                     "A committed item must refresh without a third profile-wide read.");
             }
             finally { unrelated?.Dispose(); }
+            using (File.Open(Path.Combine(goldBackup!, "backup-manifest.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Set("_maintenanceRetryPending", true);
+                Call("RequestProfileSync", false);
+                await Settled();
+                Assert(!Flag("_maintenanceRetryPending") && Flag("_syncReady"),
+                    "A town without retained maps must not read an inventory backup to retry battle maintenance.");
+            }
             var localItems = Get("_allItems");
             Assert(await (Task<bool>)Call("CheckProfileBeforeOperationAsync", true)! && ReferenceEquals(localItems, Get("_allItems")),
                 "The next guarded edit must accept the saved hashes and reuse the updated quantity cache.");
@@ -200,7 +236,6 @@ internal static partial class ContractSuite
             Set("_preparedQuantityItemEdit", prepared); Call("UpdateEnabledState");
             Console.WriteLine("PASS: WPF inventory/map completion awaits sync, consumes previews and recovers after sync failure.");
 
-            Set("_battleMaintenanceDeferred", false);
             Set("_maintenanceRetryPending", false);
             var estateBytes = File.ReadAllBytes(f.EstatePath);
             var estateCopy = Path.Combine(f.RunRoot, "sync-ui-estate.decoded.json");
@@ -236,7 +271,7 @@ internal static partial class ContractSuite
                 Files = Array.Empty<object>(), ReadOnlyFiles = Array.Empty<object>()
             }));
             File.WriteAllText(Path.Combine(pending, "maintenance-pending.json"), "{}");
-            Set("_battleMaintenanceDeferred", true);
+            Set("_maintenanceRetryPending", true);
             Set("_preparedQuantityItemEdit", prepared);
             Call("UpdateEnabledState");
             using (var lockedHistory = new FileStream(pendingManifest, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -381,6 +416,7 @@ internal static partial class ContractSuite
         var mods = Path.Combine(game, "mods");
         Directory.CreateDirectory(mods);
         var profile = WriteBattleSafetyProfile(Path.Combine(root, "profile"));
+        if (!closeDuringCleanup) profile = MoveRaidToSubdirectory(profile, "plot_crimson_court_1/");
         foreach (var name in new[] { "persist.estate.json", "persist.roster.json", "persist.town.json", "persist.upgrades.json" })
             File.WriteAllText(Path.Combine(profile.ProfileDirectory, name), "{\"base_root\":{}}");
         var map = JsonNode.Parse(File.ReadAllText(profile.MapSavePath))!;
@@ -424,7 +460,7 @@ internal static partial class ContractSuite
             await (Task)Call("StartProfileSyncAsync", content, items, f.Codec, game, null, mods,
                 ProfileCatalogContentFingerprint.Capture(content.Sources), locations)!;
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
-            Assert((bool)Get("_syncReady")! && !(bool)Get("_maintenanceRetryPending")! && !(bool)Get("_battleMaintenanceDeferred")!,
+            Assert((bool)Get("_syncReady")! && !(bool)Get("_maintenanceRetryPending")!,
                 "Saved combat must defer cleanup without registering an error or game-exit retry.");
             var revision = Get("_editRevision");
             var status = ((TextBlock)Get("ProfileSyncStatusTextBlock")!).Text;
@@ -442,6 +478,9 @@ internal static partial class ContractSuite
                     ComputeSha256(profile.RaidSavePath) == originalRaidHash,
                     "Repeated explicit checks during saved combat must preserve controls, preview revision, status, logs and saves.");
             }
+            Task<SaveProfile> CheckPreview() =>
+                (Task<SaveProfile>)Call("GetPreviewProfileAsync", profile.ProfileDirectory, CancellationToken.None)!;
+            if (!closeDuringCleanup) await CheckPreview();
             raid["base_root"]!["inbattle"] = false;
             File.WriteAllText(profile.RaidSavePath, raid.ToJsonString());
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -454,8 +493,14 @@ internal static partial class ContractSuite
                     window.Close();
                     Assert(!closed.Task.IsCompleted, "Close must wait while Bridge maintenance is replacing files.");
                 });
+                Call("RequestProfileSync", false);
             }
-            Call("RequestProfileSync", false);
+            else
+            {
+                var error = await CaptureSaveFailureAsync(CheckPreview);
+                Assert(error is InvalidOperationException && error.Message == EditorText.Get("MainWindow_State_005"),
+                    "A changed nested raid must invalidate the main window preview and request synchronization.");
+            }
             await (Task)Call("DrainProfileSyncAsync")!;
             if (closeDuringCleanup)
             {

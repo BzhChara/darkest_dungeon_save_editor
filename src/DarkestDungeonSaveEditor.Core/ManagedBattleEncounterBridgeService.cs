@@ -250,7 +250,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
         using var gameReplacement = gameUpdate is null ? null : new GuardedSaveReplacement(
             gameUpdate.TargetPath, gameUpdate.EncodedPath, gameUpdate.OriginalSha256,
             gameUpdate.FinalSha256, BeforeGameReplace, AfterGameReplace, EnsureGameIsNotRunning);
-        string? profileBackupDirectory = null;
+        SaveBackup? profileBackup = null;
         FileStream? recoveryGameGuard = null;
 
         try
@@ -261,9 +261,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
 
             if (gameUpdate is not null)
             {
-                profileBackupDirectory = CreateProfileBackup(profile, sessionId, activeContent.SourceGameSha256);
-                ProfileSaveFiles.RequireBackedUp(profile, profileBackupDirectory,
-                    (Path.Combine(profile.ProfileDirectory, "persist.game.json"), activeContent.SourceGameSha256));
+                profileBackup = ProfileSaveFiles.CreateBackup(_locations, profile, sessionId, "EnableManagedEncounterBridge",
+                    new { projectTitle }, (gameUpdate.TargetPath, activeContent.SourceGameSha256));
                 writeGuard.ReleaseGameLock();
             }
 
@@ -304,9 +303,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
 
             BattleEncounterCatalog.ValidateDirectEncounter(directEncounter);
-            publication.Complete();
-            gameReplacement?.Complete();
-            return new ManagedBattleEncounterBridgeResult(
+            var result = new ManagedBattleEncounterBridgeResult(
                 packageDirectory,
                 projectTitle,
                 Path.Combine(packageDirectory, ManifestFileName),
@@ -318,10 +315,20 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 entry.MonsterIds,
                 encounterWasAdded,
                 gameUpdate is not null,
-                profileBackupDirectory,
+                profileBackup?.Directory,
                 resolvedContent,
                 resolvedCatalog,
                 directEncounter) { PackageChanged = packageChanged };
+            publication.Verify();
+            if (profileBackup is not null && gameReplacement is not null)
+            {
+                var receipt = new SaveCommitResult(profile.ProfileDirectory, gameReplacement.TargetPath, profileBackup.Directory,
+                    gameReplacement.OriginalSha256, gameReplacement.Verify(), DateTime.UtcNow);
+                SaveCommitMarker.Publish(profileBackup, receipt);
+            }
+            publication.Complete();
+            gameReplacement?.Complete();
+            return result;
         }
         catch (Exception primaryError)
         {
@@ -362,7 +369,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             if (rollbackErrors.Count > 0)
             {
                 throw new AggregateException(
-                    EditorText.Format("ManagedBattleEncounterBridgeService_010", profileBackupDirectory, workspace),
+                    EditorText.Format("ManagedBattleEncounterBridgeService_010", profileBackup?.Directory, workspace),
                     [primaryError, .. rollbackErrors]);
             }
 
@@ -624,64 +631,6 @@ public sealed partial class ManagedBattleEncounterBridgeService
             encodedPath,
             originalHash,
             ComputeSha256(encodedPath));
-    }
-
-    private string CreateProfileBackup(
-        SaveProfile profile,
-        string sessionId,
-        string expectedGameSha256,
-        string operation = "EnableManagedEncounterBridge")
-    {
-        var backupDirectory = Path.Combine(
-            ProfileBackupPaths.Root(_locations, profile),
-            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(backupDirectory);
-        var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path =>
-            {
-                var before = ComputeSha256(path);
-                var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, backupDirectory, path);
-                File.Copy(path, destination, overwrite: false);
-                var backupHash = ComputeSha256(destination);
-                var after = ComputeSha256(path);
-                if (!before.Equals(backupHash, StringComparison.OrdinalIgnoreCase) ||
-                    !after.Equals(backupHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new IOException(EditorText.Format("BattleMapEditService_029", path));
-                }
-                return new
-                {
-                    fileName = Path.GetRelativePath(profile.ProfileDirectory, path),
-                    sha256 = backupHash,
-                    length = new FileInfo(destination).Length
-                };
-            })
-            .ToArray();
-        var gameBackup = Path.Combine(backupDirectory, "persist.game.json");
-        if (!File.Exists(gameBackup) ||
-            !ComputeSha256(gameBackup).Equals(expectedGameSha256, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new IOException(EditorText.Get("ManagedBattleEncounterBridgeService_025"));
-        }
-
-        File.WriteAllText(
-            Path.Combine(backupDirectory, "backup-manifest.json"),
-            JsonSerializer.Serialize(
-                new
-                {
-                    version = 1,
-                    operation,
-                    createdAtUtc = DateTime.UtcNow,
-                    profile.ProfileId,
-                    profile.SteamUserId,
-                    profile.ProfileDirectory,
-                    sessionId,
-                    files
-                },
-                JsonSupport.SerializerOptions),
-            Utf8NoBom);
-        return backupDirectory;
     }
 
     private static void AppendEncounterRow(

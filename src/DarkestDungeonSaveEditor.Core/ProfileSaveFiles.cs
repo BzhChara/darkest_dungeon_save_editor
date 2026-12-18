@@ -1,6 +1,20 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
+
+internal sealed record SaveBackup(string Directory, string ProfileDirectory, string Operation, string SessionId)
+{
+    internal JsonObject Record(object details, int version = 1)
+    {
+        var record = JsonSerializer.SerializeToNode(details, JsonSupport.SerializerOptions)!.AsObject();
+        record.Add("version", version);
+        record.Add("operation", Operation);
+        record.Add("SessionId", SessionId);
+        return record;
+    }
+}
 
 /// <summary>Profile saves, including persistent expedition folders, without game backup copies or links.</summary>
 internal static class ProfileSaveFiles
@@ -47,8 +61,52 @@ internal static class ProfileSaveFiles
         return path;
     }
 
-    internal static void RequireBackedUp(SaveProfile profile, string backup, IEnumerable<PreparedSaveFile> files) =>
-        RequireBackedUp(profile, backup, files.Select(file => (file.TargetPath, file.OriginalSha256)).ToArray());
+    internal static SaveBackup CreateBackup(SaveEditorLocations locations, SaveProfile profile, string sessionId,
+        string operation, object details, params (string TargetPath, string OriginalSha256)[] targets)
+    {
+        var prefix = operation == "force-town-save-edit" ? "force-town_" : string.Empty;
+        var directory = Path.Combine(ProfileBackupPaths.Root(locations, profile),
+            $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var files = new JsonArray();
+        foreach (var source in Enumerate(profile.ProfileDirectory).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var destination = BackupPath(profile.ProfileDirectory, directory, source);
+            var original = Hash(source);
+            File.Copy(source, destination, overwrite: false);
+            if (Hash(destination) != original || Hash(source) != original)
+                throw new IOException(EditorText.Format("ProfileBackup_Changed", source));
+
+            var copy = new FileInfo(destination);
+            files.Add(new JsonObject
+            {
+                ["fileName"] = Path.GetRelativePath(profile.ProfileDirectory, source),
+                ["sha256"] = original,
+                ["length"] = copy.Length,
+                ["lastWriteTimeUtc"] = copy.LastWriteTimeUtc
+            });
+        }
+
+        var backup = new SaveBackup(directory, profile.ProfileDirectory, operation, sessionId);
+        var maintenance = operation == EditorBattleHistory.CleanupOperation;
+        var manifest = backup.Record(details, maintenance ? 3 : 1);
+        manifest.Add("createdAtUtc", DateTime.UtcNow);
+        manifest.Add("ProfileId", profile.ProfileId);
+        manifest.Add("SteamUserId", profile.SteamUserId);
+        manifest.Add("ProfileDirectory", profile.ProfileDirectory);
+        manifest.Add("RaidSaveRelativeDirectory", profile.RaidSaveRelativeDirectory);
+        // Maintenance v3 reserves Files for its replacement plan, including files outside the profile.
+        manifest.Add(maintenance ? "profileFiles" : "files", files);
+        SaveCommitMarker.WriteAtomic(Path.Combine(directory, "backup-manifest.json"), manifest);
+        RequireBackedUp(profile, directory, targets);
+        return backup;
+    }
+
+    private static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
 
     // Check the editor's completed manifest before starting a transaction. A copy
     // of the same file name in the profile root is not a backup of a nested raid.
@@ -56,16 +114,18 @@ internal static class ProfileSaveFiles
         params (string TargetPath, string OriginalSha256)[] targets)
     {
         var manifest = JsonSupport.ReadObject(Path.Combine(backup, "backup-manifest.json"));
-        var entries = manifest["files"] as JsonArray;
+        var entries = manifest[JsonSupport.ReadString(manifest, "operation") == EditorBattleHistory.CleanupOperation
+            ? "profileFiles" : "files"] as JsonArray;
         foreach (var (target, original) in targets)
         {
             var relative = RaidSaveLocation.NormalizeRelative(Path.GetRelativePath(profile.ProfileDirectory, target));
+            var copy = RaidSaveLocation.ResolvePath(backup, relative);
             if (!ProfileBackupPaths.SameDirectory(JsonSupport.ReadString(manifest, "ProfileDirectory"), profile.ProfileDirectory) ||
                 relative.Split(Path.DirectorySeparatorChar).Any(IsBackupDirectory) ||
                 entries is null || !entries.OfType<JsonObject>().Any(entry =>
                     JsonSupport.ReadRawString(entry, "fileName").Equals(relative, StringComparison.OrdinalIgnoreCase) &&
                     JsonSupport.ReadString(entry, "sha256").Equals(original, StringComparison.OrdinalIgnoreCase)) ||
-                !File.Exists(RaidSaveLocation.ResolvePath(backup, relative)))
+                !File.Exists(copy) || !Hash(copy).Equals(original, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(EditorText.Format("ProfileBackup_MissingTarget", relative));
         }
     }

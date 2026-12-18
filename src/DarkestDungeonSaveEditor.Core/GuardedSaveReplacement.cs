@@ -52,6 +52,7 @@ internal sealed class GuardedSaveReplacement : IDisposable
     }
 
     internal string TargetPath => _targetPath;
+    internal string OriginalSha256 => _originalHash;
     internal string DisplacedPath { get; }
     internal bool HasReplaced { get; private set; }
     internal Action<string>? BeforeRecoveryLock { get; set; }
@@ -208,11 +209,9 @@ internal sealed class GuardedSaveReplacement : IDisposable
             ? SaveFileRecovery.RestoredOriginal : SaveFileRecovery.RestoredExternal).Value;
     }
 
-    internal void Complete()
-    {
-        Verify();
-        _completed = true;
-    }
+    // Verify while the destination is locked, before publishing success. No fallible
+    // work can follow publication or the caller might roll back a committed edit.
+    internal void Complete() => _completed = true;
 
     private FileStream OpenTarget() => new(_targetPath, FileMode.Open, FileAccess.Read, FileShare.Read);
 

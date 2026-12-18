@@ -147,7 +147,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     replacement.Replace();
                 }
                 foreach (var replacement in replacements) replacement.Verify();
-                File.WriteAllText(Path.Combine(backup, "maintenance-recovered.json"), "{}", Utf8NoBom);
+                SaveCommitMarker.WriteAtomic(Path.Combine(backup, "maintenance-recovered.json"), new { });
                 foreach (var replacement in replacements) replacement.Complete();
                 _maintenanceCheckedKey = null;
                 recovered = true;

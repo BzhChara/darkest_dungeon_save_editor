@@ -764,8 +764,6 @@ internal static partial class ContractSuite
             !mainWindowCode.Contains("此功能只修改 persist.estate.json", StringComparison.Ordinal) &&
             !mainWindowCode.Contains("persist.raid.json 不会变化", StringComparison.Ordinal) &&
             !mainWindowCode.Contains("estate 类型能表示庄园计数", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("requireCurrentQuantitySnapshot: tab == 0", StringComparison.Ordinal) &&
-            mainWindowCode.Contains("expectedInRaid ? profile.RaidSavePath : profile.EstateSavePath", StringComparison.Ordinal) &&
             mainWindowCode.Contains("MainWindow_CatalogLoading_011", StringComparison.Ordinal),
             "The quantity editor must appear immediately left of trinkets, use an absolute target amount, switch between town storage and the current raid inventory, keep only concise user-facing risks, retain persisted unused definitions, invalidate stale previews when input changes, and reject stale displayed quantities or a changed town/raid state.");
         var battleMapRoot = battleMapXaml.Root ??
@@ -931,16 +929,11 @@ internal static partial class ContractSuite
             battleMapEditorCode.Contains("BattleMapSaveEditor_001", StringComparison.Ordinal) &&
             battleMapEditServiceCode.Contains("GameProcessGuard.RequireStopped", StringComparison.Ordinal) &&
             battleMapEditServiceCode.Contains("ValidateLivePair", StringComparison.Ordinal) &&
-            battleMapEditServiceCode.Contains("CreateBackup", StringComparison.Ordinal) &&
-            battleMapEditServiceCode.Contains("GuardedSaveReplacement", StringComparison.Ordinal) &&
             battleMapEditServiceCode.Contains("BattleEncounterCatalog.ValidateDirectEncounter", StringComparison.Ordinal) &&
             forceTownSaveServiceCode.Contains("baseRoot[\"inraid\"] = false", StringComparison.Ordinal) &&
             forceTownSaveServiceCode.Contains("baseRoot[\"raiddungeon\"] = \"none\"", StringComparison.Ordinal) &&
             forceTownSaveServiceCode.Contains("ValidateLiveState", StringComparison.Ordinal) &&
             forceTownSaveServiceCode.Contains("EnsureGameIsNotRunning", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("CreateBackup", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("GuardedSaveReplacement", StringComparison.Ordinal) &&
-            forceTownSaveServiceCode.Contains("replacement.Recover()", StringComparison.Ordinal) &&
             forceTownSaveServiceCode.Contains("FileShare.Read", StringComparison.Ordinal) &&
             !forceTownSaveServiceCode.Contains("Process.Start", StringComparison.Ordinal) &&
             !forceTownSaveServiceCode.Contains("-forcetown", StringComparison.Ordinal),

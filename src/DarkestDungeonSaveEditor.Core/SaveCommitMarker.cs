@@ -1,32 +1,56 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
 internal static class SaveCommitMarker
 {
-    internal static void Publish(string path, SaveCommitResult result)
+    internal static void Publish(SaveBackup backup, SaveCommitResult result,
+        IReadOnlyList<SaveFileCommitResult>? files = null)
+    {
+        // Keep the single-target fields used by released map history and recovery readers.
+        files ??= [new(Path.GetFileName(result.TargetPath), result.TargetPath, result.OriginalSha256, result.FinalSha256)];
+        var record = backup.Record(result);
+        record.Add("Files", JsonSerializer.SerializeToNode(files, JsonSupport.SerializerOptions));
+        Publish(backup, record);
+    }
+
+    internal static void Publish(SaveBackup backup, MultiFileSaveCommitResult result) =>
+        Publish(backup, backup.Record(result));
+
+    private static void Publish(SaveBackup backup, JsonObject record) =>
+        WriteAtomic(Path.Combine(backup.Directory, "commit-result.json"), record);
+
+    // Only transaction progress may supersede an earlier record. Never overwrite a receipt.
+    internal static void WriteAtomic(string path, object value, bool update = false)
     {
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, result, JsonSupport.SerializerOptions);
+                JsonSerializer.Serialize(stream, value, JsonSupport.SerializerOptions);
                 stream.Flush(flushToDisk: true);
             }
-            // The marker is visible only after its complete JSON has been flushed.
-            File.Move(temporary, path, overwrite: false);
+            if (update && File.Exists(path)) File.Replace(temporary, path, null, ignoreMetadataErrors: true);
+            else File.Move(temporary, path, overwrite: false);
         }
-        finally
+        catch
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            try { File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
         }
     }
 
-    internal static bool IsComplete(string path, string profileDirectory)
+    internal static bool IsComplete(string path, string profileDirectory) =>
+        ReadComplete(path, profileDirectory) is not null;
+
+    internal static JsonObject? ReadComplete(string path, string profileDirectory)
     {
-        if (!File.Exists(path)) return false;
+        if (!File.Exists(path)) return null;
         try
         {
             var root = JsonSupport.ReadObject(path);
@@ -40,11 +64,11 @@ internal static class SaveCommitMarker
                 ProfileBackupPaths.SameDirectory(backup, Path.GetDirectoryName(SteamDiscovery.NormalizePath(path))!) &&
                 Hash(JsonSupport.ReadString(root, "OriginalSha256")) && Hash(JsonSupport.ReadString(root, "FinalSha256")) &&
                 DateTime.TryParse(JsonSupport.ReadString(root, "CommittedAtUtc"), CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind, out var time) && time != default;
+                    DateTimeStyles.RoundtripKind, out var time) && time != default ? root : null;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            return false;
+            return null;
         }
     }
 

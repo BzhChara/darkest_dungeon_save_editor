@@ -93,57 +93,14 @@ public sealed partial class SaveEditService
             if (!TownEventSaveNames.Contains(file.FileName) || file.FileName == "persist.game.json" ||
                 !prepared.SourceHashes.TryGetValue(file.FileName, out var original) || original != file.OriginalSha256)
                 throw new InvalidDataException("Invalid town event transaction target.");
-            ValidatePreparedStagecoachFile(prepared.Profile, file, file.FileName);
+            ValidatePreparedFile(prepared.Profile, file, file.FileName);
             if (ComputeSha256(file.EncodedPath) != file.EncodedSha256)
                 throw new InvalidDataException($"Prepared event file changed: {file.FileName}.");
         }
-        ValidateTownEventGuard(prepared, [], cancellationToken, checkContent: true);
-        var backup = CreateTownEventBackup(prepared);
-        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backup, prepared.Files);
-        var replacements = new List<GuardedSaveReplacement>();
-        var replaced = new List<PreparedSaveFile>();
-        void State(string status, string? error = null) => WriteJsonAtomic(Path.Combine(backup, "transaction-state.json"),
-            new { version = 1, prepared.SessionId, operation = "replace-town-event", status,
-                replacedFiles = replaced.Select(file => file.FileName).ToArray(), error });
-        void TryState(string status, string? error) { try { State(status, error); } catch { /* Never interrupt recovery. */ } }
-        State("backup_complete");
-        try
-        {
-            foreach (var file in prepared.Files)
-            {
-                ValidateTownEventGuard(prepared, replaced, cancellationToken, checkContent: false);
-                State("replacing_" + file.FileName);
-                var replacement = CreateReplacement(file.TargetPath, file.EncodedPath,
-                    file.OriginalSha256, file.EncodedSha256);
-                replacements.Add(replacement);
-                try { replacement.Replace(); }
-                finally { if (replacement.HasReplaced) replaced.Add(file); }
-                State("replaced_" + file.FileName);
-            }
-            ValidateTownEventGuard(prepared, replaced, cancellationToken, checkContent: true);
-            var results = prepared.Files.Select(file => new SaveFileCommitResult(file.FileName, file.TargetPath,
-                file.OriginalSha256, replacements.Single(item => item.TargetPath == file.TargetPath).Verify())).ToArray();
-            var result = new MultiFileSaveCommitResult(prepared.Profile.ProfileDirectory, backup, results, DateTime.UtcNow);
-            WriteJson(Path.Combine(backup, "commit-result.json"), result);
-            State("committed");
-            foreach (var replacement in replacements) replacement.Complete();
-            await Task.CompletedTask.ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception error)
-        {
-            TryDeleteFile(Path.Combine(backup, "commit-result.json"));
-            TryState("commit_failed_restoring", error.Message);
-            try { RestoreReplacedStagecoachFiles(prepared.Files, replacements); }
-            catch (Exception recovery)
-            {
-                TryState("restore_failed", recovery.Message);
-                throw new AggregateException($"Town event commit and recovery failed. Backup: {backup}.", error, recovery);
-            }
-            TryState("restored", error.Message);
-            throw new InvalidOperationException($"Town event commit failed; replaced files were restored. Backup: {backup}.", error);
-        }
-        finally { foreach (var replacement in replacements) replacement.Dispose(); }
+        await Task.CompletedTask.ConfigureAwait(false);
+        return CommitFiles(prepared.Profile, prepared.SessionId, "replace-town-event", prepared.Files,
+            new { prepared.Preview }, (replaced, checkContent) =>
+                ValidateTownEventGuard(prepared, replaced, cancellationToken, checkContent));
     }
 
     private void ValidateTownEventGuard(PreparedTownEventEdit prepared, IReadOnlyList<PreparedSaveFile> replaced,
@@ -164,25 +121,5 @@ public sealed partial class SaveEditService
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)
             throw new InvalidOperationException("Active event resources changed; reload the catalog and preview again.");
-    }
-
-    private string CreateTownEventBackup(PreparedTownEventEdit prepared)
-    {
-        var profile = prepared.Profile;
-        var directory = Path.Combine(ProfileBackupPaths.Root(_locations, profile),
-            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var entries = new List<object>();
-        foreach (var path in ProfileSaveFiles.Enumerate(profile.ProfileDirectory))
-        {
-            var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, directory, path);
-            var hash = ComputeSha256(path);
-            File.Copy(path, destination);
-            ValidateUnchangedDuringCopy(path, destination, hash, Path.GetFileName(path));
-            entries.Add(new { fileName = Path.GetRelativePath(profile.ProfileDirectory, path), sha256 = hash });
-        }
-        WriteJson(Path.Combine(directory, "backup-manifest.json"), new { version = 1, operation = "replace-town-event",
-            createdAtUtc = DateTime.UtcNow, profile.ProfileDirectory, prepared.SessionId, prepared.Preview, files = entries });
-        return directory;
     }
 }

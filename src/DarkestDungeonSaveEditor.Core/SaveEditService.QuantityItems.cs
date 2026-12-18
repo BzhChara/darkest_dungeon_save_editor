@@ -185,142 +185,17 @@ public sealed partial class SaveEditService
     {
         ArgumentNullException.ThrowIfNull(prepared);
         cancellationToken.ThrowIfCancellationRequested();
-        RequireGameStopped();
-        ValidateProfile(prepared.Profile);
-        ValidateQuantityItemSaveContext(prepared.Profile, prepared.ContentGuard.SaveContext);
-        ValidateQuantityItemContentGuard(prepared);
-
-        var targetPath = GetQuantityItemTargetPath(prepared.Profile, prepared.ContentGuard.SaveContext);
-        var currentHash = ComputeSha256(targetPath);
-        if (!currentHash.Equals(prepared.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+        var guard = prepared.ContentGuard;
+        await Task.CompletedTask.ConfigureAwait(false);
+        return CommitInventory(prepared.Profile, prepared.SessionId, "set-quantity-item", new
         {
-            throw new InvalidOperationException(
-                "The live target save changed after preview. Prepare a new preview instead of overwriting newer game data.");
-        }
-
-        var encodedHash = ComputeSha256(prepared.EncodedPath);
-        if (!encodedHash.Equals(prepared.EncodedSha256, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("The prepared encoded save changed after validation.");
-        }
-
-        var backupDirectory = CreateBackup(prepared.Profile, prepared);
-        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backupDirectory, (targetPath, prepared.OriginalSha256));
-        var hashAfterBackup = ComputeSha256(targetPath);
-        if (!hashAfterBackup.Equals(prepared.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                $"The live estate save changed while its backup was being created. A backup was kept at '{backupDirectory}', but no save edit was applied.");
-        }
-
-        using var replacement = CreateReplacement(targetPath, prepared.EncodedPath,
-            prepared.OriginalSha256, prepared.EncodedSha256);
-        IReadOnlyList<FileStream> contentLocks = [];
-        try
-        {
-            contentLocks = OpenQuantityItemContentLocks(prepared);
-            ValidateQuantityItemSaveContext(prepared.Profile, prepared.ContentGuard.SaveContext);
-            ValidateQuantityItemContentGuard(prepared);
-            replacement.Replace();
-            ValidateQuantityItemContentGuard(prepared);
-            var finalHash = replacement.Verify();
-
-            var result = new SaveCommitResult(
-                prepared.Profile.ProfileDirectory,
-                targetPath,
-                backupDirectory,
-                prepared.OriginalSha256,
-                finalHash,
-                DateTime.UtcNow);
-            WriteJson(Path.Combine(backupDirectory, "commit-result.json"), result);
-            replacement.Complete();
-            await Task.CompletedTask.ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception commitError)
-        {
-            if (replacement.HasReplaced)
-            {
-                try
-                {
-                    var recovery = replacement.Recover();
-                    throw new InvalidOperationException(
-                        EditorText.Format("SaveEditService_QuantityItems_003", GuardedSaveReplacement.DescribeRecovery(recovery)) +
-                        EditorText.Format("BattleMapEditService_007", backupDirectory, replacement.DisplacedPath),
-                        commitError);
-                }
-                catch (InvalidOperationException ex) when (ReferenceEquals(ex.InnerException, commitError))
-                {
-                    throw;
-                }
-                catch (Exception restoreError)
-                {
-                    throw new AggregateException(
-                        EditorText.Format("SaveEditService_QuantityItems_004", backupDirectory, replacement.DisplacedPath),
-                        commitError,
-                        restoreError);
-                }
-            }
-
-            throw;
-        }
-        finally
-        {
-            foreach (var contentLock in contentLocks)
-            {
-                contentLock.Dispose();
-            }
-
-        }
-    }
-
-    private string CreateBackup(SaveProfile profile, PreparedQuantityItemEdit prepared)
-    {
-        var backupDirectory = Path.Combine(
-            ProfileBackupPaths.Root(_locations, profile),
-            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(backupDirectory);
-
-        var files = ProfileSaveFiles.Enumerate(profile.ProfileDirectory)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path =>
-            {
-                var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, backupDirectory, path);
-                var sourceHashBeforeCopy = ComputeSha256(path);
-                File.Copy(path, destination, overwrite: false);
-                var backupHash = ComputeSha256(destination);
-                var sourceHashAfterCopy = ComputeSha256(path);
-                if (!sourceHashBeforeCopy.Equals(backupHash, StringComparison.OrdinalIgnoreCase) ||
-                    !sourceHashAfterCopy.Equals(backupHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new IOException($"Save file changed during backup: {path}");
-                }
-
-                return new
-                {
-                    fileName = Path.GetRelativePath(profile.ProfileDirectory, path),
-                    sha256 = backupHash,
-                    length = new FileInfo(destination).Length,
-                    lastWriteTimeUtc = File.GetLastWriteTimeUtc(destination)
-                };
-            })
-            .ToArray();
-
-        WriteJson(Path.Combine(backupDirectory, "backup-manifest.json"), new
-        {
-            version = 1,
-            createdAtUtc = DateTime.UtcNow,
-            profile.ProfileId,
-            profile.SteamUserId,
-            profile.ProfileDirectory,
-            prepared.SessionId,
             itemId = prepared.Item.DisplayId,
             storage = prepared.Item.StorageKind.ToString(),
             prepared.Preview.ExistingAmount,
-            prepared.Preview.TargetAmount,
-            files
-        });
-        return backupDirectory;
+            prepared.Preview.TargetAmount
+        }, GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
+            prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,
+            [guard.ItemSourcePath, guard.RaidStorageSourcePath], () => ValidateQuantityItemContentGuard(prepared));
     }
 
     private static string GetQuantityItemTargetPath(
@@ -446,51 +321,4 @@ public sealed partial class SaveEditService
                left.HasProviderConflict == right.HasProviderConflict &&
                left.AllSources.SequenceEqual(right.AllSources, StringComparer.OrdinalIgnoreCase);
     }
-
-    private static IReadOnlyList<FileStream> OpenQuantityItemContentLocks(PreparedQuantityItemEdit prepared)
-    {
-        var paths = new[]
-            {
-                Path.Combine(prepared.Profile.ProfileDirectory, "persist.game.json")
-            }
-            .Concat(string.IsNullOrWhiteSpace(prepared.ContentGuard.ItemSourcePath)
-                ? []
-                : [prepared.ContentGuard.ItemSourcePath])
-            .Concat(string.IsNullOrWhiteSpace(prepared.ContentGuard.RaidStorageSourcePath)
-                ? []
-                : [prepared.ContentGuard.RaidStorageSourcePath])
-            .Concat(prepared.ContentGuard.ManifestFingerprints
-                .Where(fingerprint => fingerprint.Exists)
-                .Select(fingerprint => fingerprint.Path))
-            .Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var result = new List<FileStream>(paths.Length);
-        try
-        {
-            foreach (var path in paths)
-            {
-                result.Add(new FileStream(
-                    path,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read,
-                    bufferSize: 4096,
-                    FileOptions.SequentialScan));
-            }
-
-            return result;
-        }
-        catch
-        {
-            foreach (var stream in result)
-            {
-                stream.Dispose();
-            }
-
-            throw;
-        }
-    }
-
 }

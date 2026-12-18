@@ -93,37 +93,18 @@ public sealed partial class SaveEditService
         if (file.FileName != "persist.quest.json" ||
             !prepared.SourceHashes.TryGetValue(file.FileName, out var hash) || hash != file.OriginalSha256)
             throw new InvalidDataException("Invalid quest board transaction target.");
-        ValidatePreparedStagecoachFile(prepared.Profile, file, "persist.quest.json");
+        ValidatePreparedFile(prepared.Profile, file, "persist.quest.json");
         if (ComputeSha256(file.EncodedPath) != file.EncodedSha256)
             throw new InvalidDataException("The prepared quest board changed after validation.");
         ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: true);
-        var backup = CreateQuestBoardBackup(prepared);
-        ProfileSaveFiles.RequireBackedUp(prepared.Profile, backup, [file]);
+        var backup = ProfileSaveFiles.CreateBackup(_locations, prepared.Profile, prepared.SessionId, "edit-quest-board",
+            new { prepared.Preview }, (file.TargetPath, file.OriginalSha256));
         ValidateQuestBoardGuard(prepared, false, cancellationToken, checkContent: false);
         using var replacement = CreateReplacement(file.TargetPath, file.EncodedPath,
             file.OriginalSha256, file.EncodedSha256);
-        try
-        {
-            replacement.Replace();
-            ValidateQuestBoardGuard(prepared, true, cancellationToken, checkContent: true);
-            var result = new SaveCommitResult(prepared.Profile.ProfileDirectory, file.TargetPath, backup,
-                file.OriginalSha256, replacement.Verify(), DateTime.UtcNow);
-            WriteJson(Path.Combine(backup, "commit-result.json"), result);
-            replacement.Complete();
-            await Task.CompletedTask.ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception error)
-        {
-            if (!replacement.HasReplaced) throw;
-            TryDeleteFile(Path.Combine(backup, "commit-result.json"));
-            SaveFileRecovery recovery;
-            try { recovery = replacement.Recover(); }
-            catch (Exception restoreError)
-            { throw new AggregateException($"Quest board commit and recovery failed. Backup: {backup}.", error, restoreError); }
-            throw new InvalidOperationException(EditorText.Format("SaveEditService_Trinkets_001", GuardedSaveReplacement.DescribeRecovery(recovery)) +
-                EditorText.Format("BattleMapEditService_007", backup, replacement.DisplacedPath), error);
-        }
+        await Task.CompletedTask.ConfigureAwait(false);
+        return CommitSingle(backup, replacement,
+            () => ValidateQuestBoardGuard(prepared, true, cancellationToken, checkContent: true));
     }
 
     private void ValidateQuestBoardGuard(PreparedQuestBoardEdit prepared, bool replaced, CancellationToken token,
@@ -143,25 +124,5 @@ public sealed partial class SaveEditService
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)
             throw new InvalidOperationException(EditorText.Get("QuestBoard_DefinitionChanged"));
-    }
-
-    private string CreateQuestBoardBackup(PreparedQuestBoardEdit prepared)
-    {
-        var profile = prepared.Profile;
-        var directory = Path.Combine(ProfileBackupPaths.Root(_locations, profile),
-            $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var entries = new List<object>();
-        foreach (var path in ProfileSaveFiles.Enumerate(profile.ProfileDirectory))
-        {
-            var destination = ProfileSaveFiles.BackupPath(profile.ProfileDirectory, directory, path);
-            var hash = ComputeSha256(path);
-            File.Copy(path, destination);
-            ValidateUnchangedDuringCopy(path, destination, hash, Path.GetFileName(path));
-            entries.Add(new { fileName = Path.GetRelativePath(profile.ProfileDirectory, path), sha256 = hash });
-        }
-        WriteJson(Path.Combine(directory, "backup-manifest.json"), new { version = 1, operation = "edit-quest-board",
-            createdAtUtc = DateTime.UtcNow, profile.ProfileDirectory, prepared.SessionId, prepared.Preview, files = entries });
-        return directory;
     }
 }
