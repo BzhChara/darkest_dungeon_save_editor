@@ -27,6 +27,11 @@ internal static partial class ContractSuite
 
     private static async Task RunSourceBindingBattleContractsAsync(string runRoot, DsonSaveCodec codec)
     {
+        var encounterError = CaptureSaveFailure(() => BattleEncounterCatalog.ValidateGuard(null!));
+        var attachmentError = CaptureSaveFailure(() => BattleRoomAttachmentCatalog.ValidateGuard(null!));
+        Assert(encounterError is ArgumentNullException { ParamName: "guard" } &&
+               attachmentError is ArgumentNullException { ParamName: "guard" },
+            $"Null guards must fail before source validation. Encounter: {encounterError.GetType().Name}, attachment: {attachmentError.GetType().Name}.");
         RunSourceBindingMountContracts(runRoot);
         foreach (var scenario in new[] { "unchanged", "description", "rename-after-preview", "remap-before-prepare", "duplicate-after-preview", "manifest-after-preview" })
         {

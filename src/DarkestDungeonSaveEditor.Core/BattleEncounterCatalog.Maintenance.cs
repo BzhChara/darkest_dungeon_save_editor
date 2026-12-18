@@ -50,17 +50,6 @@ public static partial class BattleEncounterCatalog
         return monsters;
     }
 
-    private static IReadOnlyDictionary<string, int?> UsableSizes(AvailableMonsterDefinitions monsters) =>
-        monsters.Sizes.Where(pair => monsters.Ids.Contains(pair.Key))
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-
-    internal static IReadOnlyDictionary<string, int?> ReadMaintenanceMonsterSizes(
-        IReadOnlyList<ActiveContentSource> sources, bool usableOnly = false)
-    {
-        var monsters = ReadMaintenanceMonsters(sources);
-        return usableOnly ? UsableSizes(monsters) : monsters.Sizes;
-    }
-
     internal static IReadOnlyList<BattleEncounterDefinition> ReadMaintenanceTable(
         ActiveContentSnapshot content, string dungeonId, int difficulty, int mashType, bool authoredOnly = false) =>
         new MaintenanceTables(content).Read(dungeonId, difficulty, mashType, authoredOnly);
@@ -71,7 +60,16 @@ public static partial class BattleEncounterCatalog
         private AvailableMonsterDefinitions? _monsters;
         private AvailableMonsterDefinitions Monsters => _monsters ??= ReadMaintenanceMonsters(content.Sources);
         internal IReadOnlyList<ActiveContentSource> Sources => content.Sources;
-        internal IReadOnlyDictionary<string, int?> ReadUsableSizes() => UsableSizes(Monsters);
+
+        // Uninitialized classes still occupy native slots, but cannot be placed.
+        internal IReadOnlyDictionary<string, int?> AllSizes => Monsters.Sizes;
+
+        internal IReadOnlyDictionary<string, int?> ReadUsableSizes()
+        {
+            var usable = Monsters.Ids;
+            return AllSizes.Where(pair => usable.Contains(pair.Key))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        }
 
         internal IReadOnlyList<BattleEncounterDefinition> Read(string dungeonId, int difficulty, int mashType,
             bool authoredOnly = false)

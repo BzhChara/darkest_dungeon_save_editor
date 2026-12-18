@@ -24,9 +24,7 @@ public static class BattleMapArtwork
             .ToDictionary(pair => pair.Key, pair => pair.Value.Path, StringComparer.Ordinal);
     }
 
-    // Artwork is an input to the shared content-change policy. Include missing
-    // requests and providers. The disabled artwork-only refresh experiment is
-    // retained in ProfileCatalogSnapshotReader and MainWindow.ProfileSync.
+    // Include missing requests so a newly available provider changes the fingerprint.
     public static string Capture(IReadOnlyList<ActiveContentSource> sources, CancellationToken cancellationToken = default) =>
         CaptureResolved(Resolve(sources, []), cancellationToken);
 

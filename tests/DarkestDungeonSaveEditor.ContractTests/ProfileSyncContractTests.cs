@@ -92,9 +92,6 @@ internal static partial class ContractSuite
                !ReferenceEquals(changedArt.QuantityItems, beforeArt.QuantityItems) &&
                changedArt.BattleMapImagePaths[mapArtRelativePath] == Path.GetFullPath(mapArtPath),
             "Registered map artwork changes must use the common catalog refresh while preserving save data.");
-        // Disabled artwork-only experiment expected the opposite cache behavior:
-        // ReferenceEquals(changedArt.QuantityItems, beforeArt.QuantityItems) &&
-        // ReferenceEquals(changedArt.QuestBoard, beforeArt.QuestBoard)
         Assert(changedArt.BattleMapArtworkFingerprint == BattleMapArtwork.Capture(changedArt.Content.Sources),
             "The published map paths and fingerprint must describe the same effective artwork.");
         var quietArt = await reader.ReadAsync(refreshContent: true);
@@ -221,6 +218,12 @@ internal static partial class ContractSuite
         Assert((await reader.ReadAsync()).QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 5432,
             "Reading must recover after a partial save without a manual catalog reload.");
 
+        var boardImage = Path.Combine(fixture.GameRoot, BoardArtRoot + "quest_select.background.png");
+        WriteBoardTestImage(boardImage, 32, 32, 64);
+        File.WriteAllText(Path.Combine(profileRoot, "persist.quest.json"), """{"base_root":{"quests":{}}}""");
+        var townSnapshot = await reader.ReadAsync(refreshContent: true);
+        Assert(townSnapshot.QuestBoard is not null && townSnapshot.QuestBoardArtworkFingerprint.Length > 0,
+            "The transition must start with an active board and its artwork.");
         var raidPath = Path.Combine(profileRoot, "persist.raid.json");
         var raid = (JsonObject)JsonNode.Parse("""
             {"base_root":{"party":{"inventory":{"items":{
@@ -232,8 +235,8 @@ internal static partial class ContractSuite
         File.WriteAllText(Path.Combine(profileRoot, "persist.map.json"), "{\"base_root\":{}}");
         gameBase["inraid"] = true;
         gameBase["raiddungeon"] = "cove";
-        File.WriteAllText(gamePath, game.ToJsonString());
-        var townSnapshot = reader.CurrentSnapshot;
+        var raidGame = game.ToJsonString();
+        File.WriteAllText(gamePath, raidGame);
         using (var pending = await reader.BeginReadAsync(default))
         {
             await pending.InspectAsync(new CatalogBuild(), true, default);
@@ -256,6 +259,12 @@ internal static partial class ContractSuite
                 "An interrupted publication must be able to discard even a fully validated read.");
         }
         var inRaid = await reader.ReadAsync();
+        Assert(inRaid.QuestBoard is null && inRaid.QuestBoardCatalog is null && inRaid.QuestBoardArtworkFingerprint == "" &&
+            inRaid.CatalogRevision == townSnapshot.CatalogRevision && inRaid.ResourcesMatch(false, true, true, default),
+            "Hiding a board clears its active bindings without changing shared catalog resources.");
+        var raidReader = new ProfileCatalogSnapshotReader(inRaid.Content, fixture.Codec, fixture.GameRoot,
+            fixture.WorkshopRoot, fixture.LocalModDirectory, Path.Combine(root, "first-raid"));
+        var firstRaid = await raidReader.ReadAsync();
         Assert(inRaid.QuantityItems.SaveContext == QuantityItemSaveContext.Raid &&
             inRaid.QuantityItems.RaidOccupiedSlots == 2 &&
             inRaid.QuantityItems.Items.Single(item => item.DisplayId == "gold").StorageKind == QuantityItemStorageKind.RaidInventory,
@@ -270,15 +279,49 @@ internal static partial class ContractSuite
         gameBase["inraid"] = false;
         gameBase["raiddungeon"] = "none";
         File.WriteAllText(gamePath, game.ToJsonString());
+        using (var pending = await reader.BeginReadAsync(default))
+        {
+            await pending.InspectAsync(new CatalogBuild(), false, default);
+            await pending.BuildAsync(default);
+            using var heldImage = File.Open(boardImage, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert(CaptureSaveFailure(() => pending.Validate(default)) is IOException &&
+                ReferenceEquals(reader.CurrentSnapshot, torchRemoved),
+                "Returning to town still checks the newly visible board before publishing either scene cache.");
+        }
         var backInTown = await reader.ReadAsync();
+        Assert(backInTown.CatalogRevision == townSnapshot.CatalogRevision &&
+            backInTown.QuestBoardArtworkFingerprint == townSnapshot.QuestBoardArtworkFingerprint &&
+            backInTown.QuestBoardCatalog is not null && ReferenceEquals(backInTown.QuantityItems.Items, townSnapshot.QuantityItems.Items),
+            "A round trip must restore the board, reuse the previous town items and leave other catalogs unchanged.");
+        var firstTown = await raidReader.ReadAsync();
+        Assert(firstTown.CatalogRevision == firstRaid.CatalogRevision &&
+            firstTown.QuestBoardArtworkFingerprint == townSnapshot.QuestBoardArtworkFingerprint,
+            "Opening the profile in a raid must allow the first town board to appear without a catalog rebuild.");
         Assert(backInTown.QuantityItems.SaveContext == QuantityItemSaveContext.Town &&
             backInTown.QuantityItems.Issues.Count(issue => issue.StartsWith(CatalogIssueCode.TownRaidResidue, StringComparison.Ordinal)) == 1 &&
             backInTown.QuantityItems.Items.Single(item => item.DisplayId == "gold").CurrentAmount == 5432,
             "Returning to town must report residual raid files once and reuse the town classification cache.");
+        File.WriteAllText(gamePath, raidGame);
+        using (var cached = await reader.BeginReadAsync(default))
+        {
+            await cached.InspectAsync(new CatalogBuild(), false, default);
+            var items = await cached.BuildAsync(default);
+            Assert(ReferenceEquals(items, torchRemoved.QuantityItems), "The second visit must reuse the raid inventory.");
+            var original = File.ReadAllBytes(manifestPath);
+            try
+            {
+                File.AppendAllText(manifestPath, "\n");
+                Assert(CaptureSaveFailure(() => cached.Validate(default)) is IOException &&
+                    ReferenceEquals(reader.CurrentSnapshot, backInTown),
+                    "A cached raid transition must also recheck its definitions before publication.");
+            }
+            finally { File.WriteAllBytes(manifestPath, original); }
+        }
         gameBase["game_mode"] = "radiant";
         File.WriteAllText(gamePath, game.ToJsonString());
         var changedContent = await reader.ReadAsync();
         Assert(changedContent.ConfigurationKey != backInTown.ConfigurationKey && changedContent.Content.GameMode == "radiant" &&
+            changedContent.CatalogRevision != backInTown.CatalogRevision &&
             !ReferenceEquals(changedContent.QuantityItems, backInTown.QuantityItems),
             "Actual content configuration changes must resolve sources and invalidate both scene caches.");
 

@@ -259,6 +259,12 @@ internal static partial class ContractSuite
         Assert(Count(inventoryResult) == 2 && JsonNode.DeepEquals(inventoryResult["persist.estate.json"], f.Saves["persist.estate.json"]),
             "An eligible inventory dependency is not consumed during generation.");
         definition.Remove("estate_inventory_dependency");
+        // Only quest_prize has this rarity. Each row rolls once, even when its amount is greater than one.
+        definition["additional_trinket_completion_rewards"]!.AsArray().Add(new JsonObject { ["rarity"] = "event_rarity", ["amount"] = 5 });
+        var repeated = Apply()["persist.quest.json"]["base_root"]!["quests"]!["1"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
+        Assert(repeated.Count == 2 && repeated["1"]!["id"]!.GetValue<string>() == "quest_prize" &&
+               repeated["1"]!["amount"]!.GetValue<int>() == 2,
+            "An event quest can draw the same limit-one trinket twice and stores both units in one slot.");
         definition["trinket_retention_count"] = 2;
         definition["trinket_retention_minimum_rarity"] = "event_rarity";
         void Retained(Dictionary<string, JsonObject> saves, params string[] ids) => saves["persist.quest.json"]["base_root"]!["trinket_retention_ids"] =

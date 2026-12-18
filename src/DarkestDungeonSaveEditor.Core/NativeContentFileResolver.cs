@@ -9,9 +9,9 @@ internal static class NativeContentFileResolver
 {
     private static IReadOnlyList<string> EnumeratePhysicalActorFiles(ActiveContentSource source, string directory)
     {
-        return new[] { source.Directory }
-            .Select(root => Path.Combine(root, directory)).Where(Directory.Exists)
-            .SelectMany(root => Directory.EnumerateFiles(root, "*.darkest", SearchOption.AllDirectories))
+        var root = Path.Combine(source.Directory, directory);
+        if (!Directory.Exists(root)) return [];
+        return Directory.EnumerateFiles(root, "*.darkest", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".info.darkest", StringComparison.OrdinalIgnoreCase) ||
                 path.EndsWith(".art.darkest", StringComparison.OrdinalIgnoreCase) ||
                 path.EndsWith(".override.darkest", StringComparison.OrdinalIgnoreCase))

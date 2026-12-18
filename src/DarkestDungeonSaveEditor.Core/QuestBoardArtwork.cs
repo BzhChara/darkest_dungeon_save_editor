@@ -106,8 +106,6 @@ public static class QuestBoardArtwork
         };
 
     // Keep the requested-image fingerprint as an input to shared content checks.
-    // The artwork-only refresh policy is retained as commented alternatives in
-    // ProfileCatalogSnapshotReader and MainWindow.ProfileSync, not enabled here.
     public static string Capture(IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot? board,
         QuestBoardEditCatalog? catalog, CancellationToken cancellationToken = default) =>
         Capture(sources, board, catalog, cancellationToken, null);

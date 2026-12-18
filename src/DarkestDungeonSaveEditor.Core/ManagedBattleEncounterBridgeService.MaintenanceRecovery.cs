@@ -41,12 +41,11 @@ public sealed partial class ManagedBattleEncounterBridgeService
         return (targets, files, dependencies);
     }
 
-    private async Task<bool> RecoverInterruptedMaintenanceAsync(ActiveContentSnapshot content, string gameDirectory,
-        string? localModDirectory, CancellationToken cancellationToken, bool inspectOnly)
+    private async Task<bool> RecoverInterruptedMaintenanceAsync(ActiveContentSnapshot content, string installRoot,
+        CancellationToken cancellationToken, bool inspectOnly)
     {
         var profile = content.Profile;
         var recovered = false;
-        var installRoot = SteamDiscovery.NormalizePath(LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!);
         foreach (var (pending, backup, record) in PendingMaintenance(_locations, profile))
         {
             string Describe(Exception error) => EditorText.Format("Maintenance_RecoveryFailed", error.Message, backup, pending);
@@ -75,8 +74,10 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 ProfileId = JsonSupport.ReadString(manifest, "ProfileId"),
                 SteamUserId = JsonSupport.ReadString(manifest, "SteamUserId")
             };
-            var package = Path.Combine(installRoot, GetPackageDirectoryName(owner));
-            ValidateManagedPackagePath(installRoot, package);
+            var packageDirectory = Path.Combine(installRoot, GetPackageDirectoryName(owner));
+            ValidateManagedPackagePath(installRoot, packageDirectory);
+            // Compare extended Windows paths in the same form as the recorded targets.
+            var package = SteamDiscovery.NormalizePath(packageDirectory);
             EnsureGameIsNotRunning();
             profile = (await RaidSaveLocation.ReadAsync(profile.ProfileDirectory, _codec, cancellationToken).ConfigureAwait(false)).Bind(profile);
             var sharing = inspectOnly ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;

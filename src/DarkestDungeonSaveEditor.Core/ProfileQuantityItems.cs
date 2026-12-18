@@ -5,8 +5,6 @@ internal sealed class ProfileQuantityItems
 {
     private readonly Dictionary<QuantityItemSaveContext, QuantityItemCatalogResult> _byScene = new();
 
-    internal bool HasScene(QuantityItemSaveContext scene) => _byScene.ContainsKey(scene);
-
     // MergeSavedItems opens translations only for saved identities absent from
     // the previous catalog. A changed amount alone does not read any resources.
     internal bool HasNewSaveOnlyItems(QuantityItemCatalogResult current)

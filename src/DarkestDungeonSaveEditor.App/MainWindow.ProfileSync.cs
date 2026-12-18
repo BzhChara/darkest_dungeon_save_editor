@@ -20,14 +20,13 @@ public partial class MainWindow : Window
     private bool _catalogCloseRequested;
     private bool _contentRefreshRequested;
     private ManagedBattleEncounterBridgeService? _battleMaintenance;
-    private string? _catalogContentFingerprint;
+    private long? _catalogRevision;
     private string? _catalogQuestBoardArtworkFingerprint;
     private string? _catalogBattleMapArtworkFingerprint;
     private string? _lastMaintenanceMessage;
     private string? _maintenanceGameDirectory;
     private string? _maintenanceLocalModDirectory;
     private IReadOnlyDictionary<string, string?>? _catalogFileHashes;
-    private string? _catalogConfigurationKey;
     private string? _lastSyncError;
     private int _catalogGeneration;
     private int _busyDepth;
@@ -144,13 +143,12 @@ public partial class MainWindow : Window
         _waitForStableProfile = false;
         _contentRefreshRequested = false;
         _battleMaintenance = null;
-        _catalogContentFingerprint = null;
+        _catalogRevision = null;
         _catalogQuestBoardArtworkFingerprint = null;
         _catalogBattleMapArtworkFingerprint = null;
         _lastMaintenanceMessage = null;
         _catalogSnapshotReader = null;
         _catalogFileHashes = null;
-        _catalogConfigurationKey = null;
         _lastSyncError = null;
         _syncRequested = false;
         _syncReady = false;
@@ -336,7 +334,7 @@ public partial class MainWindow : Window
                     }
                     InvalidatePreparedEdit();
                     var contentChanged = HasCatalogContentChanges(state);
-                    var firstLoad = _catalogContentFingerprint is null;
+                    var firstLoad = _catalogRevision is null;
                     var changedFiles = _catalogFileHashes is null ? [] : ProfileCatalogSnapshotReader.WatchedFileNames
                         .Where(name => state.FileHashes[name] != _catalogFileHashes[name]).ToArray();
 
@@ -415,8 +413,7 @@ public partial class MainWindow : Window
                     else if (itemsChanged || contentChanged)
                         RefreshCatalogRowsPreservingInput(sceneChanged, contentChanged);
                     _catalogFileHashes = snapshot.FileHashes;
-                    _catalogConfigurationKey = snapshot.ConfigurationKey;
-                    _catalogContentFingerprint = snapshot.ContentFingerprint;
+                    _catalogRevision = snapshot.CatalogRevision;
                     _catalogQuestBoardArtworkFingerprint = snapshot.QuestBoardArtworkFingerprint;
                     _catalogBattleMapArtworkFingerprint = snapshot.BattleMapArtworkFingerprint;
                     _syncReady = !_syncInvalidated;
@@ -479,20 +476,15 @@ public partial class MainWindow : Window
     }
 
     private bool IsPublishedSnapshot(ProfileCatalogState snapshot) =>
-        _catalogFileHashes is not null && _catalogContentFingerprint is not null &&
-        _catalogQuestBoardArtworkFingerprint is not null && _catalogBattleMapArtworkFingerprint is not null &&
-        !HasCatalogContentChanges(snapshot) &&
+        _catalogFileHashes is not null && !HasCatalogContentChanges(snapshot) &&
+        _catalogQuestBoardArtworkFingerprint == snapshot.QuestBoardArtworkFingerprint &&
+        _catalogBattleMapArtworkFingerprint == snapshot.BattleMapArtworkFingerprint &&
         ProfileCatalogSnapshotReader.HashesEqual(_catalogFileHashes, snapshot.FileHashes);
 
-    // One policy for catalog rebuilding, retry intent and battle maintenance.
+    // The reader distinguishes actual resource changes from showing or hiding the board.
     private bool HasCatalogContentChanges(ProfileCatalogState snapshot) =>
-        _catalogConfigurationKey != snapshot.ConfigurationKey ||
-        _catalogContentFingerprint != snapshot.ContentFingerprint ||
-        (_catalogQuestBoardArtworkFingerprint is not null && _catalogQuestBoardArtworkFingerprint != snapshot.QuestBoardArtworkFingerprint) ||
-        (_catalogBattleMapArtworkFingerprint is not null && _catalogBattleMapArtworkFingerprint != snapshot.BattleMapArtworkFingerprint);
+        _catalogRevision != snapshot.CatalogRevision;
 
-    // Artwork-only refresh experiment (disabled): maintenance excluded art stamps:
-    // _catalogConfigurationKey != snapshot.ConfigurationKey || _catalogContentFingerprint != snapshot.ContentFingerprint
     private bool NeedsBattleMaintenance(ProfileCatalogState snapshot) =>
         _catalogFileHashes is null || _maintenanceRetryPending ||
         HasCatalogContentChanges(snapshot) ||

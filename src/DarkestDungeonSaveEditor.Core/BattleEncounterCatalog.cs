@@ -320,8 +320,8 @@ public static partial class BattleEncounterCatalog
 
     public static void ValidateGuard(BattleEncounterTableGuard guard)
     {
-        ActiveContentResolver.ValidateSourceBindings(guard.Resolution, guard.ActiveSources);
         ArgumentNullException.ThrowIfNull(guard);
+        ActiveContentResolver.ValidateSourceBindings(guard.Resolution, guard.ActiveSources);
         if (!File.Exists(guard.GameSavePath) ||
             !ComputeSha256(guard.GameSavePath).Equals(
                 guard.GameSaveSha256,

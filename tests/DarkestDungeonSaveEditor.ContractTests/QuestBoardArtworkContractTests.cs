@@ -57,7 +57,6 @@ internal static partial class ContractSuite
                    ProfileCatalogSnapshotReader.HashesEqual(after.FileHashes, before.FileHashes) &&
                    !ReferenceEquals(after.QuantityItems, before.QuantityItems) && !ReferenceEquals(after.QuestBoard, before.QuestBoard),
                 $"Replacing used artwork at {path} must refresh the board and common catalogs without changing saves.");
-            // Disabled artwork-only experiment: ReferenceEquals(after.QuantityItems, before.QuantityItems)
             Assert(QuestBoardArtwork.Capture(after.Content.Sources, after.QuestBoard, after.QuestBoardCatalog) == after.QuestBoardArtworkFingerprint,
                 "The published art fingerprint must describe the same resolved paths used by rendering.");
             var quiet = await reader.ReadAsync(refreshContent: true);
@@ -197,7 +196,6 @@ internal static partial class ContractSuite
                saveOnly.QuestBoardCatalog!.Templates.Single(entry => entry.Quest.Id == "plot_tutorial_crypts").Quest.IconPath == plotIcon &&
                saveOnly.QuestBoardCatalog.Templates.Single(entry => entry.Quest.Id == "art_picker_only").Quest.IconPath == BoardArtRoot + "quest_select_explore_1.png",
             "Artwork discovered during a save-only board rebuild must refresh shared bindings and common definition catalogs.");
-        // Disabled artwork-only experiment: ReferenceEquals(saveOnly.QuantityItems, pickerAfter.QuantityItems)
         var saveOnlyChecked = await reader.ReadAsync(refreshContent: true);
         Assert(ReferenceEquals(saveOnly.QuestBoardCatalog, saveOnlyChecked.QuestBoardCatalog),
             "An explicit check after save-only publication must see a consistent cached picker.");

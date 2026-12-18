@@ -78,15 +78,11 @@ internal static partial class ContractSuite
             var reader = (ProfileCatalogSnapshotReader)Get("_catalogSnapshotReader")!;
             WriteBoardTestImage(mapArtPath, 32, 32, 96);
             var artSnapshot = await reader.ReadAsync(refreshContent: true);
-            // Disabled artwork-only experiment:
-            // Assert(!(bool)Call("NeedsBattleMaintenance", artSnapshot)! && !(bool)Call("IsPublishedSnapshot", artSnapshot)!,
-            //     "Artwork-only publication must leave battle maintenance idle.");
             Assert((bool)Call("NeedsBattleMaintenance", artSnapshot)! && !(bool)Call("IsPublishedSnapshot", artSnapshot)!,
                 "Image changes must follow the same publication and maintenance inspection policy as other content changes.");
             Assert(await (Task<bool>)Call("CheckProfileBeforeOperationAsync")! && Flag("_syncReady") &&
                    !Equals(mapArtBefore, Get("_catalogBattleMapArtworkFingerprint")) && !ReferenceEquals(itemsBeforeArt, Get("_allItems")),
                 "The actual pre-operation check must publish map art through the common content rebuild.");
-            // Disabled artwork-only experiment: ReferenceEquals(itemsBeforeArt, Get("_allItems"))
             File.Delete(mapArtPath);
             Assert(await (Task<bool>)Call("CheckProfileBeforeOperationAsync")!, "Removing map art must also settle through the normal check.");
             var gold = GoldItem();

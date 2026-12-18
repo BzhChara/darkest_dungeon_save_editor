@@ -29,7 +29,7 @@ internal static partial class ContractSuite
         {"generation":{
           "type":{"available_quests_table":[{"dungeon":"weald","generated_quest_table":[[
             {"type":"explore","length":1,"chance":1,"difficulty_override":0},{"type":"explore","length":2,"chance":1}]]}]},
-          "rewards":{"item_table":[[],[[],[{"type":"gold","id":"","amount":3000}],[{"type":"gold","id":"","amount":4500}]]],
+          "rewards":{"item_table":[[],[[],[{"type":"gold","id":"","amount":2000},{"type":"gold","id":"","amount":1000}],[{"type":"gold","id":"","amount":4500}]]],
             "resolve_xp_table":[[],[0,2,3]],"heirloom_type_map":[{"dungeon":"weald","types":["crest"]}],
             "heirloom_amount_table":[{"type":"crest","amounts":[[],[0,3,5]]}],
             "trinket_chance_table":[{"rarity":"common","chances":[[],[0,1,1]]}]}}}
@@ -42,9 +42,11 @@ internal static partial class ContractSuite
         WriteMultiMash(game, "campaign/quest/board.quest.plot_quests.json", """
         {"plot_quests":[{"id":"locked_board_plot","is_enabled":false,"is_repeatable":false,"plot_quest_dependency":"uncompleted",
           "is_started_by_event":true,"highest_hero_resolve_level_dependency":6,"dungeon_level":7,
+          "additional_trinket_completion_rewards":[{"rarity":"event_rarity","amount":1},{"rarity":"event_rarity","amount":1}],
           "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":5,"length":3,"goal_ids":["kill_event"],
             "completion_reward":{"resolve_xp":16,"items_definition":{"items":{"0":{"id":"","type":"gold","amount":15000},
-              "1":{"id":"quest_prize","type":"trinket_unlock","amount":3}}}},
+              "1":{"id":"quest_prize","type":"trinket","amount":1},"2":{"id":"quest_prize","type":"trinket_unlock","amount":3},
+              "3":{"id":"old_owned","type":"trinket","amount":1}}}},
             "threshold_rewards":{"2":{"items_definition":{"items":{"0":{"id":"","type":"gold","amount":400}}},
               "additional_threshold_trinket_rewards":{"1":{"chance_of_loot":1.0,"rarity_table":{"3":{"rarity":"common","chance":0.5}}}}}}}},
          {"id":"recover_board_plot","trinket_retention_count":8,"trinket_retention_minimum_rarity":"event_rarity",
@@ -106,18 +108,24 @@ internal static partial class ContractSuite
         var created = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Create, ProfileFilesHash(profile.ProfileDirectory)["persist.quest.json"], TemplateKey: ordinary.Key), fixture.Content);
         Assert(created.Preview.Previous is null && created.Preview.Result is { Id: "generated_1", Difficulty: 1, Length: 1 } &&
-            created.Preview.Result.Rewards.Any(item => item.Type == "gold" && item.Amount == 3000) &&
+            created.Preview.Result.Rewards.Where(item => item.Type == "gold").Select(item => item.Amount).SequenceEqual([3000]) &&
             created.Preview.Result.Rewards.Any(item => item.Id == "crest" && item.Amount == 3),
-            "Generated quest uses an unused native ID and shipped difficulty/length reward cells.");
+            "Generated quests combine empty-ID gold in the selected reward cell and keep the rolled heirloom separate.");
         var replacement = await fixture.Service.PrepareQuestBoardEditAsync(profile,
             new(QuestBoardEditKind.Replace, created.File.OriginalSha256, "0", locked.Key), fixture.Content);
         var proposedBoard = JsonSupport.ReadObject(replacement.File.ProposedDecodedPath)["base_root"]!["quests"]!.AsObject();
+        var items = proposedBoard["0"]!["completion_reward"]!["items_definition"]!["items"]!.AsObject();
+        Assert(items.Count == 4 && items["1"]!["id"]!.GetValue<string>() == "quest_prize" &&
+            items["1"]!["type"]!.GetValue<string>() == "trinket" && items["1"]!["amount"]!.GetValue<int>() == 3 &&
+            items["3"]!["id"]!.GetValue<string>() == "old_owned" &&
+            replacement.Preview.Result!.Rewards.Select(item => (item.Type, item.Id, item.Amount)).SequenceEqual(
+                [("gold", "", 15000), ("trinket", "quest_prize", 3), ("trinket_unlock", "quest_prize", 3), ("trinket", "old_owned", 1)]),
+            "Fixed and repeated limit-one draws share the first matching slot in the save and preview. Type and ID both matter.");
         var threshold = proposedBoard["0"]!["threshold_rewards"]!["2"]!;
         Assert(threshold["items_definition"]!["items"]!["0"]!["amount"]!.GetValue<int>() == 400 &&
             threshold["additional_threshold_trinket_rewards"]!["1"]!["rarity_table"]!["3"]!["rarity"]!.GetValue<string>() == "common",
             "A plot reward keeps its numbered thresholds and nested rarity slots through the binary preview.");
         Assert(replacement.Preview.Previous?.Id == "generated_0" && replacement.Preview.Result?.Id == "locked_board_plot" &&
-            replacement.Preview.Result.Rewards.Any(item => item.Type == "trinket_unlock" && item.Id == "quest_prize" && item.Amount == 3) &&
             proposedBoard.Select(pair => pair.Key).SequenceEqual(new[] { "0", "2" }),
             "Manual replacement bypasses natural eligibility and preserves board position.");
         var initializer = new TownEventInitializer(fixture.Content, 13);

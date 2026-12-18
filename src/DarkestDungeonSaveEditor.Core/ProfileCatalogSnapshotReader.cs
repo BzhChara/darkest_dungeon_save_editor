@@ -9,6 +9,9 @@ public record ProfileCatalogState(
     IReadOnlyDictionary<string, string?> FileHashes,
     DateTime ReadAtUtc)
 {
+    // Local to this reader. The UI can lag behind a committed read and still
+    // needs the same rebuild decision, even when the active artwork set changes.
+    public long CatalogRevision { get; internal init; }
     public string ContentFingerprint { get; init; } = string.Empty;
     public string QuestBoardArtworkFingerprint { get; init; } = string.Empty;
     public string BattleMapArtworkFingerprint { get; init; } = string.Empty;
@@ -101,6 +104,9 @@ public sealed partial class ProfileCatalogSnapshotReader
     private sealed record Inspection(ProfileCatalogState State, QuantityItemSaveContext Scene,
         bool CheckContent = false, bool ContentChanged = false, ProfileQuestBoard.Result? Board = null);
 
+    private bool ChangesScene(QuantityItemSaveContext scene) =>
+        _lastSnapshot is not null && _lastSnapshot.QuantityItems.SaveContext != scene;
+
     private ProfileCatalogFiles Files(ActiveContentSnapshot content, IReadOnlyDictionary<string, string?> hashes,
         QuantityItemSaveContext scene, CancellationToken token, string? workspace = null) =>
         new(content, hashes, scene, async name => JsonSupport.ReadObject(await DecodeCopyAsync(
@@ -159,7 +165,8 @@ public sealed partial class ProfileCatalogSnapshotReader
             new[] { "persist.quest.json", "persist.progression.json" }
                 .Any(name => before[name] != _lastSnapshot.FileHashes[name]);
         var configurationChanged = _lastSnapshot is null || key != _lastSnapshot.ConfigurationKey;
-        var checkContent = refreshContent || configurationChanged || !_quantityItems.HasScene(scene) || boardSaveChanged;
+        var sceneChanged = ChangesScene(scene);
+        var checkContent = refreshContent || configurationChanged || sceneChanged || boardSaveChanged;
         content = checkContent
             ? ActiveContentResolver.ResolveConfigured(profile, _gameDirectory, _workshopDirectory,
                 _localModDirectory, workspace, gamePath, before["persist.game.json"]!, configuration, cancellationToken)
@@ -171,19 +178,16 @@ public sealed partial class ProfileCatalogSnapshotReader
             ? ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, manifests)
             : _lastSnapshot!.ContentFingerprint;
         var definitionsChanged = configurationChanged || contentFingerprint != _lastSnapshot!.ContentFingerprint;
+        var previousBoardFingerprint = _lastSnapshot?.QuestBoardArtworkFingerprint ?? string.Empty;
         var boardFingerprint = checkContent && !definitionsChanged && _lastSnapshot is not null
             ? QuestBoardArtwork.Capture(content.Sources, _lastSnapshot.QuestBoard, _lastSnapshot.QuestBoardCatalog, cancellationToken, manifests)
-            : _questBoard.Artwork.Fingerprint;
-        var artworkChanged = boardFingerprint != _questBoard.Artwork.Fingerprint;
+            : previousBoardFingerprint;
+        var artworkChanged = boardFingerprint != previousBoardFingerprint;
         var mapImages = checkContent ? BattleMapArtwork.Resolve(content.Sources, [], manifests) : _lastSnapshot!.BattleMapImagePaths;
         var mapArtworkFingerprint = checkContent ? BattleMapArtwork.CaptureResolved(mapImages, cancellationToken)
             : _lastSnapshot!.BattleMapArtworkFingerprint;
         var mapArtworkChanged = _lastSnapshot is null || mapArtworkFingerprint != _lastSnapshot.BattleMapArtworkFingerprint;
-        // Artwork-only refresh experiment (2026-11-03), intentionally disabled.
-        // Preserve these alternatives for future performance work; the shipped
-        // policy treats every detected resource change as a full content refresh.
-        // var contentChanged = definitionsChanged;
-        // if (!contentChanged && !artworkChanged && !mapArtworkChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
+        // Changes to the resolved images invalidate the same catalogs as definition changes.
         var contentChanged = definitionsChanged || artworkChanged || mapArtworkChanged;
         if (!contentChanged && _lastSnapshot is not null && HashesEqual(before, _lastSnapshot.FileHashes))
         {
@@ -209,7 +213,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         // A changed board can introduce new artwork requests even if the old
         // requests still match. Resolve those before deciding which pages to reuse.
         ProfileQuestBoard.Result? board = null;
-        if (!contentChanged && (boardSaveChanged || _lastSnapshot!.QuantityItems.SaveContext != scene))
+        if (!contentChanged && (boardSaveChanged || sceneChanged))
         {
             board = await _questBoard.LoadAsync(Files(content, before, scene, cancellationToken),
                 _lastSnapshot, false, cancellationToken).ConfigureAwait(false);
@@ -217,6 +221,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         }
         var state = new ProfileCatalogState(content, key, before, DateTime.UtcNow)
         {
+            CatalogRevision = (_lastSnapshot?.CatalogRevision ?? 0) + (contentChanged ? 1 : 0),
             ContentFingerprint = contentFingerprint,
             QuestBoardArtworkFingerprint = board?.Artwork.Fingerprint ?? boardFingerprint,
             BattleMapArtworkFingerprint = mapArtworkFingerprint,

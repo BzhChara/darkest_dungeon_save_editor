@@ -197,7 +197,6 @@ internal static partial class ContractSuite
         await view.SynchronizeProfileAsync(new(withMod, "configuration", new([], [], "estate"),
             new Dictionary<string, string?>(), DateTime.UtcNow) { ContentFingerprint = beforeContent,
                 BattleMapArtworkFingerprint = afterArt, BattleMapImagePaths = BattleMapArtwork.Resolve(withMod, []) },
-            // Disabled artwork-only experiment passed contentChanged: false.
             contentChanged: true, CancellationToken.None);
         Assert(!ReferenceEquals(first, Read(room)), "A same-path image edit must invalidate drawing through the shared refresh signal.");
         first = Read(room)!;

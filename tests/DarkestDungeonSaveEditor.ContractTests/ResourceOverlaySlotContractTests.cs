@@ -224,7 +224,7 @@ internal static partial class ContractSuite
             var heroes = HeroClassCatalog.Load(content);
             Assert(heroes.HeroClasses.Single().BaseHp == 20 && heroes.ResolveLevelThresholds.SequenceEqual(Enumerable.Range(0, 7).Select(i => i * 7)),
                 "Canonical hero/roster opens must not consume nested decoys.");
-            Assert(BattleEncounterCatalog.ReadMaintenanceMonsterSizes(content.Sources)["alpha_A"] == 1,
+            Assert(new BattleEncounterCatalog.MaintenanceTables(content).ReadUsableSizes()["alpha_A"] == 1,
                 "Canonical monster metadata must retain direct-open rules.");
             var raid = JsonNode.Parse("""{"base_root":{"party":{"inventory":{"items":{}}}}}""")!.AsObject();
             Assert(QuantityItemCatalog.LoadRaid(content, raid).Items.Single().ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive,

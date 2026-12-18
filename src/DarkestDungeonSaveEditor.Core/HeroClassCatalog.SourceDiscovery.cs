@@ -16,13 +16,10 @@ public static partial class HeroClassCatalog
         if (source.Kind is "workshop" or "local")
         {
             return EnumerateManifestFiles(source.Directory, enabledDlcPrefixes, issues);
-
         }
 
-        var roots = new[] { source.Directory };
         IReadOnlyList<string> Files(string directory, string pattern) => SortPaths(
-            roots.SelectMany(root => EnumerateFiles(root, directory, pattern))
-                .Distinct(StringComparer.OrdinalIgnoreCase));
+            EnumerateFiles(source.Directory, directory, pattern).Distinct(StringComparer.OrdinalIgnoreCase));
         IReadOnlyList<string> ResourceFiles(string directory, Func<string, IReadOnlyList<string>, bool, bool> eligible) =>
             Files(directory, "*json").Where(path => eligible(Path.GetRelativePath(source.Directory, path), [], false)).ToArray();
 

@@ -38,13 +38,12 @@ public sealed partial class ManagedBattleEncounterBridgeService
         try
         {
             // Missing editor configuration must not report successful maintenance.
-            localModDirectory = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true);
+            var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
             var owner = ValidateMaintenanceSources(content, cancellationToken);
             SaveEditService.RequireNoUnfinishedSave(_locations, content.Profile);
-            var recovery = await RecoverInterruptedMaintenanceAsync(content, gameDirectory,
-                localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
+            var recovery = await RecoverInterruptedMaintenanceAsync(content, installRoot, cancellationToken, inspectOnly).ConfigureAwait(false);
             if (inspectOnly && recovery) return EditorBattleMaintenanceResult.Unchanged with { RequiresWrite = true };
-            var result = await ReconcileCoreAsync(content, owner, gameDirectory, localModDirectory, cancellationToken, inspectOnly).ConfigureAwait(false);
+            var result = await ReconcileCoreAsync(content, owner, installRoot, cancellationToken, inspectOnly).ConfigureAwait(false);
             return recovery ? result with { Changed = true, RecoveryPerformed = true } : result;
         }
         finally
@@ -75,9 +74,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
     }
 
     private async Task<EditorBattleMaintenanceResult> ReconcileCoreAsync(ActiveContentSnapshot content, SaveProfile profile,
-        string gameDirectory, string? localModDirectory, CancellationToken token, bool inspectOnly)
+        string installRoot, CancellationToken token, bool inspectOnly)
     {
-        var installRoot = LocalModDirectory.Resolve(gameDirectory, localModDirectory, required: true)!;
         var title = GetProjectTitle(profile);
         var package = Path.Combine(installRoot, GetPackageDirectoryName(profile));
         ValidateManagedPackagePath(installRoot, package);

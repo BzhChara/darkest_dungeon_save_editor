@@ -45,6 +45,10 @@ internal static partial class ContractSuite
                 $"A DLC-only {mode} directory must replace the common file in both catalogs without a missing-mode warning.");
         }
         var radiant = Resolve("radiant");
+        var padded = Resolve("  radiant\t");
+        Assert(padded.GameMode == radiant.GameMode && padded.Sources.SequenceEqual(radiant.Sources) &&
+            padded.Resolution!.ConfigurationJson == radiant.Resolution!.ConfigurationJson,
+            "Source discovery and the configuration key must agree on mode whitespace.");
         Assert(radiant.Sources.Count == 8 && radiant.Issues.Count == 0 &&
             radiant.Sources.Select(source => source.LoadOrder).Distinct().Count() == radiant.Sources.Count &&
             HeroClassCatalog.Load(radiant).InitialQuirkLimits == new HeroInitialQuirkLimits(2, 3, 4) &&

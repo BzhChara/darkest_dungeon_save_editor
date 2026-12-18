@@ -14,6 +14,7 @@ internal static partial class ContractSuite
         var profileDirectory = Path.Combine(root, "profile_0");
         Directory.CreateDirectory(profileDirectory);
         WriteMultiMash(mods, "one/project.xml", "<project><Title>Local One</Title></project>");
+        WriteMultiMash(mods, "one/nested/project.xml", "<project><Title>Local One</Title></project>");
         WriteMultiMash(workshop, "123/modfiles.txt", "");
         // A same-title project outside the selected root must not become a
         // second provider, including projects left under the DLC directory.
@@ -111,7 +112,8 @@ internal static partial class ContractSuite
         Assert(ModLoadFailure(ResolveUnusedMods()).Contains("skeleton_common_A.info.darkest"),
             "The game folder must also have the base monster definitions.");
         CreateBaseGameResources(emptyGame);
-        ActiveContentResolver.RequireResolvedSources(ResolveUnusedMods());
+        var emptyInstallation = ResolveUnusedMods();
+        ActiveContentResolver.RequireResolvedSources(emptyInstallation);
         File.WriteAllText(emptyDecodedGame, """{"base_root":{"dlc":{"0":{"name":"missing_pack"}}}}""");
         Assert(ModLoadFailure(ResolveUnusedMods()).Contains(EditorText.Format("ActiveContentResolver_MissingDlc", "missing_pack")),
             "A missing dlc root must not silently drop all enabled DLC.");
@@ -119,6 +121,10 @@ internal static partial class ContractSuite
         Assert(!Directory.Exists(unusedMods) && !File.Exists(unusedMods),
             "An unused game-local root need not exist yet; source resolution must not create it.");
         File.WriteAllText(unusedMods, "not a directory");
+        var recheck = CaptureSaveFailure(() => ActiveContentResolver.ValidateSourceBindings(
+            emptyInstallation.Resolution, emptyInstallation.Sources));
+        Assert(recheck is InvalidOperationException && recheck.Message == EditorText.Format("LocalModDirectory_NotDirectory", unusedMods),
+            "Independent source checks must validate the local root again even if no local Mod is enabled.");
         Exception? filePathFailure = null;
         try { ResolveUnusedMods(); }
         catch (InvalidOperationException error) { filePathFailure = error; }
@@ -140,7 +146,7 @@ internal static partial class ContractSuite
         var local = Resolve(null, mods + Path.DirectorySeparatorChar);
         ActiveContentResolver.RequireResolvedSources(local);
         Assert(local.Sources.Count == 2 && local.Sources.Single(source => source.Kind == "local").Directory == Path.Combine(mods, "one"),
-            "Only the selected local root contributes; DLC/external same-title copies must not create ambiguity.");
+            "Nested projects and same-title copies outside the selected local root must not create ambiguity.");
         ActiveContentResolver.ValidateSourceBindings(local.Resolution, local.Sources);
 
         applied["1"] = ModLoadEntry("123", "Steam");
@@ -182,8 +188,15 @@ internal static partial class ContractSuite
         Assert(missingMaintenanceRoot is InvalidOperationException && missingMaintenanceRoot.Message ==
             EditorText.Get("LocalModDirectory_Required") && ComputeSha256(binaryGame) == sourceHash,
             "Missing required configuration must reject maintenance, never return a successful no-op or change the save.");
-        Assert(!(await maintenance.ReconcileAsync(resolved, game, mods)).Changed && ComputeSha256(binaryGame) == sourceHash,
-            "Supplying the game-local root must resume ordinary maintenance without unnecessary writes.");
+        var paddedRoot = $" {mods}{Path.DirectorySeparatorChar} ";
+        Assert(!(await maintenance.ReconcileAsync(resolved, game, paddedRoot, inspectOnly: true)).RequiresWrite &&
+            !(await maintenance.ReconcileAsync(resolved, game, paddedRoot)).Changed && ComputeSha256(binaryGame) == sourceHash,
+            "Inspection and maintenance must accept the same normalized game-local root without unnecessary writes.");
+        var wrongMaintenanceRoot = await CaptureSaveFailureAsync(() =>
+            maintenance.ReconcileAsync(resolved, game, Path.Combine(root, "external")));
+        Assert(wrongMaintenanceRoot is InvalidOperationException &&
+            wrongMaintenanceRoot.Message == EditorText.Format("LocalModDirectory_WrongRoot", mods),
+            "An earlier successful check must not bypass root validation on the next maintenance call.");
 
         // Existing real-workflow guards check names and UI preflight. The Bridge
         // suite covers actual installation, activation, rollback and maintenance.

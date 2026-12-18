@@ -104,7 +104,7 @@ internal static partial class ContractSuite
         foreach (var read in new Action[] {
             () => QuantityItemCatalog.LoadDefinitions(missing.Content, QuantityItemSaveContext.Raid),
             () => TrinketCatalog.Load(missing.Content), () => HeroClassCatalog.Load(missing.Content),
-            () => BattleEncounterCatalog.ReadMaintenanceMonsterSizes(missing.Content.Sources),
+            () => new BattleEncounterCatalog.MaintenanceTables(missing.Content).ReadUsableSizes(),
             () => BattleRoomAttachmentCatalog.Load(missing.Content),
             () => TrinketStorageCatalog.Load(missing.Content), () => RaidInventoryStorageCatalog.Load(missing.Content),
             () => ProfileCatalogContentFingerprint.Capture(missing.Content.Sources) })

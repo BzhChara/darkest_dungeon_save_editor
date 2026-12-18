@@ -73,11 +73,9 @@ public static partial class BattleEncounterCatalog
 
         try
         {
-            return new[] { source.Directory }
-                .Select(root => Path.Combine(root, "dungeons"))
-                .Where(Directory.Exists)
-                .SelectMany(directory => NativeDirectoryDiscovery.EnumerateFiles(
-                    directory, "*darkest", SearchOption.AllDirectories))
+            var directory = Path.Combine(source.Directory, "dungeons");
+            if (!Directory.Exists(directory)) return [];
+            return NativeDirectoryDiscovery.EnumerateFiles(directory, "*darkest", SearchOption.AllDirectories)
                 .Where(path => DescribeMashQueries(Path.GetRelativePath(source.Directory, path), false).Any())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)

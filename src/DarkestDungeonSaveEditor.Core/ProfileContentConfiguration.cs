@@ -19,13 +19,18 @@ public static class ProfileContentConfiguration
     internal static JsonObject Capture(JsonObject gameRoot)
     {
         var root = JsonSupport.RequireObject(gameRoot, "base_root");
-        var mode = JsonSupport.ReadString(root, "game_mode").Trim();
         return new JsonObject
         {
-            ["game_mode"] = string.IsNullOrWhiteSpace(mode) ? "base" : mode,
+            ["game_mode"] = ReadGameMode(root),
             ["dlc"] = Canonicalize(ReadDlc(root)),
             ["applied_ugcs_1_0"] = Canonicalize(ReadAppliedMods(root))
         };
+    }
+
+    internal static string ReadGameMode(JsonObject root)
+    {
+        var mode = JsonSupport.ReadString(root, "game_mode");
+        return mode.Length == 0 ? "base" : mode;
     }
 
     // Since beta.1, an absent list means no enabled Mods. Validate any present value

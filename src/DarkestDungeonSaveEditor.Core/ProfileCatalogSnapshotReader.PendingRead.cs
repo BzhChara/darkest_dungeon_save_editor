@@ -91,6 +91,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             var candidate = state as ProfileCatalogSnapshot ??
                 new ProfileCatalogSnapshot(state.Content, state.ConfigurationKey, _itemsTask.Result, state.FileHashes, state.ReadAtUtc)
                 {
+                    CatalogRevision = state.CatalogRevision,
                     ContentFingerprint = state.ContentFingerprint,
                     QuestBoardArtworkFingerprint = board.Artwork.Fingerprint,
                     BattleMapArtworkFingerprint = state.BattleMapArtworkFingerprint,
@@ -100,8 +101,8 @@ public sealed partial class ProfileCatalogSnapshotReader
                 };
             if (!HashesEqual(candidate.FileHashes, CaptureHashes(candidate.Content.Profile)))
                 throw new IOException(EditorText.Get("MainWindow_ProfileSync_006"));
-            // A new scene may need its first catalog even with unchanged Mod sources.
-            checkDefinitions |= check.ContentChanged || !reader._quantityItems.HasScene(check.Scene) ||
+            // Recheck the scene's inputs even when its item and encounter catalogs were cached.
+            checkDefinitions |= check.ContentChanged || reader.ChangesScene(check.Scene) ||
                 board.ReadDefinitions || (check.CheckContent && reader._quantityItems.HasNewSaveOnlyItems(candidate.QuantityItems));
             if (!candidate.ResourcesMatch(checkDefinitions, board.Refreshed || checkBoard,
                     check.CheckContent || checkMap, token))
@@ -125,7 +126,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             if (check.State is ProfileCatalogSnapshot) return candidate;
 
             reader._quantityItems.Publish(candidate.QuantityItems, check.ContentChanged);
-            reader._questBoard.Publish(_boardTask!.Result);
+            reader._questBoard.Publish(_boardTask!.Result, check.Scene);
             reader._content = candidate.Content;
             reader._slot = 1 - reader._slot;
             return reader._lastSnapshot = candidate with { ReadAtUtc = DateTime.UtcNow };

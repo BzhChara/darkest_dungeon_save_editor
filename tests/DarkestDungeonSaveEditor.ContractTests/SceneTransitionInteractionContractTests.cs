@@ -45,6 +45,18 @@ internal static partial class ContractSuite
         File.Delete(profile.MapSavePath);
         File.Delete(profile.RaidSavePath);
         await WriteScene(false);
+        async Task WriteBoard(int difficulty)
+        {
+            var quest = BoardTestQuest("generated_0");
+            quest["difficulty"] = difficulty;
+            var board = new JsonObject { ["base_root"] = new JsonObject { ["quests"] = new JsonObject { ["0"] = quest } } };
+            var input = Path.Combine(root, "scene-board.json");
+            File.WriteAllText(input, board.ToJsonString());
+            await codec.EncodeAsync(input, Path.Combine(profile.ProfileDirectory, "persist.quest.json"), null);
+        }
+        await WriteBoard(1);
+        var boardImage = Path.Combine(f.GameRoot, BoardArtRoot + "quest_select.background.png");
+        WriteBoardTestImage(boardImage, 32, 32, 64);
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
         var running = false;
         var languagePath = Path.Combine(root, "language.json");
@@ -196,6 +208,12 @@ internal static partial class ContractSuite
                 "Dismissing the hero picker must leave the original selection intact.");
             var townGold = Gold();
             await PrimePreview();
+            ProfileCatalogSnapshot Snapshot() => ((ProfileCatalogSnapshotReader)Get("_catalogSnapshotReader")!).CurrentSnapshot!;
+            var initial = Snapshot();
+            var trinkets = Get("_allTrinkets");
+            var events = Get("_allEvents");
+            bool ReusedCatalogs() => ReferenceEquals(trinkets, Get("_allTrinkets")) &&
+                ReferenceEquals(events, Get("_allEvents")) && ReferenceEquals(heroes, Get("_heroCatalog"));
 
             async Task ExitGameInto(bool inRaid)
             {
@@ -212,6 +230,8 @@ internal static partial class ContractSuite
             }
             await ExitGameInto(true);
             CheckScene(QuantityItemSaveContext.Raid, 25, expectItemPrompt: true);
+            Assert(ReusedCatalogs() && Snapshot().QuestBoard is null && Snapshot().QuestBoardArtworkFingerprint == "",
+                "Switching to the map must hide the board without rebuilding trinkets, events or heroes.");
             // Model an estate-only receipt with no map currently rendered. Leave the
             // test inventory unchanged while giving the fixture a distinct file hash.
             var displayedMap = panel.CurrentSnapshot;
@@ -275,10 +295,14 @@ internal static partial class ContractSuite
             trackTownTransition = true;
             var estate = JsonNode.Parse(File.ReadAllText(f.DecodedSeedPath))!.AsObject();
             File.WriteAllText(profile.EstateSavePath, QuantityItemSaveEditor.SetAmount(estate, townGold, 4321).UpdatedRoot.ToJsonString());
+            await WriteBoard(2);
             await ExitGameInto(false);
             Assert(!showedIntermediateEmptyState, "Natural return must switch directly from the disabled map to the quest board without a town-unsupported placeholder.");
             trackTownTransition = false;
             CheckScene(QuantityItemSaveContext.Town, 4321, expectItemPrompt: false);
+            Assert(ReusedCatalogs() && Snapshot().QuestBoard!.Quests.Single().Difficulty == 2 &&
+                Snapshot().QuestBoardArtworkFingerprint != initial.QuestBoardArtworkFingerprint,
+                "New quest image requests on return must refresh the board without replacing the shared catalogs.");
             Assert(File.Exists(profile.RaidSavePath) && File.Exists(profile.MapSavePath),
                 "Returning to town must ignore retained expedition files without deleting them.");
             Console.WriteLine("PASS: WPF game start/exit town-to-raid and natural raid-to-town clear selection/preview/target, switch wallet/backpack quantities and hide stale maps.");
@@ -314,10 +338,32 @@ internal static partial class ContractSuite
             Assert(!showedIntermediateEmptyState, "Force town must keep the previous disabled frame until the quest board is ready.");
             trackTownTransition = false;
             CheckScene(QuantityItemSaveContext.Town, 4321, expectItemPrompt: false);
+            Assert(ReusedCatalogs(), "Forced return must also reuse the shared catalogs.");
             Assert(ComputeSha256(profile.RaidSavePath) == originalRaid && ComputeSha256(profile.MapSavePath) == originalMap &&
                    Directory.EnumerateFiles(locations.BackupDirectory, "persist.game.json", SearchOption.AllDirectories).Any(),
                 "Force town must retain expedition bytes, back up its configuration write and display town data after synchronization.");
             Console.WriteLine("PASS: actual Force town confirmation/commit waits for sync, clears raid selection/preview/target, restores town quantities and retains expedition files.");
+
+            await ExitGameInto(true);
+            // A separate resource refresh during the raid must not erase the town comparison.
+            WriteBoardTestImage(Path.Combine(f.GameRoot, "panels/icons_map/room_empty.png"), 32, 32, 96);
+            Call("RequestProfileSync", true, true);
+            await Settled();
+            var raidRefresh = Snapshot();
+            var raidHeroes = Get("_heroCatalog");
+            Assert(Flag("_syncReady") && raidRefresh.CatalogRevision != initial.CatalogRevision &&
+                raidRefresh.QuestBoard is null && !ReferenceEquals(raidHeroes, heroes),
+                "Changing a map icon must refresh catalogs while keeping the board hidden.");
+            var modified = File.GetLastWriteTimeUtc(boardImage);
+            WriteBoardTestImage(boardImage, 32, 32, 128);
+            File.SetLastWriteTimeUtc(boardImage, modified);
+            await WriteBoard(3);
+            await ExitGameInto(false);
+            Assert(Flag("_syncReady") && Snapshot().ContentFingerprint == initial.ContentFingerprint &&
+                Snapshot().CatalogRevision != raidRefresh.CatalogRevision && !ReferenceEquals(raidHeroes, Get("_heroCatalog")) &&
+                Snapshot().QuestBoard!.Quests.Single().Difficulty == 3,
+                "A changed image still used after returning must trigger a full rebuild, even alongside new quest requests.");
+            Console.WriteLine("PASS: Scene-only artwork changes reuse catalogs; changed board image bytes still rebuild them.");
         }
         finally
         {

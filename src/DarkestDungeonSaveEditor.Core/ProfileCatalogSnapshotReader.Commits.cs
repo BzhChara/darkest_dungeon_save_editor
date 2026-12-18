@@ -80,7 +80,7 @@ public sealed partial class ProfileCatalogSnapshotReader
 
             cancellationToken.ThrowIfCancellationRequested();
             _quantityItems.Publish(quantities);
-            _questBoard.Publish(board);
+            _questBoard.Publish(board, quantities.SaveContext);
             return _lastSnapshot = prior with
             {
                 FileHashes = hashes, ReadAtUtc = DateTime.UtcNow, QuantityItems = quantities,

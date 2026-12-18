@@ -125,8 +125,9 @@ public static class ActiveContentResolver
         issues = [];
         if (resolution is null) return null;
         var configuration = JsonNode.Parse(resolution.ConfigurationJson)!.AsObject();
+        var localRoot = LocalModDirectory.Resolve(resolution.GameDirectory, resolution.LocalModDirectory);
         var current = ResolveSources(configuration, resolution.GameDirectory, resolution.WorkshopDirectory,
-            resolution.LocalModDirectory, cancellationToken);
+            localRoot, cancellationToken);
         issues = current.Issues;
         if (current.Sources.Count != expectedSources.Count ||
             current.Sources.Where((source, index) => !SameBinding(source, expectedSources[index])).Any() ||
@@ -178,15 +179,7 @@ public static class ActiveContentResolver
         string gameDirectory, string? workshopDirectory, string? normalizedLocalModDirectory,
         CancellationToken cancellationToken)
     {
-        var gameMode = JsonSupport.ReadString(baseRoot, "game_mode");
-        if (string.IsNullOrWhiteSpace(gameMode))
-        {
-            gameMode = "base";
-        }
-        else
-        {
-            gameMode = gameMode.Trim();
-        }
+        var gameMode = ProfileContentConfiguration.ReadGameMode(baseRoot);
 
         var issues = new List<string>();
         var sources = new List<ActiveContentSource>
@@ -202,9 +195,7 @@ public static class ActiveContentResolver
         AddGameModeSources(gameDirectory, gameMode, sources, seenDirectories, issues);
 
         var appliedEntries = ReadAppliedEntries(ProfileContentConfiguration.ReadAppliedMods(baseRoot), issues);
-        var localSources = DiscoverLocalModSources(
-            LocalModDirectory.Resolve(gameDirectory, normalizedLocalModDirectory),
-            issues);
+        var localSources = DiscoverLocalModSources(normalizedLocalModDirectory, issues);
         var normalizedWorkshopDirectory = string.IsNullOrWhiteSpace(workshopDirectory)
             ? null
             : Path.GetFullPath(workshopDirectory);
@@ -487,53 +478,38 @@ public static class ActiveContentResolver
     }
 
     private static Dictionary<string, IReadOnlyList<string>> DiscoverLocalModSources(
-        string? localModDirectory,
+        string? searchRoot,
         List<string> issues)
     {
+        if (!Directory.Exists(searchRoot)) return new(StringComparer.OrdinalIgnoreCase);
         var candidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var searchRoots = localModDirectory is null ? Array.Empty<string>() : new[] { localModDirectory };
         var enumerationOptions = new EnumerationOptions
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
             ReturnSpecialDirectories = false
         };
-        foreach (var searchRoot in searchRoots)
+        foreach (var projectPath in Directory.EnumerateFiles(searchRoot, "project.xml", enumerationOptions)
+                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
         {
-            if (!Directory.Exists(searchRoot))
+            var directory = Path.GetDirectoryName(projectPath)!;
+            if (HasAncestorProject(directory, searchRoot)) continue;
+
+            try
             {
-                continue;
+                var title = ReadProjectTitle(projectPath);
+                if (string.IsNullOrWhiteSpace(title)) continue;
+
+                if (!candidates.TryGetValue(title, out var paths))
+                {
+                    paths = [];
+                    candidates[title] = paths;
+                }
+                paths.Add(directory);
             }
-
-            foreach (var projectPath in Directory.EnumerateFiles(searchRoot, "project.xml", enumerationOptions)
-                         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
             {
-                var directory = Path.GetDirectoryName(projectPath)!;
-                if (HasAncestorProject(directory, searchRoot))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var title = ReadProjectTitle(projectPath);
-                    if (string.IsNullOrWhiteSpace(title))
-                    {
-                        continue;
-                    }
-
-                    if (!candidates.TryGetValue(title, out var paths))
-                    {
-                        paths = [];
-                        candidates[title] = paths;
-                    }
-
-                    paths.Add(Path.GetFullPath(directory));
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
-                {
-                    issues.Add($"Failed to read local Mod project '{projectPath}': {ex.Message}");
-                }
+                issues.Add($"Failed to read local Mod project '{projectPath}': {ex.Message}");
             }
         }
 
@@ -548,22 +524,17 @@ public static class ActiveContentResolver
 
     private static bool HasAncestorProject(string directory, string searchRoot)
     {
-        var normalizedRoot = Path.GetFullPath(searchRoot);
-        var normalizedDirectory = Path.GetFullPath(directory);
-        if (normalizedDirectory.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
+        if (directory.Equals(searchRoot, StringComparison.OrdinalIgnoreCase)) return false;
 
-        var parent = Directory.GetParent(normalizedDirectory);
-        while (parent is not null && IsWithinDirectory(parent.FullName, normalizedRoot))
+        var parent = Directory.GetParent(directory);
+        while (parent is not null && IsWithinDirectory(parent.FullName, searchRoot))
         {
             if (File.Exists(Path.Combine(parent.FullName, "project.xml")))
             {
                 return true;
             }
 
-            if (parent.FullName.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            if (parent.FullName.Equals(searchRoot, StringComparison.OrdinalIgnoreCase))
             {
                 break;
             }

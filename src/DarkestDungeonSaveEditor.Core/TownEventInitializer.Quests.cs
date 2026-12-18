@@ -85,7 +85,7 @@ internal sealed partial class TownEventInitializer
         var owned = CountOwnedTrinkets(saves);
         var rewardTemplate = source == QuestSource.BoardGenerated
             ? BoardGeneratedReward(template, owned) : template["completion_reward"]?.AsObject() ?? new JsonObject();
-        var reward = BuildQuestReward(rewardTemplate, owned);
+        var reward = BuildQuestReward(rewardTemplate, owned, isCompletion: true);
         var items = JsonSupport.RequireObject(reward, "items_definition", "items");
         foreach (var additional in AdditionalTrinketRewards(definition))
         {
@@ -96,12 +96,11 @@ internal sealed partial class TownEventInitializer
                 (dungeon == 0 || Hash(trinket.Dungeon) == 0 || Hash(trinket.Dungeon) == dungeon) &&
                 !TrinketLimitReached(trinket.Definition, owned)).ToArray();
             if (eligible.Length == 0) continue;
-            // The native loop at 0x140576E90 advances one 8-byte rarity/amount
-            // record per draw, but creates exactly one item (0x1405770FF).
-            // Do not interpret its unused amount field as an extra draw loop.
+            // Each row grants one draw regardless of its amount. The unfinished
+            // quest is outside the native ownership count until all draws finish.
             var chosen = eligible[_random.Next(eligible.Length)].Definition;
             NativeInventoryIdentity.RequireWritable(chosen.SaveIdentityIssue);
-            items[NextKey(items)] = TrinketSaveEditor.CreatePristineInstance(chosen);
+            AddCompletionReward(items, TrinketSaveEditor.CreatePristineInstance(chosen));
         }
         var retentionCount = JsonSupport.ReadInt(definition, "trinket_retention_count") ?? 0;
         if (retentionCount < 0) throw new InvalidDataException("Negative quest trinket retention count.");
@@ -120,7 +119,7 @@ internal sealed partial class TownEventInitializer
         quest["completion_reward"] = reward;
         var thresholds = new JsonObject();
         foreach (var pair in RewardSlots(template["threshold_rewards"], "threshold_rewards"))
-            thresholds[pair.Key] = BuildQuestReward(pair.Value, owned);
+            thresholds[pair.Key] = BuildQuestReward(pair.Value, owned, isCompletion: false);
         quest["threshold_rewards"] = thresholds;
         if (requestedModifiers.Length > 0)
         {
@@ -260,7 +259,25 @@ internal sealed partial class TownEventInitializer
         return null;
     }
 
-    private JsonObject BuildQuestReward(JsonObject template, IReadOnlyDictionary<uint, int> owned)
+    // Native quest_rewards stacks fixed and rolled items by type and ID.
+    // With .use_stack_limits false only the signed amount field bounds a stack.
+    private static void AddCompletionReward(JsonObject items, JsonObject item)
+    {
+        var identity = NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, Text(item, "type"), Text(item, "id"));
+        var remaining = TownEventSaveEditor.RequiredInt(item, "amount");
+        foreach (var slot in SavedObjects(items).Where(identity.Matches))
+        {
+            var amount = TownEventSaveEditor.RequiredInt(slot, "amount");
+            var added = Math.Min(remaining, int.MaxValue - amount);
+            slot["amount"] = amount + added;
+            remaining -= added;
+            if (remaining == 0) return;
+        }
+        item["amount"] = remaining;
+        items[NextKey(items)] = item;
+    }
+
+    private JsonObject BuildQuestReward(JsonObject template, IReadOnlyDictionary<uint, int> owned, bool isCompletion)
     {
         var items = new JsonObject();
         foreach (var item in RewardItems(template))
@@ -282,7 +299,8 @@ internal sealed partial class TownEventInitializer
                     ["hero_name"] = "", ["previous_trinket_id"] = "", ["did_transform"] = false, ["trinkets_gained_count"] = 0 };
             }
             saved["amount"] = amount;
-            items[NextKey(items)] = saved;
+            if (isCompletion) AddCompletionReward(items, saved);
+            else items[NextKey(items)] = saved;
         }
         return CreateQuestRewardRecord(template, items);
     }

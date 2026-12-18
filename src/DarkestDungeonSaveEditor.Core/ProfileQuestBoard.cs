@@ -8,16 +8,19 @@ internal sealed class ProfileQuestBoard
         bool Refreshed = false, bool ReadDefinitions = false, bool ArtworkChanged = false);
 
     private QuestBoardSnapshotReader.ResourceCache? _resources;
-    internal QuestBoardArtwork.State Artwork { get; private set; } = QuestBoardArtwork.State.Empty;
+    private QuestBoardArtwork.State _townArtwork = QuestBoardArtwork.State.Empty;
 
-    internal void Publish(Result result)
+    internal void Publish(Result result, QuantityItemSaveContext scene)
     {
-        Artwork = result.Artwork;
+        // Even a full refresh in a raid has no board. Keep the last visible bindings
+        // until the next town publication, without retaining its rows or templates.
+        if (scene == QuantityItemSaveContext.Town) _townArtwork = result.Artwork;
         _resources = result.Resources;
     }
 
     internal Result Reuse(ProfileCatalogSnapshot prior) =>
-        new(prior.QuestBoard, prior.QuestBoardCatalog, _resources, Artwork);
+        new(prior.QuestBoard, prior.QuestBoardCatalog, _resources,
+            prior.QuestBoard is null ? QuestBoardArtwork.State.Empty : _townArtwork);
 
     internal async Task<Result> LoadAsync(ProfileCatalogFiles files, ProfileCatalogSnapshot? prior,
         bool contentChanged, CancellationToken token)
@@ -26,7 +29,7 @@ internal sealed class ProfileQuestBoard
         {
             var removed = prior?.QuestBoard is not null;
             return new(null, null, null, QuestBoardArtwork.State.Empty, Refreshed: removed,
-                ArtworkChanged: removed && Artwork.Fingerprint != QuestBoardArtwork.State.Empty.Fingerprint);
+                ArtworkChanged: removed && files.Scene == QuantityItemSaveContext.Town);
         }
         if (!contentChanged && prior?.QuestBoard is { } previous && previous.SourceSha256 == questHash &&
             prior.FileHashes["persist.progression.json"] == files.Hashes["persist.progression.json"])
@@ -38,14 +41,19 @@ internal sealed class ProfileQuestBoard
         // Inspection already verified the previous image set. Rebind saved rows without
         // reopening those files or recreating picker templates when the requests match.
         if (!contentChanged && prior?.QuestBoardCatalog is { } cached &&
-            QuestBoardArtwork.TryBindExisting(board, cached, Artwork, out _) is { } bound)
-            return new(bound, cached, resources, Artwork, Refreshed: true, ReadDefinitions: resources.Extended);
+            QuestBoardArtwork.TryBindExisting(board, cached, _townArtwork, out _) is { } bound)
+            return new(bound, cached, resources, _townArtwork, Refreshed: true, ReadDefinitions: resources.Extended);
 
         QuestBoardEditCatalog? catalog = QuestBoardEditCatalog.Load(files.Content, resources);
         (board, catalog) = QuestBoardArtwork.Refresh(files.Content.Sources, board, catalog);
         var artwork = QuestBoardArtwork.CaptureResolved(board, catalog, token);
+        // A returning board can request different icons. Only bindings present on both
+        // boards can demonstrate a provider or file change across the expedition.
+        var artworkChanged = prior?.QuantityItems.SaveContext == QuantityItemSaveContext.Raid
+            ? artwork.Images.Any(pair => _townArtwork.Images.TryGetValue(pair.Key, out var old) && old != pair.Value)
+            : artwork.Fingerprint != _townArtwork.Fingerprint;
         return new(board, catalog, resources, artwork, Refreshed: true, ReadDefinitions: true,
-            ArtworkChanged: artwork.Fingerprint != Artwork.Fingerprint);
+            ArtworkChanged: artworkChanged);
     }
 
     internal async Task<Result?> RefreshCommittedAsync(ProfileCatalogFiles files,
@@ -58,7 +66,7 @@ internal sealed class ProfileQuestBoard
         // Discard tentative lookups when a locked provider prevented a reliable answer.
         if (resources.ReadBlocked) return null;
         var (updated, catalog, artwork) = QuestBoardArtwork.RefreshCommitted(
-            files.Content.Sources, board, picker, Artwork, token);
+            files.Content.Sources, board, picker, _townArtwork, token);
         return new(updated, catalog, resources, artwork, Refreshed: true);
     }
 

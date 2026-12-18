@@ -86,7 +86,7 @@ internal static partial class ContractSuite
         WriteFixtureManifest(mod);
         content = await ActiveContentResolver.ResolveAsync(profile, game, null, Path.Combine(game, "mods"), codec, locations.WorkspaceDirectory);
         catalog = BattleEncounterCatalog.Load(content, snapshot);
-        var sizes = BattleEncounterCatalog.ReadMaintenanceMonsterSizes(content.Sources);
+        var sizes = new BattleEncounterCatalog.MaintenanceTables(content).ReadUsableSizes();
         Assert(sizes["large_A"] == 3 && sizes["large_a"] == 1 &&
                catalog.DirectEncounters.Single(row => row.MashType == 0 && row.MashIndex == 0) is { ContainsBossMonster: false } &&
                catalog.DirectEncounters.Single(row => row.MashType == 0 && row.MashIndex == 2) is { ContainsBossMonster: true },

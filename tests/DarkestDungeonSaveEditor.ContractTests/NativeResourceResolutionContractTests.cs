@@ -75,19 +75,21 @@ internal static partial class ContractSuite
         Assert(heroes.InitialQuirks.Single(quirk => quirk.Id == "clash") is
             { IsPositive: false, Evolution: { DurationMin: 4, DurationMax: 8, TargetQuirkId: "target" } },
             "Quirk lookup uses the last loaded definition and its complete evolution metadata.");
-        var sizes = BattleEncounterCatalog.ReadMaintenanceMonsterSizes(content.Sources);
-        Assert(sizes["real_A"] == 2 && sizes["ghost_A"] == 2 && sizes["missing_A"] == 0,
-            "Monster metadata must use canonical info/art, native comments and final integer fields, with zero for an uninitialized native class.");
         WriteMultiMash(game, "monsters/zero/zero_A/zero_A.info.darkest", "display: .size 0\n");
         WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest", """
             hall: .chance 1 .types missing_A
             hall: .chance 1 .types real_A
             hall: .chance 1 .types zero_A
             """);
-        var nativeRows = BattleEncounterCatalog.ReadMaintenanceTable(content, "cove", 2, 0);
+        var tables = new BattleEncounterCatalog.MaintenanceTables(content);
+        var sizes = tables.AllSizes;
+        Assert(sizes["real_A"] == 2 && sizes["ghost_A"] == 2 && sizes["missing_A"] == 0,
+            "Monster metadata must use canonical info/art, native comments and final integer fields, with zero for an uninitialized native class.");
+        var nativeRows = tables.Read("cove", 2, 0);
+        var usable = tables.ReadUsableSizes();
         Assert(nativeRows.Select(row => row.MashIndex).SequenceEqual([0, 1, 2]) &&
             nativeRows.Select(row => row.CanPlaceDirectly).SequenceEqual([false, true, true]) &&
-            !BattleEncounterCatalog.ReadMaintenanceMonsterSizes(content.Sources, usableOnly: true).ContainsKey("missing_A"),
+            !usable.ContainsKey("missing_A") && usable["zero_A"] == 0,
             "Uninitialized native classes retain their zero-size index slots but are unavailable to placement/maintenance; an authored zero-size class remains usable.");
         var map = await new BattleMapSnapshotReader(codec).LoadAsync(profile.ProfileDirectory);
         var encounters = BattleEncounterCatalog.Load(content, map);
@@ -124,7 +126,7 @@ internal static partial class ContractSuite
                 .Select(item => item.ItemId).ToHashSet().SetEquals(expected) &&
             TrinketCatalog.Load(snapshot).Trinkets.Select(item => item.Id).ToHashSet().SetEquals(expected) &&
             HeroClassCatalog.Load(snapshot).InitialQuirks.Select(item => item.Id).ToHashSet().SetEquals(expected) &&
-            BattleEncounterCatalog.ReadMaintenanceMonsterSizes(snapshot.Sources).Keys.ToHashSet()
+            new BattleEncounterCatalog.MaintenanceTables(snapshot).AllSizes.Keys.ToHashSet()
                 .SetEquals(expected.Select(id => id + "_A")),
             "Physical discovery must omit C-locale conversion failures, dot names and _template components across catalogs, while keeping ordinary underscore paths.");
         Assert(NativeDirectoryDiscovery.IsDiscovered(mod, Path.Combine(mod, "é", "file.json")),
@@ -134,11 +136,11 @@ internal static partial class ContractSuite
         snapshot = snapshot with { Sources = [source with { Id = "local:directory-device", Kind = "local", LoadOrder = 1000 }] };
         WriteMultiMash(mod, "monsters/unicode/unicode_A/unicode_A.info.darkest", "display: .size 2\n");
         File.WriteAllText(Path.Combine(mod, "modfiles.txt"), "monsters/中文/unicode_A.info.darkest 20\n");
-        var listed = BattleEncounterCatalog.ReadMaintenanceMonsterSizes(snapshot.Sources);
+        var listed = new BattleEncounterCatalog.MaintenanceTables(snapshot).AllSizes;
         Assert(listed.Count == 1 && listed["unicode_A"] == 0,
             "Manifest-listed Unicode paths discover IDs but cannot expose an unlisted canonical override.");
         File.AppendAllText(Path.Combine(mod, "modfiles.txt"), "monsters/unicode/unicode_A/unicode_A.info.darkest 20\n");
-        Assert(BattleEncounterCatalog.ReadMaintenanceMonsterSizes(snapshot.Sources)["unicode_A"] == 2,
+        Assert(new BattleEncounterCatalog.MaintenanceTables(snapshot).ReadUsableSizes()["unicode_A"] == 2,
             "Listing the canonical definition makes its native metadata available.");
     }
 
@@ -179,7 +181,7 @@ internal static partial class ContractSuite
             heroes.InitialQuirks.Single(quirk => quirk.Id == "evolves").Evolution?.TargetQuirkId == "BE" &&
             heroes.HeroClasses.All(hero => hero.HasProviderConflict),
             "Known trinket/quirk hash rules resolve their winners while quantity-item and hero collision guards remain active.");
-        var sizes = BattleEncounterCatalog.ReadMaintenanceMonsterSizes(snapshot.Sources);
+        var sizes = new BattleEncounterCatalog.MaintenanceTables(snapshot).AllSizes;
         Assert(sizes["Az_A"] is null && sizes["BE_A"] is null,
             "Colliding monster hashes must defer index calculations instead of using independent string-keyed sizes.");
         var locations = new SaveEditorLocations(directory, Path.Combine(directory, "workspaces"), Path.Combine(directory, "backups"));

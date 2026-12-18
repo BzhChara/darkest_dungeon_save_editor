@@ -259,8 +259,8 @@ public static partial class BattleRoomAttachmentCatalog
 
     public static void ValidateGuard(BattleRoomAttachmentCatalogGuard guard)
     {
-        ActiveContentResolver.ValidateSourceBindings(guard.Resolution, guard.ActiveSources);
         ArgumentNullException.ThrowIfNull(guard);
+        ActiveContentResolver.ValidateSourceBindings(guard.Resolution, guard.ActiveSources);
         if (!File.Exists(guard.GameSavePath) ||
             !ComputeSha256(guard.GameSavePath).Equals(
                 guard.GameSaveSha256,
@@ -497,15 +497,13 @@ public static partial class BattleRoomAttachmentCatalog
 
         try
         {
-            return new[] { source.Directory }
-                .Select(root => Path.Combine(root, contentDirectory))
-                .Where(Directory.Exists)
-                // A canonical OpenFile is not directory-device FindFiles: a
-                // region containing _template must not lose its standard pool.
-                .SelectMany(directory => extension == ".props.darkest"
-                    ? Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories)
-                    : NativeDirectoryDiscovery.EnumerateFiles(directory, pattern, SearchOption.AllDirectories))
-                .Where(path => eligible is null || eligible(Path.GetRelativePath(source.Directory, path)))
+            var directory = Path.Combine(source.Directory, contentDirectory);
+            if (!Directory.Exists(directory)) return [];
+            // Canonical OpenFile lookups include regions whose names contain _template.
+            var files = extension == ".props.darkest"
+                ? Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories)
+                : NativeDirectoryDiscovery.EnumerateFiles(directory, pattern, SearchOption.AllDirectories);
+            return files.Where(path => eligible is null || eligible(Path.GetRelativePath(source.Directory, path)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToArray();

@@ -25,7 +25,7 @@ internal static partial class ContractSuite
         Assert(BattleEncounterCatalog.CaptureContentFingerprint([source]) ==
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(expected))),
             "Internal discovery codes must not change the encounter fingerprint.");
-        Assert(BattleEncounterCatalog.ReadMaintenanceMonsterSizes(missing.Sources).Count == 0,
+        Assert(new BattleEncounterCatalog.MaintenanceTables(missing).ReadUsableSizes().Count == 0,
             "An absent monster source is evidence of removal.");
         var error = CaptureSaveFailure(() => BattleEncounterCatalog.ReadMaintenanceTable(missing, "cove", 2, 0));
         Assert(error is InvalidOperationException && error.Message.Contains(directory) && !error.Message.Contains("[DDSE:"),
@@ -34,7 +34,7 @@ internal static partial class ContractSuite
         CreateBattleMonsterDefinitions(directory, ["native"]);
         var definition = Directory.EnumerateFiles(directory, "*.info.darkest", SearchOption.AllDirectories).Single();
         using (File.Open(definition, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert(CaptureSaveFailure(() => BattleEncounterCatalog.ReadMaintenanceMonsterSizes([source])) is IOException,
+            Assert(CaptureSaveFailure(() => new BattleEncounterCatalog.MaintenanceTables(missing).ReadUsableSizes()) is IOException,
                 "Unreadable monster definitions cannot prove removal.");
         var diagnostics = new List<string>();
         var absent = Path.Combine(directory, "removed.info.darkest");
@@ -51,11 +51,12 @@ internal static partial class ContractSuite
         var path = Path.Combine(directory, "modfiles.txt");
         using var check = CatalogBuild.BeginManifestCheck(out var manifests);
         var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint(active.Sources, manifests);
+        var tables = new BattleEncounterCatalog.MaintenanceTables(active);
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             Assert(BattleEncounterCatalog.CaptureContentFingerprint(active.Sources, manifests) == fingerprint &&
-                BattleEncounterCatalog.ReadMaintenanceMonsterSizes(active.Sources, usableOnly: true).ContainsKey("native") &&
-                BattleEncounterCatalog.ReadMaintenanceTable(active, "cove", 2, 0).Single().MonsterIds.SequenceEqual(["native"]),
+                tables.ReadUsableSizes().ContainsKey("native") &&
+                tables.Read("cove", 2, 0).Single().MonsterIds.SequenceEqual(["native"]),
                 "Both the encounter table and the monster checks must reuse the fingerprint's manifest.");
             Assert(CaptureSaveFailure(() => BattleEncounterCatalog.CaptureContentFingerprint(active.Sources)) is InvalidDataException,
                 "A separate maintenance guard must reopen the manifest even inside a previous read scope.");
