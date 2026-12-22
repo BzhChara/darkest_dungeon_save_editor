@@ -168,11 +168,20 @@
                                    VerticalAlignment="Center" FontSize="18" FontWeight="Bold" Margin="12,0,0,0"
                                    Foreground="{StaticResource GoldBrush}" />
                     </DockPanel>
-                    <ListBox x:Name="HeroesList" Grid.Row="1" Padding="0" BorderThickness="0"
-                             Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionMode="Single"
+                    <ListBox x:Name="HeroesList" Grid.Row="1" Background="{StaticResource SurfaceInsetBrush}"
+                             SelectionMode="Single"
                              SelectedValuePath="Hero.Id" SelectionChanged="SelectionChanged"
                              AutomationProperties.Name="{local:Text Roster_Title}">
+                        <!-- The default ListBox template paints a light background when a preview disables the tab. -->
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer Background="{TemplateBinding Background}" Focusable="False"
+                                              CanContentScroll="True" HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />

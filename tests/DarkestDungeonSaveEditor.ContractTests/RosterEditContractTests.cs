@@ -241,6 +241,21 @@ internal static partial class ContractSuite
             try
             {
                 ++dialogs;
+                if (dialogs is 4 or 6 or 7)
+                {
+                    var list = view.HeroesList;
+                    Assert(!list.IsEnabled, "The roster must remain disabled during confirmation.");
+                    list.UpdateLayout();
+                    // The fixture has one hero. Sample the empty area below the selected row.
+                    var bitmap = new RenderTargetBitmap((int)list.ActualWidth, (int)list.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(list);
+                    var pixel = new byte[4];
+                    bitmap.CopyPixels(new Int32Rect(bitmap.PixelWidth / 2, bitmap.PixelHeight / 2, 1, 1), pixel, 4, 0);
+                    var surface = ((SolidColorBrush)list.FindResource("SurfaceInsetBrush")).Color;
+                    Assert(Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]) == surface,
+                        "Disabling the roster for a preview must preserve its dark background.");
+                    if (dialogs == 7) RenderContractWindow(window, window.RenderSize, Path.Combine(root, "roster-confirm.png"));
+                }
                 if (dialog is PersonalStatsDialog stats && dialogs is 1 or 3 or 5)
                 {
                     var hp = stats.Attributes.Children.OfType<TextBox>().First();
