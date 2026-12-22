@@ -54,7 +54,7 @@ internal static partial class ContractSuite
             HeroClassCatalog.Load(radiant).InitialQuirkLimits == new HeroInitialQuirkLimits(2, 3, 4) &&
             TownEventCatalog.Load(radiant).Events.Count == 1,
             "Only the selected mode may participate, with distinct package, feature and standalone DLC priorities.");
-        Assert(Resolve("inactive").Issues.Single().Contains("directory is missing") &&
+        Assert(Resolve("inactive").Issues.Single() == EditorText.Format("ActiveContentResolver_MissingModeDirectory", "inactive") &&
             Resolve("../hero").Issues.Single().StartsWith(CatalogIssueCode.InvalidModeOrDlc),
             "Disabled features and DLC must not satisfy a missing mode or change invalid-mode handling.");
 

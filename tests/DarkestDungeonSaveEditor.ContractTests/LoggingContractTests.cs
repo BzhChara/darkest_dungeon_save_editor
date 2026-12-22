@@ -51,8 +51,8 @@ internal static partial class ContractSuite
             Sources = [new ActiveContentSource("base", "base", "base", runRoot, 0), new ActiveContentSource("local:one", "one", "local", runRoot, 1)],
             Issues = [CatalogIssueCode.MissingWorkshop + "123", CatalogIssueCode.AmbiguousLocal + "two", raw[1]]
         });
-        Assert(counts.Contains("存档启用记录 4 条（已解析 4，格式无效 0）；已定位 Mod 来源 1 个；无法定位/识别记录 2 条；重复来源合并 1 条", StringComparison.Ordinal) &&
-               counts.Contains("活动来源共 2 个（含本体、模式和 DLC）", StringComparison.Ordinal),
+        Assert(counts.Contains("Mod 记录共 4 条（已解析 4 条，格式无效 0 条），已找到 1 个 Mod 来源，未能定位或识别 2 条记录，已合并 1 条重复记录", StringComparison.Ordinal) &&
+               counts.Contains("生效的资源来源共 2 个（含原版游戏、游戏模式和 DLC）", StringComparison.Ordinal),
             "Enabled records, resolved Mod sources, unresolved entries and deduplicated directories must use separate counting units.");
         var malformedIssues = new List<string>();
         var appliedRecords = JsonNode.Parse("""{"0":{"name":"one","source":"mod_local_source"},"1":{"name":"incomplete"},"invalid":{}}""")!.AsObject();
@@ -65,8 +65,8 @@ internal static partial class ContractSuite
             Issues = malformedIssues,
             Sources = [new ActiveContentSource("local:one", "one", "local", runRoot, 0)]
         });
-        Assert(malformedCounts.Contains("存档启用记录 3 条（已解析 1，格式无效 2）", StringComparison.Ordinal) &&
-               malformedCounts.Contains("无法定位/识别记录 0 条", StringComparison.Ordinal),
+        Assert(malformedCounts.Contains("Mod 记录共 3 条（已解析 1 条，格式无效 2 条）", StringComparison.Ordinal) &&
+               malformedCounts.Contains("未能定位或识别 0 条记录", StringComparison.Ordinal),
             "Malformed and incomplete stored records must be counted explicitly without relabeling them as missing installed Mods or changing the resolver.");
         var missing = CatalogLogDiagnostics.Summarize([("来源", new[] { CatalogIssueCode.MissingWorkshop + "123" })]).Single();
         Assert(missing.Level == DiagnosticLogLevel.Warning && missing.Message.Contains("其余来源继续加载", StringComparison.Ordinal),
@@ -211,6 +211,15 @@ internal static partial class ContractSuite
                new[] { quantityLog, trinketLog, heroLog }.All(value => value.Contains(profile.ProfileDirectory, StringComparison.Ordinal) &&
                    value.Contains(profile.ProfileId, StringComparison.Ordinal) && value.Contains("操作编号=", StringComparison.Ordinal)),
             "Applied edit logs must independently identify profile, operation, item/hero target, and the confirmed before/after quantities or recruit pool.");
+        var batches = new[]
+        {
+            SaveEditLogFormatter.Describe(quantity with { Changes = [quantity.Changes[0], quantity.Changes[0]] }),
+            SaveEditLogFormatter.Describe(trinketEdit with { Changes = [trinketEdit.Changes[0], trinketEdit.Changes[0]] }),
+            SaveEditLogFormatter.Describe(heroEdit with { Changes = [heroEdit.Changes[0], heroEdit.Changes[0]] })
+        };
+        Assert(batches.All(text => text.Contains(profile.ProfileDirectory + "；操作=") &&
+            text.Contains(Environment.NewLine + "操作=")),
+            "Batch logs must separate the save path from the first operation and start each additional row with the operation.");
     }
 
     private static void VerifyBattleMapLogContracts(BattleMapSnapshot snapshot)

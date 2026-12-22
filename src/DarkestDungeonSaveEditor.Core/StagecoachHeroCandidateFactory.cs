@@ -165,7 +165,7 @@ public static partial class StagecoachHeroCandidateFactory
         if (evolvingQuirkSummaries.Length > 0)
         {
             warnings.Add(
-                EditorText.Format("StagecoachHeroCandidateFactory_010", string.Join("；", evolvingQuirkSummaries)));
+                EditorText.Format("StagecoachHeroCandidateFactory_010", string.Join(EditorText.Get("Text_FieldSeparator"), evolvingQuirkSummaries)));
         }
 
         warnings.Add(EditorText.Get("StagecoachHeroCandidateFactory_011"));

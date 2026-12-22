@@ -22,8 +22,8 @@ public static partial class StagecoachHeroCandidateFactory
         {
             // An authored but unreadable winner is not a missing implicit tree.
             throw new InvalidOperationException(
-                EditorText.Format("StagecoachHeroCandidateFactory_Progression_002", heroClass.Id, unsupportedTree.Id) +
-                $"{unsupportedTree.UnsupportedReason}（{unsupportedTree.SourcePath}）。");
+                EditorText.Format("StagecoachHeroCandidateFactory_Progression_002", heroClass.Id, unsupportedTree.Id,
+                    unsupportedTree.UnsupportedReason, unsupportedTree.SourcePath));
         }
 
         var combatTrees = heroClass.UpgradeTrees
@@ -99,8 +99,8 @@ public static partial class StagecoachHeroCandidateFactory
         if (duplicate is not null)
         {
             throw new InvalidOperationException(
-                EditorText.Format("StagecoachHeroCandidateFactory_Progression_009", heroClass.Id) +
-                $"{duplicate.First().TreeId}/{duplicate.First().RequirementCode}。");
+                EditorText.Format("StagecoachHeroCandidateFactory_Progression_009", heroClass.Id,
+                    duplicate.Key.TreeId, duplicate.Key.RequirementCode));
         }
 
         return purchases;

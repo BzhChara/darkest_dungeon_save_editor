@@ -16,7 +16,8 @@ public sealed record EditorBattleMaintenanceResult(bool Changed, bool Deferred, 
         : Deferred
         ? DeferredReason ?? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_002")
         : EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_003", RemovedCombinations, ReindexedCombinations) +
-          EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_004", ReindexedBattles, ClearedBattles, BackupDirectory, string.Join("；", Reasons));
+          EditorText.Format("ManagedBattleEncounterBridgeService_Maintenance_004", ReindexedBattles, ClearedBattles,
+              BackupDirectory, string.Join(EditorText.Get("Text_FieldSeparator"), Reasons));
 }
 
 public sealed partial class ManagedBattleEncounterBridgeService
@@ -166,7 +167,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
                         affectedBridgeTables.Add((table.DungeonId, table.Difficulty, entry.MashType));
                         removed++;
                         invalidated = true;
-                        reasons.Add($"{table.DungeonId}/{table.Difficulty}/{entry.MashType}/{entry.MashIndex}：" +
+                        reasons.Add($"{table.DungeonId}/{table.Difficulty}/{entry.MashType}/{entry.MashIndex}" + EditorText.Get("Text_LabelSeparator") +
                             (missing.Length > 0 ? EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_013") + string.Join(", ", missing) : EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_014")));
                     }
                     else retained.Add(entry);
@@ -212,7 +213,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
                     if (entry.MashIndex != row.MashIndex)
                     {
                         affectedBridgeTables.Add((table.DungeonId, table.Difficulty, type));
-                        reasons.Add($"{table.DungeonId}/{table.Difficulty}/{type}：{entry.MashIndex} → {row.MashIndex}");
+                        reasons.Add($"{table.DungeonId}/{table.Difficulty}/{type}" + EditorText.Get("Text_LabelSeparator") +
+                            $"{entry.MashIndex} → {row.MashIndex}");
                         entry.MashIndex = row.MashIndex!.Value;
                         reindexed++;
                         invalidated = true;
@@ -361,7 +363,8 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 {
                     var recovery = replacement.Recover();
                     if (recovery != SaveFileRecovery.RestoredOriginal)
-                        failures.Add(new IOException($"{replacement.TargetPath}：{GuardedSaveReplacement.DescribeRecovery(recovery)}"));
+                        failures.Add(new IOException(replacement.TargetPath + EditorText.Get("Text_LabelSeparator") +
+                            GuardedSaveReplacement.DescribeRecovery(recovery)));
                 }
                 catch (Exception recoveryError) { failures.Add(recoveryError); }
             }

@@ -183,6 +183,7 @@
                                         Content="{local:Text MainWindow_011}" Click="BrowseGame_Click" />
                             </Grid>
                             <TextBlock Margin="1,4,0,12" Style="{StaticResource MutedTextStyle}"
+                                       TextWrapping="Wrap"
                                        Text="{local:Text MainWindow_012}" />
 
                             <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{local:Text MainWindow_013}" />
@@ -199,7 +200,8 @@
                                         Content="{local:Text MainWindow_011}" Click="BrowseWorkshop_Click" />
                             </Grid>
                             <TextBlock Margin="1,4,0,12" Style="{StaticResource MutedTextStyle}"
-                                       Text="Steam Workshop / content / 262060" />
+                                       TextWrapping="Wrap"
+                                       Text="{local:Text MainWindow_WorkshopHint}" />
 
                             <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{local:Text MainWindow_015}" />
                             <Grid Margin="0,4,0,0">
@@ -232,6 +234,7 @@
                                         Content="{local:Text MainWindow_011}" Click="BrowseProfile_Click" />
                             </Grid>
                             <TextBlock Margin="1,4,0,0" Style="{StaticResource MutedTextStyle}"
+                                       TextWrapping="Wrap"
                                        Text="{local:Text MainWindow_020}" />
                         </StackPanel>
                     </ScrollViewer>

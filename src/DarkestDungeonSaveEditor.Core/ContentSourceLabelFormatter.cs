@@ -47,7 +47,7 @@ internal static class ContentSourceLabelFormatter
                 .ToArray();
             return labels.Length == 0
                 ? EditorText.Get("BattleMapLogTracker_017", culture)
-                : EditorText.Format(culture, "ContentSourceLabelFormatter_001", string.Join("、", labels));
+                : EditorText.Format(culture, "ContentSourceLabelFormatter_001", string.Join(EditorText.Get("Text_ListSeparator", culture), labels));
         }
 
         if (!sourcesById.TryGetValue(effectiveSourceId, out var declaredEffectiveSource))

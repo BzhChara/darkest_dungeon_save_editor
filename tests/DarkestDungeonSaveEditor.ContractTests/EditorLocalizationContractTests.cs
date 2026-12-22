@@ -98,7 +98,7 @@ internal static partial class ContractSuite
                        logs.Count(e => e.Level == DiagnosticLogLevel.Warning) == 1 &&
                        logs.All(e => e.Message.Contains("first", StringComparison.Ordinal) && e.Message.Contains("second", StringComparison.Ordinal)) &&
                        logs.All(e => !e.Message.Contains("[DDSE:", StringComparison.Ordinal)) &&
-                       (language != "en" || logs.All(e => !Regex.IsMatch(e.Message, @"\p{IsCJKUnifiedIdeographs}"))),
+                       (language != "en" || logs.All(e => !Regex.IsMatch(e.Message, @"[\p{IsCJKUnifiedIdeographs}、；：，。]"))),
                     "Diagnostic codes must preserve grouping/severity in both languages without leaking internal markers.");
             }
             VerifyLanguageAcrossOldExecutionContext();
@@ -160,6 +160,20 @@ internal static partial class ContractSuite
                 {
                     window.Show();
                     FlushLanguageBindings();
+                    void CheckPathLabels()
+                    {
+                        var fields = (StackPanel)window.PathInputsScrollViewer.Content;
+                        var labels = fields.Children.OfType<TextBlock>().Select(block => block.Text).ToArray();
+                        Assert(labels.SequenceEqual(new[]
+                        {
+                            EditorText.Get("MainWindow_009"), EditorText.Get("MainWindow_012"),
+                            EditorText.Get("MainWindow_013"), EditorText.Get("MainWindow_WorkshopHint"),
+                            EditorText.Get("MainWindow_015"), EditorText.Get("MainWindow_017"),
+                            EditorText.Get("MainWindow_018"), EditorText.Get("MainWindow_020")
+                        }) && labels[3].Contains(@"workshop\content\262060", StringComparison.Ordinal),
+                            "All four directory labels and hints must follow the UI language and identify the Workshop folder.");
+                    }
+                    CheckPathLabels();
                     var logo = (Image)window.FindName("TitleLogoImage");
                     logo.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
                     Assert(logo.Source is BitmapSource { PixelWidth: 320, PixelHeight: 100 } &&
@@ -201,6 +215,7 @@ internal static partial class ContractSuite
                     var selectedItem = languageOptions.Single(item => (string)item.Tag == selectedPreference);
                     selectedItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, selectedItem));
                     FlushLanguageBindings();
+                    CheckPathLabels();
                     Assert(EditorLanguageSettings.Load(settings, out _) == selectedPreference &&
                            languageOptions.Count(item => item.IsChecked) == 1 && selectedItem.IsChecked &&
                            window.Title != previousTitle && EditorText.Culture.Name == selectedPreference &&

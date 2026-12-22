@@ -182,7 +182,7 @@ public partial class MainWindow : Window
     {
         return storage is null
             ? EditorText.Get("BattleEncounterSelectionDialog_017")
-            : $"{storage.MaxSlots.ToString(CultureInfo.InvariantCulture)}（{storage.ContentSource.DisplayName}）";
+            : EditorText.Format("Text_WithDetail", storage.MaxSlots.ToString(CultureInfo.InvariantCulture), storage.ContentSource.DisplayName);
     }
 
     private static string FormatStorageCapacity(int? capacity)

@@ -49,7 +49,8 @@ public static partial class HeroClassCatalog
             }
             if (target.Evolution is { ValidationErrors.Count: > 0 })
             {
-                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_003", targetId, string.Join("；", target.Evolution.ValidationErrors)));
+                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_003", targetId,
+                    string.Join(EditorText.Get("Text_FieldSeparator"), target.Evolution.ValidationErrors)));
                 break;
             }
             // Some authored evolutions cycle; an existing, valid cycle is not a missing target.
@@ -175,7 +176,7 @@ public static partial class HeroClassCatalog
                 ? HeroInitialQuirkWriteStatus.RequiresSaveContext
                 : HeroInitialQuirkWriteStatus.Direct;
         var writeStatusReason = string.Join(
-            "；",
+            EditorText.Get("Text_FieldSeparator"),
             unverifiedReasons.Concat(contextReasons));
 
         return new HeroInitialQuirkDefinition(

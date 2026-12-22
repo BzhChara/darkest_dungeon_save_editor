@@ -71,11 +71,11 @@ public sealed class BattleMapLogTracker
               EditorText.Format("BattleMapLogTracker_009", snapshot.Length, snapshot.RoomCount, snapshot.CorridorCount, snapshot.TileCount) +
               EditorText.Format("BattleMapLogTracker_010", Position(snapshot), (snapshot.InBattle ? EditorText.Get("BattleMapLogTracker_002") : EditorText.Get("BattleMapLogTracker_003")), issues.Count)
             : EditorText.Format("BattleMapLogTracker_011", Path.GetFileName(snapshot.ProfileDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))) +
-              (changes.Count > 0 ? string.Join("；", changes) : EditorText.Get("BattleMapLogTracker_012")) +
+              (changes.Count > 0 ? string.Join(EditorText.Get("Text_FieldSeparator"), changes) : EditorText.Get("BattleMapLogTracker_012")) +
               EditorText.Format("BattleMapLogTracker_013", issues.Count)));
         entries.Add(new DiagnosticLogEntry(DiagnosticLogLevel.Trace,
             EditorText.Format("BattleMapLogTracker_014", snapshot.ProfileDirectory, snapshot.MapSavePath, snapshot.RaidSavePath) +
-            $"persist.map.json SHA-256={snapshot.MapSha256}；" +
+            $"persist.map.json SHA-256={snapshot.MapSha256}" + EditorText.Get("Text_FieldSeparator") +
             EditorText.Format("BattleMapLogTracker_015", snapshot.RaidSha256, snapshot.ReadAtUtc)));
         entries.AddRange(issues.Except(oldIssues).Order(StringComparer.Ordinal)
             .Select(issue => new DiagnosticLogEntry(DiagnosticLogLevel.Warning, EditorText.Format("BattleMapLogTracker_016", issue))));

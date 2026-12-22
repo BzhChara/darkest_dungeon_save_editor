@@ -51,7 +51,7 @@ internal static partial class ContractSuite
         WriteMultiMash(f.LocalModDirectory, "disabled-invalid/project.xml", "<project>");
         applied["20"] = ModLoadEntry("Local Test Mod");
         var complete = Resolve(f.WorkshopRoot, f.LocalModDirectory);
-        Assert(complete.Issues.Any(issue => issue.StartsWith("Failed to read local Mod project", StringComparison.Ordinal)) &&
+        Assert(complete.Issues.Any(issue => issue.Contains(Path.Combine("disabled-invalid", "project.xml"), StringComparison.Ordinal)) &&
                complete.Issues.Any(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.DuplicateMod) &&
                !ActiveContentResolver.HasUnresolvedSources(complete),
             "The guard fixture must exercise unrelated discovery warnings and duplicate resolved entries.");
@@ -261,11 +261,28 @@ internal static partial class ContractSuite
             vanillaGame["base_root"]!["applied_ugcs_1_0"] = new JsonObject();
             await WriteModLoadGameAsync(f, vanillaGame);
             ((TextBox)Get("WorkshopDirectoryTextBox")!).Text = string.Empty;
-            log.Clear();
-            await Load();
-            Assert(Flag("_syncReady") && Get("_activeContentSnapshot") is ActiveContentSnapshot vanillaContent &&
-                vanillaContent.Sources.All(source => source.Kind is not ("local" or "workshop")),
-                "A profile without enabled Mods must load with an explicit local root and blank Workshop field. " + log.Text);
+            try
+            {
+                foreach (var language in new[] { "zh-CN", "en" })
+                {
+                    EditorText.Initialize(language, previousCulture);
+                    log.Clear();
+                    await Load();
+                    File.WriteAllText(Path.Combine(f.RunRoot, $"load-{language}.log"), log.Text);
+                    Assert(Flag("_syncReady") && Get("_activeContentSnapshot") is ActiveContentSnapshot vanillaContent &&
+                        vanillaContent.Sources.All(source => source.Kind is not ("local" or "workshop")),
+                        "A profile without enabled Mods must load with an explicit local root and blank Workshop field. " + log.Text);
+                    Assert(log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")) &&
+                        log.Text.Contains(language == "en" ? "Hero classes:" : "英雄职业") &&
+                        log.Text.Contains(language == "en" ? "Catalog warning: Could not read the local Mod project" : "目录警告：无法读取本地 Mod 配置文件") &&
+                        log.Text.Contains(language == "en" ? "Progression data for hero class 'base_hero'" : "英雄职业「base_hero」的成长配置不完整") &&
+                        log.Text.Contains(language == "en" ? "Available levels for class 'base_hero': None" : "职业「base_hero」可生成的等级：无") &&
+                        log.Text.Contains(language == "en" ? "9999 (base)" : "9999（base）") &&
+                        (language != "en" || !log.Text.Contains('；')),
+                        "The load summary must name the hero class count and use the selected language. " + log.Text);
+                }
+            }
+            finally { EditorText.Initialize(previousCulture.Name, previousCulture); }
             Console.WriteLine("PASS: local path is required before scanning; a vanilla profile needs no Workshop directory.");
         }
         finally

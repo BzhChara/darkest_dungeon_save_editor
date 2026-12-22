@@ -101,7 +101,7 @@ internal static partial class ContractSuite
                lines.Any(line => line.Contains("已有清单不自动扩写", StringComparison.Ordinal) && line.Contains("由官方工具生成", StringComparison.Ordinal)) &&
                lines.All(line => !line.Contains("补读范围", StringComparison.Ordinal)) &&
                lines.Any(line => line.Contains("清单长度不同", StringComparison.Ordinal) && line.Contains(listedPath, StringComparison.Ordinal)) &&
-               lines.Any(line => line.Contains("清单缺失：Windows 文件夹设置", StringComparison.Ordinal) && line.Contains("desktop.ini", StringComparison.Ordinal)) &&
+               lines.Any(line => line.Contains("清单中的文件缺失：Windows 文件夹设置", StringComparison.Ordinal) && line.Contains("desktop.ini", StringComparison.Ordinal)) &&
                lines.All(line => !line.Contains("路径=preview.png", StringComparison.Ordinal)),
             "Detailed logs must explain relevant differences while aggregating unrelated assets and avoiding claims of successful parsing.");
         var severityProbe = snapshot with
@@ -118,7 +118,7 @@ internal static partial class ContractSuite
             }]
         };
         var severityEntries = ContentFileInventory.FormatLogDetails(severityProbe)
-            .Where(entry => entry.Message.StartsWith("清单缺失：", StringComparison.Ordinal)).ToArray();
+            .Where(entry => entry.Message.StartsWith("清单中的文件缺失：", StringComparison.Ordinal)).ToArray();
         Assert(severityEntries.Count(entry => entry.Level == DiagnosticLogLevel.Information) == 1 &&
                severityEntries.Single(entry => entry.Level == DiagnosticLogLevel.Information).Message.Contains("panels/DESKTOP.INI", StringComparison.Ordinal) &&
                severityEntries.Count(entry => entry.Level == DiagnosticLogLevel.Warning) == 4,
@@ -166,7 +166,7 @@ internal static partial class ContractSuite
             Sources = [new("local:missing", "Missing", "local", Path.Combine(root, "does-not-exist"), 0)]
         });
         Assert(!missing.IsComplete && missing.Mods.Single().Issues.Count > 0 &&
-               ContentFileInventory.FormatSummary(missing).Contains("确认缺少 modfiles.txt 0 个", StringComparison.Ordinal),
+               ContentFileInventory.FormatSummary(missing).Contains("，0 个确认缺少 modfiles.txt。", StringComparison.Ordinal),
             "Unreadable sources must not be reported as successfully scanned manifest-free Mods.");
         using (var cancellation = new CancellationTokenSource())
         {

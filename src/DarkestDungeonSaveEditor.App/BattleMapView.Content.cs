@@ -16,7 +16,7 @@ public partial class BattleMapView : UserControl
         var candidates = catalog?.GetRegionalCandidates(kind, _currentSnapshot?.DungeonId ?? string.Empty) ?? [];
         if (candidates.Count == 0)
         {
-            var unavailable = CreateMenuItem($"{label}（0）", icon);
+            var unavailable = CreateMenuItem(EditorText.Format("Text_WithDetail", label, 0), icon);
             unavailable.IsEnabled = false;
             return unavailable;
         }
@@ -50,12 +50,12 @@ public partial class BattleMapView : UserControl
     {
         if (candidates.Count == 0)
         {
-            var unavailable = CreateMenuItem($"{label}（0）", icon);
+            var unavailable = CreateMenuItem(EditorText.Format("Text_WithDetail", label, 0), icon);
             unavailable.IsEnabled = false;
             return unavailable;
         }
 
-        return CreateAsyncActionMenuItem($"{label}（{candidates.Count}）", icon,
+        return CreateAsyncActionMenuItem(EditorText.Format("Text_WithDetail", label, candidates.Count), icon,
             () => SelectAndPlaceContentAsync(target, candidates, label));
     }
 
@@ -106,11 +106,11 @@ public partial class BattleMapView : UserControl
         var kindLabel = definition.KindLabel;
         var action = target.RawContent == 0 ? EditorText.Get("BattleMapView_Commands_002") : EditorText.Format("BattleMapView_Content_006", target.ContentLabel ?? EditorText.Get("BattleMapView_Commands_013"));
         var contentDescription = definition.IsRegionBound
-            ? $"{kindLabel}（{FormatDungeon(definition.OriginDungeonId)}）"
+            ? EditorText.Format("Text_WithDetail", kindLabel, FormatDungeon(definition.OriginDungeonId))
             : $"{kindLabel}: {EditorText.ContentName(definition.LocalizedName, definition.Id)} ({definition.Id})";
         if (!ThemedDialog.Confirm(owner,
                 EditorText.Format("BattleMapView_Content_007", target.DisplayName, action, contentDescription) +
-                Environment.NewLine + $"ID：{definition.Id}" +
+                Environment.NewLine + EditorText.Format("BattleMapView_ContentId", definition.Id) +
                 Environment.NewLine + EditorText.Format("BattleMapView_Commands_049", definition.DisplaySourceLabel) +
                 Environment.NewLine + EditorText.Get("BattleMapView_Content_008") +
                 Environment.NewLine + EditorText.Get("BattleMapView_Commands_040"),

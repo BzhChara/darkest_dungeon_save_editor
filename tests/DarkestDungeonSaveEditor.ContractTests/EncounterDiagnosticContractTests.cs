@@ -124,7 +124,7 @@ internal static partial class ContractSuite
         Assert(emptyLogs.Count == 2 &&
                emptyLogs.All(entry => entry.Level == DiagnosticLogLevel.Warning) &&
                new[] { 1, 2 }.All(line => emptyLogs.Any(entry => entry.Message ==
-                   $"目录警告：空遭遇保留编号，不影响后续索引，不能放置：{mashPath}:{line}；报告模块=战斗遭遇")),
+                   $"目录警告：空遭遇保留编号，不影响后续索引，不能放置：{mashPath}:{line} · 报告模块=战斗遭遇")),
             "Missing and valueless lists must report retained empty slots with source path, line, module and severity.");
         Assert(emptyCatalog.Encounters.Count == 3 && emptyCatalog.DirectEncounters.Count == 1 &&
                emptyCatalog.Encounters.All(row => row.MashIndex == 0) &&

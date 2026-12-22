@@ -202,13 +202,13 @@ public partial class BattleMapView : UserControl
     {
         if (candidates.Count == 0)
         {
-            var unavailable = CreateMenuItem($"{label}（0）", icon);
+            var unavailable = CreateMenuItem(EditorText.Format("Text_WithDetail", label, 0), icon);
             unavailable.IsEnabled = false;
             return unavailable;
         }
 
         return CreateAsyncActionMenuItem(
-            $"{label}（{candidates.Count}）",
+            EditorText.Format("Text_WithDetail", label, candidates.Count),
             icon,
             () => SelectAndSetBattleAttachmentAsync(cell, candidates, label));
     }
@@ -262,7 +262,7 @@ public partial class BattleMapView : UserControl
         var candidates = GetEncounterPickerCandidates(cell, classifications);
         if (candidates.Count == 0)
         {
-            var unavailable = CreateMenuItem($"{label}（0）", icon);
+            var unavailable = CreateMenuItem(EditorText.Format("Text_WithDetail", label, 0), icon);
             unavailable.IsEnabled = false;
             return unavailable;
         }
@@ -272,7 +272,7 @@ public partial class BattleMapView : UserControl
             ? EditorText.Get("BattleEncounterSelectionDialog_016")
             : cell.Kind == PrototypeCellKind.Room ? EditorText.Get("BattleEncounterSelectionDialog_016") : EditorText.Get("BattleEncounterSelectionDialog_015");
         return CreateAsyncActionMenuItem(
-            $"{label}（{candidates.Count}）",
+            EditorText.Format("Text_WithDetail", label, candidates.Count),
             icon,
             () => SelectAndPlaceEncounterAsync(cell, candidates, EditorText.Format("BattleMapView_Commands_010", targetLabel, label)));
     }
@@ -416,7 +416,7 @@ public partial class BattleMapView : UserControl
                     EditorText.Format("BattleMapView_Commands_023", catalog.DungeonId, catalog.Difficulty) +
                     EditorText.Format("BattleMapView_Commands_024", encounter.OriginDungeonId, encounter.OriginDifficulty) +
                     EditorText.Format("BattleMapView_Commands_025", encounter.Classification, encounter.SourceKind) +
-                    $"mash_type={result.MashType}；" +
+                    $"mash_type={result.MashType}" + EditorText.Get("Text_FieldSeparator") +
                     EditorText.Format("BattleMapView_Commands_026", result.MashIndex, result.EncounterWasAdded) +
                     EditorText.Format("BattleMapView_Commands_027", result.ProfileConfigurationChanged) +
                     EditorText.Format("BattleMapView_Commands_028", string.Join(',', result.MonsterIds)) +
@@ -613,7 +613,7 @@ public partial class BattleMapView : UserControl
                 owner,
                 EditorText.Format("BattleMapView_Commands_054", target.DisplayName, actionLabel,
                     EditorText.ContentName(attachment.LocalizedName, attachment.Id), attachment.Id) +
-                Environment.NewLine + $"ID：{attachment.Id}" +
+                Environment.NewLine + EditorText.Format("BattleMapView_ContentId", attachment.Id) +
                 Environment.NewLine + EditorText.Format("BattleMapView_Commands_049", attachment.DisplaySourceLabel) +
                 Environment.NewLine +
                 EditorText.Get("BattleMapView_Commands_055"),

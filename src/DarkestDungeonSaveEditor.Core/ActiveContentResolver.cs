@@ -40,7 +40,7 @@ public static class ActiveContentResolver
         gameDirectory = Path.GetFullPath(gameDirectory);
         if (!Directory.Exists(gameDirectory))
         {
-            throw new DirectoryNotFoundException($"Game directory was not found: {gameDirectory}");
+            throw new DirectoryNotFoundException(EditorText.Format("MainWindow_Presentation_023", EditorText.Get("MainWindow_CatalogLoading_001"), gameDirectory));
         }
 
         var normalizedLocalModDirectory = LocalModDirectory.Resolve(gameDirectory, localModDirectory);
@@ -48,7 +48,7 @@ public static class ActiveContentResolver
         var gameSavePath = Path.GetFullPath(Path.Combine(profile.ProfileDirectory, "persist.game.json"));
         if (!File.Exists(gameSavePath))
         {
-            throw new FileNotFoundException("persist.game.json was not found in the selected profile.", gameSavePath);
+            throw new FileNotFoundException(EditorText.Get("ActiveContentResolver_MissingSave"), gameSavePath);
         }
 
         workspaceRoot ??= SaveEditorLocations.CreateDefault().WorkspaceDirectory;
@@ -68,7 +68,7 @@ public static class ActiveContentResolver
         if (!ComputeSha256(sourceCopyPath).Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||
             !ComputeSha256(gameSavePath).Equals(originalHash, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("persist.game.json changed while the active content snapshot was being prepared.");
+            throw new InvalidOperationException(EditorText.Get("ActiveContentResolver_ChangedSave"));
         }
 
         await codec.DecodeAsync(sourceCopyPath, decodedGamePath, cancellationToken).ConfigureAwait(false);
@@ -218,7 +218,7 @@ public static class ActiveContentResolver
 
                 if (entry.Name.Length == 0 || entry.Name.Any(character => !char.IsAsciiDigit(character)))
                 {
-                    issues.Add(CatalogIssueCode.UnsupportedMod + $"Enabled Workshop item has an invalid numeric id: {entry.Name}");
+                    issues.Add(CatalogIssueCode.UnsupportedMod + EditorText.Format("ActiveContentResolver_InvalidWorkshopId", entry.Name));
                     continue;
                 }
 
@@ -251,7 +251,7 @@ public static class ActiveContentResolver
             }
             else
             {
-                issues.Add(CatalogIssueCode.UnsupportedMod + $"Unsupported enabled Mod source '{entry.Source}' for '{entry.Name}'.");
+                issues.Add(CatalogIssueCode.UnsupportedMod + EditorText.Format("ActiveContentResolver_UnsupportedSource", entry.Source, entry.Name));
                 continue;
             }
 
@@ -286,7 +286,7 @@ public static class ActiveContentResolver
             !Path.GetFileName(gameMode).Equals(gameMode, StringComparison.Ordinal) ||
             gameMode.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            issues.Add(CatalogIssueCode.InvalidModeOrDlc + $"Ignored invalid game mode id: {gameMode}");
+            issues.Add(CatalogIssueCode.InvalidModeOrDlc + EditorText.Format("ActiveContentResolver_InvalidMode", gameMode));
             return;
         }
 
@@ -313,7 +313,7 @@ public static class ActiveContentResolver
 
         if (sources.Count == rootCount)
         {
-            issues.Add($"The selected game mode directory is missing: {gameMode} (game and enabled DLC).");
+            issues.Add(EditorText.Format("ActiveContentResolver_MissingModeDirectory", gameMode));
         }
     }
 
@@ -418,7 +418,7 @@ public static class ActiveContentResolver
     {
         if (!seenDirectories.Add(source.Directory))
         {
-            issues.Add($"Enabled DLC directory appears more than once and was scanned once: {source.Directory}");
+            issues.Add(EditorText.Format("ActiveContentResolver_DuplicateDlc", source.Directory));
             return;
         }
 
@@ -509,7 +509,7 @@ public static class ActiveContentResolver
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
             {
-                issues.Add($"Failed to read local Mod project '{projectPath}': {ex.Message}");
+                issues.Add(EditorText.Format("ActiveContentResolver_LocalProjectReadFailed", projectPath, ex.Message));
             }
         }
 

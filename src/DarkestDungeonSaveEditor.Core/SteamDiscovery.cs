@@ -39,7 +39,7 @@ public static partial class SteamDiscovery
             .ToArray();
         if (roots.Length == 0)
         {
-            issues.Add("Steam installation was not discovered automatically.");
+            issues.Add(EditorText.Get("SteamDiscovery_MissingInstallation"));
         }
 
         return roots;
@@ -70,7 +70,7 @@ public static partial class SteamDiscovery
             }
             catch (Exception ex)
             {
-                issues.Add($"Failed to read Steam library list '{vdfPath}': {ex.Message}");
+                issues.Add(EditorText.Format("SteamDiscovery_LibrariesReadFailed", vdfPath, ex.Message));
             }
         }
 
@@ -136,7 +136,7 @@ public static partial class SteamDiscovery
             }
             catch (Exception ex)
             {
-                issues.Add($"Failed to inspect Steam userdata '{userdata}': {ex.Message}");
+                issues.Add(EditorText.Format("SteamDiscovery_UserDataReadFailed", userdata, ex.Message));
             }
         }
 

@@ -84,7 +84,7 @@ internal static partial class ContractSuite
                 while (!intercepted && !load.IsCompleted && DateTime.UtcNow < deadline) await Task.Delay(15);
                 Assert(intercepted && !load.IsCompleted && Flag("_syncInProgress") &&
                     Flag("_catalogLoading") && !paths.IsEnabled && !tabs.IsEnabled &&
-                    !((Control)Get("BattleMapPanel")!).IsEnabled && !log.Text.Contains("当前存档载入完成"),
+                    !((Control)Get("BattleMapPanel")!).IsEnabled && !log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")),
                     "Loading must remain pending and controls disabled throughout the initial snapshot read. " + log.Text);
                 Assert(!((CancellationTokenSource)Get("_catalogLoadCancellation")!).IsCancellationRequested,
                     "Starting the first sync must not cancel its own catalog load.");
@@ -124,7 +124,7 @@ internal static partial class ContractSuite
                     Assert(!Flag("_catalogLoading") && !Flag("_syncInProgress") && Flag("_syncReady") &&
                         paths.IsEnabled && tabs.IsEnabled && !prematureEnable &&
                         ((IReadOnlyList<QuantityItemDefinition>)Get("_allItems")!).Single(item => item.DisplayId == "gold").CurrentAmount == 4567 &&
-                        log.Text.Contains("当前存档载入完成，首次同步已完成。"),
+                        log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")),
                         "Successful loading must include the fresh initial snapshot before enabling the screen.");
                     var persisted = NewEntries();
                     var summary = batch.Summarize();
@@ -183,7 +183,7 @@ internal static partial class ContractSuite
                         Assert(!Flag("_syncRequested"), "Failed loading must not schedule background retries.");
                         Assert(!Flag("_catalogLoading") && !Flag("_syncReady") && paths.IsEnabled &&
                             !((Control)Get("BattleMapPanel")!).IsEnabled && !((Button)Get("ApplyButton")!).IsEnabled &&
-                            !log.Text.Contains("当前存档载入完成") && log.Text.Contains(EditorText.Get("MainWindow_ProfileSync_001")),
+                            !log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")) && log.Text.Contains(EditorText.Get("MainWindow_ProfileSync_001")),
                             "Initial-sync failure must restore retry controls without announcing success or enabling writes. " + log.Text);
                     }
                     Call("RequestProfileSync", false);
@@ -199,7 +199,7 @@ internal static partial class ContractSuite
                     deadline = DateTime.UtcNow.AddSeconds(10);
                     while (!closed && DateTime.UtcNow < deadline) await Task.Delay(15);
                     Assert(closed && !Flag("_catalogLoading") && !Flag("_syncInProgress") && !Flag("_syncReady") &&
-                        !log.Text.Contains("当前存档载入完成"),
+                        !log.Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")),
                         "Closing during initial synchronization must cancel and await the worker without false success or locked lifecycle state.");
                     heldGate!.Release(); heldGate = null;
                     Console.WriteLine("PASS: WPF closing during initial synchronization awaits cancellation and leaves no running sync worker.");
@@ -260,7 +260,7 @@ internal static partial class ContractSuite
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (!closed && DateTime.UtcNow < deadline) await Task.Delay(15);
             Assert(closed && previousSync.IsCompletedSuccessfully && !(bool)Get("_syncInProgress")! &&
-                !(bool)Get("_catalogLoading")! && !((TextBox)Get("StatusTextBox")!).Text.Contains("当前存档载入完成"),
+                !(bool)Get("_catalogLoading")! && !((TextBox)Get("StatusTextBox")!).Text.Contains(EditorText.Get("MainWindow_CatalogLoading_031")),
                 "Cancelled reload must finish old cleanup before closing, without reporting load success.");
             Console.WriteLine("PASS: WPF reload and close await the previous background reader's cancellation cleanup, including before path validation.");
         }

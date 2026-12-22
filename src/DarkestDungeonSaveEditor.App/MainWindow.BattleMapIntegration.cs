@@ -29,7 +29,8 @@ public partial class MainWindow : Window
         {
             CrashDiagnostics.RecordException("BattleMap: snapshot diagnostics", ex,
                 EditorText.Format("MainWindow_BattleMapIntegration_001", snapshot.ProfileDirectory, snapshot.MapSavePath, snapshot.RaidSavePath) +
-                $"persist.map.json SHA-256={snapshot.MapSha256}；persist.raid.json SHA-256={snapshot.RaidSha256}");
+                $"persist.map.json SHA-256={snapshot.MapSha256}" + EditorText.Get("Text_FieldSeparator") +
+                $"persist.raid.json SHA-256={snapshot.RaidSha256}");
         }
     }
 
@@ -39,7 +40,7 @@ public partial class MainWindow : Window
         RequestProfileSync(refreshContent: true);
         CrashDiagnostics.RecordStatus(
             EditorText.Format("MainWindow_BattleMapIntegration_002", activeContent.Profile.ProfileId) +
-            CatalogLogDiagnostics.FormatSourceCounts(activeContent) + "；" +
+            CatalogLogDiagnostics.FormatSourceCounts(activeContent) + EditorText.Get("Text_FieldSeparator") +
             $"persist.game.json SHA-256={activeContent.SourceGameSha256}");
     }
 

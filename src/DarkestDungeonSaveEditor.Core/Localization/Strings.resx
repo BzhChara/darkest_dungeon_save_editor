@@ -15,7 +15,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/App.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_001">
-    <value>Select a complete enemy group. Confirming writes it to the current map tile.</value>
+    <value>Select an enemy group. Confirm to place it on the selected tile.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_002">
@@ -204,7 +204,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_009">
-    <value>The curio/chest catalog is stale. Reload the content catalog.</value>
+    <value>The curio/chest catalog is stale. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_010">
@@ -212,11 +212,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_011">
-    <value>The encounter catalog is stale. Reload the content catalog.</value>
+    <value>The encounter catalog is stale. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_012">
-    <value>The encounter catalog or write context is stale. Reload the content catalog.</value>
+    <value>The encounter catalog or write context is stale. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_013">
@@ -244,7 +244,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_019">
-    <value>Existing curio, trap, or obstacle bindings will be cleared. The entire profile will be backed up first.</value>
+    <value>The editor will back up the entire save first. This removes any existing curio, trap, or obstacle from the tile.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_020">
@@ -256,7 +256,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_022">
-    <value>Managed Encounter Bridge: directory={0};</value>
+    <value>Managed Encounter Bridge · directory={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_023">
@@ -300,7 +300,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_033">
-    <value>profile={0}</value>
+    <value>save={0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_035">
@@ -324,7 +324,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_040">
-    <value>The entire profile will be backed up first.</value>
+    <value>The editor will back up the entire save before writing.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_041">
@@ -384,7 +384,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_055">
-    <value>The existing battle and enemy group will be preserved. The entire profile will be backed up first.</value>
+    <value>The editor will back up the entire save first. The battle and enemy group on this tile will stay the same.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_056">
@@ -472,7 +472,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_077">
-    <value> operation ID={0}; profile={1}; directory={2};</value>
+    <value> operation ID={0}; save={1}; directory={2};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_078">
@@ -536,7 +536,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_093">
-    <value>operation={0}; operation ID={1}; profile={2};</value>
+    <value>operation={0}; operation ID={1}; save={2};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_094">
@@ -552,7 +552,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_097">
-    <value>The change was written, but map refresh failed. Reload the content catalog.</value>
+    <value>The change was written, but map refresh failed. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_098">
@@ -584,7 +584,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Content.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Content_003">
-    <value>The map content catalog is stale. Reload the content catalog.</value>
+    <value>The map content catalog is stale. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Content.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Content_004">
@@ -612,15 +612,15 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_002">
-    <value>The editor will back up the entire profile {0}, then force its next load to start in town.</value>
+    <value>The editor will back up the entire save {0}. The next time you load it, you'll return to town.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_003">
-    <value>This is not a normal retreat settlement: unsettled expedition progress and loot may be lost. The editor will not additionally change heroes, quests, week count, or inventory.</value>
+    <value>This skips the normal retreat process. You may lose expedition progress and loot. The editor leaves heroes, quests, the week number, and inventory unchanged.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_004">
-    <value>After writing, start the game normally and load this profile to let the game complete the return.</value>
+    <value>After applying the change, start the game and load this save to finish returning to town.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_005">
@@ -628,7 +628,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_006">
-    <value>Verifying and backing up the profile, then writing the return-to-town state…</value>
+    <value>Checking and backing up the save before setting the return to town…</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_007">
@@ -636,7 +636,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_008">
-    <value>Forced return-to-town state written: profile={0};</value>
+    <value>Forced return-to-town state written: save={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_009">
@@ -648,7 +648,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_013">
-    <value>operation ID={0}; profile={1};</value>
+    <value>operation ID={0}; save={1};</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_014">
@@ -656,7 +656,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_015">
-    <value>Return-to-town state was written, but the interface could not update. Reload the content catalog.</value>
+    <value>Return-to-town state was written, but the interface could not update. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_016">
@@ -680,7 +680,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.LiveRefresh.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_MapConstruction_001">
-    <value>Current profile</value>
+    <value>Current save</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_MapConstruction_002">
@@ -768,7 +768,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.MapConstruction.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_004">
-    <value>Load a profile to read its real map during an expedition.</value>
+    <value>Load a save to view the map during an expedition.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_008">
@@ -796,7 +796,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_014">
-    <value>profile={0}; region={1}; difficulty={2}</value>
+    <value>save={0}; region={1}; difficulty={2}</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ProfileLifecycle.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ProfileLifecycle_015">
@@ -852,11 +852,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_003">
-    <value>Select a {0}. The existing battle and enemy group will be preserved.</value>
+    <value>Select a {0} to place. The battle and enemy group on this tile will stay the same.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_004">
-    <value>Select a {0} to replace the target tile's content.</value>
+    <value>Select a {0} to replace the contents of this tile.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_005">
@@ -864,11 +864,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_001">
-    <value>singleton limit 1; preview counts the roster and all stagecoach pools; excess is a warning only</value>
+    <value>Limited to one hero. The preview counts the roster and all stagecoach candidates. Exceeding the limit only triggers a warning</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_002">
-    <value>singleton limit 1</value>
+    <value>Limited to one hero</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_003">
@@ -968,19 +968,19 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_BattleMapIntegration_001">
-    <value>profile directory={0}; map file={1}; raid file={2};</value>
+    <value>save directory={0}; map file={1}; raid file={2};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.BattleMapIntegration.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_BattleMapIntegration_002">
-    <value>Managed encounter Bridge synchronized active content: profile={0};</value>
+    <value>Managed Encounter Bridge synced the active content · save={0}; </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.BattleMapIntegration.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogDiagnostics_001">
-    <value>File inventory was incomplete; the reason is in the full log. Content catalogs still load under existing rules.</value>
+    <value>The file check was incomplete. The editor will continue loading game resources. See the full log for details.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogInteraction_001">
-    <value>Select a hero class first.</value>
+    <value>Select a hero class to continue.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogInteraction.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogInteraction_002">
@@ -1000,7 +1000,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_003">
-    <value>Reading enabled DLC, Workshop, and local Mods for this profile, then scanning countable items, trinkets, and hero definitions…</value>
+    <value>Reading the DLC, Workshop Mods, and local Mods enabled for this save…</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_004">
@@ -1012,11 +1012,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_006">
-    <value>Content catalog profile: ID={0};</value>
+    <value>Loading save · ID={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_007">
-    <value> profile directory={0};</value>
+    <value> save directory={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_008">
@@ -1040,75 +1040,75 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_015">
-    <value>Catalog quantity snapshot: scene={0};</value>
+    <value>Item quantities · location={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_016">
-    <value> quantity source file={0};</value>
+    <value> source file={0}; </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_017">
-    <value>Content catalogs loaded: profile {0}; mode {1};</value>
+    <value>Resources loaded · Save {0}, game mode {1}. </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_018">
-    <value> diagnostics: {0} informational entries and</value>
+    <value>Notes: {0},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_019">
-    <value> {0} warnings (including battle content diagnostics, grouped by file and reason; details are in the full log).</value>
+    <value> warnings: {0}. Counts include battle messages grouped by file and cause. See the full log for details.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_020">
-    <value>Catalog totals: {0} items: {1}</value>
+    <value>{0} · Visible item types: {1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_021">
-    <value> (hidden in current scene: {0})</value>
+    <value> · Hidden item types: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_022">
-    <value>; raid slots {0}/</value>
+    <value> · Inventory slots used: {0}/</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_023">
-    <value>; trinkets: {0}; storage slots: {1};</value>
+    <value> · Trinket types: {0}, storage capacity: {1} · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_024">
-    <value> heroes: {0}; quirk definitions: {1};</value>
+    <value>Hero classes: {0}, quirk definitions: {1},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_025">
-    <value> names: {0};</value>
+    <value> names: {0},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_026">
-    <value> levels 0–{0}.</value>
+    <value> level range: 0–{0}.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_027">
-    <value> Hero signals: {0} classes with recruitment events;</value>
+    <value> Classes with recruitment events: {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_028">
-    <value> {0} classes with later-gameplay quirk signals</value>
+    <value> Classes with special quirks linked to skills: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_029">
-    <value> (not used as initial quirks).</value>
+    <value> (these skill effects do not determine initial quirks).</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_030">
-    <value>Another {0} catalog notes/warnings were written only to the full log.</value>
+    <value>See the full log for {0} more notes and warnings.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_031">
-    <value>Profile loaded and initial synchronization completed.</value>
+    <value>Save loaded. Initial sync complete.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_032">
-    <value>Profile loading did not complete: {0}</value>
+    <value>Failed to load the save. {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CatalogLoading_033">
@@ -1116,27 +1116,27 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.CatalogLoading.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_001">
-    <value>Found {0} game installations and </value>
+    <value>Game installations found: {0}. </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_002">
-    <value> {0} profiles; filled default paths and selected {1}</value>
+    <value>Saves found: {0}. Filled in the default paths and selected {1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_003">
-    <value>Found {0} game installations and filled default paths; no saves found</value>
+    <value>Game installations found: {0}. Filled in the default paths. No saves found</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_004">
-    <value>No game installation found; found {0} profiles and selected {1}</value>
+    <value>No game installation found. Saves found: {0}. Selected {1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_005">
-    <value>No game installation or saves found</value>
+    <value>No game installations or saves found</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_006">
-    <value>Auto-discovery complete: {0}.</value>
+    <value>Discovery complete. {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_007">
@@ -1148,27 +1148,27 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_009">
-    <value>Select the Darkest Dungeon game directory</value>
+    <value>Select the game directory</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_010">
-    <value>Select the 262060 Workshop content directory</value>
+    <value>Select the Steam Workshop directory (262060)</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_011">
-    <value>Select the mods directory inside the selected game installation</value>
+    <value>Select the local Mod directory (mods)</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Discovery_012">
-    <value>Select a profile_* save directory</value>
+    <value>Select the save profile directory (profile_*)</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Discovery.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_001">
-    <value>Creating a read-only copy for {0} and checking the codec roundtrip…</value>
+    <value>Creating a read-only copy of save {0} and checking the re-encoded data…</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_002">
-    <value>Select a countable item first.</value>
+    <value>Select an item to continue.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_003">
@@ -1176,7 +1176,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_004">
-    <value>The active content snapshot is unavailable. Reload the content catalog.</value>
+    <value>The game resources for this save are unavailable. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_005">
@@ -1200,15 +1200,15 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_010">
-    <value>Item quantity preview passed: {0}, {1} → {2};</value>
+    <value>Item preview ready · {0}, amount {1} → {2}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_011">
-    <value> storage {0}; workspace: {1}</value>
+    <value> · Storage: {0} · Working directory: {1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_012">
-    <value>Select a trinket first.</value>
+    <value>Select a trinket to continue.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_013">
@@ -1216,7 +1216,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_014">
-    <value>A unique, valid trinket storage capacity could not be resolved from active content. Trinket preview and apply are disabled to avoid exceeding the actual capacity.</value>
+    <value>Trinket storage capacity is unknown. Previewing and adding trinkets are disabled to avoid exceeding the limit.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_015">
@@ -1224,7 +1224,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_016">
-    <value>Trinket storage capacity is unknown. A safe preview cannot be generated.</value>
+    <value>Trinket storage capacity is unknown. Preview is unavailable.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_017">
@@ -1240,11 +1240,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_020">
-    <value>The trinket's ownership limit of {0} has been exceeded. Writing remains available in console-like mode,</value>
+    <value>This would exceed the ownership limit of {0} for this trinket. You can still add it,</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_021">
-    <value> but the game will no longer award this trinket normally. Equipped copies are not included in this storage count.</value>
+    <value> but the game will no longer award it normally. The storage count excludes equipped trinkets.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_022">
@@ -1252,11 +1252,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_023">
-    <value>Trinket preview passed. Workspace: {0}</value>
+    <value>Trinket preview ready · Working directory: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_024">
-    <value>Hero preview warning: {0}</value>
+    <value>Stagecoach preview warning: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_025">
@@ -1268,11 +1268,11 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_027">
-    <value>{0} / {1}: level {2}, XP {3},</value>
+    <value>{0} / {1} · Level {2}, XP {3},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_028">
-    <value> weapon/armour {0}/{1}, HP {2},</value>
+    <value> weapon rank {0}, armour rank {1}, HP {2},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_029">
@@ -1280,7 +1280,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_030">
-    <value> skills {0}+{1},</value>
+    <value> combat skills {0}, camping skills {1},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_031">
@@ -1288,47 +1288,47 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_032">
-    <value>Hero preview passed ({0}): {1} / {2} / level {3};</value>
+    <value>Stagecoach preview ready · {0} · {1} / {2} · Level {3},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_033">
-    <value> XP {0}; weapon/armour rank {1}/{2};</value>
+    <value> XP {0}, weapon rank {1}, armour rank {2} · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_034">
-    <value> positive quirks [{0}];</value>
+    <value>Positive quirks [{0}] · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_035">
-    <value> negative quirks [{0}];</value>
+    <value>Negative quirks [{0}] · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_036">
-    <value> diseases [{0}];</value>
+    <value>Diseases [{0}] · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_037">
-    <value> combat skills [{0}];</value>
+    <value>Combat skills [{0}] · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_038">
-    <value> camping skills [{0}];</value>
+    <value>Camping skills [{0}] · </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_039">
-    <value> personal upgrade records: {0}.</value>
+    <value>Personal upgrade records: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_040">
-    <value>Hero preview note: {0}</value>
+    <value>Stagecoach preview note: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_041">
-    <value>Hero preview workspace: {0}</value>
+    <value>Stagecoach preview · Working directory: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_042">
-    <value>profile directory={0}; tab={1}</value>
+    <value>save directory={0}; tab={1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_043">
@@ -1343,13 +1343,13 @@ Note:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_055">
-    <value>Apply changes to {0}
+    <value>Apply changes to the save in {0}
 
 </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_056">
-    <value>The entire profile will be backed up first. Confirm that the game is completely closed and continue?</value>
+    <value>The editor will back up the entire save before writing. Make sure the game is closed. Continue?</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_057">
@@ -1357,7 +1357,7 @@ Note:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_058">
-    <value>Apply cancelled; the real save was not changed: {0}</value>
+    <value>Cancelled. The previewed changes were not applied. {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_059">
@@ -1365,11 +1365,11 @@ Note:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_060">
-    <value>Applying: {0}</value>
+    <value>Writing save · {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_061">
-    <value>Applied successfully: {0}; backup={1}</value>
+    <value>Save updated · {0} · Backup directory: {1}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_062">
@@ -1384,15 +1384,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_064">
-    <value>The save was written, but the subsequent interface update failed</value>
+    <value>Save updated, but the display could not be refreshed</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_EditWorkflow_065">
-    <value>Apply failed</value>
+    <value>Failed to write the save</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.EditWorkflow.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_001">
-    <value>Select the hero level to generate.</value>
+    <value>Select a hero level to continue.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_002">
@@ -1400,27 +1400,27 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_003">
-    <value>Select a hero class first. Heroes have no quirks by default.</value>
+    <value>Select a hero class. New heroes start with no quirks by default.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_004">
-    <value>Selected +{0}/-{1}/diseases {2}:</value>
+    <value>Selected +{0}/-{1}/diseases {2}: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_005">
-    <value>The profile is still in an expedition. A weekly stagecoach refresh on returning to town may remove the new hero. Generate heroes after returning to town.</value>
+    <value>The weekly stagecoach refresh may remove new candidates when you return from this expedition. Add them after returning to town.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_006">
-    <value>Quirk {0} (singleton): roster {1},</value>
+    <value>Quirk {0} is already held by {1} heroes on the roster and</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_007">
-    <value> all stagecoach pools {0}; total after writing {1},</value>
+    <value> {0} stagecoach candidates. Adding these heroes brings the total to {1},</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_008">
-    <value> exceeding the definition limit of {0}. Writing remains available in console-like mode.</value>
+    <value> above the limit of {0}. You can still add the candidates.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_009">
@@ -1476,7 +1476,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_022">
-    <value>Town estate</value>
+    <value>Town inventory</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_023">
@@ -1488,7 +1488,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.OperationSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_CloseSaving">
-    <value>Finishing the save operation before closing…</value>
+    <value>Saving before closing the editor…</value>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_GameExited">
     <value>Game closed · Waiting for stable saves and synchronizing</value>
@@ -1499,11 +1499,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.OperationSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_001">
-    <value>Synchronization is incomplete. Reload the profile to retry. </value>
+    <value>Sync did not finish. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_002">
-    <value>No profile loaded</value>
+    <value>No save loaded</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_003">
@@ -1531,19 +1531,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_009">
-    <value>Profile synchronized: profile={0};</value>
+    <value>Save synced · save={0};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_010">
-    <value> scene={0}; changed files={1};</value>
+    <value> location={0}; changed files={1};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_011">
-    <value> default items={0}; hidden items={1};</value>
+    <value> visible item types={0}; hidden item types={1};</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_012">
-    <value> occupied raid slots={0}; catalog rebuilt={1}; previous preview invalidated.</value>
+    <value> expedition slots used={0}; catalogs rebuilt={1}. The previous preview has expired.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_SwitchedToRaid">
@@ -1559,7 +1559,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_014">
-    <value>Profile synchronization has recovered.</value>
+    <value>Save sync has resumed.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_015">
@@ -1567,15 +1567,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_016">
-    <value>Synchronization failed · Reload the profile to retry</value>
+    <value>Sync failed · Reload the save</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_017">
-    <value>Profile synchronization failed; editing is disabled. Reload the profile. Reason: {0}</value>
+    <value>Save sync failed. Editing is disabled. Reload the save. {0}</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_ProfileSync_018">
-    <value>Automatic battle history maintenance deferred:</value>
+    <value>Automatic battle history maintenance deferred: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.ProfileSync.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_RowModels_001">
@@ -1655,19 +1655,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_003">
-    <value>Load the content catalog for this profile first.</value>
+    <value>Load a save first.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_004">
-    <value>The profile directory changed. Reload the content catalog.</value>
+    <value>The save directory changed. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_005">
-    <value>The save changed and is synchronizing automatically. Generate a new preview after synchronization; no catalog reload is needed.</value>
+    <value>The save changed. Wait for the automatic sync to finish, then generate a new preview.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_009">
-    <value>Preview hero</value>
+    <value>Preview candidates</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_010">
@@ -1675,7 +1675,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_011">
-    <value>Preview trinkets</value>
+    <value>Preview trinket changes</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.State.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_State_012">
@@ -1707,7 +1707,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/ThemedDialog.xaml.cs</comment>
   </data>
   <data xml:space="preserve" name="ActiveContentResolver_001">
-    <value>Active Mod/DLC source mappings changed. Reload the content catalog and generate a new preview.</value>
+    <value>Active Mod/DLC source mappings changed. Reload the save and generate a new preview.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ActiveContentResolver.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_001">
@@ -1731,7 +1731,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_006">
-    <value>Encounter exclusion details (global Bridge):</value>
+    <value>Encounter exclusion details (global Bridge): </value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_007">
@@ -1871,15 +1871,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_002">
-    <value>The active content catalog and battle map belong to different profiles.</value>
+    <value>The active content catalog and battle map belong to different saves.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_003">
-    <value>The profile is missing persist.game.json.</value>
+    <value>The save is missing persist.game.json.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_004">
-    <value>Active Mod configuration changed after catalog loading. Reload the content catalog.</value>
+    <value>Active Mod configuration changed after catalog loading. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_005">
@@ -1907,11 +1907,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_011">
-    <value>Missing active enemy definitions:</value>
+    <value>Missing active enemy definitions: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_012">
-    <value>Expedition encounter cannot be written directly (index {0} preserved; later indices are not reordered):</value>
+    <value>Expedition encounter cannot be written directly (index {0} preserved; later indices are not reordered): </value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_013">
@@ -1923,11 +1923,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_015">
-    <value>Active Mod configuration changed after encounter selection. Reload the content catalog.</value>
+    <value>Active Mod configuration changed after encounter selection. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_016">
-    <value>Effective encounter files or index inputs changed for this expedition. Reload the content catalog.</value>
+    <value>Effective encounter files or index inputs changed for this expedition. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_017">
@@ -1939,7 +1939,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_019">
-    <value>The selected encounter's index, composition, or source differs from the effective table. Reload the content catalog.</value>
+    <value>The selected encounter's index, composition, or source differs from the effective table. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_022">
@@ -1947,11 +1947,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_023">
-    <value>The selected encounter's effective source file disappeared or was overridden. Reload the content catalog.</value>
+    <value>The selected encounter's effective source file disappeared or was overridden. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_024">
-    <value>The selected encounter changed, disappeared, or became ambiguous. Reload the content catalog.</value>
+    <value>The selected encounter changed, disappeared, or became ambiguous. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_025">
@@ -1959,11 +1959,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_026">
-    <value>The selected encounter references enemy definitions absent from enabled content:</value>
+    <value>The selected encounter references enemy definitions absent from enabled content: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_027">
-    <value>The encounter table cannot be fully reverified. Reload the content catalog.</value>
+    <value>The encounter table cannot be fully reverified. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_028">
@@ -1983,7 +1983,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_003">
-    <value>while backing up the profile</value>
+    <value>while backing up the save</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_004">
@@ -1999,7 +1999,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_010">
-    <value>The map content catalog belongs to another profile. Reload the content catalog.</value>
+    <value>The map content catalog belongs to another save. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_011">
@@ -2019,15 +2019,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_015">
-    <value>Profile directory not found: {0}</value>
+    <value>Save directory not found: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_016">
-    <value>The profile is missing the expected persist.estate.json file.</value>
+    <value>The save is missing the expected persist.estate.json file.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_017">
-    <value>The profile no longer has a complete expedition state.</value>
+    <value>The expedition data in the selected save is incomplete.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_018">
@@ -2035,15 +2035,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_019">
-    <value>Town/raid state or active configuration changed after preparation. Reload the map.</value>
+    <value>The save’s town or expedition state or active configuration changed after preparation. Reload the map.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_020">
-    <value>The displayed battle map belongs to another profile. Reload the content catalog.</value>
+    <value>The displayed battle map belongs to another save. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_021">
-    <value>The prepared map target belongs to another profile or has the wrong save type.</value>
+    <value>The prepared map target belongs to another save or has the wrong save type.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_022">
@@ -2059,7 +2059,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_025">
-    <value>The map content write session belongs to another profile.</value>
+    <value>The map content write session belongs to another save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapEditService.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapEditService_026">
@@ -2107,7 +2107,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_007">
-    <value>Initial battle map snapshot: profile directory={0}; region={1}; difficulty={2};</value>
+    <value>Initial battle map snapshot: save directory={0}; region={1}; difficulty={2};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_008">
@@ -2123,7 +2123,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_011">
-    <value>Battle map synchronization: profile={0};</value>
+    <value>Battle map synchronization: save={0};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_012">
@@ -2135,7 +2135,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_014">
-    <value>Battle map verification: profile directory={0}; map file={1}; raid file={2};</value>
+    <value>Battle map verification: save directory={0}; map file={1}; raid file={2};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapLogTracker.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapLogTracker_015">
@@ -2359,7 +2359,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapSaveEditor.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_001">
-    <value>The map snapshot does not belong to this profile or expedition directory. Reload.</value>
+    <value>The map snapshot does not belong to this save or expedition directory. Reload.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_002">
@@ -2367,7 +2367,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_004">
-    <value>The profile is no longer in an expedition. The residual map cannot be edited.</value>
+    <value>The save is no longer in an expedition. The residual map cannot be edited.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleMapWriteGuard.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapWriteGuard_005">
@@ -2467,7 +2467,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_001">
-    <value>Active Mod configuration changed before map content loading. Reload the content catalog.</value>
+    <value>Active Mod configuration changed before map content loading. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_002">
@@ -2479,15 +2479,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_004">
-    <value>Active Mod configuration changed after map content selection. Reload the content catalog.</value>
+    <value>Active Mod configuration changed after map content selection. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_005">
-    <value>Effective map content definitions changed after selection. Reload the content catalog.</value>
+    <value>Effective map content definitions changed after selection. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_006">
-    <value>Effective map content definitions changed or became unreadable after selection. Reload the content catalog: {0}</value>
+    <value>Effective map content definitions changed or became unreadable after selection. Reload the save: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_007">
@@ -2503,7 +2503,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_010">
-    <value>The selected map content changed, disappeared, or became ambiguous. Reload the content catalog.</value>
+    <value>The selected map content changed, disappeared, or became ambiguous. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_011">
@@ -2551,15 +2551,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_001">
-    <value>Catalog note:</value>
+    <value>Catalog note: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_002">
-    <value>Catalog warning:</value>
+    <value>Catalog warning: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_003">
-    <value>; reporting modules=</value>
+    <value> · Reporting modules=</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_004">
@@ -2567,19 +2567,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_005">
-    <value>Enabled save records: {0} (parsed {1}, malformed {2});</value>
+    <value>Mod records in the save: {0} (parsed: {1}, invalid: {2}).</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_006">
-    <value> located Mod sources: {0};</value>
+    <value> Mod sources found: {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_007">
-    <value> unresolved/unrecognized records: {0}; duplicate sources merged: {1};</value>
+    <value> Unresolved records: {0}, duplicates merged: {1}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_008">
-    <value> total active sources: {0} (including base game, mode, and DLC)</value>
+    <value> Active sources: {0} (including the base game, game mode, and DLC)</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_009">
@@ -2611,43 +2611,43 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/CompiledLocalizationValueReader.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_001">
-    <value>Mod file check: directories {0};</value>
+    <value>Mod file check · Directories: {0},</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_002">
-    <value> with modfiles.txt {0};</value>
+    <value> with modfiles.txt: {0},</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_003">
-    <value> confirmed missing modfiles.txt {0};</value>
+    <value> confirmed missing modfiles.txt: {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_004">
-    <value> actual files {0};</value>
+    <value> Files found on disk: {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_005">
-    <value> unlisted data/translation candidates {0} (excluded from this catalog load);</value>
+    <value> Potential data or translation files outside the manifest: {0} (excluded from this load).</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_006">
-    <value> manifest-listed missing files {0}</value>
+    <value> Files listed in the manifest but missing on disk: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_007">
-    <value> ({0} data/translation candidates);</value>
+    <value> (potential data or translation files: {0}).</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_008">
-    <value> Mod directories with incomplete checks {0}. Difference details are in the full log.</value>
+    <value> Incomplete directory checks: {0}. See the full log for details.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_009">
-    <value>File inventory context: profile={0}; directory={1};</value>
+    <value>File inventory context: save={0}; directory={1};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_010">
-    <value> game save SHA-256={0}; inventory completed UTC={1:O}.</value>
+    <value> persist.game.json SHA-256={0}; check completed UTC={1:O}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_011">
@@ -2655,7 +2655,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_012">
-    <value> Manifest preparation: if modfiles.txt is missing, close the game and click Load Save to generate it with the official tool. Existing manifests are not automatically expanded, and unlisted candidates are not automatically added. The file check only records differences.</value>
+    <value> If modfiles.txt is missing, close the game and click “Load save” to generate it with the official tool. The file check only reports differences. It leaves existing manifests unchanged.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_013">
@@ -2687,7 +2687,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_020">
-    <value> missing manifest files={0};</value>
+    <value> listed files missing on disk={0};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_021">
@@ -2699,15 +2699,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_023">
-    <value>Missing manifest file: Windows desktop.ini folder settings; game content is unaffected</value>
+    <value>Listed file missing: Windows folder settings (desktop.ini). Game content is unaffected</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_024">
-    <value>Missing manifest file: content catalog candidate</value>
+    <value>Listed file missing: potential data or translation file</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_025">
-    <value>Missing manifest file: outside the current content scope</value>
+    <value>Listed file missing: outside the current content scope</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_026">
@@ -2727,7 +2727,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_Diagnostics_030">
-    <value>File inventory note: source={0}; {1}</value>
+    <value>File check note: source={0}; {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_001">
@@ -2787,7 +2787,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_015">
-    <value>The manifest disappeared during scanning. Reload the catalog.</value>
+    <value>The manifest disappeared during scanning. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ContentFileInventory.cs</comment>
   </data>
   <data xml:space="preserve" name="ContentFileInventory_016">
@@ -2909,7 +2909,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_004">
-    <value>This profile already loads into town. No forced return is needed.</value>
+    <value>This save already loads into town. No forced return is needed.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_005">
@@ -2925,7 +2925,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_009">
-    <value>The game, map, or raid save changed before writing. No change was applied. Reload the catalog and retry.</value>
+    <value>The game, map, or raid save changed before writing. No change was applied. Reload the save and retry.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_014">
@@ -2937,7 +2937,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_019">
-    <value>The prepared return-to-town target does not belong to the selected profile.</value>
+    <value>The prepared return-to-town target does not belong to the selected save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ForceTownSaveService.cs</comment>
   </data>
   <data xml:space="preserve" name="ForceTownSaveService_020">
@@ -3109,7 +3109,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/HeroClassCatalog.QuirkDefinitions.cs</comment>
   </data>
   <data xml:space="preserve" name="HeroClassCatalog_001">
-    <value>Hero generation preflight: {0}; available levels:</value>
+    <value>Stagecoach candidates · Available levels for class '{0}': </value>
     <comment>src/DarkestDungeonSaveEditor.Core/HeroClassCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="HeroClassCatalog_002">
@@ -3117,7 +3117,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/HeroClassCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="HeroEquipmentProgression_001">
-    <value>Equipment ranks or HP for class '{0}' disagree with actual purchase records. Refresh the hero catalog.</value>
+    <value>Equipment ranks or HP for class '{0}' disagree with actual purchase records. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/HeroEquipmentProgression.cs</comment>
   </data>
   <data xml:space="preserve" name="HeroEquipmentProgression_002">
@@ -3185,7 +3185,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Classification.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_001">
-    <value>Recovered interrupted battle maintenance. Resynchronizing the profile.</value>
+    <value>Interrupted battle maintenance recovered. Syncing the save again.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_002">
@@ -3193,15 +3193,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_003">
-    <value>Battle maintenance removed {0} invalid Bridge formations and reindexed {1}.</value>
+    <value>Battle maintenance removed {0} invalid Bridge formations and updated the indices of {1} formations.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_004">
-    <value> Updated {0} battle indexes and removed {1} unavailable battles. Backup at {2}. Details {3}</value>
+    <value> Updated {0} battle indices and removed {1} invalid battles. Backup directory: {2}. Details: {3}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_005">
-    <value>Automatic battle maintenance deferred; active sources are not fully identified:</value>
+    <value>Automatic battle maintenance deferred; active sources are not fully identified: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_006">
@@ -3225,7 +3225,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_012">
-    <value>Automatic battle maintenance deferred; monster sizes are unverified:</value>
+    <value>Automatic battle maintenance deferred; monster sizes are unverified: </value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.Maintenance.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_Maintenance_013">
@@ -3289,7 +3289,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_002">
-    <value>The interrupted cleanup plan contains a path outside this profile: {0}</value>
+    <value>The interrupted cleanup plan contains a path outside this save: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_MaintenanceRecovery_003">
@@ -3313,15 +3313,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.MaintenanceRecovery.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_002">
-    <value>The enabled managed Bridge is outside this profile's dedicated location: {0}.</value>
+    <value>The enabled managed Bridge is outside this save's dedicated location: {0}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_003">
-    <value> Check this Bridge's location, profile ownership and saved references before editing battles.</value>
+    <value> Check this Bridge's location, save ownership and saved references before editing battles.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_004">
-    <value>Profile state changed before Bridge preparation. Reload the map.</value>
+    <value>Save state changed before Bridge preparation. Reload the map.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_005">
@@ -3349,7 +3349,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_011">
-    <value>Profile or Steam account identifiers cannot produce a distinguishable Bridge name.</value>
+    <value>Save or Steam account identifiers cannot produce a distinguishable Bridge name.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_012">
@@ -3357,7 +3357,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_013">
-    <value>The map, active content, and selected profile do not belong to the same profile.</value>
+    <value>The map or active content does not match the selected save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_014">
@@ -3365,7 +3365,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_015">
-    <value>Active Mod configuration changed. Reload the content catalog.</value>
+    <value>Active Mod configuration changed. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_016">
@@ -3429,7 +3429,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_032">
-    <value>The existing Bridge's identity or version does not match this profile and will not be overwritten.</value>
+    <value>The existing Bridge's identity or version does not match this save and will not be overwritten.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ManagedBattleEncounterBridgeService.cs</comment>
   </data>
   <data xml:space="preserve" name="ManagedBattleEncounterBridgeService_033">
@@ -3501,7 +3501,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/ModManifestPreparationService.cs</comment>
   </data>
   <data xml:space="preserve" name="ModManifestPreparationService_002">
-    <value>The profile's Mod configuration changed during manifest preparation. Reload the save.</value>
+    <value>The save's Mod configuration changed during manifest preparation. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/ModManifestPreparationService.cs</comment>
   </data>
   <data xml:space="preserve" name="ModManifestPreparationService_003">
@@ -3777,19 +3777,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_001">
-    <value>Profile state or active content changed. Reload the content catalog.</value>
+    <value>Save state or active content changed. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_002">
-    <value>The profile's town/raid state cannot be determined. Save normally in the game and reload.</value>
+    <value>The editor cannot tell whether you are in town or on an expedition. Save in the game, then reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_003">
-    <value>The profile's town/raid state is inconsistent. Finish the transition in the game, save, and reload.</value>
+    <value>The town and expedition states conflict. Finish the transition in the game, save, and reload.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_004">
-    <value>The profile is still marked as in an expedition, but raid inventory data is missing. Reload; town stock cannot be edited instead.</value>
+    <value>The save indicates an expedition, but inventory data is missing. Reload the save. Town inventory editing is disabled.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidInventorySaveEditor_001">
@@ -3805,7 +3805,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/RaidSaveLocation.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidSaveLocation_002">
-    <value>The expedition directory does not belong to the selected profile.</value>
+    <value>The expedition directory does not belong to the selected save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/RaidSaveLocation.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidSaveLocation_003">
@@ -3813,7 +3813,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/RaidSaveLocation.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidSaveLocation_004">
-    <value>The expedition save path must be inside the current profile.</value>
+    <value>Expedition files must be inside the current save directory.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/RaidSaveLocation.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidSaveLocation_005">
@@ -3845,7 +3845,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/RuntimeLogIdentity.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_001">
-    <value>; operation=item amount; target={0}/{1};</value>
+    <value>operation=update item quantity; target={0}/{1};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_002">
@@ -3857,7 +3857,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_004">
-    <value>; operation=generate trinkets; target={0};</value>
+    <value>operation=add trinkets; target={0};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_005">
@@ -3865,7 +3865,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_006">
-    <value>; operation=generate hero; class={0};</value>
+    <value>operation=add stagecoach candidate; class={0};</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_007">
@@ -3885,7 +3885,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_011">
-    <value>operation ID={0}; profile={1}; directory={2}</value>
+    <value>operation ID={0}; save={1}; directory={2}; </value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditLogFormatter_012">
@@ -3897,11 +3897,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditLogFormatter.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditService_QuantityItems_001">
-    <value>The profile entered an expedition. Reload the content catalog to switch to current raid inventory editing.</value>
+    <value>An expedition has started. Reload the save to edit the expedition inventory.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditService_QuantityItems_002">
-    <value>The profile is no longer in an expedition. Reload the catalog; raid inventory edits will not be applied to the town save.</value>
+    <value>The expedition has ended. Reload the save. Changes to the expedition inventory will not affect town inventory.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/SaveEditService.QuantityItems.cs</comment>
   </data>
   <data xml:space="preserve" name="SaveEditService_QuantityItems_005">
@@ -3973,7 +3973,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_002">
-    <value>Class '{0}' upgrade tree '{1}' cannot be used for generation:</value>
+    <value>Class '{0}' upgrade tree '{1}' cannot be used for generation: {2} ({3}).</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_003">
@@ -3985,7 +3985,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_005">
-    <value>Class '{0}' equipment upgrade tree disagrees with native purchase targets. Refresh the hero catalog.</value>
+    <value>Class '{0}' equipment upgrade tree disagrees with native purchase targets. Reload the save.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_006">
@@ -4001,7 +4001,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_009">
-    <value>Class '{0}' active upgrade template produces duplicate purchases:</value>
+    <value>The active upgrade template for class '{0}' produced a duplicate purchase: {1}/{2}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_010">
@@ -4157,7 +4157,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_020">
-    <value>Uses only the base game, DLC, and Mods enabled by this profile</value>
+    <value>Includes the base game and the DLC and Mods enabled for this save</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_021">
@@ -4173,7 +4173,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_024">
-    <value>Filter the selected difficulty by Chinese/English enemy name, enemy ID, region, source, or type</value>
+    <value>Filter encounters at this difficulty by enemy name in Chinese or English, ID, region, source, or type</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleEncounterSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterSelectionDialog_025">
@@ -4209,7 +4209,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_002">
-    <value>Back up the entire profile, then force its next load to start in town</value>
+    <value>Back up the entire save and start in town the next time you load it.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_003">
@@ -4229,7 +4229,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_009">
-    <value>Load a profile to read its real expedition map. No map is shown while in town.</value>
+    <value>Load a save to see the map during an expedition or the quest board in town.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_010">
@@ -4241,11 +4241,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_007">
-    <value>From the base game, DLC, and Mods enabled by this profile</value>
+    <value>Includes the base game and the DLC and Mods enabled for this save</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_008">
-    <value>Filter by Chinese/English name, ID, or source</value>
+    <value>Filter by ID, name in Chinese or English, or source</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleRoomAttachmentSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentSelectionDialog_009">
@@ -4269,15 +4269,15 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_029">
-    <value>Hero generation · Optional settings</value>
+    <value>Stagecoach candidates · Optional settings</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_030">
-    <value>Empty by default</value>
+    <value>No quirks or diseases by default</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_031">
-    <value>Only explicitly selected entries are written</value>
+    <value>Only selected quirks and diseases will be added</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_032">
@@ -4285,7 +4285,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_033">
-    <value>Filter by quirk ID, Chinese/English name, category, source, or HP rule</value>
+    <value>Filter by quirk ID, name in Chinese or English, category, source, or HP rule</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_034">
@@ -4341,27 +4341,27 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_005">
-    <value>Use only when the game is fully closed</value>
+    <value>Close the game before editing</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_006">
-    <value>Profile and content sources</value>
+    <value>Game and save paths</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_007">
-    <value>Discover or choose directories, then load the selected profile's active content.</value>
+    <value>Use Discover or select the folders manually.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_008">
-    <value>Discover game, Mods and profile_0</value>
+    <value>Discover</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_009">
-    <value>Game root directory</value>
+    <value>Game directory</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_010">
-    <value>Empty on startup; auto-discovery fills this from Steam libraries</value>
+    <value>Discover looks for Darkest Dungeon in your Steam libraries.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_011">
@@ -4369,7 +4369,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_012">
-    <value>Darkest Dungeon installation directory</value>
+    <value>Select the Darkest Dungeon game folder.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_013">
@@ -4377,7 +4377,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_014">
-    <value>Required when the save enables Workshop Mods. Auto-discovery fills the Steam library path.</value>
+    <value>Discover uses the Workshop folder in the same Steam library as the game.</value>
+    <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
+  </data>
+  <data xml:space="preserve" name="MainWindow_WorkshopHint">
+    <value>Select the workshop\content\262060 folder.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_015">
@@ -4385,11 +4389,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_016">
-    <value>Required. Select this game's mods directory, or click automatic discovery to fill it.</value>
+    <value>Discover uses the mods folder in the game directory.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_017">
-    <value>The selected game's mods directory. It may contain no Mods.</value>
+    <value>Select the game's mods folder.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_018">
@@ -4397,23 +4401,23 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_019">
-    <value>Empty on startup; auto-discovery prefers profile_0</value>
+    <value>Discover selects profile_0 if available.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_020">
-    <value>The profile_* directory to read and edit</value>
+    <value>Select the profile_* folder to edit.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_021">
-    <value>Load current profile</value>
+    <value>Load save</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_022">
-    <value>Choose content to generate</value>
+    <value>Choose what to edit</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_023">
-    <value>Filter by ID, Chinese/English name, type, rarity, or source</value>
+    <value>Filter by ID, name in Chinese or English, type, rarity, or source</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_024">
@@ -4421,7 +4425,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_025">
-    <value>XP, weapon/armour ranks, and HP follow the current save's game mode and class template</value>
+    <value>The selected level, game mode, and hero class determine XP, weapon and armour ranks, and HP.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_026">
@@ -4429,19 +4433,19 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_027">
-    <value>Show only item definitions hidden by default in the current scene</value>
+    <value>Show only items hidden by default in this scene.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_028">
-    <value>Location:</value>
+    <value>Location: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_029">
-    <value>Type:</value>
+    <value>Type: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_030">
-    <value>Stack:</value>
+    <value>Stack: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_031">
@@ -4457,11 +4461,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_034">
-    <value>Rarity:</value>
+    <value>Rarity: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_035">
-    <value>    Definition limit:</value>
+    <value>    Definition limit: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_036">
@@ -4473,11 +4477,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_038">
-    <value>Generation:</value>
+    <value>Generation: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_039">
-    <value>Natural quirk range:</value>
+    <value>Natural quirk range: </value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_040">
@@ -4616,9 +4620,9 @@ Backup directory:
   </data>
   <data name="TownEvent_Tab" xml:space="preserve"><value>EVENTS</value></data>
   <data name="TownEvent_Id" xml:space="preserve"><value>Event ID</value></data>
-  <data name="TownEvent_Preview" xml:space="preserve"><value>Preview event</value></data>
+  <data name="TownEvent_Preview" xml:space="preserve"><value>Preview event changes</value></data>
   <data name="TownEvent_RequirementsLabel" xml:space="preserve"><value>Trigger conditions: </value></data>
-  <data name="TownEvent_RequirementsHint" xml:space="preserve"><value>These conditions govern natural event selection, which also depends on weights, priority and event frequency. Manual replacement keeps its existing checks; associated quests have separate generation requirements.</value></data>
+  <data name="TownEvent_RequirementsHint" xml:space="preserve"><value>The game uses these conditions, weights, priority, and event frequency to select events. Manual replacement and any associated quests have their own checks.</value></data>
   <data name="TownEvent_RequirementsNone" xml:space="preserve"><value>No configured prerequisites or repeat restrictions.</value></data>
   <data name="TownEvent_RequirementWeek" xml:space="preserve"><value>Week ≥ {0}</value></data>
   <data name="TownEvent_RequirementDead" xml:space="preserve"><value>Dead heroes ≥ {0}</value></data>
@@ -4633,10 +4637,10 @@ Backup directory:
   <data name="TownEvent_RequirementBuilding" xml:space="preserve"><value>Unlocked town building: {0}</value></data>
   <data name="TownEvent_RequirementUnique" xml:space="preserve"><value>This event has not occurred before</value></data>
   <data name="TownEvent_RequirementCooldown" xml:space="preserve"><value>Absent from the last {0} events</value></data>
-  <data name="TownEvent_Select" xml:space="preserve"><value>Select an event first.</value></data>
+  <data name="TownEvent_Select" xml:space="preserve"><value>Select an event to continue.</value></data>
   <data name="TownEvent_Addition" xml:space="preserve"><value>No active event → {0}. Add an event for week {1} without advancing the week.</value></data>
-  <data name="TownEvent_Unresolved" xml:space="preserve"><value>The selected event or its content dependencies cannot be verified. Reload the catalog.</value></data>
-  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>The event does not belong to the current campaign week. Load the profile again.</value></data>
+  <data name="TownEvent_Unresolved" xml:space="preserve"><value>The selected event or its required resources could not be verified. Reload the save.</value></data>
+  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>The event doesn't match the current week. Reload the save.</value></data>
   <data name="TownEvent_HistoryMismatch" xml:space="preserve"><value>Current event and campaign history do not agree; no changes were written.</value></data>
   <data name="TownEvent_UnsupportedEffect" xml:space="preserve"><value>Unknown event effect: {0}.</value></data>
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>Event hero class is unavailable: {0}.</value></data>
@@ -4653,9 +4657,9 @@ Backup directory:
   <data name="TownEvent_DistrictsUnlocked" xml:space="preserve"><value>Unlock district construction.</value></data>
   <data name="TownEvent_Replacement" xml:space="preserve"><value>{0} → {1}. Week {2} stays unchanged.</value></data>
   <data name="TownEvent_RevivalOffers" xml:space="preserve"><value>New revival offers: {0}.</value></data>
-  <data name="TownEvent_CuredVampires" xml:space="preserve"><value>Remove Crimson Curse from {0} roster heroes.</value></data>
-  <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>Move {0} trinkets from storage into the recovery pool.</value></data>
-  <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>Cannot determine the active capacity of the trinket recovery pool (loot). {0}</value></data>
+  <data name="TownEvent_CuredVampires" xml:space="preserve"><value>Cure {0} heroes on the roster of the Crimson Curse.</value></data>
+  <data name="TownEvent_StolenTrinkets" xml:space="preserve"><value>Move {0} trinkets from storage to the lost trinket list.</value></data>
+  <data name="TownEvent_RetentionUnavailable" xml:space="preserve"><value>Could not determine the capacity of the lost trinket list (loot). {0}</value></data>
   <data name="TownEvent_EquipmentUnavailable" xml:space="preserve"><value>Cannot determine the number of equipped trinket slots (hero_equipped_trinkets). {0}</value></data>
   <data name="TownEvent_TrinketStoreUnavailable" xml:space="preserve"><value>Cannot determine the trinket store capacity (trinket_store). {0}</value></data>
   <data name="TownEvent_StorageUnavailable" xml:space="preserve"><value>Cannot determine the active trinket storage capacity (trinket_storage).</value></data>
@@ -4738,7 +4742,7 @@ Backup directory:
     <value>Rewards</value>
   </data>
   <data name="QuestBoard_MissingArt" xml:space="preserve">
-    <value>Choose the Darkest Dungeon game directory to display the original map and quest icons.</value>
+    <value>Select the game directory to display the original map and quest icons.</value>
   </data>
   <data name="QuestBoard_RegionHint" xml:space="preserve">
     <value>{0} · Right-click to create a quest</value>
@@ -4783,7 +4787,7 @@ Backup directory:
     <value>No quest board to display</value>
   </data>
   <data name="QuestBoard_LoadFirst" xml:space="preserve">
-    <value>Load the current profile and wait for synchronization. Town profiles show the quest board; raid profiles show the battle map.</value>
+    <value>Load a save to see the quest board in town or the map during an expedition.</value>
   </data>
   <data name="QuestBoard_EstateMap" xml:space="preserve">
     <value>Estate Map</value>
@@ -4954,7 +4958,7 @@ Backup directory:
     <value>Apply this change to the save? A backup will be created before writing.</value>
   </data>
   <data name="QuestBoard_Backup" xml:space="preserve">
-    <value>Backup: {0}</value>
+    <value>Backup directory: {0}</value>
   </data>
   <data name="QuestBoard_EditFailed" xml:space="preserve">
     <value>Quest board edit did not complete: {0}</value>
@@ -4972,7 +4976,7 @@ Backup directory:
     <value>Complete the tutorial first</value>
   </data>
   <data name="BattleMapView_Tutorial_Message" xml:space="preserve">
-    <value>Map editing, force completion, and force return to town are unavailable during the Old Road tutorial.</value>
+    <value>During the Old Road tutorial, you can't edit the map, force quest completion, or force a return to town.</value>
   </data>
   <data name="BattleMapView_WaveBattle_Title" xml:space="preserve">
     <value>Wave battles are not supported</value>
@@ -5000,7 +5004,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>Quest objective definitions could not be read reliably: {0}</value>
   </data>
   <data name="QuestCompletion_Wave" xml:space="preserve">
-    <value>Wave expeditions cannot be force completed. Force return to town remains available.</value>
+    <value>You can't force quest completion in a wave expedition. You can still use “Force return to town”.</value>
   </data>
   <data name="QuestCompletion_NoGoals" xml:space="preserve">
     <value>The current expedition has no objective to complete.</value>
@@ -5021,7 +5025,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>The current expedition inventory capacity could not be determined.</value>
   </data>
   <data name="QuestCompletion_Changed" xml:space="preserve">
-    <value>The save or active expedition changed. Reload the profile and try again.</value>
+    <value>The save or expedition changed. Reload the save and try again.</value>
   </data>
   <data name="QuestCompletion_Already" xml:space="preserve">
     <value>The supported objective states already meet their requirements. No changes are needed.</value>
@@ -5033,7 +5037,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>Quest completion cancelled. No changes were written.</value>
   </data>
   <data name="QuestCompletion_Log" xml:space="preserve">
-    <value>Wrote completed expedition objectives for {0}. Backup: {1}.</value>
+    <value>Quest objectives updated for save {0}. Backup directory: {1}.</value>
   </data>
   <data name="QuestCompletion_Done" xml:space="preserve">
     <value>Objective changes applied. Reopen the expedition in the game to return and settle the quest.</value>
@@ -5042,7 +5046,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>Could not complete quest objectives</value>
   </data>
   <data name="QuestCompletion_RefreshFailed" xml:space="preserve">
-    <value>Objective changes were written, but refreshing the display failed. Reload the profile.</value>
+    <value>The quest objectives were updated, but the display could not be refreshed. Reload the save.</value>
   </data>
   <data name="LocalModDirectory_WrongRoot" xml:space="preserve">
     <value>The local Mod directory must be: {0}</value>
@@ -5089,7 +5093,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="MultiSelection_Changed" xml:space="preserve"><value>The selection or its settings changed during refresh. Review the selection and preview again.</value></data>
   <data name="Roster_Tab" xml:space="preserve"><value>HEROES</value></data>
   <data name="Roster_Title" xml:space="preserve"><value>Roster</value></data>
-  <data name="Roster_Unloaded" xml:space="preserve"><value>Load a save to view recruited heroes.</value></data>
+  <data name="Roster_Unloaded" xml:space="preserve"><value>Load a save to view your recruited heroes.</value></data>
   <data name="Roster_Empty" xml:space="preserve"><value>There are no living heroes on the roster.</value></data>
   <data name="Roster_Quirks" xml:space="preserve"><value>Quirks</value></data>
   <data name="Roster_Diseases" xml:space="preserve"><value>Diseases</value></data>
@@ -5125,10 +5129,10 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Resolve_4" xml:space="preserve"><value>Master</value></data>
   <data name="Roster_Resolve_5" xml:space="preserve"><value>Champion</value></data>
   <data name="Roster_Resolve_6" xml:space="preserve"><value>Legend</value></data>
-  <data name="Roster_InvalidAmount" xml:space="preserve"><value>Enter a finite value using a decimal point.</value></data>
+  <data name="Roster_InvalidAmount" xml:space="preserve"><value>Enter a valid number. Use a period (.) as the decimal separator.</value></data>
   <data name="Roster_Ambiguous" xml:space="preserve"><value>The personal modifier {0} is duplicated or inconsistent. No change was made.</value></data>
   <data name="Roster_BadCounter" xml:space="preserve"><value>The hero’s next effect number is invalid or already in use.</value></data>
-  <data name="Roster_Unchanged" xml:space="preserve"><value>Change at least one value before previewing.</value></data>
+  <data name="Roster_Unchanged" xml:space="preserve"><value>Change at least one value to preview your edits.</value></data>
   <data name="Roster_UnknownQuirk" xml:space="preserve"><value>Cannot check this combination because the active content does not define {0}.</value></data>
   <data name="Roster_SelectOne" xml:space="preserve"><value>Choose one replacement.</value></data>
   <data name="Roster_SelectDifferent" xml:space="preserve"><value>Choose a different entry of the same type.</value></data>
@@ -5142,7 +5146,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Curse" xml:space="preserve"><value>This directly changes the selected hero's Crimson Curse. It bypasses treatment requirements, uses no Blood and leaves quest progress unchanged.</value></data>
   <data name="Roster_RosterLimit" xml:space="preserve"><value>The roster limit of {1} heroes with {0} has been reached.</value></data>
   <data name="Roster_Singleton" xml:space="preserve"><value>A hero or stagecoach recruit already has the unique trait {0}.</value></data>
-  <data name="Roster_InvalidHp" xml:space="preserve"><value>The resulting maximum HP must be positive and within range.</value></data>
+  <data name="Roster_InvalidHp" xml:space="preserve"><value>Maximum HP must be greater than zero and within the supported range.</value></data>
   <data name="Roster_UnknownHp" xml:space="preserve"><value>The hero's base HP is unavailable. Check the class and equipment before reducing maximum HP.</value></data>
   <data name="Roster_UnsafeHp" xml:space="preserve"><value>With these quirks and personal modifiers, maximum HP can fall to zero or go out of range when conditions change.</value></data>
   <data name="Roster_InvalidDamage" xml:space="preserve"><value>Minimum damage cannot exceed maximum damage.</value></data>
@@ -5156,13 +5160,13 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_ReplaceDisease" xml:space="preserve"><value>Replace disease</value></data>
   <data name="Roster_RemoveQuirk" xml:space="preserve"><value>Remove quirk</value></data>
   <data name="Roster_RemoveDisease" xml:space="preserve"><value>Remove disease</value></data>
-  <data name="Roster_Search" xml:space="preserve"><value>Search by ID, name in either language, source or effect</value></data>
-  <data name="Roster_SlotHint" xml:space="preserve"><value>Slots after editing. Some traits take more than one slot.</value></data>
+  <data name="Roster_Search" xml:space="preserve"><value>Filter by ID, name in Chinese or English, source, or effect</value></data>
+  <data name="Roster_SlotHint" xml:space="preserve"><value>Shows how many slots will be used after the edit. Some traits use more than one slot.</value></data>
   <data name="Roster_Lock" xml:space="preserve"><value>Lock</value></data>
   <data name="Roster_Unlock" xml:space="preserve"><value>Unlock</value></data>
-  <data name="Roster_Reinforce" xml:space="preserve"><value>Reinforce</value></data>
-  <data name="Roster_Reinforced" xml:space="preserve"><value>Reinforced</value></data>
-  <data name="Roster_Weaken" xml:space="preserve"><value>Remove reinforcement</value></data>
+  <data name="Roster_Reinforce" xml:space="preserve"><value>Lock</value></data>
+  <data name="Roster_Reinforced" xml:space="preserve"><value>Locked (severe)</value></data>
+  <data name="Roster_Weaken" xml:space="preserve"><value>Unlock</value></data>
   <data name="Roster_ClearAll" xml:space="preserve"><value>Clear all personal modifiers</value></data>
   <data name="Roster_ClearStat" xml:space="preserve"><value>Clear this modifier</value></data>
   <data name="Roster_EditStats" xml:space="preserve"><value>Edit personal modifiers</value></data>
@@ -5174,8 +5178,29 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Current" xml:space="preserve"><value>Current</value></data>
   <data name="Roster_Adjust" xml:space="preserve"><value>Modifier</value></data>
   <data name="Roster_Zero" xml:space="preserve"><value>Reset all to zero</value></data>
-  <data name="Roster_InputHint" xml:space="preserve"><value>Enter signed modifiers. Use percentage points for rates. Zero removes only the personal modifier.</value></data>
+  <data name="Roster_InputHint" xml:space="preserve"><value>Enter positive or negative values. Use percentage points for rates. Enter 0 to remove only the personal modifier and keep existing effects.</value></data>
   <data name="Roster_Confirm" xml:space="preserve"><value>Review hero changes</value></data>
-  <data name="Roster_Write" xml:space="preserve"><value>Applying these changes will back up and update the current roster.</value></data>
+  <data name="Roster_Write" xml:space="preserve"><value>The editor will back up the current save before updating the roster.</value></data>
   <data name="Roster_DiseaseId" xml:space="preserve"><value>Disease ID</value></data>
+  <data name="Text_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="Text_FieldSeparator" xml:space="preserve"><value>; </value></data>
+  <data name="Text_LabelSeparator" xml:space="preserve"><value>: </value></data>
+  <data name="MainWindow_WriteError" xml:space="preserve"><value>{0}. {1}
+{2}</value></data>
+  <data name="BattleMapView_ContentId" xml:space="preserve"><value>ID: {0}</value></data>
+  <data name="ActiveContentResolver_MissingSave" xml:space="preserve"><value>The selected save is missing persist.game.json.</value></data>
+  <data name="ActiveContentResolver_ChangedSave" xml:space="preserve"><value>persist.game.json changed while reading enabled content.</value></data>
+  <data name="ActiveContentResolver_InvalidWorkshopId" xml:space="preserve"><value>Invalid numeric ID for an enabled Workshop item: {0}</value></data>
+  <data name="ActiveContentResolver_UnsupportedSource" xml:space="preserve"><value>The source '{0}' for Mod '{1}' is unsupported.</value></data>
+  <data name="ActiveContentResolver_InvalidMode" xml:space="preserve"><value>Ignored invalid game mode ID: {0}</value></data>
+  <data name="ActiveContentResolver_MissingModeDirectory" xml:space="preserve"><value>The game mode directory {0} was not found in the base game or enabled DLC.</value></data>
+  <data name="ActiveContentResolver_DuplicateDlc" xml:space="preserve"><value>Scanned this duplicate DLC directory only once: {0}</value></data>
+  <data name="ActiveContentResolver_LocalProjectReadFailed" xml:space="preserve"><value>Could not read the local Mod project '{0}'. {1}</value></data>
+  <data name="CatalogLogDiagnostics_DuplicateMod" xml:space="preserve"><value>Scanned this duplicate Mod directory only once: {0}</value></data>
+  <data name="HeroClassCatalog_MultipleDefinitions" xml:space="preserve"><value>Multiple matching definition files for hero class '{0}'. The class could not be resolved. {1}</value></data>
+  <data name="HeroClassCatalog_IncompleteProgression" xml:space="preserve"><value>Progression data for hero class '{0}' is incomplete. {1}</value></data>
+  <data name="SteamDiscovery_MissingInstallation" xml:space="preserve"><value>Could not find the Steam installation.</value></data>
+  <data name="SteamDiscovery_LibrariesReadFailed" xml:space="preserve"><value>Could not read the Steam library list '{0}'. {1}</value></data>
+  <data name="SteamDiscovery_UserDataReadFailed" xml:space="preserve"><value>Could not read the Steam userdata directory '{0}'. {1}</value></data>
+  <data name="Text_WithDetail" xml:space="preserve"><value>{0} ({1})</value></data>
 </root>

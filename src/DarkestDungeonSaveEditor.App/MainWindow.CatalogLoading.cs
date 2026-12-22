@@ -111,11 +111,11 @@ public partial class MainWindow : Window
                 EditorText.Format("MainWindow_CatalogLoading_016", Path.GetFullPath(quantitySourcePath)) +
                 $"SHA-256={quantityItems.SourceSaveSha256}" +
                 (_quantitySaveContext == QuantityItemSaveContext.Raid
-                    ? $"；persist.estate.json SHA-256={estateSaveSha256}"
+                    ? EditorText.Get("Text_FieldSeparator") + $"persist.estate.json SHA-256={estateSaveSha256}"
                     : string.Empty));
             AppendStatus(
                 EditorText.Format("MainWindow_CatalogLoading_017", profile.ProfileId, heroes.GameMode) +
-                CatalogLogDiagnostics.FormatSourceCounts(activeContent) + "；" +
+                CatalogLogDiagnostics.FormatSourceCounts(activeContent) + EditorText.Get("Text_FieldSeparator") +
                 EditorText.Format("MainWindow_CatalogLoading_018", diagnostics.Count(entry => entry.Level == DiagnosticLogLevel.Information)) +
                 EditorText.Format("MainWindow_CatalogLoading_019", diagnostics.Count(entry => entry.Level == DiagnosticLogLevel.Warning)));
             AppendStatus(

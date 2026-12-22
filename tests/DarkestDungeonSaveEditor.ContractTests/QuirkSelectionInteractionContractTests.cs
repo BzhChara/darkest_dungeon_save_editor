@@ -157,8 +157,8 @@ internal static partial class ContractSuite
             Assert(!unknownLimit.Box("ui_flat_gain").IsEnabled && unknownLimit.Box("fragile").IsEnabled,
                 "An unresolved category quota must not disable a different valid category.");
         using (var singleton = new QuirkDialogSession(catalog, hero, 0, []))
-            Assert(singleton.Box("context_special").IsEnabled && singleton.Reason("context_special").Contains("singleton 定义上限 1", StringComparison.Ordinal) &&
-                !singleton.Reason("context_special").Contains("预览统计", StringComparison.Ordinal), "Singleton keeps its compact context warning without becoming prohibited.");
+            Assert(singleton.Box("context_special").IsEnabled && singleton.Reason("context_special").Contains("最多 1 名英雄持有", StringComparison.Ordinal) &&
+                !singleton.Reason("context_special").Contains("预览时会统计", StringComparison.Ordinal), "Singleton keeps its compact context warning without becoming prohibited.");
         var duplicate = catalog with { InitialQuirks = catalog.InitialQuirks.Concat([catalog.InitialQuirks.Single(q => q.Id == "ui_small_gain")]).ToArray() };
         using (var ambiguous = new QuirkDialogSession(duplicate, hero, 0, []))
             Assert(!ambiguous.Box("ui_small_gain").IsEnabled, "Unresolved duplicate definitions remain disabled.");

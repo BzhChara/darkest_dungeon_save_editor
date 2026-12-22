@@ -436,7 +436,8 @@ public partial class MainWindow : Window
                     if (changedFiles.Length > 0)
                     {
                         CrashDiagnostics.RecordStatus(EditorText.Format("MainWindow_ProfileSync_009", snapshot.Content.Profile.ProfileId) +
-                            EditorText.Format("MainWindow_ProfileSync_010", FormatQuantitySaveContext(_quantitySaveContext), string.Join("、", changedFiles)) +
+                            EditorText.Format("MainWindow_ProfileSync_010", FormatQuantitySaveContext(_quantitySaveContext),
+                                string.Join(EditorText.Get("Text_ListSeparator"), changedFiles)) +
                             EditorText.Format("MainWindow_ProfileSync_011", _allItems.Count(item => !item.IsHiddenByDefault), _allItems.Count(item => item.IsHiddenByDefault)) +
                             EditorText.Format("MainWindow_ProfileSync_012", snapshot.QuantityItems.RaidOccupiedSlots, contentChanged));
                     }

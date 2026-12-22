@@ -261,11 +261,12 @@ public static partial class HeroClassCatalog
             return new HeroProgressionBuildResult([], error.Message);
         }
 
+        var separator = EditorText.Get("Text_FieldSeparator");
         var reason = string.Join(
-            "；",
+            separator,
             new[]
             {
-                string.Join("；", (upgrade?.Trees ?? [])
+                string.Join(separator, (upgrade?.Trees ?? [])
                     .Where(tree => tree.Kind is HeroUpgradeTreeKind.Weapon or HeroUpgradeTreeKind.Armour)
                     .Select(tree => tree.UnsupportedReason).Where(value => !string.IsNullOrWhiteSpace(value))),
                 ValidateEquipmentRequirements(EditorText.Get("HeroClassCatalog_Progression_005"), equipment.Weapon, upgrade?.WeaponRequirements, false),

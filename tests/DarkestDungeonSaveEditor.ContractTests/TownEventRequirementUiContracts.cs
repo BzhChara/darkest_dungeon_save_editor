@@ -63,7 +63,7 @@ internal static partial class ContractSuite
                     detail.ActualWidth > 0 && detail.ActualWidth <= grid.ActualWidth,
                     "Selected event conditions must wrap within the actual grid and switch language without replacing the selected row.");
                 Assert(((Button)window.FindName("PreviewButton")).Content as string ==
-                    (language == "zh-CN" ? "生成事件安全预览" : "Preview event"),
+                    (language == "zh-CN" ? "预览事件修改" : "Preview event changes"),
                     "The event preview action must follow the other catalog action labels.");
                 CheckDescription();
                 window.Width = 1120;

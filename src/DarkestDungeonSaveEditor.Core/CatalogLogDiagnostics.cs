@@ -39,11 +39,13 @@ public static partial class CatalogLogDiagnostics
             }
         }
 
+        var listSeparator = EditorText.Get("Text_ListSeparator");
+        var fieldSeparator = EditorText.Get("Text_FieldSeparator");
         return groups.Values.Select(group => (group.IsSourceIssue, Entry: new DiagnosticLogEntry(group.Level,
                 (group.Level == DiagnosticLogLevel.Information ? EditorText.Get("CatalogLogDiagnostics_001") : EditorText.Get("CatalogLogDiagnostics_002")) +
-                group.Message + FormatLocations(group) + EditorText.Get("CatalogLogDiagnostics_003") + string.Join("、", group.Modules.Order(StringComparer.Ordinal)) +
-                (group.Evidence.Count == 0 ? string.Empty : "；" + string.Join("；", group.Evidence.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                    .Select(pair => EditorText.Format("CatalogLogDiagnostics_004", string.Join("、", pair.Value.Order(StringComparer.Ordinal)), pair.Key)))))))
+                group.Message + FormatLocations(group) + EditorText.Get("CatalogLogDiagnostics_003") + string.Join(listSeparator, group.Modules.Order(StringComparer.Ordinal)) +
+                (group.Evidence.Count == 0 ? string.Empty : fieldSeparator + string.Join(fieldSeparator, group.Evidence.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                    .Select(pair => EditorText.Format("CatalogLogDiagnostics_004", string.Join(listSeparator, pair.Value.Order(StringComparer.Ordinal)), pair.Key)))))))
             .OrderByDescending(item => item.Entry.Level)
             // The UI shows only the first 30 entries. Keep source failures ahead
             // of the per-item dependency warnings they can cause in either language.
@@ -118,7 +120,7 @@ public static partial class CatalogLogDiagnostics
         var code = CatalogIssueCode.Code(raw);
         if (code == CatalogIssueCode.DuplicateMod)
             return (raw, DiagnosticLogLevel.Information,
-                "Enabled content directory appears more than once and was scanned once: " + Clean(raw[code.Length..]), null);
+                EditorText.Format("CatalogLogDiagnostics_DuplicateMod", Clean(raw[code.Length..])), null);
         if (code == CatalogIssueCode.InvalidModeOrDlc)
             return (raw, DiagnosticLogLevel.Warning, Clean(raw[code.Length..]), null);
         return (raw, DiagnosticLogLevel.Warning, DescribeSourceIssue(raw, code, forLoading: false), null);

@@ -69,8 +69,8 @@ internal static partial class ContractSuite
                 {
                     EditorText.Initialize("en", EditorText.SystemCulture);
                     var translated = ContentLocalizationCatalog.Load(testContent, ["town_event_title_a"]).Issues;
-                    Assert(translated.Count == 3 && translated.Any(issue => issue.Contains("XML entry 3：Missing ID")) &&
-                           translated.Count(issue => issue.Contains("Invalid UTF-8 encoding") && issue.Contains("value index")) == 2,
+                    Assert(translated.Count == 3 && translated.Any(issue => issue.Contains("XML entry 3: Missing ID")) &&
+                           translated.Count(issue => issue.Contains("value index 0: Invalid UTF-8 encoding")) == 2,
                         "Shared XML and binary diagnostic examples must use the new language. " + string.Join(" | ", translated));
                 }
                 finally { EditorText.Initialize(language, EditorText.SystemCulture); }

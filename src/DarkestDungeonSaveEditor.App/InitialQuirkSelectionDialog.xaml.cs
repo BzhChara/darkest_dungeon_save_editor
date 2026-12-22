@@ -264,7 +264,7 @@ public partial class InitialQuirkSelectionDialog : Window
 
         return string.IsNullOrWhiteSpace(second)
             ? first
-            : $"{first}；{second}";
+            : first + EditorText.Get("Text_FieldSeparator") + second;
     }
 
     private static string CompactRowReason(string reason) =>
@@ -368,7 +368,7 @@ public partial class InitialQuirkSelectionDialog : Window
                 ? EditorText.Get("InitialQuirkSelectionDialog_015")
                 : Definition.MaxHpModifiers.Count == 0
                     ? EditorText.Get("InitialQuirkSelectionDialog_016")
-                    : string.Join("；", Definition.MaxHpModifiers.Select(FormatMaxHpModifier));
+                    : string.Join(EditorText.Get("Text_FieldSeparator"), Definition.MaxHpModifiers.Select(FormatMaxHpModifier));
         public string Source { get; }
         public string ContextReason { get; }
 

@@ -38,9 +38,8 @@ public static partial class HeroClassCatalog
             : [];
         if (ordered.Length > 1)
         {
-            issues.Add(
-                $"Hero class '{ordered[0].Id}' has multiple canonical definition files and was left unresolved: " +
-                string.Join(" | ", ordered.Select(candidate => $"{candidate.Source}:{candidate.SourcePath}")));
+            issues.Add(EditorText.Format("HeroClassCatalog_MultipleDefinitions", ordered[0].Id,
+                string.Join(" | ", ordered.Select(candidate => $"{candidate.Source}:{candidate.SourcePath}"))));
             return new HeroClassDefinition(
                 ordered[0].Id,
                 "unresolved",
@@ -88,7 +87,7 @@ public static partial class HeroClassCatalog
         var progression = BuildHeroProgression(selected, upgrade, resolveLevelThresholds);
         if (!string.IsNullOrWhiteSpace(progression.UnsupportedReason))
         {
-            issues.Add($"Hero class '{selected.Id}' progression is incomplete: {progression.UnsupportedReason}");
+            issues.Add(EditorText.Format("HeroClassCatalog_IncompleteProgression", selected.Id, progression.UnsupportedReason));
         }
 
         return new HeroClassDefinition(

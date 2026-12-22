@@ -78,7 +78,7 @@ internal static partial class ContractSuite
                 WriteStatus: HeroInitialQuirkWriteStatus.RequiresSaveContext,
                 DefinitionLimit: 1
             } &&
-            contextualQuirk.WriteStatusReason.Contains("超限仅警告", StringComparison.Ordinal),
+            contextualQuirk.WriteStatusReason.Contains("超出上限时仅显示警告", StringComparison.Ordinal),
             "A singleton special quirk should expose limit one and remain selectable through preview-time context checking.");
         var unverifiedSingletonQuirk = heroCatalog.InitialQuirks.Single(item =>
             item.Id == "context_unverified_singleton");
@@ -89,7 +89,7 @@ internal static partial class ContractSuite
                 DefinitionLimit: 1
             } &&
             unverifiedSingletonQuirk.WriteStatusReason.Contains("max_hp", StringComparison.OrdinalIgnoreCase) &&
-            unverifiedSingletonQuirk.WriteStatusReason.Contains("预览统计 roster", StringComparison.Ordinal),
+            unverifiedSingletonQuirk.WriteStatusReason.Contains("统计英雄名册和所有马车候选人", StringComparison.Ordinal),
             "A singleton with an independent unsafe HP rule must retain both its blocking core reason and full preview-context detail; only the table display compacts the latter.");
         var rosterLimitedQuirk = heroCatalog.InitialQuirks.Single(item => item.Id == "context_roster_limited");
         Assert(

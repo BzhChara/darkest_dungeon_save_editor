@@ -414,7 +414,8 @@ public partial class MainWindow : Window
         {
             var failureLabel = committed ? EditorText.Get("MainWindow_EditWorkflow_064") : EditorText.Get("MainWindow_EditWorkflow_065");
             CrashDiagnostics.RecordException("Save edit: " + (committed ? "post-commit UI" : "commit"), ex, operationDetails);
-            AppendStatusSafely($"{failureLabel}：{ex.Message}；{operationDetails}", "Save edit: failure diagnostics", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("MainWindow_WriteError", failureLabel, ex.Message, operationDetails),
+                "Save edit: failure diagnostics", DiagnosticLogLevel.Error);
             ThemedDialog.ShowMessage(this, ex.Message, failureLabel, ThemedDialogKind.Error);
             return null;
         }

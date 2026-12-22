@@ -91,7 +91,8 @@ internal static partial class ContractSuite
             pathTextBoxes.All(textBox => textBox.Attribute("Text") is null),
             "All path inputs must be empty before the user clicks automatic discovery.");
         Assert(
-            pathTextBoxes[1].Attribute("ToolTip")?.Value.Contains("点击自动发现后按 Steam 库默认路径填写", StringComparison.Ordinal) == true,
+            pathTextBoxes[1].Attribute("ToolTip")?.Value.Contains("自动发现", StringComparison.Ordinal) == true &&
+            pathTextBoxes[1].Attribute("ToolTip")?.Value.Contains("游戏所在的 Steam 库", StringComparison.Ordinal) == true,
             "The Workshop directory must communicate that the button derives its Steam library path.");
         Assert(
             mainWindowXaml.Descendants(presentationNamespace + "Run")
@@ -568,7 +569,7 @@ internal static partial class ContractSuite
             showUnusedItemsCheckBox.Attribute("Unchecked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             showUnusedItemsCheckBox.Attribute("Content")?.Value == "显示当前场景隐藏项（0）" &&
             showUnusedItemsCheckBox.Attribute("ToolTip")?.Value ==
-                "切换为只显示当前场景默认隐藏的物品定义" &&
+                "只显示当前场景中默认隐藏的物品。" &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("TextChanged")?.Value ==
             "CopiesTextBox_TextChanged" &&
             ReadNamedMainElement("TextBox", "CopiesTextBox").Attribute("PreviewMouseLeftButtonDown")?.Value ==
@@ -668,7 +669,7 @@ internal static partial class ContractSuite
             "The battle panel and its documented map and save contracts must remain available.");
         var rightSelectionPanel = mainWindowXaml
             .Descendants(presentationNamespace + "ContentControl")
-            .Single(control => control.Attribute("Content")?.Value == "选择要生成的内容")
+            .Single(control => control.Attribute("Content")?.Value == "选择要修改的内容")
             .Ancestors(presentationNamespace + "Border")
             .First();
         var logPanel = mainWindowXaml
