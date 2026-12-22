@@ -5125,4 +5125,57 @@
   <data name="Roster_Resolve_4" xml:space="preserve"><value>大师</value></data>
   <data name="Roster_Resolve_5" xml:space="preserve"><value>冠军</value></data>
   <data name="Roster_Resolve_6" xml:space="preserve"><value>传奇</value></data>
+  <data name="Roster_InvalidAmount" xml:space="preserve"><value>请输入有效的有限数值，小数请使用小数点。</value></data>
+  <data name="Roster_Ambiguous" xml:space="preserve"><value>个人修正 {0} 重复或内容异常，未修改。</value></data>
+  <data name="Roster_BadCounter" xml:space="preserve"><value>人物效果编号无效或已被使用。</value></data>
+  <data name="Roster_Unchanged" xml:space="preserve"><value>请先修改至少一项数值。</value></data>
+  <data name="Roster_UnknownQuirk" xml:space="preserve"><value>当前游戏资源无法识别特质 {0}，无法核对组合。</value></data>
+  <data name="Roster_SelectOne" xml:space="preserve"><value>替换时只能选择一项。</value></data>
+  <data name="Roster_SelectDifferent" xml:space="preserve"><value>请选择同类中的其他项目。</value></data>
+  <data name="Roster_Slots" xml:space="preserve"><value>这一组合需要 {0} 个位置，上限为 {1}。请先移除其他项目或使用替换。</value></data>
+  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>疾病占位  {0}</value></data>
+  <data name="Roster_QuirkSlots" xml:space="preserve"><value>正面占位  {0}    负面占位  {1}</value></data>
+  <data name="Roster_Changed" xml:space="preserve"><value>人物或相关数据已变化，请重新选择并预览。</value></data>
+  <data name="Roster_LockLimit" xml:space="preserve"><value>已达到此类怪癖的锁定上限，或上限不可用（{0}）。</value></data>
+  <data name="Roster_Evolving" xml:space="preserve"><value>{0} 的初始倒计时为 {1} {2}。</value></data>
+  <data name="Roster_ExpiryDeath" xml:space="preserve"><value>该特质到期可能导致英雄死亡。</value></data>
+  <data name="Roster_RosterLimit" xml:space="preserve"><value>名册中持有 {0} 的人数已达到上限 {1}。</value></data>
+  <data name="Roster_Singleton" xml:space="preserve"><value>已有英雄或马车候选人持有唯一特质 {0}。</value></data>
+  <data name="Roster_InvalidHp" xml:space="preserve"><value>修改后最大生命必须大于零且可表示。</value></data>
+  <data name="Roster_UnknownHp" xml:space="preserve"><value>无法确定基础生命，暂时不能降低最大生命。请检查职业和装备数据。</value></data>
+  <data name="Roster_UnsafeHp" xml:space="preserve"><value>按当前怪癖和个人修正计算，条件变化后最大生命可能降至零或超出数值范围。</value></data>
+  <data name="Roster_InvalidDamage" xml:space="preserve"><value>伤害下限不能高于伤害上限。</value></data>
+  <data name="Roster_RoundTrip" xml:space="preserve"><value>人物存档回读校验失败，已停止写入。</value></data>
+  <data name="Roster_Apply" xml:space="preserve"><value>确认应用</value></data>
+  <data name="Roster_Back" xml:space="preserve"><value>返回修改</value></data>
+  <data name="Roster_Preview" xml:space="preserve"><value>预览修改</value></data>
+  <data name="Roster_AddDisease" xml:space="preserve"><value>新增疾病</value></data>
+  <data name="Roster_AddQuirk" xml:space="preserve"><value>新增怪癖</value></data>
+  <data name="Roster_ReplaceQuirk" xml:space="preserve"><value>替换怪癖</value></data>
+  <data name="Roster_ReplaceDisease" xml:space="preserve"><value>替换疾病</value></data>
+  <data name="Roster_RemoveQuirk" xml:space="preserve"><value>删除怪癖</value></data>
+  <data name="Roster_RemoveDisease" xml:space="preserve"><value>删除疾病</value></data>
+  <data name="Roster_Search" xml:space="preserve"><value>搜索 ID、中英文名称、来源或效果</value></data>
+  <data name="Roster_SlotHint" xml:space="preserve"><value>统计修改后的占位。部分特质会占用多个位置。</value></data>
+  <data name="Roster_Lock" xml:space="preserve"><value>锁定</value></data>
+  <data name="Roster_Unlock" xml:space="preserve"><value>解除锁定</value></data>
+  <data name="Roster_Reinforce" xml:space="preserve"><value>锁定</value></data>
+  <data name="Roster_Reinforced" xml:space="preserve"><value>已锁定（严重）</value></data>
+  <data name="Roster_Weaken" xml:space="preserve"><value>解除锁定</value></data>
+  <data name="Roster_ClearAll" xml:space="preserve"><value>清除全部个人修正</value></data>
+  <data name="Roster_ClearStat" xml:space="preserve"><value>清除该项修正</value></data>
+  <data name="Roster_EditStats" xml:space="preserve"><value>修改个人修正</value></data>
+  <data name="Roster_Correction" xml:space="preserve"><value>{0}个人修正  {1}</value></data>
+  <data name="Roster_Personal" xml:space="preserve"><value>个人属性修正</value></data>
+  <data name="Roster_Low" xml:space="preserve"><value>伤害下限</value></data>
+  <data name="Roster_High" xml:space="preserve"><value>伤害上限</value></data>
+  <data name="Roster_Projected" xml:space="preserve"><value>预计面板变化</value></data>
+  <data name="Roster_Current" xml:space="preserve"><value>当前值</value></data>
+  <data name="Roster_Adjust" xml:space="preserve"><value>个人修正</value></data>
+  <data name="Roster_Zero" xml:space="preserve"><value>全部归零</value></data>
+  <data name="Roster_InputHint" xml:space="preserve"><value>输入正负修正值。百分比按百分点填写。填 0 移除该项个人修正，原有效果保留。</value></data>
+  <data name="Roster_Confirm" xml:space="preserve"><value>确认人物修改</value></data>
+  <data name="Roster_Write" xml:space="preserve"><value>确认后将备份并写入当前存档的人物名册。</value></data>
+  <data name="Roster_DiseaseId" xml:space="preserve"><value>疾病 ID</value></data>
+  <data name="Roster_Curse" xml:space="preserve"><value>本次直接修改此人的猩红诅咒，跳过治疗条件，不消耗鲜血，也不推进剧情。</value></data>
 </root>

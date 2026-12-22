@@ -5,7 +5,7 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class StagecoachHeroCandidateFactory
 {
-    private static int ResolveEvolutionDuration(int seed, HeroInitialQuirkDefinition quirk)
+    internal static int ResolveEvolutionDuration(int seed, HeroInitialQuirkDefinition quirk)
     {
         if (quirk.Evolution is not { } evolution)
         {

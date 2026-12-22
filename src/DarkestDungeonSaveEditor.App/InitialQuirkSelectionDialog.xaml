@@ -38,11 +38,11 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource PageTitleStyle}" FontSize="29" Text="{local:Text InitialQuirkSelectionDialog_028}" />
-                    <TextBlock Margin="1,2,0,0" Style="{StaticResource KickerTextStyle}"
+                    <TextBlock x:Name="Heading" Style="{StaticResource PageTitleStyle}" FontSize="29" Text="{local:Text InitialQuirkSelectionDialog_028}" />
+                    <TextBlock x:Name="Subtitle" Margin="1,2,0,0" Style="{StaticResource KickerTextStyle}"
                                Text="{local:Text InitialQuirkSelectionDialog_029}" />
                 </StackPanel>
-                <Border Grid.Column="1" Padding="15,8" VerticalAlignment="Center"
+                <Border x:Name="RecruitHint" Grid.Column="1" Padding="15,8" VerticalAlignment="Center"
                         Background="{StaticResource OliveBandBrush}"
                         BorderBrush="#777144"
                         BorderThickness="1" CornerRadius="0">
@@ -73,7 +73,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <ContentControl Grid.Row="0" Style="{StaticResource RedPanelHeaderStyle}"
+                    <ContentControl x:Name="ListTitle" Grid.Row="0" Style="{StaticResource RedPanelHeaderStyle}"
                                     Content="{local:Text InitialQuirkSelectionDialog_032}" />
                     <Grid Grid.Row="1" Margin="12,9,12,10">
                         <Grid.ColumnDefinitions>
@@ -156,7 +156,7 @@
                 <Button Grid.Column="2" MinWidth="104" Margin="0,0,10,0"
                         Style="{StaticResource GhostButtonStyle}"
                         Content="{local:Text BattleEncounterSelectionDialog_030}" IsCancel="True" Click="Cancel_Click" />
-                <Button Grid.Column="3" MinWidth="126" Margin="0"
+                <Button x:Name="Accept" Grid.Column="3" MinWidth="126" Margin="0"
                         Style="{StaticResource PrimaryButtonStyle}"
                         Content="{local:Text InitialQuirkSelectionDialog_042}" IsDefault="True" Click="Ok_Click" />
             </Grid>

@@ -355,6 +355,7 @@ public static partial class HeroClassCatalog
         IReadOnlyList<string> BuffIds,
         IReadOnlyList<string> Tags,
         int? RosterLimit,
+        int SlotSize,
         ParsedQuirkEvolutionDefinition? Evolution,
         string Source,
         string SourcePath,

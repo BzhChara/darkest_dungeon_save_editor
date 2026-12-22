@@ -39,6 +39,7 @@ public partial class MainWindow
         if (running == _gameRunning) return running;
         _gameRunning = running;
         unchecked { _gameStateVersion++; }
+        _rosterDialog.Dismiss();
         _syncReady = false;
         _syncInvalidated = true;
         // An in-flight writer still owns its prepared objects. Its revision is

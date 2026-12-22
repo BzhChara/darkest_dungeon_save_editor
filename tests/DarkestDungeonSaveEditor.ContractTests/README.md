@@ -1,5 +1,7 @@
 # Contract test layout
 
+`--roster-edits` checks native roster previews, locks and reinforcement, disease capacity and evolution, personal modifiers, stale inputs, backup and rollback. Its WPF scenario exercises the filtered picker and the preview, back, apply and local refresh flow with an isolated fixture.
+
 `--hero-selection` includes saved roster identity, skin resolution and stat calculations. `--ui-localization` covers the two independent quirk lists. Run `--hero-roster <game-root> <workshop-root> <isolated-profile-copy>` with an installed game to render the Heroes page at three window sizes, exercise every distinct standing pose, and compare the copy's save hashes before and after the check.
 
 `--mod-directories` uses the native C# codec to check required desktop local-path input, optional Workshop input for unmodded profiles, exact game-local root selection, no implicit mods/dlc/external scan, independent official DLC, and rejection of maintenance with missing required configuration. It also runs the missing-Mod load/synchronization and inventory/battle source-binding regressions. `--managed-bridge` checks installation refusal for missing, external and individual-Mod roots without modifying the save. Its direct-only scenario checks stale battle cleanup and interrupted map-only recovery with a configured but empty mods folder.

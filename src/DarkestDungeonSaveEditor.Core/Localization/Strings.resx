@@ -5125,4 +5125,57 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Resolve_4" xml:space="preserve"><value>Master</value></data>
   <data name="Roster_Resolve_5" xml:space="preserve"><value>Champion</value></data>
   <data name="Roster_Resolve_6" xml:space="preserve"><value>Legend</value></data>
+  <data name="Roster_InvalidAmount" xml:space="preserve"><value>Enter a finite value using a decimal point.</value></data>
+  <data name="Roster_Ambiguous" xml:space="preserve"><value>The personal modifier {0} is duplicated or inconsistent. No change was made.</value></data>
+  <data name="Roster_BadCounter" xml:space="preserve"><value>The hero’s next effect number is invalid or already in use.</value></data>
+  <data name="Roster_Unchanged" xml:space="preserve"><value>Change at least one value before previewing.</value></data>
+  <data name="Roster_UnknownQuirk" xml:space="preserve"><value>Cannot check this combination because the active content does not define {0}.</value></data>
+  <data name="Roster_SelectOne" xml:space="preserve"><value>Choose one replacement.</value></data>
+  <data name="Roster_SelectDifferent" xml:space="preserve"><value>Choose a different entry of the same type.</value></data>
+  <data name="Roster_Slots" xml:space="preserve"><value>This combination needs {0} slots. The limit is {1}. Remove another entry first or use Replace.</value></data>
+  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>Disease slots  {0}</value></data>
+  <data name="Roster_QuirkSlots" xml:space="preserve"><value>Positive slots  {0}    Negative slots  {1}</value></data>
+  <data name="Roster_Changed" xml:space="preserve"><value>The hero or related data changed. Select the hero and preview again.</value></data>
+  <data name="Roster_LockLimit" xml:space="preserve"><value>The lock limit for this category was reached or could not be read ({0}).</value></data>
+  <data name="Roster_Evolving" xml:space="preserve"><value>{0} starts with a countdown of {1} {2}.</value></data>
+  <data name="Roster_ExpiryDeath" xml:space="preserve"><value>This trait may kill the hero when it expires.</value></data>
+  <data name="Roster_Curse" xml:space="preserve"><value>This directly changes the selected hero's Crimson Curse. It bypasses treatment requirements, uses no Blood and leaves quest progress unchanged.</value></data>
+  <data name="Roster_RosterLimit" xml:space="preserve"><value>The roster limit of {1} heroes with {0} has been reached.</value></data>
+  <data name="Roster_Singleton" xml:space="preserve"><value>A hero or stagecoach recruit already has the unique trait {0}.</value></data>
+  <data name="Roster_InvalidHp" xml:space="preserve"><value>The resulting maximum HP must be positive and within range.</value></data>
+  <data name="Roster_UnknownHp" xml:space="preserve"><value>The hero's base HP is unavailable. Check the class and equipment before reducing maximum HP.</value></data>
+  <data name="Roster_UnsafeHp" xml:space="preserve"><value>With these quirks and personal modifiers, maximum HP can fall to zero or go out of range when conditions change.</value></data>
+  <data name="Roster_InvalidDamage" xml:space="preserve"><value>Minimum damage cannot exceed maximum damage.</value></data>
+  <data name="Roster_RoundTrip" xml:space="preserve"><value>Roster verification failed. The save was not written.</value></data>
+  <data name="Roster_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Roster_Back" xml:space="preserve"><value>Back to edit</value></data>
+  <data name="Roster_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Roster_AddDisease" xml:space="preserve"><value>Add diseases</value></data>
+  <data name="Roster_AddQuirk" xml:space="preserve"><value>Add quirks</value></data>
+  <data name="Roster_ReplaceQuirk" xml:space="preserve"><value>Replace quirk</value></data>
+  <data name="Roster_ReplaceDisease" xml:space="preserve"><value>Replace disease</value></data>
+  <data name="Roster_RemoveQuirk" xml:space="preserve"><value>Remove quirk</value></data>
+  <data name="Roster_RemoveDisease" xml:space="preserve"><value>Remove disease</value></data>
+  <data name="Roster_Search" xml:space="preserve"><value>Search by ID, name in either language, source or effect</value></data>
+  <data name="Roster_SlotHint" xml:space="preserve"><value>Slots after editing. Some traits take more than one slot.</value></data>
+  <data name="Roster_Lock" xml:space="preserve"><value>Lock</value></data>
+  <data name="Roster_Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="Roster_Reinforce" xml:space="preserve"><value>Reinforce</value></data>
+  <data name="Roster_Reinforced" xml:space="preserve"><value>Reinforced</value></data>
+  <data name="Roster_Weaken" xml:space="preserve"><value>Remove reinforcement</value></data>
+  <data name="Roster_ClearAll" xml:space="preserve"><value>Clear all personal modifiers</value></data>
+  <data name="Roster_ClearStat" xml:space="preserve"><value>Clear this modifier</value></data>
+  <data name="Roster_EditStats" xml:space="preserve"><value>Edit personal modifiers</value></data>
+  <data name="Roster_Correction" xml:space="preserve"><value>{0} personal modifier  {1}</value></data>
+  <data name="Roster_Personal" xml:space="preserve"><value>Personal modifiers</value></data>
+  <data name="Roster_Low" xml:space="preserve"><value>Min damage</value></data>
+  <data name="Roster_High" xml:space="preserve"><value>Max damage</value></data>
+  <data name="Roster_Projected" xml:space="preserve"><value>Estimated hero stats</value></data>
+  <data name="Roster_Current" xml:space="preserve"><value>Current</value></data>
+  <data name="Roster_Adjust" xml:space="preserve"><value>Modifier</value></data>
+  <data name="Roster_Zero" xml:space="preserve"><value>Reset all to zero</value></data>
+  <data name="Roster_InputHint" xml:space="preserve"><value>Enter signed modifiers. Use percentage points for rates. Zero removes only the personal modifier.</value></data>
+  <data name="Roster_Confirm" xml:space="preserve"><value>Review hero changes</value></data>
+  <data name="Roster_Write" xml:space="preserve"><value>Applying these changes will back up and update the current roster.</value></data>
+  <data name="Roster_DiseaseId" xml:space="preserve"><value>Disease ID</value></data>
 </root>

@@ -85,7 +85,10 @@ internal static partial class ContractSuite
                 ("""{"quirks_max_positive":2147483647}""", new(int.MaxValue,5,3)),
                 ("""{"quirks_max_negative":-1}""", new(5,null,3)),
                 ("""{"quirks_max_diseases":1.5}""", new(5,5,null)),
-                ("{ broken", new(null,null,null)), ("[]", new(null,null,null))
+                ("{ broken", new(null,null,null) { LockedPositive = null, LockedNegative = null }),
+                ("[]", new(null,null,null) { LockedPositive = null, LockedNegative = null }),
+                ("""{"quirks_max_locked_positive":1,"quirks_max_locked_negative":0}""",
+                    new(5,5,3) { LockedPositive = 1, LockedNegative = 0 })
             })
             {
                 File.WriteAllText(rules, json);
@@ -159,7 +162,8 @@ internal static partial class ContractSuite
         File.Delete(a);
         File.WriteAllText(z, "{}");
         var missing = HeroClassCatalog.Load(overlayFixture.Content);
-        Assert(missing.InitialQuirkLimits == new HeroInitialQuirkLimits(null,null,null) && missing.Issues.Any(i => i.Contains(a)),
+        Assert(missing.InitialQuirkLimits == new HeroInitialQuirkLimits(null,null,null) { LockedPositive = null, LockedNegative = null } &&
+               missing.Issues.Any(i => i.Contains(a)),
             "A listed missing winning file must not silently uncover its valid baseline.");
 
         Console.WriteLine("PASS: shared quirk limits, six-source queries, whole-file overlays, per-field order and invalid winners.");

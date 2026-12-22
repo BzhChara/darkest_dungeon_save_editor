@@ -43,7 +43,7 @@ public sealed partial class SaveEditService
         }
     }
 
-    private SaveCommitResult CommitInventory(SaveProfile profile, string sessionId, string operation, object details,
+    private SaveCommitResult CommitSingleFile(SaveProfile profile, string sessionId, string operation, object details,
         string target, string encoded, string originalHash, string encodedHash,
         IReadOnlyList<PreparedContentFileFingerprint> manifests, IEnumerable<string?> definitions, Action validate)
     {

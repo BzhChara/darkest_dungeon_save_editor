@@ -9,6 +9,7 @@ public sealed record RecruitedHero(string Id, string Name, string ClassId, Bilin
     HeroResolve? Resolve, double? Stress, int? Skin, IReadOnlyList<RosterQuirk> Quirks, RosterStats Stats, HeroAppearance? Appearance)
 {
     public int? Level => Resolve?.Level;
+    public IReadOnlyDictionary<string, float> Personal { get; internal init; } = new Dictionary<string, float>();
 }
 
 public sealed record HeroResolve(int Level, int Xp, int Floor, int? Next)
@@ -31,7 +32,9 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
     int? ModeId, bool Afflicted, IReadOnlyList<(string Id, bool Locked)> Quirks, IReadOnlyList<string> Trinkets,
     IReadOnlyList<RosterModifier> Effects)
 {
-    internal static IReadOnlyList<RosterEntry> Read(JsonObject root)
+    internal IReadOnlyDictionary<string, float> Personal { get; init; } = new Dictionary<string, float>();
+
+    internal static IReadOnlyList<RosterEntry> Read(JsonObject root, string? onlyHero = null)
     {
         static string String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
         static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
@@ -39,6 +42,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
         if (root["heroes"] is not JsonObject heroes) return entries;
         foreach (var (id, item) in heroes)
         {
+            if (onlyHero != null && id != onlyHero) continue;
             if (item is not JsonObject record || record["hero_file_data"] is not JsonObject file ||
                 file["raw_data"] is not JsonObject data || data["base_root"] is not JsonObject hero ||
                 JsonSupport.ReadInt(hero, "roster.status") == 3 || hero["actor"] is not JsonObject actor) continue;
@@ -52,6 +56,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                     if (value is JsonObject slot && String(slot["id"]) is { Length: > 0 } key)
                         trinkets.Add(key);
             var effects = new List<RosterModifier>();
+            var personal = new Dictionary<string, float>(StringComparer.Ordinal);
             if (actor["buff_group"] is JsonObject buffs)
                 foreach (var (_, value) in buffs)
                 {
@@ -61,7 +66,10 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                         2 => "combat_stat_add", 3 => "combat_stat_multiply", 11 => "resistance", _ => null
                     };
                     if (kind is null) continue;
-                    effects.Add(new(kind, String(buff["stat_sub_type"]),
+                    var key = String(buff["stat_sub_type"]);
+                    if (PersonalStat.All.FirstOrDefault(s => s.Key == key) is { } stat && PersonalStat.Matches(buff, stat))
+                        personal[key] = (float)buff["amount"]!.GetValue<double>();
+                    effects.Add(new(kind, key,
                         buff["amount"] is JsonValue amount && amount.TryGetValue<double>(out var n) ? n : null,
                         JsonSupport.ReadInt(buff, "rule") == 0 ? "always" : "conditional",
                         Flag(buff["is_false_rule"]), ""));
@@ -70,7 +78,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                 hero["m_Stress"] is JsonValue stress && stress.TryGetValue<double>(out var points) && double.IsFinite(points) ? points : null,
                 JsonSupport.ReadInt(actor, "colour_variation"), JsonSupport.ReadInt(hero, "weapon_rank"),
                 JsonSupport.ReadInt(hero, "armour_rank"), JsonSupport.ReadInt(actor, "current_mode_id"),
-                String(hero["affliction_type_id"]).Length != 0, quirks, trinkets, effects));
+                String(hero["affliction_type_id"]).Length != 0, quirks, trinkets, effects) { Personal = personal });
         }
         return entries;
     }
@@ -174,9 +182,17 @@ public sealed class HeroRoster
                 else missingData = true;
             }
             return new RecruitedHero(entry.Id, entry.Name, entry.ClassId, hero?.LocalizedName ?? BilingualContentName.Empty,
-                resolve, entry.Stress, entry.Skin, quirks, RosterStats.Calculate(entry, hero, resolve?.Level, modifiers, missingData), Appearance(entry));
+                resolve, entry.Stress, entry.Skin, quirks, RosterStats.Calculate(entry, hero, resolve?.Level, modifiers, missingData), Appearance(entry))
+                { Personal = entry.Personal };
         }).ToArray();
     }
+
+    internal HeroClassCatalogResult Catalog => _catalog;
+    internal bool Matches(ProfileCatalogState state) => ReferenceEquals(_entries, state.Roster);
+
+    internal RecruitedHero Recalculate(ProfileCatalogState state, JsonObject root, string heroId) =>
+        Load(new CatalogBuild(), state with { Roster = RosterEntry.Read(root, heroId) }, _catalog, _trinkets, this)
+            .Heroes.Single();
 
     private static bool SafeSegment(string name) => name.Length > 0 && name is not ("." or "..") &&
         name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;

@@ -149,7 +149,7 @@ public sealed partial class SaveEditService
         cancellationToken.ThrowIfCancellationRequested();
         var guard = prepared.ContentGuard;
         var details = prepared.Changes.Select(c => new { c.Trinket.Id, c.Preview.RequestedCopies }).ToArray();
-        return CommitInventory(prepared.Profile, prepared.SessionId, "add-trinket",
+        return CommitSingleFile(prepared.Profile, prepared.SessionId, "add-trinket",
             details.Length == 1 ? details[0] : new { trinkets = details },
             prepared.Profile.EstateSavePath, prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,

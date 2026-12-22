@@ -255,6 +255,8 @@ public sealed record HeroInitialQuirkDefinition(
         init => _sourceLabel = value;
     }
     public int? DefinitionLimit { get; init; }
+    internal int? RosterLimit { get; init; }
+    internal int SlotSize { get; init; } = 1;
     internal IReadOnlyList<string> Tags { get; init; } = [];
     internal IReadOnlyList<string> BuffIds { get; init; } = [];
     public bool HasEvolution => Evolution is not null;
@@ -262,6 +264,9 @@ public sealed record HeroInitialQuirkDefinition(
 
 public sealed record HeroInitialQuirkLimits(int? Positive, int? Negative, int? Diseases)
 {
+    // Shared-rule defaults for both lock counters in build 28385.
+    public int? LockedPositive { get; init; } = 3;
+    public int? LockedNegative { get; init; } = 3;
     // Native shared-rule initialization, x64 build 27890, 0x1404E2F06–0x1404E2F1A.
     // A null value means an effective rule could not be resolved, not this default.
     public static HeroInitialQuirkLimits Default { get; } = new(5, 5, 3);

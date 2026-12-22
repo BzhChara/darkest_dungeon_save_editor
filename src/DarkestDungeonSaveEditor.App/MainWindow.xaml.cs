@@ -81,6 +81,8 @@ public partial class MainWindow : Window
         BattleMapPanel.ProfileEditChecking += BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking += BattleMapPanel_ProfileBrowseChecking;
         QuestBoardPanel.SaveEditRequested += QuestBoardPanel_SaveEditRequested;
+        RosterPanel.CanEdit += BattleMapPanel_ProfileBrowseChecking;
+        RosterPanel.EditRequested += EditRosterAsync;
         UpdateCatalogMode();
         StartGameProcessMonitoring();
     }
@@ -149,6 +151,8 @@ public partial class MainWindow : Window
         BattleMapPanel.ProfileEditChecking -= BattleMapPanel_ProfileEditChecking;
         QuestBoardPanel.ProfileBrowseChecking -= BattleMapPanel_ProfileBrowseChecking;
         QuestBoardPanel.SaveEditRequested -= QuestBoardPanel_SaveEditRequested;
+        RosterPanel.CanEdit -= BattleMapPanel_ProfileBrowseChecking;
+        RosterPanel.EditRequested -= EditRosterAsync;
         BattleMapPanel.ClearProfile();
         QuestBoardPanel.DismissTransientUi();
         base.OnClosed(e);

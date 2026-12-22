@@ -1,0 +1,50 @@
+<Window x:Class="DarkestDungeonSaveEditor.App.PersonalStatsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DarkestDungeonSaveEditor.App"
+        Title="{local:Text Roster_Personal}" Icon="Assets/save-editor.ico"
+        Width="864" Height="644" MinWidth="710" MinHeight="460"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Background="{StaticResource AppTextureBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{local:Font Body}" FontSize="14">
+    <Border Margin="8" Background="#D0050505" BorderBrush="{StaticResource GoldDarkBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Background="{StaticResource HeaderBrush}">
+                <TextBlock Style="{StaticResource PageTitleStyle}" FontSize="27" Margin="19,10,19,0"
+                           Text="{local:Text Roster_Personal}"/>
+                <TextBlock x:Name="Hero" Style="{StaticResource KickerTextStyle}" Margin="20,3,20,12"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" Margin="14,12,14,0" VerticalScrollBarVisibility="Auto">
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,7,0">
+                        <ContentControl Style="{StaticResource RedPanelHeaderStyle}" Content="{local:Text Roster_Attributes}"/>
+                        <Grid x:Name="Attributes"/>
+                    </StackPanel>
+                    <StackPanel Margin="7,0,0,0">
+                        <ContentControl Style="{StaticResource RedPanelHeaderStyle}" Content="{local:Text Roster_Resistance}"/>
+                        <Grid x:Name="Resistances"/>
+                    </StackPanel>
+                </UniformGrid>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Margin="20,8,20,0">
+                <TextBlock Text="{local:Text Roster_InputHint}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Problem" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <DockPanel Grid.Row="3" Margin="16,12,16,16" LastChildFill="False">
+                <Button Content="{local:Text Roster_Zero}" Style="{StaticResource GhostButtonStyle}"
+                        Click="Reset_Click" Margin="0"/>
+                <Button Content="{local:Text Roster_Preview}" Style="{StaticResource PrimaryButtonStyle}"
+                        DockPanel.Dock="Right" Click="Accept_Click" IsDefault="True" MinWidth="120" Margin="0"/>
+                <Button Content="{local:Text BattleEncounterSelectionDialog_030}" Style="{StaticResource GhostButtonStyle}"
+                        DockPanel.Dock="Right" IsCancel="True" MinWidth="104" Margin="0,0,10,0"/>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

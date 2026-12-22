@@ -183,7 +183,7 @@ public sealed partial class SaveEditService
             c.Preview.ExistingAmount,
             c.Preview.TargetAmount
         }).ToArray();
-        return CommitInventory(prepared.Profile, prepared.SessionId, "set-quantity-item",
+        return CommitSingleFile(prepared.Profile, prepared.SessionId, "set-quantity-item",
             details.Length == 1 ? details[0] : new { items = details },
             GetQuantityItemTargetPath(prepared.Profile, guard.SaveContext), prepared.EncodedPath,
             prepared.OriginalSha256, prepared.EncodedSha256, guard.ManifestFingerprints,

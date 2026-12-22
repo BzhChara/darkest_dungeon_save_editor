@@ -6,8 +6,10 @@ namespace DarkestDungeonSaveEditor.Core;
 public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, bool HasMissingData,
     IReadOnlyList<string> ConditionalStats)
 {
-    public static IReadOnlyList<string> Resistances { get; } = Array.AsReadOnly(new[]
-        { "stun", "poison", "disease", "death_blow", "move", "bleed", "debuff", "trap" });
+    internal double? EquipmentHp { get; init; }
+
+    public static IReadOnlyList<string> Resistances { get; } =
+        Array.AsReadOnly(PersonalStat.All.Where(s => s.Resistance).Select(s => s.Key).ToArray());
 
     private static readonly (string Field, string Stat)[] Fields =
     [
@@ -39,6 +41,7 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
         }
         Equip(equipment.Weapon, entry.Weapon);
         Equip(equipment.Armour, entry.Armour);
+        double? equipmentHp = values.TryGetValue("max_hp", out var baseHp) ? baseHp : null;
         foreach (var (stat, rate) in hero.Resistances)
         {
             if (stat is "death_blow" or "disease") values[stat] = rate;
@@ -85,6 +88,6 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
                 _ => values[id]
             };
         }
-        return new(values, missingData, conditional.ToArray());
+        return new(values, missingData, conditional.ToArray()) { EquipmentHp = equipmentHp };
     }
 }

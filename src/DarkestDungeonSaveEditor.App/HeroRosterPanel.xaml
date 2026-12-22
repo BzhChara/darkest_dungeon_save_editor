@@ -6,6 +6,10 @@
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              RenderOptions.BitmapScalingMode="HighQuality">
     <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="MapViewStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <!-- The panel keeps its original colors even when a Mod replaces the game interface. -->
         <SolidColorBrush x:Key="PositiveTrait" Color="#C8B46E" />
         <SolidColorBrush x:Key="NegativeTrait" Color="#B11900" />
@@ -62,6 +66,7 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
         <Grid x:Name="Sheet" Visibility="Collapsed" Background="Black">
@@ -123,7 +128,7 @@
                 <Image x:Name="QuirkBand" Style="{StaticResource GameBand}" />
                 <TextBlock Style="{StaticResource SheetHeading}" Text="{local:Text Roster_Quirks}" />
                 <Image x:Name="TraitBackdrop" Grid.Row="1" Stretch="Uniform" IsHitTestVisible="False" />
-                <Grid Grid.Row="1">
+                <Grid x:Name="TraitArea" Grid.Row="1" Background="Transparent">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="41*" />
                         <ColumnDefinition Width="18*" />
@@ -144,6 +149,10 @@
                 <TextBlock Grid.Row="6" Style="{StaticResource SheetHeading}" Text="{local:Text Roster_Diseases}" />
                 <Image x:Name="DiseaseEmblem" Grid.Row="7" Stretch="Uniform" IsHitTestVisible="False" />
                 <ScrollViewer x:Name="Diseases" Grid.Row="7" Style="{StaticResource TraitList}" />
+                <Border x:Name="TraitTitle" Background="Transparent" />
+                <Border x:Name="StatsTitle" Grid.Row="2" Background="Transparent" />
+                <Border x:Name="ResistsTitle" Grid.Row="4" Background="Transparent" />
+                <Border x:Name="DiseasesTitle" Grid.Row="6" Background="Transparent" />
             </Grid>
             <Border Grid.Column="2" Grid.RowSpan="2" BorderThickness="1,0,0,0" BorderBrush="{StaticResource BorderBrush}">
                 <Grid Background="{StaticResource SurfaceInsetBrush}">

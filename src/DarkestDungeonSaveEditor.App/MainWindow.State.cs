@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private void InvalidateCatalog()
     {
         _initialQuirkPicker.Dismiss();
+        _rosterDialog.Dismiss();
         StopProfileSync();
         _battleMapLogTracker.Reset();
         InvalidatePreparedEdit();

@@ -16,6 +16,7 @@ public partial class InitialQuirkSelectionDialog : Window
     private readonly HeroClassCatalogResult _catalog;
     private readonly IReadOnlyList<HeroClassDefinition> _heroClasses;
     private readonly int _resolveLevel;
+    private readonly RosterQuirkSelection? _roster;
     private readonly ObservableCollection<QuirkChoiceRow> _rows = [];
     private ICollectionView? _view;
 
@@ -31,6 +32,14 @@ public partial class InitialQuirkSelectionDialog : Window
         IReadOnlyList<HeroClassDefinition> heroClasses,
         int resolveLevel,
         IReadOnlyCollection<string> selectedQuirkIds)
+        : this(catalog, heroClasses, resolveLevel, selectedQuirkIds, null, "") { }
+
+    internal InitialQuirkSelectionDialog(HeroClassCatalogResult catalog, RosterQuirkSelection roster,
+        string hero, IReadOnlyCollection<string> selected)
+        : this(catalog, [], 0, selected, roster, hero) { }
+
+    private InitialQuirkSelectionDialog(HeroClassCatalogResult catalog, IReadOnlyList<HeroClassDefinition> heroClasses,
+        int resolveLevel, IReadOnlyCollection<string> selectedQuirkIds, RosterQuirkSelection? roster, string hero)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(heroClasses);
@@ -39,11 +48,32 @@ public partial class InitialQuirkSelectionDialog : Window
         _catalog = catalog;
         _heroClasses = heroClasses;
         _resolveLevel = resolveLevel;
+        _roster = roster;
 
         InitializeComponent();
+        if (roster != null)
+        {
+            var old = roster.Replacing;
+            Heading.Text = Title = EditorText.Get(roster.Disease
+                ? old == null ? "Roster_AddDisease" : "Roster_ReplaceDisease"
+                : old == null ? "Roster_AddQuirk" : "Roster_ReplaceQuirk");
+            Subtitle.Text = old == null ? hero : $"{hero}  ·  {EditorText.ContentName(old.Name, old.Id)}";
+            RecruitHint.Visibility = Visibility.Collapsed;
+            ListTitle.Content = EditorText.Get(roster.Disease ? "Roster_Diseases" : "Roster_Quirks");
+            if (roster.Disease)
+            {
+                QuirkGrid.Columns[1].Header = EditorText.Get("Roster_DiseaseId");
+                QuirkGrid.Columns[4].Visibility = Visibility.Collapsed;
+                QuirkGrid.Columns[5].Visibility = Visibility.Collapsed;
+            }
+            Accept.Content = EditorText.Get("Roster_Preview");
+            SearchTextBox.ToolTip = EditorText.Get("Roster_Search");
+            SelectionSummaryTextBlock.ToolTip = EditorText.Get("Roster_SlotHint");
+        }
         EditorNameColumns.Apply(QuirkGrid);
         var selectedIds = selectedQuirkIds.ToHashSet(StringComparer.Ordinal);
         foreach (var group in catalog.InitialQuirks
+                     .Where(quirk => roster == null || quirk.IsDisease == roster.Disease)
                      .GroupBy(quirk => quirk.Id, StringComparer.Ordinal)
                      .OrderBy(group => group.First().Kind)
                      .ThenBy(group => group.First().IsPositive switch
@@ -135,6 +165,8 @@ public partial class InitialQuirkSelectionDialog : Window
         }
 
         var requestedValue = checkBox.IsChecked == true;
+        if (requestedValue && _roster?.Replacing != null)
+            foreach (var other in _rows) other.IsSelected = false;
         row.IsSelected = requestedValue;
         try
         {
@@ -190,8 +222,11 @@ public partial class InitialQuirkSelectionDialog : Window
 
     private void ValidateCurrentSelection() => ValidateSelection(GetSelectedIds());
 
-    private void ValidateSelection(IReadOnlyCollection<string> ids) =>
-        StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(_catalog, _heroClasses, _resolveLevel, ids);
+    private void ValidateSelection(IReadOnlyCollection<string> ids)
+    {
+        if (_roster is not null) _roster.Validate(ids);
+        else StagecoachHeroCandidateFactory.ValidateInitialQuirkSelection(_catalog, _heroClasses, _resolveLevel, ids);
+    }
 
     private string[] GetSelectedIds()
     {
@@ -211,7 +246,7 @@ public partial class InitialQuirkSelectionDialog : Window
             // Selected rows stay enabled so an invalid selection can always be removed.
             var reason = row.IsSelected
                 ? selectionUnavailableReason
-                : GetUnavailableReason([.. selectedIds, row.Id]);
+                : GetUnavailableReason(_roster?.Replacing != null ? [row.Id] : [.. selectedIds, row.Id]);
             row.SetAvailability(
                 row.IsSelected || string.IsNullOrWhiteSpace(reason),
                 CompactRowReason(CombineReasons(row.ContextReason, reason)));
@@ -258,6 +293,13 @@ public partial class InitialQuirkSelectionDialog : Window
 
     private void UpdateSelectionSummary()
     {
+        if (_roster != null)
+        {
+            var ids = GetSelectedIds();
+            SelectionSummaryTextBlock.Text = _roster.Summary(ids);
+            Accept.IsEnabled = ids.Length != 0;
+            return;
+        }
         var positiveCount = _rows.Count(row =>
             row.IsSelected && row.Definition.IsPositive == true);
         var negativeCount = _rows.Count(row =>

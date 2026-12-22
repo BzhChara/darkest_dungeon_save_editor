@@ -4,6 +4,16 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class StagecoachHeroCandidateFactory
 {
+    internal static JsonObject NewQuirkState(int remaining) => new()
+    {
+        ["is_new"] = true,
+        ["is_locked"] = false,
+        ["mission_count"] = 0,
+        ["replaces_quirk"] = 0,
+        ["replaces_quirk_viewed"] = false,
+        ["evolution_duration_remaining"] = remaining
+    };
+
     private static JsonObject BuildCandidate(
         string heroClass,
         string name,
@@ -19,15 +29,7 @@ public static partial class StagecoachHeroCandidateFactory
         var quirkMap = new JsonObject();
         foreach (var quirk in quirks)
         {
-            quirkMap[quirk.Definition.Id] = new JsonObject
-            {
-                ["is_new"] = true,
-                ["is_locked"] = false,
-                ["mission_count"] = 0,
-                ["replaces_quirk"] = 0,
-                ["replaces_quirk_viewed"] = false,
-                ["evolution_duration_remaining"] = quirk.EvolutionDurationRemaining
-            };
+            quirkMap[quirk.Definition.Id] = NewQuirkState(quirk.EvolutionDurationRemaining);
         }
 
         return new JsonObject

@@ -41,6 +41,21 @@ public partial class ThemedDialog : Window
         new ThemedDialog(owner, message, title, ThemedDialogKind.Warning, isConfirmation: true)
             .ShowDialog() == true;
 
+    internal static bool ConfirmEdit(MainWindow owner, ProfileSelectionDialog active, string message, string title,
+        bool editable, out bool back)
+    {
+        back = false;
+        if (owner.CloseRequested) return false;
+        var dialog = new ThemedDialog(owner, message, title, ThemedDialogKind.Warning, isConfirmation: true);
+        dialog.ConfirmButton.Content = EditorText.Get("Roster_Apply");
+        if (editable) dialog.CancelButton.Content = EditorText.Get("Roster_Back");
+        var confirmed = active.Show(dialog);
+        back = editable && dialog._declined;
+        return confirmed;
+    }
+
+    private bool _declined;
+
     internal static void ShowMessage(
         Window owner,
         string message,
@@ -108,5 +123,9 @@ public partial class ThemedDialog : Window
 
     private void Confirm_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 
-    private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        _declined = true;
+        DialogResult = false;
+    }
 }

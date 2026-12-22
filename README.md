@@ -52,7 +52,11 @@ One preview covers all selected rows. Applying writes the previewed changes toge
 
 ### Recruited heroes
 
-**Heroes** displays living members of the saved roster in town and on expeditions. Select a portrait to see that hero's saved skin, quirks, diseases, equipped stats and resistances. Hover over either level badge to see resolve XP or the pips above the standing hero to see stress. Extra positive and negative quirks scroll independently. This page is read-only. Use **Stagecoach** to generate new candidates.
+**Heroes** displays living members of the saved roster in town and on expeditions. Select a portrait to see that hero's saved skin, quirks, diseases, equipped stats and resistances. Hover over either level badge to see resolve XP or the pips above the standing hero to see stress. Extra positive and negative quirks scroll independently. Use **Stagecoach** to generate new candidates.
+
+- Right-click an empty area or heading in Quirks or Diseases to add entries. Right-click a specific entry to replace or remove it. You can also lock or unlock a positive quirk and reinforce or undo reinforcement on a negative quirk. Diseases have no lock command.
+- Right-click a stat or resistance to edit personal modifiers. Enter the desired modifier, including its sign. For example, changing speed from +2 to +5 adds three more points. Enter percentage changes in percentage points. Zero removes the editor's modifier for that stat. Resetting all modifiers preserves game effects, equipment, current HP and class definitions.
+- Each operation has its own preview. Check the selected hero, changes, projected stats and any disease countdown before applying. You can return to the picker or value form without writing. Applying backs up the profile and updates only `persist.roster.json` for this operation.
 
 The sheet uses the installed game's interface artwork. Hero classes and skins follow the active content order. Hover over a stat to see whether it excludes conditional effects or may have missing data. These values describe the character sheet before a particular skill and target are chosen.
 

@@ -60,6 +60,7 @@ internal static partial class ContractSuite
         await RunUpgradeReferenceContractsAsync(runRoot, codec);
         await RunInitialHpConditionContractsAsync(runRoot, codec);
         await RunTownEventContractsAsync(Path.Combine(runRoot, "town-events"));
+        await VerifyRosterEditsAsync(Path.Combine(runRoot, "roster-edits"));
         await RunOfficialModUpdateContractsAsync(Path.Combine(runRoot, "official-mod-update"));
 
         if (includeBattle)
@@ -149,6 +150,7 @@ internal static partial class ContractSuite
             await VerifyMissingModLoadUiAsync(modLoadFixture);
             await VerifyEditorLocalizationUiAsync(repositoryRoot, runRoot);
             await VerifySelectionAndMenuAsync(runRoot);
+            await VerifyRosterEditUiAsync(Path.Combine(runRoot, "roster-edit-ui"));
             var desktop = BuildContractFixture(repositoryRoot);
             await SeedSyncFixtureAsync(desktop);
             await VerifyDesktopNativeWorkflowAsync(desktop);

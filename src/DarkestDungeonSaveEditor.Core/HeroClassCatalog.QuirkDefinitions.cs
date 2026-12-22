@@ -195,6 +195,8 @@ public static partial class HeroClassCatalog
             quirk.AllSources)
         {
             DefinitionLimit = definitionLimit,
+            RosterLimit = quirk.RosterLimit,
+            SlotSize = quirk.SlotSize,
             Tags = quirk.Tags
         };
     }
@@ -302,6 +304,7 @@ public static partial class HeroClassCatalog
                 ReadJsonStringList(item, "buffs"),
                 ReadJsonStringArray(item, "tags"),
                 ReadJsonInt(item, "roster_limit"),
+                ReadJsonInt(item, "slot_size") ?? 1,
                 evolution,
                 source,
                 Path.GetFullPath(path),

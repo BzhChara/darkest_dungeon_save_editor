@@ -1,0 +1,342 @@
+using System.Reflection;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using DarkestDungeonSaveEditor.App;
+
+internal static partial class ContractSuite
+{
+    public static async Task RunRosterEditsAsync(string repository)
+    {
+        var root = Path.Combine(repository, "artifacts", "roster-edits-" + Guid.NewGuid().ToString("N"));
+        Console.WriteLine($"Artifacts: {root}");
+        await VerifyRosterEditsAsync(root);
+        await RunWpfContractsAsync(() => VerifyRosterEditUiAsync(Path.Combine(root, "ui")));
+    }
+
+    private static async Task VerifyRosterEditsAsync(string root)
+    {
+        var f = await BuildTownEventFixtureAsync(root);
+        var codec = DsonSaveCodec.CreateNative();
+        var game = f.Content.Sources[0].Directory;
+        AddRosterEquipmentStats(game);
+        var profile = f.Content.Profile;
+        var live = Path.Combine(profile.ProfileDirectory, "persist.roster.json");
+        var rules = WriteMultiMash(game, "shared/roster.rules.json",
+            """{"quirks_max_locked_positive":1,"quirks_max_locked_negative":1,"quirks_max_negative":3}""");
+        WriteMultiMash(game, "shared/buffs/roster.buffs.json", """
+            {"buffs":[
+              {"id":"always_half","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":-0.5,
+               "rule_type":"always","is_false_rule":false},
+              {"id":"light_half","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":-0.5,
+               "rule_type":"lightabove","is_false_rule":false,"rule_data":{"float":35}},
+              {"id":"light_loss","stat_type":"combat_stat_add","stat_sub_type":"max_hp","amount":-30,
+               "rule_type":"lightabove","is_false_rule":false,"rule_data":{"float":35}}]}
+            """);
+        WriteMultiMash(game, "shared/quirk/roster.quirk_library.json", """
+            {"quirks":[
+              {"id":"ill","is_positive":false,"is_disease":true,"buffs":[]},
+              {"id":"curse","is_positive":false,"is_disease":true,"slot_size":3,"tags":["vampire"],
+               "evolution_duration_min":61,"evolution_duration_max":61,"evolution_causes_death":true,"buffs":[]},
+              {"id":"extra","is_positive":true,"buffs":[]},
+              {"id":"half","is_positive":true,"buffs":["always_half"]},
+              {"id":"sun","is_positive":true,"buffs":["light_half"]},
+              {"id":"sun_flat","is_positive":true,"buffs":["light_loss"]},
+              {"id":"limited","is_positive":true,"roster_limit":1,"buffs":[]},
+              {"id":"full","is_positive":true,"roster_limit":1,"buffs":[]},
+              {"id":"conflict","is_positive":true,"buffs":[],"incompatible_quirks":["event_positive"]}]}
+            """);
+        var seed = f.Saves["persist.roster.json"];
+        static JsonObject Hero(JsonObject doc) => JsonSupport.RequireObject(doc, "base_root","heroes","1",
+            "hero_file_data","raw_data","base_root");
+        var initial = Hero(seed);
+        var heroes = JsonSupport.RequireObject(seed, "base_root", "heroes");
+        JsonSupport.RequireObject(heroes,"2","hero_file_data","raw_data","base_root","quirks")["limited"] =
+            new JsonObject { ["is_locked"] = false };
+        heroes["3"] = heroes["1"]!.DeepClone();
+        var unknown = JsonSupport.RequireObject(heroes,"3","hero_file_data","raw_data","base_root");
+        unknown["armour_rank"] = 99;
+        unknown["quirks"]!["full"] = new JsonObject { ["is_locked"] = false };
+        initial["quirks"]!["singleton"]!["mission_count"] = 7;
+        initial["quirks"]!["singleton"]!["evolution_duration_remaining"] = 3;
+        var native = JsonNode.Parse("""
+            {"stat_type":11,"stat_sub_type":"bleed","id":"townFlagellationBleedDebuff","source":10,
+             "duration":-1,"duration_type":"after_turn","rule":0,"amount":-0.25}
+            """)!;
+        initial["actor"]!["buff_group"]!["1"] = native.DeepClone();
+        await codec.EncodeAsync(WriteMultiMash(root, "roster-input.json", seed.ToJsonString()), live, null);
+        var build = new CatalogBuild();
+        var catalog = build.LoadHeroes(f.Content);
+        var trinkets = build.LoadTrinkets(f.Content).Trinkets;
+        var guard = ProfileCatalogContentFingerprint.Capture(f.Content.Sources);
+        var files = ProfileFilesHash(profile.ProfileDirectory);
+        var unchanged = File.ReadAllBytes(live);
+        var service = f.Service;
+        async Task<JsonObject> ReadAsync()
+        {
+            var path = Path.Combine(root, Guid.NewGuid().ToString("N") + ".json");
+            await codec.DecodeAsync(live, path);
+            return JsonSupport.ReadObject(path);
+        }
+
+        async Task<PreparedRosterEdit> Preview(RosterEdit edit)
+        {
+            var doc = await ReadAsync();
+            var state = new ProfileCatalogState(f.Content, "", ProfileCatalogSnapshotReader.CaptureHashes(profile), DateTime.UtcNow)
+            {
+                Roster = RosterEntry.Read(doc["base_root"]!.AsObject()), ContentFingerprint = guard
+            };
+            var roster = HeroRoster.Load(build, state, catalog, trinkets);
+            var before = File.ReadAllBytes(live);
+            var result = await service.PrepareRosterEditAsync(state, roster, edit);
+            Assert(before.SequenceEqual(File.ReadAllBytes(live)), "Preview modified the live roster.");
+            return result;
+        }
+
+        async Task Apply(RosterEdit edit)
+        {
+            var prepared = await Preview(edit);
+            var before = File.ReadAllBytes(live);
+            var result = await service.CommitAsync(prepared);
+            var saved = RosterEntry.Read((await ReadAsync())["base_root"]!.AsObject()).Single(h => h.Id == edit.HeroId);
+            Assert(saved.Quirks.SequenceEqual(prepared.Preview.After.Quirks.Select(q => (q.Id, q.Locked))) &&
+                saved.Personal.SequenceEqual(prepared.Preview.After.Personal), "Preview order differs from the saved sheet.");
+            Assert(File.ReadAllBytes(live).SequenceEqual(File.ReadAllBytes(prepared.File.EncodedPath)) &&
+                Directory.EnumerateFiles(result.BackupDirectory, "persist.roster.json", SearchOption.AllDirectories)
+                    .Any(p => before.SequenceEqual(File.ReadAllBytes(p))), "Commit must use the verified proposal and back up the displaced roster.");
+        }
+
+        async Task Reject(Func<Task> work, string label)
+        {
+            var before = File.ReadAllBytes(live);
+            Exception? failure = null;
+            try { await work(); }
+            catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { failure = e; }
+            Assert(failure != null && before.SequenceEqual(File.ReadAllBytes(live)), "Expected refusal or rollback: " + label);
+        }
+
+        var add = new RosterEdit("1", RosterAction.Add, Additions: ["event_positive","extra"]);
+        var prepared = await Preview(add);
+        Assert(unchanged.SequenceEqual(File.ReadAllBytes(live)) && !Directory.Exists(Path.Combine(root, "backups")),
+            "A cancelled preview left a backup or changed the save.");
+        await Preview(new("1", RosterAction.Add, Additions: ["sun"]));
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["half","sun"])), "zero max HP in bright light");
+        await Reject(() => Preview(new("3", RosterAction.Personal, Changes: new Dictionary<string,float>
+            { ["max_hp"] = -1000 })), "negative HP with missing armour");
+        await Preview(new("3", RosterAction.Personal, Changes: new Dictionary<string,float> { ["speed_rating"] = 1 }));
+        await Preview(new("1", RosterAction.Add, Additions: ["limited"]));
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["full"])), "living holder fills roster limit");
+        await Reject(() => Preview(new("2", RosterAction.Add, Additions: ["extra"])), "dead hero");
+        File.AppendAllText(rules," ");
+        await Reject(() => service.CommitAsync(prepared), "definition changed");
+        File.WriteAllText(rules, File.ReadAllText(rules).TrimEnd());
+        service.AfterTargetReplace = _ => throw new InvalidOperationException("Injected failure");
+        await Reject(() => service.CommitAsync(prepared), "post-write failure");
+        service.AfterTargetReplace = null;
+        var stale = await Preview(add);
+        await Apply(add);
+        await Reject(() => service.CommitAsync(stale), "stale selection");
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["conflict"])), "conflict");
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["extra"])), "duplicate");
+        await Apply(new("1", RosterAction.Lock, "extra"));
+        await Reject(() => Preview(new("1", RosterAction.Lock, "event_positive")), "positive lock cap");
+        await Apply(new("1", RosterAction.Lock, "singleton"));
+        await Reject(() => Preview(new("1", RosterAction.Lock, "vampire")), "negative lock cap");
+        var locked = Hero(await ReadAsync())["quirks"]!["singleton"]!;
+        Assert(locked["mission_count"]!.GetValue<int>() == 7 && locked["is_locked"]!.GetValue<bool>() &&
+            locked["evolution_duration_remaining"]!.GetValue<int>() == 3, "Reinforcement must only change is_locked.");
+        await Apply(new("1", RosterAction.Unlock, "singleton"));
+        await Apply(new("1", RosterAction.Replace, "event_positive", ["conflict"]));
+        await Apply(new("1", RosterAction.Add, Additions: ["ill"]));
+        await Reject(() => Preview(new("1", RosterAction.Lock, "ill")), "cannot lock disease");
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["curse"])), "insufficient slots");
+        var curseEdit = new RosterEdit("1", RosterAction.Replace, "ill", ["curse"]);
+        var curse = await Preview(curseEdit);
+        Assert(curse.Preview.Warnings.Count == 3 && curse.Preview.Warnings.Contains(EditorText.Get("Roster_Curse")) &&
+            curse.Preview.Warnings.Contains(EditorText.Get("Roster_ExpiryDeath")), "Missing curse, death or duration warning.");
+        await Apply(curseEdit);
+        Assert(Hero(await ReadAsync())["quirks"]!["curse"]!["evolution_duration_remaining"]!.GetValue<int>() == 61,
+            "Curse countdown was not initialized.");
+        await Apply(new("1", RosterAction.Remove, "curse"));
+        await Apply(new("1", RosterAction.Remove, "extra"));
+        var unique = await Preview(new("1", RosterAction.Replace, "singleton", ["event_unique"]));
+        Assert(unique.TownHash != null && unique.Preview.Warnings.Count > 0, "Singleton warning missing.");
+        var townPath = Path.Combine(profile.ProfileDirectory, "persist.town.json");
+        var town = File.ReadAllBytes(townPath);
+        File.AppendAllText(townPath, " ");
+        await Reject(() => service.CommitAsync(unique), "recruit pool changed");
+        File.WriteAllBytes(townPath, town);
+
+        static RosterEdit Stats(Dictionary<string, float> amounts) => new("1", RosterAction.Personal, Changes: amounts);
+        await Apply(new("1", RosterAction.Add, Additions: ["sun_flat"]));
+        await Preview(Stats(new() { ["max_hp"] = -9 }));
+        await Reject(() => Preview(Stats(new() { ["max_hp"] = -10 })), "dangerous personal HP with conditional loss");
+        await Apply(new("1", RosterAction.Remove, "sun_flat"));
+        var all = PersonalStat.All.ToDictionary(stat => stat.Key, stat => stat.Scale == 100 ? 0.075f : 2f);
+        await Reject(() => Preview(Stats(new() { ["max_hp"] = float.NaN })), "nonfinite");
+        await Reject(() => Preview(Stats(new() { ["max_hp"] = -1000 })), "negative max HP");
+        await Reject(() => Preview(Stats(new() { ["damage_low"] = 10 })), "reversed damage range");
+        await Reject(() => Preview(Stats(new() { ["speed_rating"] = 0 })), "empty changes");
+        foreach (var stat in PersonalStat.All)
+            foreach (var x in new[] { -0.125f, 0.07f, 12f, float.Epsilon, float.MaxValue })
+                Assert(PersonalStatsDialog.TryAmount(RosterPresentation.Input(stat, x), stat, out var y) && x == y,
+                    "Display units must round-trip to the original modifier.");
+        await Apply(Stats(all));
+        var edit = await Preview(Stats(new() { ["speed_rating"] = -3 }));
+        Assert(edit.Preview.Before.Personal.Count == 16 && edit.Preview.After.Personal["speed_rating"] == -3,
+            "Personal corrections must remain independent.");
+        await service.CommitAsync(edit);
+        var actor = Hero(await ReadAsync())["actor"]!;
+        Assert(actor["buff_group"]!.AsObject().Count == 17 && actor["buff_group_next_guid"]!.GetValue<int>() == 18,
+            "A repeated edit must preserve the record number.");
+        await Apply(Stats(all.Keys.ToDictionary(k => k, _ => 0f)));
+        var final = await ReadAsync();
+        var remaining = Hero(final)["actor"]!["buff_group"]!.AsObject();
+        Assert(remaining.Count == 1 && JsonNode.DeepEquals(remaining["1"],native) &&
+            JsonNode.DeepEquals(final["base_root"]!["heroes"]!["2"],seed["base_root"]!["heroes"]!["2"]) &&
+            JsonNode.DeepEquals(Hero(final)["actor"]!["current_hp"],initial["actor"]!["current_hp"]),
+            "Reset changed a native buff, another hero or current HP.");
+        var after = ProfileFilesHash(profile.ProfileDirectory);
+        Assert(files.Keys.Where(k => files[k] != after[k]).SequenceEqual(["persist.roster.json"]), "Unexpected write target.");
+        Console.WriteLine("PASS: independent roster edits, locks, evolving diseases, personal modifiers, backup and rollback.");
+    }
+
+    private static void AddRosterEquipmentStats(string game)
+    {
+        var path = Path.Combine(game, "heroes/progression/progression.info.darkest");
+        var body = File.ReadAllText(path)
+            .Replace(".name blade0", ".name blade0 .dmg 8 16 .atk 0% .crit 4% .spd 5")
+            .Replace(".name blade1", ".name blade1 .dmg 8 16 .atk 0% .crit 4% .spd 5")
+            .Replace(".hp 40", ".hp 40 .def 15% .prot 0");
+        File.WriteAllText(path, body + "\nresistances: .stun 40% .poison 30% .bleed 30% .disease 30% .death_blow 67% .move 50% .debuff 40% .trap 20%\n");
+    }
+
+    private static async Task VerifyRosterEditUiAsync(string root)
+    {
+        var f = await BuildTownEventFixtureAsync(root);
+        var game = f.Content.Sources[0].Directory;
+        AddRosterEquipmentStats(game);
+        var board = f.Saves["persist.quest.json"];
+        board["base_root"]!["quests"]!["0"] = BoardTestQuest("old_event_quest");
+        await DsonSaveCodec.CreateNative().EncodeAsync(WriteMultiMash(root, "ui-quest.json", board.ToJsonString()),
+            Path.Combine(f.Content.Profile.ProfileDirectory, "persist.quest.json"), null);
+        WriteMultiMash(game, "shared/quirk/ill.quirk_library.json",
+            """{"quirks":[{"id":"roster_disease","is_positive":false,"is_disease":true,"buffs":[]}]}""");
+        var locations = new SaveEditorLocations(root, Path.Combine(root, "ui-work"), Path.Combine(root, "ui-backups"));
+        bool running = false;
+        var window = new MainWindow(Path.Combine(root, "language.json"), locations, () => running)
+        {
+            ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = -20000,
+            WindowStartupLocation = WindowStartupLocation.Manual
+        };
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var view = window.RosterPanel;
+        var ticker = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        var seen = new HashSet<Window>();
+        int dialogs = 0;
+        Exception? failure = null;
+        ticker.Tick += (_, _) =>
+        {
+            var dialog = Application.Current.Windows.Cast<Window>().FirstOrDefault(w => w != window && w.IsVisible);
+            if (dialog == null || !seen.Add(dialog)) return;
+            try
+            {
+                ++dialogs;
+                if (dialog is PersonalStatsDialog stats && dialogs is 1 or 3 or 5)
+                {
+                    var hp = stats.Attributes.Children.OfType<TextBox>().First();
+                    var speed = stats.Attributes.Children.OfType<TextBox>().ElementAt(3);
+                    if (dialogs == 3) Assert(hp.Text == "-500" && speed.Text == "7", "Invalid HP must preserve the draft.");
+                    if (dialogs == 5) Assert(speed.Text == "7", "Back must preserve the draft.");
+                    hp.Text = dialogs == 1 ? "-500" : "0";
+                    speed.Text = dialogs == 5 ? "8" : "7";
+                    if (dialogs == 3) RenderContractWindow(stats, new Size(864, 644), Path.Combine(root, "stats.png"));
+                    typeof(PersonalStatsDialog).GetMethod("Accept_Click", flags)!.Invoke(stats, [stats, new RoutedEventArgs()]);
+                    Assert(!stats.IsVisible, "Valid personal input was refused.");
+                }
+                else if (dialog is ThemedDialog invalid && dialogs == 2)
+                {
+                    Assert(invalid.MessageTextBlock.Text == EditorText.Get("Roster_InvalidHp"), "Missing HP validation.");
+                    invalid.ConfirmButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                else if (dialog is ThemedDialog confirm && dialogs is 4 or 6)
+                {
+                    Assert(confirm.MessageTextBlock.Text.Contains(dialogs == 4 ? "+7" : "+8") &&
+                        confirm.MessageTextBlock.Text.Contains(dialogs == 4 ? "5 → 12" : "5 → 13"),
+                        "Preview does not match requested speed: " + confirm.MessageTextBlock.Text);
+                    if (dialogs == 4) RenderContractWindow(confirm, new Size(640, 460), Path.Combine(root, "preview.png"));
+                    (dialogs == 4 ? confirm.CancelButton : confirm.ConfirmButton).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                else if (dialog is ThemedDialog pending && dialogs == 7)
+                {
+                    Assert(pending.MessageTextBlock.Text.Contains(EditorText.Get("Roster_Reinforce")),
+                        "Expected the reinforcement preview.");
+                    running = true;
+                    typeof(MainWindow).GetMethod("CheckGameProcess", flags)!.Invoke(window, null);
+                    Assert(!pending.IsVisible, "Starting the game must dismiss the roster preview.");
+                }
+                else throw new InvalidOperationException("Unexpected modal " + dialog.Title +
+                    (dialog is ThemedDialog notice ? notice.MessageTextBlock.Text : ""));
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+                if (dialog.IsVisible) dialog.Close();
+            }
+        };
+        try
+        {
+            window.Show();
+            window.RosterTab.IsSelected = true;
+            await (Task)typeof(MainWindow).GetMethod("StartProfileSyncAsync", flags)!.Invoke(window,
+                [f.Content, DsonSaveCodec.CreateNative(), game, null, Path.Combine(game, "mods"), locations])!;
+            window.UpdateLayout();
+            var hero = view.SelectedHero!;
+            var catalog = (HeroClassCatalogResult)typeof(MainWindow).GetField("_heroCatalog", flags)!.GetValue(window)!;
+            var picker = new InitialQuirkSelectionDialog(catalog, new(catalog, hero, true, null), hero.Name, []);
+            Assert(picker.QuirkGrid.Items.Count > 0 && picker.QuirkGrid.Items.Cast<object>().All(item =>
+                ((HeroInitialQuirkDefinition)item.GetType().GetProperty("Definition")!.GetValue(item)!).IsDisease),
+                "Disease picker contains ordinary quirks.");
+            RenderContractWindow(picker, new Size(1220,740), Path.Combine(root, "diseases.png"));
+            using (var diseases = new QuirkDialogSession(picker))
+            {
+                await diseases.ToggleAsync("roster_disease");
+                Assert(picker.Accept.IsEnabled && diseases.SelectedIds().SequenceEqual(["roster_disease"]),
+                    "Disease selection should enable preview.");
+            }
+            using (var replace = new QuirkDialogSession(new InitialQuirkSelectionDialog(catalog,
+                new(catalog, hero, false, hero.Quirks.First(q => q.Id == "singleton")), hero.Name, [])))
+            {
+                Assert(!replace.Box("singleton").IsEnabled, "Replacement must differ from the original.");
+                await replace.ToggleAsync("event_positive");
+                await replace.ToggleAsync("event_unique");
+                Assert(!replace.Box("event_positive").IsChecked!.Value &&
+                    replace.SelectedIds().SequenceEqual(["event_unique"]), "Replacement must select exactly one entry.");
+            }
+            var first = ((Panel)view.NegativeQuirks.Content).Children.OfType<DockPanel>().First();
+            Assert(first.ContextMenu.Items.Count == 3 && view.TraitArea.ContextMenu.Items.Count == 1 &&
+                view.Diseases.ContextMenu.Items.Count == 1 && view.StatsTitle.ContextMenu.Items.Count == 2,
+                "Wrong roster context commands.");
+            var before = ProfileFilesHash(f.Content.Profile.ProfileDirectory);
+            ticker.Start();
+            await (Task)typeof(MainWindow).GetMethod("EditRosterAsync", flags)!.Invoke(window,
+                [new RosterCommand(hero, RosterAction.Personal, Focus: "speed_rating")])!;
+            if (failure != null) throw failure;
+            Assert(dialogs == 6 && view.SelectedHero?.Id == hero.Id && view.SelectedHero.Personal["speed_rating"] == 8,
+                $"Expected Back, then one applied preview and a refreshed hero. Dialog count: {dialogs}.");
+            var after = ProfileFilesHash(f.Content.Profile.ProfileDirectory);
+            Assert(before.Keys.Where(k => before[k] != after[k]).SequenceEqual(["persist.roster.json"]) &&
+                Directory.GetFiles(locations.BackupDirectory, "persist.roster.json", SearchOption.AllDirectories).Length == 1,
+                "Back should create no backup and Apply should create one.");
+            var refreshed = view.SelectedHero!;
+            await (Task)typeof(MainWindow).GetMethod("EditRosterAsync", flags)!.Invoke(window,
+                [new RosterCommand(refreshed, RosterAction.Lock, refreshed.Quirks.Single(q => q.Id == "singleton"))])!;
+            if (failure != null) throw failure;
+            Assert(dialogs == 7 && after.OrderBy(p => p.Key).SequenceEqual(
+                    ProfileFilesHash(f.Content.Profile.ProfileDirectory).OrderBy(p => p.Key)) &&
+                Directory.GetFiles(locations.BackupDirectory, "persist.roster.json", SearchOption.AllDirectories).Length == 1,
+                "The dismissed preview must leave no write or additional backup.");
+            Console.WriteLine("PASS: roster WPF menus, filtered picker, preview, draft, apply, local refresh and game launch.");
+        }
+        finally { ticker.Stop(); window.Close(); }
+    }
+}

@@ -30,13 +30,17 @@ public static partial class HeroClassCatalog
                 limits = new HeroInitialQuirkLimits(
                     ReadLimit("quirks_max_positive", limits.Positive),
                     ReadLimit("quirks_max_negative", limits.Negative),
-                    ReadLimit("quirks_max_diseases", limits.Diseases));
+                    ReadLimit("quirks_max_diseases", limits.Diseases))
+                {
+                    LockedPositive = ReadLimit("quirks_max_locked_positive", limits.LockedPositive),
+                    LockedNegative = ReadLimit("quirks_max_locked_negative", limits.LockedNegative)
+                };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             {
-                // This unreadable slot could set any of the three fields. Later
+                // This unreadable slot could set any of the fields. Later
                 // valid fields may establish values again, just as native ordering does.
-                limits = new HeroInitialQuirkLimits(null, null, null);
+                limits = new HeroInitialQuirkLimits(null, null, null) { LockedPositive = null, LockedNegative = null };
                 issues.Add($"Failed to read shared quirk limits '{file.Path}': {ex.Message}");
             }
         }

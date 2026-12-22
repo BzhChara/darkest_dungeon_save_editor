@@ -41,11 +41,13 @@ public static partial class StagecoachHeroCandidateFactory
         return selected;
     }
 
-    private static void ValidateSelectedQuirks(HeroClassCatalogResult catalog, IReadOnlyList<HeroInitialQuirkDefinition> selected)
+    internal static void ValidateSelectedQuirks(HeroClassCatalogResult catalog, IReadOnlyList<HeroInitialQuirkDefinition> selected,
+        int existingCount = 0)
     {
         var hashes = new HashSet<uint>();
-        foreach (var quirk in selected)
+        for (var index = 0; index < selected.Count; index++)
         {
+            var quirk = selected[index];
             if (string.IsNullOrWhiteSpace(quirk.Id))
                 throw new InvalidOperationException(EditorText.Get("StagecoachHeroCandidateFactory_Quirks_001"));
             if (!hashes.Add(NativeResourceIdentity.HashCString(quirk.Id)))
@@ -54,6 +56,8 @@ public static partial class StagecoachHeroCandidateFactory
             {
                 throw new InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_Quirks_005", quirk.Id));
             }
+            // Already saved traits keep their current state. They need no generation support.
+            if (index < existingCount) continue;
             var canWriteWithPreviewLimitCheck =
                 quirk.WriteStatus == HeroInitialQuirkWriteStatus.RequiresSaveContext &&
                 quirk.DefinitionLimit is > 0;
@@ -85,7 +89,7 @@ public static partial class StagecoachHeroCandidateFactory
 
         for (var leftIndex = 0; leftIndex < selected.Count; leftIndex++)
         {
-            for (var rightIndex = leftIndex + 1; rightIndex < selected.Count; rightIndex++)
+            for (var rightIndex = Math.Max(existingCount, leftIndex + 1); rightIndex < selected.Count; rightIndex++)
             {
                 var left = selected[leftIndex];
                 var right = selected[rightIndex];

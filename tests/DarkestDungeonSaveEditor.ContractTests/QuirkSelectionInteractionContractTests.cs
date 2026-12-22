@@ -190,6 +190,7 @@ internal static partial class ContractSuite
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private readonly Dictionary<string, CheckBox> _boxes = new(StringComparer.Ordinal);
         public InitialQuirkSelectionDialog Window { get; }
+        public QuirkDialogSession(InitialQuirkSelectionDialog window) => Window = window;
         public QuirkDialogSession(HeroClassCatalogResult catalog, HeroClassDefinition hero, int level, string[] ids) =>
             Window = new InitialQuirkSelectionDialog(catalog, hero, level, ids);
         public QuirkDialogSession(HeroClassCatalogResult catalog, HeroClassDefinition[] heroes, int level, string[] ids) =>

@@ -32,6 +32,9 @@ public partial class HeroRosterPanel : UserControl
     private string? _selection;
     private bool _dirty;
     internal HeroRoster? Source { get; private set; }
+    internal event Func<RosterCommand, Task>? EditRequested;
+    internal event Func<bool>? CanEdit;
+    internal RecruitedHero? SelectedHero => (HeroesList.SelectedItem as Row)?.Hero;
     internal Task ArtworkReady { get; private set; } = Task.CompletedTask;
 
     public HeroRosterPanel()
@@ -65,6 +68,8 @@ public partial class HeroRosterPanel : UserControl
         _baseImages.Clear();
         HeroesList.ItemsSource = null;
         Sheet.DataContext = null;
+        TraitTitle.ContextMenu = TraitArea.ContextMenu = DiseasesTitle.ContextMenu = Diseases.ContextMenu =
+            StatsTitle.ContextMenu = ResistsTitle.ContextMenu = null;
         Standing.Source = null;
         GuildHeader.Background = null;
         PositiveQuirks.Content = NegativeQuirks.Content = Diseases.Content = null;
@@ -136,8 +141,8 @@ public partial class HeroRosterPanel : UserControl
             Standing.Source = null;
             MissingArt.Visibility = Visibility.Collapsed;
             ShowStress(row.Hero.Stress);
-            ShowTraits(row.Hero.Quirks);
-            ShowStats(row.Hero.Stats);
+            ShowTraits(row.Hero);
+            ShowStats(row.Hero);
             var files = row.Hero.Appearance;
             var token = request.Token;
             var header = await Task.Run(() => files?.GuildHeader is string path ? HeroArtwork.Image(path) : null, token);
@@ -187,8 +192,11 @@ public partial class HeroRosterPanel : UserControl
         }
     }
 
-    private void ShowTraits(IReadOnlyList<RosterQuirk> traits)
+    private void ShowTraits(RecruitedHero hero)
     {
+        var traits = hero.Quirks;
+        TraitTitle.ContextMenu = TraitArea.ContextMenu = TraitMenu(hero, false);
+        DiseasesTitle.ContextMenu = Diseases.ContextMenu = TraitMenu(hero, true);
         void Populate(ScrollViewer list, IEnumerable<RosterQuirk> items, string brush)
         {
             bool right = list == NegativeQuirks;
@@ -199,12 +207,13 @@ public partial class HeroRosterPanel : UserControl
                 var line = new DockPanel
                 {
                     Margin = new Thickness(7, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center,
-                    ToolTip = q.Locked ? $"{text} · {EditorText.Get("Roster_Locked")}" : text
+                    Background = Brushes.Transparent, ContextMenu = TraitMenu(hero, q.Disease, q),
+                    ToolTip = q.Locked ? $"{text} · {EditorText.Get(q.Positive == false ? "Roster_Reinforced" : "Roster_Locked")}" : text
                 };
                 if (q.Locked && !q.Disease)
                 {
                     var icon = new Image { Width = 14, Height = 14, Margin = new Thickness(3, 0, 3, 0),
-                        Source = BaseImage("shared/character/lockquirk.png") };
+                        Source = BaseImage(right ? "shared/character/seriousquirk.png" : "shared/character/lockquirk.png") };
                     DockPanel.SetDock(icon, right ? Dock.Right : Dock.Left);
                     line.Children.Add(icon);
                 }
@@ -236,17 +245,12 @@ public partial class HeroRosterPanel : UserControl
         rows.Height = list.ActualHeight * rows.Rows / visible;
     }
 
-    private void ShowStats(RosterStats stats)
+    private void ShowStats(RecruitedHero hero)
     {
+        var stats = hero.Stats;
+        StatsTitle.ContextMenu = ResistsTitle.ContextMenu = PersonalMenu(hero, null);
         Attributes.Children.Clear();
         Resistances.Children.Clear();
-        string Value(string key, double scale = 1, string format = "0")
-        {
-            if (!stats.Values.TryGetValue(key, out double v)) return "–";
-            var number = key is "max_hp" or "damage_low" or "damage_high"
-                ? Math.Ceiling((float)v) : Math.Round(v * scale, 3);
-            return (number == 0 ? 0 : number).ToString(format, CultureInfo.InvariantCulture);
-        }
         // The base sheet fills the left column first. Resistance names use the
         // original game colors and their own icons. Both sections have four rows.
         FrameworkElement Cell(string label, string key, string value, bool resistance = false)
@@ -256,7 +260,12 @@ public partial class HeroRosterPanel : UserControl
             if (stats.ConditionalStats.Contains(key) || (key == "damage_low" && stats.ConditionalStats.Contains("damage_high")))
                 tip += "\n" + EditorText.Get("Roster_Conditional");
             if (stats.HasMissingData) tip += "\n" + EditorText.Get("Roster_MissingData");
-            var cell = new DockPanel { Margin = new Thickness(10, 0, 10, 0), ToolTip = tip };
+            foreach (var stat in RosterPresentation.ForCell(key))
+                if (hero.Personal.TryGetValue(stat.Key, out var amount))
+                    tip += "\n" + EditorText.Format("Roster_Correction", EditorText.Get(stat.Label),
+                        RosterPresentation.Amount(stat, amount));
+            var cell = new DockPanel { Margin = new Thickness(10, 0, 10, 0), ToolTip = tip,
+                Background = Brushes.Transparent, ContextMenu = PersonalMenu(hero, key) };
             var number = new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center, Foreground = Ink("StatText"),
                 Margin = new Thickness(4, 0, 0, 0) };
             DockPanel.SetDock(number, Dock.Right);
@@ -279,23 +288,17 @@ public partial class HeroRosterPanel : UserControl
             if (right is not null) line.Children.Add(right);
             section.Children.Add(line);
         }
-        string range = stats.Values.ContainsKey("damage_low") && stats.Values.ContainsKey("damage_high")
-            ? Value("damage_low") + "–" + Value("damage_high") : "–";
-        AddRow(Attributes, Cell("Roster_Hp", "max_hp", Value("max_hp")),
-            Cell("Roster_Acc", "attack_rating", Value("attack_rating", 100, "+0.##;-0.##;+0")));
-        AddRow(Attributes, Cell("Roster_Dodge", "defense_rating", Value("defense_rating", 100, "0.##")),
-            Cell("Roster_Crit", "crit_chance", Value("crit_chance", 100, "0.0'%'")));
-        AddRow(Attributes, Cell("Roster_Prot", "protection_rating", Value("protection_rating", 100, "0'%'")),
-            Cell("Roster_Damage", "damage_low", range));
-        AddRow(Attributes, Cell("Roster_Speed", "speed_rating", Value("speed_rating")));
-
-        string[] keys = ["Roster_Stun", "Roster_Poison", "Roster_Disease", "Roster_Death",
-            "Roster_Move", "Roster_Bleed", "Roster_Debuff", "Roster_Trap"];
-        FrameworkElement Resistance(int index)
+        FrameworkElement Field(int index)
         {
-            string id = RosterStats.Resistances[index];
-            return Cell(keys[index], id, Value(id, 100, "0'%'"), resistance: true);
+            var stat = PersonalStat.All[index];
+            return Cell(stat.Label, stat.Key, RosterPresentation.Value(stats, stat), stat.Resistance);
         }
-        for (int i = 0; i < 4; i++) AddRow(Resistances, Resistance(i), Resistance(i + 4));
+        string range = stats.Values.ContainsKey("damage_low") && stats.Values.ContainsKey("damage_high")
+            ? RosterPresentation.Value(stats, PersonalStat.All[6]) + "–" + RosterPresentation.Value(stats, PersonalStat.All[7]) : "–";
+        AddRow(Attributes, Field(0), Field(4));
+        AddRow(Attributes, Field(1), Field(5));
+        AddRow(Attributes, Field(2), Cell("Roster_Damage", "damage_low", range));
+        AddRow(Attributes, Field(3));
+        for (int i = 8; i < 12; i++) AddRow(Resistances, Field(i), Field(i + 4));
     }
 }

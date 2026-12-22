@@ -32,7 +32,7 @@ public static partial class StagecoachHeroCandidateFactory
         return ValidateMaxHpState(heroClassId, baseHp, flatTotal, percentageTotal, generationModifiers);
     }
 
-    private static void ValidateAllReachableMaxHpStates(
+    internal static void ValidateAllReachableMaxHpStates(
         string heroClassId,
         double baseHp,
         IReadOnlyList<HeroMaxHpModifier> modifiers)
