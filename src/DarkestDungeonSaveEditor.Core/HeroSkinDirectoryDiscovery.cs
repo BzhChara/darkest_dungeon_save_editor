@@ -46,7 +46,7 @@ internal static class HeroSkinDirectoryDiscovery
             .Order(StringComparer.Ordinal).ToArray();
     }
 
-    internal static int Count(string heroId, IReadOnlyList<ContentFileCandidate> directories,
+    internal static string[] Slots(string heroId, IReadOnlyList<ContentFileCandidate> directories,
         IReadOnlyList<ActiveContentSource> sources)
     {
         var prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(sources);
@@ -64,9 +64,9 @@ internal static class HeroSkinDirectoryDiscovery
         // Return-path mode 0 merges immediate directory names with strncmp
         // (0x140247C90), not the file overlay's case-insensitive path keys.
         // Exact duplicate names share a slot across root/DLC/Mod mounts;
-        // Pack_<id>_C and pack_<id>_C retain distinct slots. Only the range is
-        // needed here; no provider bytes or letter-based numbers are selected.
+        // Pack_<id>_C and pack_<id>_C retain distinct slots. The texture for
+        // each slot is a separate file open, including when skins are replaced.
         return eligible.Select(candidate => Path.GetFileName(candidate.Path))
-            .Distinct(StringComparer.Ordinal).Count();
+            .Distinct(StringComparer.Ordinal).ToArray();
     }
 }

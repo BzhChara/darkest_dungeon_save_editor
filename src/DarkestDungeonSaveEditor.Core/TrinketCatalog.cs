@@ -200,6 +200,9 @@ public static class TrinketCatalog
                     sourcesFor(id))
                 {
                     QuestUses = questUses,
+                    SetId = ReadSetId(entry),
+                    BuffIds = buffRequirements.Where(value => value.ValueKind == JsonValueKind.String)
+                        .Select(value => value.GetString()!).ToArray(),
                     TriggerLimit = triggerLimit,
                     // Keep event reward metadata on the same admitted entry as
                     // the counters. Re-reading the first raw ID can revive an
@@ -257,6 +260,13 @@ public static class TrinketCatalog
             AllSources = candidates.SelectMany(candidate => candidate.AllSources)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
         };
+    }
+
+    // An undecodable optional set name cannot disqualify a file of ordinary trinkets.
+    private static uint? ReadSetId(JsonElement entry)
+    {
+        try { return NativeResourceIdentity.HashCString(NativeJsonReader.ReadString(entry, "set_id")); }
+        catch (InvalidOperationException) { return null; }
     }
 
     private static string ReadString(JsonElement value, string name)

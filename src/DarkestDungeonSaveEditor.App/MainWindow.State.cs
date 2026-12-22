@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         if (EventGrid is not null) EventGrid.SelectedItem = null;
         _selectedInitialQuirkIds = [];
         _heroCatalog = null;
+        RosterPanel?.SetRoster(null);
         _trinketStorage = null;
         _raidInventoryStorage = null;
         _activeContentSnapshot = null;
@@ -172,10 +173,10 @@ public partial class MainWindow : Window
     {
         if (CatalogTabs is null || BattleMapPanel is null) return;
         var busy = IsBusy;
-        var isBattleTab = CatalogTabs.SelectedIndex == BattleTabIndex;
+        var isPanel = BattleTab?.IsSelected == true || RosterTab?.IsSelected == true;
         PathInputsBorder.IsEnabled = !busy && !_gameRunning;
         CatalogTabs.IsEnabled = !busy;
-        SearchTextBox.IsEnabled = !busy && !isBattleTab;
+        SearchTextBox.IsEnabled = !busy && !isPanel;
         BattleMapPanel.IsEnabled = !busy && _syncReady && !_gameRunning;
         QuestBoardPanel.IsEnabled = BattleMapPanel.IsEnabled && _catalogProfileDirectory is not null;
         UpdateQuestBoardMode();
@@ -268,13 +269,13 @@ public partial class MainWindow : Window
         var isItemTab = CatalogTabs.SelectedIndex == 0;
         var isEventTab = CatalogTabs.SelectedIndex == EventTabIndex;
         var isHeroTab = CatalogTabs.SelectedIndex == HeroTabIndex;
-        var isBattleTab = CatalogTabs.SelectedIndex == BattleTabIndex;
+        var isPanel = BattleTab?.IsSelected == true || RosterTab?.IsSelected == true;
         // Keep the filter and amount fields aligned across items, trinkets and events.
         CatalogValueLabelColumn.Width = isHeroTab ? GridLength.Auto : new GridLength(110);
         CatalogValueColumn.Width = isHeroTab ? new GridLength(2, GridUnitType.Star) : new GridLength(116);
         CatalogValueColumn.MinWidth = isHeroTab ? 190 : 116;
-        CatalogToolsPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
-        CatalogActionPanel.Visibility = isBattleTab ? Visibility.Collapsed : Visibility.Visible;
+        CatalogToolsPanel.Visibility = isPanel ? Visibility.Collapsed : Visibility.Visible;
+        CatalogActionPanel.Visibility = isPanel ? Visibility.Collapsed : Visibility.Visible;
         UpdateSelectionSummary();
         PreviewButton.ToolTip = CurrentCatalogGrid is null ? null : EditorText.Get("MultiSelection_Hint");
         PreviewButton.Content = isEventTab ? EditorText.Get("TownEvent_Preview") : isHeroTab
@@ -283,8 +284,8 @@ public partial class MainWindow : Window
                 ? EditorText.Get("MainWindow_State_010")
                 : EditorText.Get("MainWindow_State_011");
         CopiesLabel.Text = isItemTab ? EditorText.Get("MainWindow_State_012") : EditorText.Get("MainWindow_State_013");
-        CopiesLabel.Visibility = isHeroTab || isBattleTab || isEventTab ? Visibility.Collapsed : Visibility.Visible;
-        CopiesTextBox.Visibility = isHeroTab || isBattleTab || isEventTab ? Visibility.Collapsed : Visibility.Visible;
+        CopiesLabel.Visibility = isHeroTab || isPanel || isEventTab ? Visibility.Collapsed : Visibility.Visible;
+        CopiesTextBox.Visibility = isHeroTab || isPanel || isEventTab ? Visibility.Collapsed : Visibility.Visible;
         HeroLevelLabel.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         HeroLevelComboBox.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         HeroLevelComboBox.IsEnabled = isHeroTab &&
@@ -292,7 +293,7 @@ public partial class MainWindow : Window
             _heroIds.Count > 0;
         InitialQuirksButton.Visibility = isHeroTab ? Visibility.Visible : Visibility.Collapsed;
         ShowUnusedItemsCheckBox.Visibility = isItemTab ? Visibility.Visible :
-            isHeroTab || isBattleTab ? Visibility.Collapsed : Visibility.Hidden;
+            isHeroTab || isPanel ? Visibility.Collapsed : Visibility.Hidden;
         ShowUnusedItemsCheckBox.IsEnabled = isItemTab && _allItems.Count > 0 && CatalogTabs.IsEnabled;
         ShowUnusedItemsCheckBox.Content =
             EditorText.Format("MainWindow_State_014", _allItems.Count(item => item.IsHiddenByDefault));

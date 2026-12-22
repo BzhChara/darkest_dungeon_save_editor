@@ -365,6 +365,14 @@ public partial class MainWindow : Window
                     var checkMap = state.BattleMapArtworkFingerprint != _catalogBattleMapArtworkFingerprint;
                     var map = await mapTask;
                     var checkDefinitions = contentChanged || map?.RebuiltDefinitions == true;
+                    var roster = RosterPanel.Source;
+                    if (contentChanged || changedFiles.Contains("persist.roster.json") || roster is null)
+                    {
+                        var classes = heroTask?.Result ?? _heroCatalog!;
+                        var accessories = trinketTask?.Result.Trinkets ?? _allTrinkets;
+                        roster = await Task.Run(() => HeroRoster.Load(build, state, classes, accessories, roster), token);
+                        if (!CanContinue()) continue;
+                    }
                     await Task.Run(() => read.Validate(token, checkDefinitions, checkBoard, checkMap), token);
                     if (!CanContinue()) continue;
 
@@ -381,6 +389,7 @@ public partial class MainWindow : Window
                     _allItems = snapshot.QuantityItems.Items;
                     _raidInventoryStorage = snapshot.QuantityItems.RaidStorage;
                     QuestBoardPanel.SynchronizeProfile(snapshot.QuestBoard, snapshot.QuestBoardCatalog, reloadBoardImages);
+                    RosterPanel.SetRoster(roster);
                     if (snapshot.QuestBoard is { } board && (contentChanged || sceneChanged ||
                         changedFiles.Contains("persist.quest.json") || changedFiles.Contains("persist.progression.json")))
                     {

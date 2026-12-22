@@ -75,7 +75,7 @@ internal static partial class ContractSuite
         try
         {
             window.Show();
-            ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+            ((TabItem)window.FindName("BattleTab")).IsSelected = true;
             typeof(MainWindow).GetField("_catalogProfileDirectory", flags)!.SetValue(window, snapshot.ProfileDirectory);
             typeof(MainWindow).GetField("_syncReady", flags)!.SetValue(window, true);
             typeof(MainWindow).GetMethod("UpdateEnabledState", flags)!.Invoke(window, null);

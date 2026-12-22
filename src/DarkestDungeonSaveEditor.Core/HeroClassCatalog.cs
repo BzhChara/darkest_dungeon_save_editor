@@ -32,7 +32,8 @@ public static partial class HeroClassCatalog
         {
             sourceFiles.Add(new SourceFiles(source, EnumerateSourceFiles(source, enabledDlcPrefixes, issues)));
         }
-        var skinDirectories = activeContent.Sources.SelectMany(source =>
+        var skinDirectories = activeContent.Sources.OrderBy(s => s, Comparer<ActiveContentSource>.Create(ContentFileOverlay.ComparePriority))
+            .SelectMany(source =>
             HeroSkinDirectoryDiscovery.Enumerate(source, enabledDlcPrefixes, issues)
                 .Select(path => new ContentFileCandidate(source, path))).ToArray();
 
@@ -79,12 +80,15 @@ public static partial class HeroClassCatalog
         var sharedRuleFiles = ResolveFiles(sourceFiles, files => files.SharedRuleFiles, "Shared rules", issues);
         var initialQuirkLimits = ReadInitialQuirkLimits(sharedRuleFiles, issues);
 
+        var skins = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var file in heroFiles)
         {
             try
             {
-                var candidate = ReadHeroInfo(file, HeroSkinDirectoryDiscovery.Count(
-                    ReadHeroClassId(file.Path, HeroInfoSuffix), skinDirectories, activeContent.Sources));
+                var id = ReadHeroClassId(file.Path, HeroInfoSuffix);
+                var slots = HeroSkinDirectoryDiscovery.Slots(id, skinDirectories, activeContent.Sources);
+                skins[id] = slots;
+                var candidate = ReadHeroInfo(file, slots.Length);
                 if (!candidates.TryGetValue(candidate.Id, out var classCandidates))
                 {
                     classCandidates = [];
@@ -312,6 +316,7 @@ public static partial class HeroClassCatalog
             .Select(heroClass => heroClass with
             {
                 LocalizedName = localization.GetHeroClassName(heroClass.Id),
+                SkinFolders = skins[heroClass.Id],
                 LocalizedSource = ContentSourceLabelFormatter.Create(
                     heroClass.Source,
                     heroClass.AllSources,
@@ -327,6 +332,7 @@ public static partial class HeroClassCatalog
                 return BuildInitialQuirk(quirk, verifiedQuirks, buffsByHash, knownBuffHashes) with
                 {
                     LocalizedName = localization.GetQuirkName(quirk.Id),
+                    BuffIds = quirk.BuffIds,
                     LocalizedSource = ContentSourceLabelFormatter.Create(
                         quirk.Source,
                         quirk.AllSources,
@@ -346,6 +352,11 @@ public static partial class HeroClassCatalog
             issues)
         {
             InitialQuirkLimits = initialQuirkLimits,
+            RosterBuffs = buffsByHash.Where(pair => !pair.Value.HasInvalidNativeString)
+                .ToDictionary(pair => pair.Key, pair => pair.Value.StatType is "combat_stat_add" or "combat_stat_multiply" or "resistance"
+                    ? new RosterModifier(pair.Value.StatType, pair.Value.StatSubType,
+                        pair.Value.Amount, pair.Value.RuleType, pair.Value.IsFalseRule == true, pair.Value.RuleString)
+                    : null),
             RandomInitialQuirks = quirkCandidates.Select(quirk => BuildInitialQuirk(
                 quirk with { Id = NativeJsonReader.CString(quirk.Id) }, verifiedQuirks, buffsByHash, knownBuffHashes)).ToArray(),
             RandomInitialQuirksComplete = quirkReads.CanProveAbsence &&

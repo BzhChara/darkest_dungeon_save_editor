@@ -130,6 +130,7 @@ public static partial class HeroClassCatalog
             CampingSkillsComplete = campingSkillsComplete,
             CombatSkillSelection = selected.SkillSelection,
             Equipment = CreateEquipmentDefinition(selected),
+            Resistances = selected.Resistances,
             CombatSkillLevels = selected.CombatSkillLevels.ToDictionary(
                 pair => pair.Key,
                 pair => (IReadOnlyList<int>)pair.Value.ToArray(),
@@ -237,6 +238,12 @@ public static partial class HeroClassCatalog
             else if (kind == "generation")
             {
                 builder.UpdateGeneration(body, path);
+            }
+            else if (kind == "resistances")
+            {
+                foreach (var id in RosterStats.Resistances)
+                    if (NativeDarkestReader.ReadFloat(body, "." + id) is { } value)
+                        builder.Resistances[id] = value;
             }
             else if (kind == "armour")
             {

@@ -542,7 +542,7 @@ internal static partial class ContractSuite
             ReadStyleSetter(tabItemStyle, "VerticalContentAlignment") == "Stretch" &&
             tabHeaderPresenter.Attribute("HorizontalAlignment")?.Value == "Center" &&
             tabHeaderPresenter.Attribute("VerticalAlignment")?.Value == "Center" &&
-            catalogTabHeaderPanel.Descendants(presentationNamespace + "ColumnDefinition").Count() == 5 &&
+            catalogTabHeaderPanel.Descendants(presentationNamespace + "ColumnDefinition").Count() == 6 &&
             catalogTabHeaderPanel.Descendants(presentationNamespace + "ColumnDefinition").All(column => column.Attribute("Width")?.Value == "*") &&
             catalogTabHeaderPanel.Attribute("Margin")?.Value == "0,0,0,5" &&
             !tabItemStyle.Descendants(presentationNamespace + "Trigger")
@@ -550,10 +550,11 @@ internal static partial class ContractSuite
             mainWindowXaml.Descendants(presentationNamespace + "TabItem").Take(4)
                 .Select(tabItem => tabItem.Elements().Single())
                 .SequenceEqual(new[] { itemGridElement, trinketGridElement, eventGridElement, heroGridElement }) &&
-            mainWindowXaml.Descendants(presentationNamespace + "TabItem").Skip(4).Single()
+            ReadNamedMainElement("TabItem", "BattleTab")
                 .Elements(presentationNamespace + "Grid").Single().Elements().Select(element => element.Name.LocalName)
-                .SequenceEqual(new[] { "BattleMapView", "QuestBoardPreview" }),
-            "The four catalogs plus the town/raid workspace must share the full width equally, keep their headers centered, and avoid wrapping the catalog grids in nested borders.");
+                .SequenceEqual(new[] { "BattleMapView", "QuestBoardPreview" }) &&
+            ReadNamedMainElement("TabItem", "RosterTab").Elements().Single().Name.LocalName == "HeroRosterPanel",
+            "The four catalogs, town/raid workspace and roster must share the full width with centered headers.");
         var catalogTabHeaders = mainWindowXaml
             .Descendants(presentationNamespace + "TabItem")
             .Select(tab => tab.Attribute("Header")?.Value)
@@ -561,7 +562,7 @@ internal static partial class ContractSuite
         var showUnusedItemsCheckBox = ReadNamedMainElement("CheckBox", "ShowUnusedItemsCheckBox");
         Assert(
             catalogTabHeaders.SequenceEqual(
-                new[] { "物品", "饰品", "事件", "人物", "战斗" },
+                new[] { "物品", "饰品", "事件", "马车", "人物", "战斗" },
                 StringComparer.Ordinal) &&
             showUnusedItemsCheckBox.Attribute("Checked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&
             showUnusedItemsCheckBox.Attribute("Unchecked")?.Value == "ShowUnusedItemsCheckBox_Changed" &&

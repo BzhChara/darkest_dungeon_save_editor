@@ -874,7 +874,7 @@ internal static partial class ContractSuite
         try
         {
             window.Show();
-            ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+            ((TabItem)window.FindName("BattleTab")).IsSelected = true;
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var editHandler = typeof(MainWindow).GetMethod("QuestBoardPanel_SaveEditRequested", flags)!;

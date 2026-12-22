@@ -65,5 +65,6 @@ public partial class MainWindow
         UpdateInventoryIdentityWarning();
         BattleMapPanel.RefreshLanguage();
         QuestBoardPanel.RefreshLanguage();
+        RosterPanel.RefreshLanguage();
     }
 }

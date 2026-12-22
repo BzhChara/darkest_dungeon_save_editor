@@ -231,6 +231,7 @@ internal static partial class ContractSuite
                     VerifyTownEventPreviewWarningsUi(window, runRoot);
                     RenderContractElement(languageButton.ContextMenu, new Size(240, 164), Path.Combine(runRoot, $"language-menu-{language}.png"));
                     var tabs = (TabControl)window.FindName("CatalogTabs");
+                    VerifyRosterOverflow(window, runRoot);
                     for (var index = 1; index < tabs.Items.Count; index++)
                     {
                         tabs.SelectedIndex = index;

@@ -17,7 +17,6 @@ public partial class MainWindow : Window
 {
     private const int EventTabIndex = 2;
     private const int HeroTabIndex = 3;
-    private const int BattleTabIndex = 4;
     private const int TitleLogoFrameWidth = 320;
     private const int TitleLogoFrameHeight = 100;
     private const int TitleLogoFrameColumns = 10;

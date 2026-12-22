@@ -467,7 +467,7 @@ internal static partial class ContractSuite
         try
         {
             window.Show();
-            ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+            ((TabItem)window.FindName("BattleTab")).IsSelected = true;
             await (Task)Call("StartProfileSyncAsync", initial.Content, f.Codec, f.GameRoot, f.WorkshopRoot, f.LocalModDirectory, locations)!;
             ((DispatcherTimer)Get("_gameProcessPoll")!).Stop();
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
@@ -482,7 +482,7 @@ internal static partial class ContractSuite
             {
                 tabs.SelectedIndex = 0;
                 window.UpdateLayout();
-                tabs.SelectedIndex = 4;
+                ((TabItem)window.FindName("BattleTab")).IsSelected = true;
                 window.UpdateLayout();
                 await Dispatcher.Yield(DispatcherPriority.ContextIdle);
                 Call("UpdateEnabledState");

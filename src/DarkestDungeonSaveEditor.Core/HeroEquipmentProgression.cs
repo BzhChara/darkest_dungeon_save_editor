@@ -5,7 +5,10 @@ namespace DarkestDungeonSaveEditor.Core;
 // Raw invalid HP still participates in content identity. Named nonfinite values
 // keep fingerprints serializable without changing the separate generation guard.
 internal sealed record HeroEquipmentRank(int Rank, byte RequirementCode,
-    [property: JsonNumberHandling(JsonNumberHandling.AllowNamedFloatingPointLiterals)] double? Hp, string Name = "");
+    [property: JsonNumberHandling(JsonNumberHandling.AllowNamedFloatingPointLiterals)] double? Hp, string Name = "")
+{
+    internal IReadOnlyDictionary<string, double> Stats { get; init; } = new Dictionary<string, double>();
+}
 
 internal sealed record HeroEquipmentDefinition(
     IReadOnlyList<HeroEquipmentRank> Weapon, IReadOnlyList<HeroEquipmentRank> Armour);

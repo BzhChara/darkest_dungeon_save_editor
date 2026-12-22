@@ -1,0 +1,324 @@
+using System.Windows.Controls;
+using System.Windows.Threading;
+using DarkestDungeonSaveEditor.App;
+
+internal static partial class ContractSuite
+{
+    private static void VerifyRosterHeaderAlignment(HeroRosterPanel view)
+    {
+        var left = view.GuildHeader.TranslatePoint(default, view).X;
+        var right = left + view.GuildHeader.ActualWidth;
+        var bandLeft = view.StatColumn.TranslatePoint(default, view).X;
+        var rosterLeft = view.HeroesList.TranslatePoint(default, view).X;
+        Assert(Math.Abs(left - bandLeft) < 1 && Math.Abs(view.GuildHeader.ActualWidth - view.StatColumn.ActualWidth) < 1 &&
+               Math.Abs(right - rosterLeft) < 2,
+            $"The hero banner ({left}–{right}) must cover the panel from {bandLeft} to the roster ({rosterLeft}).");
+    }
+
+    private static void VerifyRosterOverflow(MainWindow window, string root)
+    {
+        window.RosterTab.IsSelected = true;
+        FlushLanguageBindings();
+        var content = QueryContent(Path.Combine(root, "roster-counts"), []);
+        var view = window.RosterPanel;
+        var build = new CatalogBuild();
+        foreach (var (pos, neg) in new[] { (5, 5), (6, 6), (12, 5), (5, 9) })
+        {
+            var definitions = Enumerable.Range(0, pos + neg + 1).Select(i =>
+                new HeroInitialQuirkDefinition("trait_" + i, i < pos, 0, i == pos + neg, null, [], [],
+                    HeroInitialQuirkKind.Natural, false, HeroInitialQuirkWriteStatus.Direct, "", "", "", [])).ToArray();
+            var catalog = new HeroClassCatalogResult("", [0], [], [], definitions, [], []);
+            var entry = new RosterEntry("1", "Name", "test", 0, 130, 0, 0, 0, null, false,
+                definitions.Select(d => (d.Id, false)).ToArray(), [], []);
+            var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
+                { Roster = [entry] };
+            view.SetRoster(HeroRoster.Load(build, state, catalog, []));
+            window.UpdateLayout();
+            FlushLanguageBindings();
+            VerifyRosterHeaderAlignment(view);
+            var top = view.PositiveQuirks;
+            var bottom = view.NegativeQuirks;
+            var diseases = view.Diseases;
+            Assert(view.StressPips.Children.Count == 10 &&
+                view.StressPips.TranslatePoint(default, view).X < view.StatColumn.TranslatePoint(default, view).X,
+                "The ten stress pips belong on the portrait side only.");
+            Assert(top.ActualHeight == bottom.ActualHeight && Math.Abs(top.ActualWidth - bottom.ActualWidth) <= 1 &&
+                top.ActualHeight > 0 && view.QuirkBand.ActualWidth == view.DiseaseBand.ActualWidth &&
+                top.TranslatePoint(new Point(top.ActualWidth, 0), view).X < bottom.TranslatePoint(default, view).X &&
+                (top.ComputedVerticalScrollBarVisibility == Visibility.Visible) == (pos > 5) &&
+                (bottom.ComputedVerticalScrollBarVisibility == Visibility.Visible) == (neg > 5) &&
+                bottom.TranslatePoint(new Point(0, bottom.ActualHeight), view).Y < diseases.TranslatePoint(default, view).Y &&
+                Math.Abs(top.ScrollableHeight - (pos - 5) * top.ActualHeight / 5) < 1 &&
+                Math.Abs(bottom.ScrollableHeight - (neg - 5) * bottom.ActualHeight / 5) < 1,
+                $"The two lists each fit five entries. Only excess entries scroll ({pos} + {neg}).");
+            var longer = pos > 5 ? top : bottom;
+            longer.ScrollToBottom();
+            FlushLanguageBindings();
+            Assert(longer.VerticalOffset == longer.ScrollableHeight &&
+                (longer == top ? bottom : top).VerticalOffset == 0 && diseases.VerticalOffset == 0,
+                "Scrolling one list must not displace the other traits or the diseases.");
+        }
+        view.SetRoster(null);
+    }
+
+    private static void VerifyRosterReading(string root)
+    {
+        int[] levels = [0, 2, 8, 14, 24, 36, 48];
+        Assert(HeroResolve.Read(0, levels) is { Level: 0, Progress: 0 } &&
+               HeroResolve.Read(31, levels) is { Level: 4, Next: 36 } current &&
+               Math.Abs(current.Progress - 7d / 12) < 1e-8 &&
+               HeroResolve.Read(36, levels) is { Level: 5, Progress: 0 } &&
+               HeroResolve.Read(48, levels) is { Level: 6, Next: null, Progress: 1 } &&
+               HeroResolve.Read(52, levels) is { Level: 6, Next: null, Progress: 1 } &&
+               HeroResolve.Read(10, [0, 5, 15]) is { Level: 1, Progress: .5 } &&
+               HeroResolve.Read(null, levels) is null && HeroResolve.Read(1, []) is null,
+            "Resolve bars use the active level interval and remain full at the highest level.");
+        var fixture = HeroSelectionContent(Path.Combine(root, "roster-read"), "local");
+        var overlay = fixture.Source;
+        var game = fixture.Content.Sources.Single(source => source.Kind == "base").Directory;
+        const string portrait = "heroes/selection/selection_C/selection_portrait_roster.png";
+        const string header = "heroes/selection/selection_guild_header.png";
+        WriteMultiMash(game, header, "base guild header");
+        SelectionResource(fixture, header, "class artwork");
+        WriteMultiMash(game, "heroes/selection/selection_A/selection_portrait_roster.png", "base A");
+        WriteMultiMash(game, portrait, "base C");
+        SelectionResource(fixture, portrait, "mod C");
+        SelectionResource(fixture, "shared/character/characterpanel_frames.png", "incompatible character sheet");
+        SelectionResource(fixture, "shared/character/character.layout.darkest", "character_layout: .hero_pos 10000 10000");
+        SelectionResource(fixture, "heroes/selection/selection.override.darkest",
+            "weapon: .name blade .dmg 8 16 .atk 0% .crit 4% .spd 5\narmour: .name coat .hp 25 .def 15% .prot 0\n" +
+            "resistances: .stun 40% .disease 30% .death_blow 67%\n");
+        SelectionResource(fixture, "shared/buffs/roster.buffs.json", """
+            {"buffs":[{"id":"pair_hp","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":0.2,"rule_type":"always"},
+                      {"id":"outside_panel","stat_type":"stress_dmg_received_percent","amount":0.1,"rule_type":"always"}]}
+            """);
+        SelectionResource(fixture, "shared/quirk/roster.quirk_library.json", """
+            {"quirks":[{"id":"known","is_positive":true,"buffs":["outside_panel"]},
+                       {"id":"partial","is_positive":true,"buffs":["absent"]}]}
+            """);
+        SelectionResource(fixture, "trinkets/roster.entries.trinkets.json", """
+            {"entries":[{"id":"piece_a","set_id":"pair","buffs":[]},{"id":"piece_b","set_id":"pair","buffs":[]},
+                        {"id":"invalid_set","set_id":"\uD800","buffs":["pair_hp"]}]}
+            """);
+        SelectionResource(fixture, "trinkets/roster.sets.trinkets.json", """
+            {"sets":[{"id":"pair","buffs":["absent"]},{"id":"pair","buffs":["pair_hp"]}]}
+            """);
+        var raw = JsonNode.Parse("""
+            {"heroes":{"71":{"hero_file_data":{"raw_data":{"base_root":{
+              "actor":{"name":"Same","colour_variation":1,"current_mode_id":1781460143,"buff_group":{
+                 "9":{"stat_type":2,"stat_sub_type":"damage_low","amount":4,"rule":0},
+                 "10":{"stat_type":11,"stat_sub_type":"death_blow","amount":0.3,"rule":0}}},
+              "roster.status":1,"heroClass":"selection","resolveXp":0,"m_Stress":12.5,"weapon_rank":0,"armour_rank":0,
+              "quirks":{"missing":{"is_locked":true}}}}}},
+              "72":{"hero_file_data":{"raw_data":{"base_root":{"actor":{"name":"Same","colour_variation":0},
+              "heroClass":"selection","roster.status":0,"resolveXp":0}}}},
+              "73":{"hero_file_data":{"raw_data":{"base_root":{"actor":{"name":"Dead"},"roster.status":3}}}}}}
+            """)!.AsObject();
+        var before = raw.ToJsonString();
+        var state = new ProfileCatalogState(fixture.Content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
+            { Roster = RosterEntry.Read(raw) };
+        var build = new CatalogBuild();
+        var catalog = build.LoadHeroes(fixture.Content);
+        var roster = HeroRoster.Load(build, state, catalog, []);
+        Assert(roster.GameDirectory == game && roster.Heroes.Select(h => h.Id).SequenceEqual(["71","72"]),
+            "Load active and deployed heroes by ID, exclude the dead and use the base UI root.");
+        var first = roster.Heroes[0];
+        var trinkets = build.LoadTrinkets(state.Content).Trinkets;
+        RosterStats Equipped(string quirk, params string[] ids)
+        {
+            var entry = state.Roster[0] with { Trinkets = ids, Quirks = [(quirk, false)] };
+            return HeroRoster.Load(build, state with { Roster = [entry] }, catalog, trinkets, roster).Heroes.Single().Stats;
+        }
+        Assert(first.Stress == 12.5 && roster.Heroes[1].Stress is null, "Read the hero's saved stress without rounding.");
+        var invalid = Equipped("known", "invalid_set");
+        Assert(invalid.HasMissingData && Math.Abs(invalid.Values["max_hp"] - 30) < 1e-5,
+            "A broken set name must not hide any ordinary trinkets or drop the equipped item's own Buffs.");
+        var pair = Equipped("known", "piece_a", "piece_b");
+        Assert(!pair.HasMissingData && Math.Abs(pair.Values["max_hp"] - 30) < 1e-5 &&
+               Equipped("known", "piece_a", "piece_a").Values["max_hp"] == 25 &&
+               Equipped("known", "piece_a", "piece_b", "piece_b").Values["max_hp"] == pair.Values["max_hp"],
+            "Only distinct equipped items activate the winning set bonus, once per set.");
+        Assert(Equipped("partial").HasMissingData && !Equipped("known").HasMissingData,
+            "A missing modifier must be distinguished from a verified non-sheet Buff.");
+        Assert(first.Appearance?.Portrait == Path.GetFullPath(Path.Combine(overlay, portrait)) &&
+               first.Appearance.GuildHeader == Path.GetFullPath(Path.Combine(overlay, header)) &&
+               roster.Heroes[1].Appearance?.GuildHeader == first.Appearance.GuildHeader &&
+               roster.Heroes[1].Appearance?.Portrait?.StartsWith(game, StringComparison.OrdinalIgnoreCase) == true &&
+               first.Quirks.Single() is { Locked: true, Id: "missing" } && first.Stats.HasMissingData &&
+               first.Stats.ConditionalStats.Count == 0,
+            "Skin C occupies slot one, including a replacement. Unknown locked quirks keep their ID.");
+        Assert(first.Stats.Values["damage_low"] == 12 && first.Stats.Values["damage_high"] == 16 &&
+            first.Stats.Values["death_blow"] == .87 && Math.Abs(first.Stats.Values["defense_rating"] - .15) < .001,
+            "Use saved weapon and armour ranks, overrides, individual buffs and the death-blow cap.");
+        var stats = RosterStats.Calculate(state.Roster[0], catalog.HeroClasses.Single(h => h.Id == first.ClassId),
+            0, [
+                new("combat_stat_add", "attack_rating", -.10, "always", false, ""),
+                new("combat_stat_add", "max_hp", 3, "in_mode", false, "styleB"),
+                new("combat_stat_add", "max_hp", 7, "in_mode", false, "styleA"),
+                new("combat_stat_add", "attack_rating", .20, "lightabove", false, ""),
+                new("combat_stat_add", "defense_rating", -.35, "always", false, ""),
+                new("combat_stat_add", "protection_rating", .99, "always", false, ""),
+                new("combat_stat_add", "speed_rating", -40, "always", false, ""),
+                new("combat_stat_multiply", "damage_low", -.05, "always", false, ""),
+                new("combat_stat_add", "damage_low", 4, "always", false, ""),
+                new("resistance", "stun", 6, "always", false, "")
+            ], false);
+        Assert(!stats.HasMissingData && stats.ConditionalStats.SequenceEqual(["attack_rating"]) &&
+            stats.Values["max_hp"] == 28 &&
+            stats.Values["attack_rating"] == -.10 && stats.Values["defense_rating"] == 0 &&
+            stats.Values["protection_rating"] == .80 && stats.Values["speed_rating"] == -20 &&
+            stats.Values["stun"] == 5 && Math.Abs(stats.Values["damage_low"] - 11.4) < .001,
+            "Keep sheet ACC separate from skill ACC, distinguish situational effects and apply bounds after modifiers.");
+        var change = state with { Roster = state.Roster.Select(e => e with { Skin = 20 }).ToArray() };
+        Assert(HeroRoster.Load(build, change, catalog, [], roster).Heroes.All(h =>
+            h.Appearance is { Portrait: null, Idle: null, GuildHeader: not null }) &&
+               before == raw.ToJsonString(), "A missing skin cannot silently select the first palette or alter the save.");
+        Console.WriteLine("PASS: read-only roster, skin slots, base layout, equipped stats and identity.");
+    }
+
+    // Optional real-asset check. Only the caller's isolated copy is decoded. No game process,
+    // manifest preparation, automatic maintenance or write operation is started here.
+    public static async Task RunRosterReadOnlyAsync(string repository, string game, string workshop, string copy)
+    {
+        var root = Path.Combine(repository, "artifacts", "roster-ui-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        Console.WriteLine($"Artifacts: {root}");
+        VerifyRosterReading(root);
+        var codec = DsonSaveCodec.CreateNative();
+        var before = ProfileFilesHash(copy);
+        var local = Path.Combine(game, "mods");
+        var content = await ActiveContentResolver.ResolveAsync(SteamDiscovery.OpenProfile(copy), game, workshop, local, codec, root);
+        var reader = new ProfileCatalogSnapshotReader(content, codec, game, workshop, local, root);
+        var build = new CatalogBuild();
+        using var pending = await reader.BeginReadAsync(default);
+        var state = await pending.InspectAsync(build, true, default);
+        var catalog = build.LoadHeroes(state.Content);
+        var trinkets = build.LoadTrinkets(state.Content);
+        var roster = HeroRoster.Load(build, state, catalog, trinkets.Trinkets);
+        await pending.BuildAsync(default);
+        pending.Validate(default);
+        var snapshot = pending.Commit(default);
+        Assert(roster.Heroes.Count > 0 && ReferenceEquals(snapshot.Roster, state.Roster),
+            "The isolated profile must have recruited heroes in its verified snapshot.");
+        Console.WriteLine($"Recruited: {roster.Heroes.Count}. Active Mods: {state.Content.AppliedModCount}.");
+        foreach (var h in roster.Heroes.Take(4))
+            Console.WriteLine($"{h.ClassId} {h.Id} skin {h.Skin} XP {h.Resolve}: {h.Appearance?.Portrait}\n" +
+                string.Join(" ", h.Stats.Values.Select(pair => $"{pair.Key}={pair.Value:0.###}")));
+        await RunWpfContractsAsync(async () =>
+        {
+            var window = new MainWindow(Path.Combine(root, "language.json"), gameRunningProbe: () => false)
+            {
+                ShowActivated = false, ShowInTaskbar = false, Left = -20000, Top = -20000,
+                WindowStartupLocation = WindowStartupLocation.Manual
+            };
+            try
+            {
+                window.Show();
+                window.RosterTab.IsSelected = true;
+                var view = window.RosterPanel;
+                view.SetRoster(roster);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var list = view.HeroesList;
+                Assert(list.Items.Count == roster.Heroes.Count, "Every recruited hero must be selectable.");
+                list.SelectedIndex = Math.Min(3, list.Items.Count - 1);
+                await view.ArtworkReady;
+                var selected = list.SelectedValue;
+                Assert(new[] { view.QuirkBand, view.DiseaseBand, view.StatBand, view.ResistanceBand, view.RosterHeader,
+                    view.TraitBackdrop, view.DiseaseEmblem, view.StatBackdrop, view.ResistBackdrop, view.Arch }
+                    .All(image => image.Source != null),
+                    "The original installed textures must be present on the sheet and roster.");
+                RenderContractWindow(window, new Size(1460, 920), Path.Combine(root, "window.png"));
+                void CaptureSheet(string filename)
+                {
+                    VerifyRosterHeaderAlignment(view);
+                    Assert(view.HeroName.FontWeight == FontWeights.Bold, "The selected hero's name must be bold.");
+                    Assert(view.Sheet.RenderSize == view.RenderSize,
+                        $"The sheet {view.Sheet.RenderSize} must fit the panel {view.RenderSize}.");
+                    Assert((view.PositiveQuirks.ComputedVerticalScrollBarVisibility == Visibility.Visible) ==
+                            (roster.Heroes[list.SelectedIndex].Quirks.Count(q => !q.Disease && q.Positive != false) > 5),
+                        "Only positive traits beyond the first five need scrolling.");
+                    var right = list.TranslatePoint(new Point(list.ActualWidth, list.ActualHeight), view).X;
+                    var bottom = view.Diseases.TranslatePoint(new Point(0, view.Diseases.ActualHeight), view).Y;
+                    Assert(Math.Abs(right - view.ActualWidth) < 2 && Math.Abs(bottom - view.ActualHeight) < 2,
+                        $"The roster and diseases end at ({right}, {bottom}) in the panel {view.RenderSize}.");
+                    double ValueEdge(Panel section, int column)
+                    {
+                        var line = (Panel)section.Children[0];
+                        var cell = (Panel)line.Children[column];
+                        var texts = cell.Children.OfType<TextBlock>().ToArray();
+                        Assert(texts[0].FontWeight == FontWeights.Normal && texts[1].FontWeight == FontWeights.Normal,
+                            "Attribute and resistance names and values should use regular text.");
+                        return texts[0].TranslatePoint(new Point(texts[0].ActualWidth, 0), view).X;
+                    }
+                    for (int column = 0; column < 2; column++)
+                        Assert(Math.Abs(ValueEdge(view.Attributes, column) - ValueEdge(view.Resistances, column)) < 1,
+                            "Attribute and resistance values must share the same right edge.");
+                    Console.WriteLine($"Sheet {view.ActualWidth}x{view.ActualHeight}.");
+                    RenderContractElement(view.Sheet, view.RenderSize, Path.Combine(root, filename));
+                }
+                CaptureSheet("sheet.png");
+                var stressed = roster.Heroes.FirstOrDefault(h => h.Stress == 90);
+                if (stressed != null)
+                {
+                    list.SelectedValue = stressed.Id;
+                    await view.ArtworkReady;
+                    var pips = view.StressPips.Children.Cast<Image>().ToArray();
+                    Assert(pips.Length == 10 && pips[0].Source != null && pips[9].Source != null &&
+                           pips.Take(9).All(p => p.Source == pips[0].Source) && pips[9].Source != pips[0].Source,
+                        "Ninety stress must show nine filled pips and one empty pip.");
+                    CaptureSheet("stress-sheet.png");
+                    list.SelectedValue = selected;
+                    await view.ArtworkReady;
+                }
+                RenderContractWindow(window, new Size(1920, 1080), Path.Combine(root, "wide.png"));
+                CaptureSheet("wide-sheet.png");
+                // Use each class's effective artwork, including overrides, at the same aspect ratio as the live banner.
+                var headers = new StackPanel { Background = Brushes.Black };
+                int loaded = 0;
+                foreach (var hero in roster.Heroes.DistinctBy(h => h.ClassId))
+                {
+                    list.SelectedValue = hero.Id;
+                    await view.ArtworkReady;
+                    VerifyRosterHeaderAlignment(view);
+                    var band = view.GuildHeader;
+                    if (band.Background is ImageBrush) loaded++;
+                    else Console.WriteLine($"No header for {hero.ClassId}: {hero.Appearance?.GuildHeader}");
+                    var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                    row.Children.Add(new TextBlock { Text = hero.ClassId, Foreground = Brushes.White,
+                        Width = 130, VerticalAlignment = VerticalAlignment.Center });
+                    row.Children.Add(new Border { Background = band.Background, Width = band.ActualWidth / 2,
+                        Height = band.ActualHeight / 2 });
+                    headers.Children.Add(row);
+                }
+                headers.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                RenderContractElement(headers, headers.DesiredSize, Path.Combine(root, "class-headers.png"));
+                Console.WriteLine($"Resolved class banners: {loaded}/{headers.Children.Count}.");
+                list.SelectedValue = selected;
+                EditorText.Initialize("en", EditorText.SystemCulture);
+                view.RefreshLanguage();
+                await view.ArtworkReady;
+                Assert(Equals(selected, list.SelectedValue), "Keep the selected ID when switching languages.");
+                RenderContractWindow(window, new Size(1120, 720), Path.Combine(root, "small-en.png"));
+                CaptureSheet("small-sheet-en.png");
+                list.SelectedIndex = list.Items.Count - 1;
+                list.SelectedIndex = 0;
+                await view.ArtworkReady;
+                Assert(Equals(list.SelectedValue, roster.Heroes[0].Id), "Ignore stale selections.");
+                view.SetRoster(null);
+                Assert(view.Sheet.DataContext == null && list.Items.Count == 0 && view.Standing.Source == null,
+                    "Invalidate rows on profile change.");
+            }
+            finally { window.Close(); }
+        });
+        int rendered = 0;
+        var distinct = roster.Heroes.Select(hero => hero.Appearance?.Idle).Distinct().ToArray();
+        foreach (var pose in distinct)
+        {
+            if (HeroArtwork.Render(pose, default) is not null) rendered++;
+            else Console.WriteLine("Unavailable pose: " + pose?.Skeleton);
+        }
+        Console.WriteLine($"Standing poses rendered: {rendered}/{distinct.Length}");
+        Assert(before.OrderBy(p => p.Key).SequenceEqual(ProfileFilesHash(copy).OrderBy(p => p.Key)),
+            "The save used for display must stay unchanged.");
+    }
+}

@@ -4469,7 +4469,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_037">
-    <value>人物</value>
+    <value>马车</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_038">
@@ -5087,4 +5087,42 @@
   <data name="MultiSelection_Trinkets" xml:space="preserve"><value>{0} 种饰品 · 每种新增 {1} 件，共 {2} 件</value></data>
   <data name="MultiSelection_Heroes" xml:space="preserve"><value>马车新增 {0} 名候选英雄 · 统一等级 {1} · 共同初始怪癖 {2}</value></data>
   <data name="MultiSelection_Changed" xml:space="preserve"><value>刷新时所选项目或设置发生变化，请检查选择后重新生成预览。</value></data>
+  <data name="Roster_Tab" xml:space="preserve"><value>人物</value></data>
+  <data name="Roster_Title" xml:space="preserve"><value>英雄名册</value></data>
+  <data name="Roster_Unloaded" xml:space="preserve"><value>请先加载存档，查看已招募的英雄。</value></data>
+  <data name="Roster_Empty" xml:space="preserve"><value>当前名册中没有在世的英雄。</value></data>
+  <data name="Roster_Quirks" xml:space="preserve"><value>特质</value></data>
+  <data name="Roster_Diseases" xml:space="preserve"><value>疾病</value></data>
+  <data name="Roster_Attributes" xml:space="preserve"><value>基础属性</value></data>
+  <data name="Roster_Resistance" xml:space="preserve"><value>抗性</value></data>
+  <data name="Roster_Hp" xml:space="preserve"><value>最大生命</value></data>
+  <data name="Roster_Acc" xml:space="preserve"><value>精准修正</value></data>
+  <data name="Roster_Dodge" xml:space="preserve"><value>闪避</value></data>
+  <data name="Roster_Crit" xml:space="preserve"><value>暴击</value></data>
+  <data name="Roster_Prot" xml:space="preserve"><value>防御</value></data>
+  <data name="Roster_Speed" xml:space="preserve"><value>速度</value></data>
+  <data name="Roster_Damage" xml:space="preserve"><value>伤害</value></data>
+  <data name="Roster_Stun" xml:space="preserve"><value>眩晕</value></data>
+  <data name="Roster_Poison" xml:space="preserve"><value>腐蚀</value></data>
+  <data name="Roster_Disease" xml:space="preserve"><value>疾病</value></data>
+  <data name="Roster_Death" xml:space="preserve"><value>致死</value></data>
+  <data name="Roster_Move" xml:space="preserve"><value>位移</value></data>
+  <data name="Roster_Bleed" xml:space="preserve"><value>流血</value></data>
+  <data name="Roster_Debuff" xml:space="preserve"><value>减益</value></data>
+  <data name="Roster_Trap" xml:space="preserve"><value>陷阱</value></data>
+  <data name="Roster_Locked" xml:space="preserve"><value>已锁定</value></data>
+  <data name="Roster_MissingArt" xml:space="preserve"><value>当前皮肤的站姿不可用</value></data>
+  <data name="Roster_Conditional" xml:space="preserve"><value>未计入条件效果</value></data>
+  <data name="Roster_MissingData" xml:space="preserve"><value>部分数据缺失，属性可能不完整</value></data>
+  <data name="Roster_Level" xml:space="preserve"><value>等级 {0}</value></data>
+  <data name="Roster_Stress" xml:space="preserve"><value>压力 {0}</value></data>
+  <data name="Roster_Xp" xml:space="preserve"><value>砺炼值 {0}/{1}</value></data>
+  <data name="Roster_MaxXp" xml:space="preserve"><value>砺炼值 {0}（满级）</value></data>
+  <data name="Roster_Resolve_0" xml:space="preserve"><value>旅者</value></data>
+  <data name="Roster_Resolve_1" xml:space="preserve"><value>学徒</value></data>
+  <data name="Roster_Resolve_2" xml:space="preserve"><value>勇者</value></data>
+  <data name="Roster_Resolve_3" xml:space="preserve"><value>精英</value></data>
+  <data name="Roster_Resolve_4" xml:space="preserve"><value>大师</value></data>
+  <data name="Roster_Resolve_5" xml:space="preserve"><value>冠军</value></data>
+  <data name="Roster_Resolve_6" xml:space="preserve"><value>传奇</value></data>
 </root>

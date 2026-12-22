@@ -92,6 +92,7 @@ public sealed partial class ProfileCatalogSnapshotReader
                 new ProfileCatalogSnapshot(state.Content, state.ConfigurationKey, _itemsTask.Result, state.FileHashes, state.ReadAtUtc)
                 {
                     CatalogRevision = state.CatalogRevision,
+                    Roster = state.Roster,
                     ContentFingerprint = state.ContentFingerprint,
                     QuestBoardArtworkFingerprint = board.Artwork.Fingerprint,
                     BattleMapArtworkFingerprint = state.BattleMapArtworkFingerprint,

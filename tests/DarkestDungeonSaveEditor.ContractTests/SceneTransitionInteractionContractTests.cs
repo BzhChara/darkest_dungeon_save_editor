@@ -246,7 +246,7 @@ internal static partial class ContractSuite
                 Assert(await (Task<bool>)Call("TryRefreshCommitAsync", trinket)! && panel.CurrentSnapshot is null,
                     "A warehouse change during a raid must not require a readable or displayed map.");
             snapshotField.SetValue(panel, displayedMap);
-            tabs.SelectedIndex = 4;
+            ((TabItem)Get("BattleTab")!).IsSelected = true;
             var encounters = (BattleEncounterCatalogResult)typeof(BattleMapView).GetField("_encounterCatalog", flags)!.GetValue(panel)!;
             var pickerTarget = ((System.Collections.IEnumerable)typeof(BattleMapView).GetField("_cells", flags)!.GetValue(panel)!).Cast<object>().First();
             Assert(encounters.Encounters.Count > 0, "The encounter selection must have an available candidate.");
@@ -291,7 +291,7 @@ internal static partial class ContractSuite
             Assert(forceTownAction.IsEnabled && forceCompleteAction.IsEnabled,
                 "An actual map deletion must restore both force actions after its snapshot and shared synchronization finish.");
             await PrimePreview();
-            tabs.SelectedIndex = 4; // Observe the visible raid-to-board transition, keeping the old item selection behind it.
+            ((TabItem)Get("BattleTab")!).IsSelected = true; // Observe the visible raid-to-board transition, keeping the old item selection behind it.
             trackTownTransition = true;
             var estate = JsonNode.Parse(File.ReadAllText(f.DecodedSeedPath))!.AsObject();
             File.WriteAllText(profile.EstateSavePath, QuantityItemSaveEditor.SetAmount(estate, townGold, 4321).UpdatedRoot.ToJsonString());
@@ -335,7 +335,7 @@ internal static partial class ContractSuite
             typeof(BattleMapView).GetField("_forceTownSaveService", flags)!.SetValue(panel, forceTown);
             Assert(dialogMessages.Count == 0, "Earlier operations must not raise unexpected dialogs: " + string.Join(" | ", dialogMessages));
             confirmForceTown = true;
-            tabs.SelectedIndex = 4;
+            ((TabItem)Get("BattleTab")!).IsSelected = true;
             var forceTownButton = (Button)panel.FindName("ForceTownButton");
             Assert(forceTownButton.IsEnabled, "Force town must be available on the actual battle tab.");
             trackTownTransition = true;

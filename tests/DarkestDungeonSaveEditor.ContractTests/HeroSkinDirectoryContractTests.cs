@@ -2,6 +2,7 @@ internal static partial class ContractSuite
 {
     private static async Task VerifyHeroSkinDirectoriesAsync(string runRoot, DsonSaveCodec codec)
     {
+        VerifyRosterReading(runRoot);
         foreach (var kind in QuirkRuleSourceKinds)
         foreach (var test in new[] { "AB", "AC", "C-only", "skin-only", "split-info-art", "unlisted" })
         {

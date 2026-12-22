@@ -14,6 +14,12 @@ try
         await ContractSuite.RunOfficialModUpdateOnlyAsync(Path.GetFullPath(args[0]));
         return;
     }
+    if (args is [var repository, "--hero-roster", var game, var workshop, var copy])
+    {
+        await ContractSuite.RunRosterReadOnlyAsync(Path.GetFullPath(repository), Path.GetFullPath(game),
+            Path.GetFullPath(workshop), Path.GetFullPath(copy));
+        return;
+    }
     if (args.Length == 3 && args[1] == "--ui-resources")
     {
         await ContractSuite.RunUiResourcesAsync(Path.GetFullPath(args[0]), Path.GetFullPath(args[2]));

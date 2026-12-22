@@ -4469,7 +4469,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_037">
-    <value>HEROES</value>
+    <value>STAGECOACH</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.xaml</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_038">
@@ -5087,4 +5087,42 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="MultiSelection_Trinkets" xml:space="preserve"><value>{0} trinket types · Add {1} each ({2} total)</value></data>
   <data name="MultiSelection_Heroes" xml:space="preserve"><value>{0} stagecoach candidates · Level {1} · Shared initial quirks: {2}</value></data>
   <data name="MultiSelection_Changed" xml:space="preserve"><value>The selection or its settings changed during refresh. Review the selection and preview again.</value></data>
+  <data name="Roster_Tab" xml:space="preserve"><value>HEROES</value></data>
+  <data name="Roster_Title" xml:space="preserve"><value>Roster</value></data>
+  <data name="Roster_Unloaded" xml:space="preserve"><value>Load a save to view recruited heroes.</value></data>
+  <data name="Roster_Empty" xml:space="preserve"><value>There are no living heroes on the roster.</value></data>
+  <data name="Roster_Quirks" xml:space="preserve"><value>Quirks</value></data>
+  <data name="Roster_Diseases" xml:space="preserve"><value>Diseases</value></data>
+  <data name="Roster_Attributes" xml:space="preserve"><value>Base Stats</value></data>
+  <data name="Roster_Resistance" xml:space="preserve"><value>Resistances</value></data>
+  <data name="Roster_Hp" xml:space="preserve"><value>MAX HP</value></data>
+  <data name="Roster_Acc" xml:space="preserve"><value>ACC MOD</value></data>
+  <data name="Roster_Dodge" xml:space="preserve"><value>DODGE</value></data>
+  <data name="Roster_Crit" xml:space="preserve"><value>CRIT</value></data>
+  <data name="Roster_Prot" xml:space="preserve"><value>PROT</value></data>
+  <data name="Roster_Speed" xml:space="preserve"><value>SPD</value></data>
+  <data name="Roster_Damage" xml:space="preserve"><value>DMG</value></data>
+  <data name="Roster_Stun" xml:space="preserve"><value>Stun</value></data>
+  <data name="Roster_Poison" xml:space="preserve"><value>Blight</value></data>
+  <data name="Roster_Disease" xml:space="preserve"><value>Disease</value></data>
+  <data name="Roster_Death" xml:space="preserve"><value>Death Blow</value></data>
+  <data name="Roster_Move" xml:space="preserve"><value>Move</value></data>
+  <data name="Roster_Bleed" xml:space="preserve"><value>Bleed</value></data>
+  <data name="Roster_Debuff" xml:space="preserve"><value>Debuff</value></data>
+  <data name="Roster_Trap" xml:space="preserve"><value>Trap</value></data>
+  <data name="Roster_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Roster_MissingArt" xml:space="preserve"><value>Standing art unavailable for this skin</value></data>
+  <data name="Roster_Conditional" xml:space="preserve"><value>Conditional effects omitted</value></data>
+  <data name="Roster_MissingData" xml:space="preserve"><value>Missing data may affect these stats</value></data>
+  <data name="Roster_Level" xml:space="preserve"><value>Level {0}</value></data>
+  <data name="Roster_Stress" xml:space="preserve"><value>Stress {0}</value></data>
+  <data name="Roster_Xp" xml:space="preserve"><value>Resolve XP {0}/{1}</value></data>
+  <data name="Roster_MaxXp" xml:space="preserve"><value>Resolve XP {0} (max level)</value></data>
+  <data name="Roster_Resolve_0" xml:space="preserve"><value>Seeker</value></data>
+  <data name="Roster_Resolve_1" xml:space="preserve"><value>Apprentice</value></data>
+  <data name="Roster_Resolve_2" xml:space="preserve"><value>Adventurer</value></data>
+  <data name="Roster_Resolve_3" xml:space="preserve"><value>Veteran</value></data>
+  <data name="Roster_Resolve_4" xml:space="preserve"><value>Master</value></data>
+  <data name="Roster_Resolve_5" xml:space="preserve"><value>Champion</value></data>
+  <data name="Roster_Resolve_6" xml:space="preserve"><value>Legend</value></data>
 </root>

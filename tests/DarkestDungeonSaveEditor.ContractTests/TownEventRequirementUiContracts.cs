@@ -214,10 +214,10 @@ internal static partial class ContractSuite
     {
         foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
         foreach (var width in Enumerable.Range(660, 25))
-        foreach (var selection in new[] { 2, 4 })
+        foreach (var selection in new[] { 2, 4, 5 })
         {
             var tabs = new TabControl { UseLayoutRounding = true, SnapsToDevicePixels = true };
-            foreach (var label in new[] { "ITEMS", "TRINKETS", "EVENTS", "HEROES", "BATTLE" })
+            foreach (var label in new[] { "ITEMS", "TRINKETS", "EVENTS", "STAGECOACH", "HEROES", "BATTLE" })
                 tabs.Items.Add(new TabItem { Header = label });
             tabs.SelectedIndex = selection;
             // A desktop window supplies a physical-pixel-aligned viewport.

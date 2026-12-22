@@ -31,6 +31,7 @@ public static partial class HeroClassCatalog
         private readonly List<string> _guaranteedCombatSkillIds = [];
         private readonly HashSet<string> _guaranteedCombatSkillSet = new(StringComparer.Ordinal);
         private readonly Dictionary<string, HeroEquipmentRank> _weaponRanks = new(StringComparer.Ordinal);
+        public Dictionary<string, double> Resistances { get; } = new(StringComparer.Ordinal);
         private readonly Dictionary<string, HeroEquipmentRank> _armourRanks = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, List<string>>> _skillEffects =
             new(StringComparer.Ordinal);
@@ -55,6 +56,7 @@ public static partial class HeroClassCatalog
             CanSelectCombatSkills = candidate.CanSelectCombatSkills;
             SelectedCombatSkillsMax = candidate.SelectedCombatSkillsMax;
             BaseHp = candidate.BaseHp;
+            foreach (var pair in candidate.Resistances) Resistances[pair.Key] = pair.Value;
             ColourVariationCount = candidate.ColourVariationCount;
             foreach (var pair in candidate.SkillSelection) _skillSelection[pair.Key] = pair.Value;
             if (candidate.Generation is { } generation)
@@ -216,7 +218,10 @@ public static partial class HeroClassCatalog
                 rank,
                 NativeDarkestReader.ReadByte(body, ".upgradeRequirementCode") ?? inherited?.RequirementCode ?? 0,
                 NativeDarkestReader.ReadFloat(body, ".hp") ?? inherited?.Hp,
-                name);
+                name)
+            {
+                Stats = RosterStats.ReadEquipment(body, inherited?.Stats)
+            };
             target[nameKey] = equipment;
             if (equipmentKind == "armour" && rank == 0)
             {
@@ -303,6 +308,7 @@ public static partial class HeroClassCatalog
                 IncompatibleInitialQuirkIds.ToArray(),
                 skillEffects)
             {
+                Resistances = Resistances,
                 SkillSelection = new Dictionary<string, HeroCombatSkillSelection>(_skillSelection, StringComparer.Ordinal)
             };
         }
@@ -326,6 +332,7 @@ public static partial class HeroClassCatalog
         IReadOnlyList<string> IncompatibleInitialQuirkIds,
         IReadOnlyList<SkillEffectReference> SkillEffects)
     {
+        public IReadOnlyDictionary<string, double> Resistances { get; init; } = new Dictionary<string, double>();
         public IReadOnlyDictionary<string, HeroCombatSkillSelection> SkillSelection { get; init; } =
             new Dictionary<string, HeroCombatSkillSelection>(StringComparer.Ordinal);
     }

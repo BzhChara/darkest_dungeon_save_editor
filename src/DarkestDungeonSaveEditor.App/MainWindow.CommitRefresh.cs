@@ -38,6 +38,14 @@ public partial class MainWindow
             }
             if (commit.Files.Any(file => file.FileName is "persist.quest.json" or "persist.progression.json"))
                 QuestBoardPanel.SynchronizeProfile(snapshot.QuestBoard, snapshot.QuestBoardCatalog, contentChanged: false);
+            if (commit.Files.Any(file => file.FileName == "persist.roster.json") && _heroCatalog is { } catalog)
+            {
+                var previousRoster = RosterPanel.Source;
+                var accessories = _allTrinkets;
+                var roster = await Task.Run(() => HeroRoster.Load(new CatalogBuild(), snapshot, catalog, accessories, previousRoster), token);
+                if (Interrupted()) return false;
+                RosterPanel.SetRoster(roster);
+            }
             if (!ReferenceEquals(_allItems, snapshot.QuantityItems.Items))
             {
                 var previous = _allItems;

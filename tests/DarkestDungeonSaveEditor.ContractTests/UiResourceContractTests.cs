@@ -66,7 +66,7 @@ internal static partial class ContractSuite
         try
         {
             window.Show();
-            ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+            ((TabItem)window.FindName("BattleTab")).IsSelected = true;
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
             board.ProfileBrowseChecking += () => true;
             board.SetProfileLoaded(true);

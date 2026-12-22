@@ -256,6 +256,9 @@
                             <Style TargetType="RowDefinition">
                                 <Setter Property="Height" Value="165" />
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected, ElementName=RosterTab}" Value="True">
+                                        <Setter Property="Height" Value="0.19*" />
+                                    </DataTrigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
                                             <Condition Binding="{Binding IsSelected, ElementName=EventTab}" Value="True" />
@@ -463,7 +466,7 @@
                                     </DataGrid.Columns>
                             </DataGrid>
                         </TabItem>
-                        <TabItem Header="{local:Text MainWindow_037}">
+                        <TabItem x:Name="StagecoachTab" Header="{local:Text MainWindow_037}">
                             <local:CatalogDataGrid x:Name="HeroGrid" Style="{StaticResource {x:Type DataGrid}}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
@@ -501,6 +504,9 @@
                                                         ElementStyle="{StaticResource DataGridTextElementStyle}" />
                                     </DataGrid.Columns>
                             </local:CatalogDataGrid>
+                        </TabItem>
+                        <TabItem x:Name="RosterTab" Header="{local:Text Roster_Tab}">
+                            <local:HeroRosterPanel x:Name="RosterPanel" />
                         </TabItem>
                         <TabItem x:Name="BattleTab" Header="{local:Text MainWindow_042}">
                             <Grid>

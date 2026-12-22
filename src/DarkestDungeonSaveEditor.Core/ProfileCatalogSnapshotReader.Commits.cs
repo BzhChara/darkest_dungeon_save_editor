@@ -77,6 +77,10 @@ public sealed partial class ProfileCatalogSnapshotReader
                 ? await _questBoard.RefreshCommittedAsync(files, prior, cancellationToken).ConfigureAwait(false)
                 : _questBoard.Reuse(prior);
             if (board is null) return null;
+            var roster = targets.Contains("persist.roster.json")
+                ? RosterEntry.Read(JsonSupport.RequireObject(
+                    await files.ReadAsync("persist.roster.json").ConfigureAwait(false), "base_root"))
+                : prior.Roster;
 
             cancellationToken.ThrowIfCancellationRequested();
             _quantityItems.Publish(quantities);
@@ -84,6 +88,7 @@ public sealed partial class ProfileCatalogSnapshotReader
             return _lastSnapshot = prior with
             {
                 FileHashes = hashes, ReadAtUtc = DateTime.UtcNow, QuantityItems = quantities,
+                Roster = roster,
                 QuestBoard = board.Board, QuestBoardCatalog = board.Catalog, QuestBoardArtworkFingerprint = board.Artwork.Fingerprint
             };
         }

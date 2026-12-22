@@ -14,7 +14,7 @@ public partial class MainWindow : Window
 {
     private async void Preview_Click(object sender, RoutedEventArgs e)
     {
-        if (CatalogTabs.SelectedIndex == BattleTabIndex)
+        if (BattleTab.IsSelected || RosterTab.IsSelected)
         {
             return;
         }

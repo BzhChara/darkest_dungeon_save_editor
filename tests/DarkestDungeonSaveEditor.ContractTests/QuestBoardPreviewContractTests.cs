@@ -30,7 +30,7 @@ internal static partial class ContractSuite
                 {
                     window.Show();
                     ((TextBox)window.FindName("GameDirectoryTextBox")).Text = gameDirectory ?? runRoot;
-                    ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+                    ((TabItem)window.FindName("BattleTab")).IsSelected = true;
                     FlushLanguageBindings();
                     var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
                     Assert(board.Entries.Count == 0, "The application must not populate the real board with fixture quests.");
@@ -181,7 +181,7 @@ internal static partial class ContractSuite
                     var defaultOffset = new Point(mapOffset.X, mapOffset.Y);
                     ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 3;
                     FlushLanguageBindings();
-                    ((TabControl)window.FindName("CatalogTabs")).SelectedIndex = 4;
+                    ((TabItem)window.FindName("BattleTab")).IsSelected = true;
                     FlushLanguageBindings();
                     board.RefreshLanguage();
                     Assert(markerScale.ScaleX == 0.5 && new Point(mapOffset.X, mapOffset.Y) == defaultOffset,

@@ -42,17 +42,23 @@ The [C# DSON codec](docs/dson-codec-migration.md) uses format details from roboj
 
 ### Selecting multiple rows
 
-In **Items**, **Trinkets** and **Heroes**, click a row to start a selection. Ctrl+click toggles one row and Shift+click selects a range. To add a second range, Ctrl+click its first row and Ctrl+Shift+click its last row. When the list has focus, Ctrl+A selects the current filtered results and Esc clears the selection. Searching keeps earlier choices. The selection count includes hidden rows, so check the preview before applying.
+In **Items**, **Trinkets** and **Stagecoach**, click a row to start a selection. Ctrl+click toggles one row and Shift+click selects a range. To add a second range, Ctrl+click its first row and Ctrl+Shift+click its last row. When the list has focus, Ctrl+A selects the current filtered results and Esc clears the selection. Searching keeps earlier choices. The selection count includes hidden rows, so check the preview before applying.
 
 - **Items** sets the same final quantity for each selected item in town or on an expedition. The editor frees backpack slots before adding new stacks.
 - **Trinkets** adds the specified number of copies of each selected type. The whole batch must fit in storage.
-- **Heroes** generates one stagecoach candidate per selected class. All use the chosen level and initial quirks. Leaving the quirk list empty gives every candidate zero initial quirks.
+- **Stagecoach** generates one stagecoach candidate per selected class. All use the chosen level and initial quirks. Leaving the quirk list empty gives every candidate zero initial quirks.
 
 One preview covers all selected rows. Applying writes the previewed changes together using one profile backup, then clears the multi-selection. If any row fails validation, the batch cannot be applied.
 
+### Recruited heroes
+
+**Heroes** displays living members of the saved roster in town and on expeditions. Select a portrait to see that hero's saved skin, quirks, diseases, equipped stats and resistances. Hover over either level badge to see resolve XP or the pips above the standing hero to see stress. Extra positive and negative quirks scroll independently. This page is read-only. Use **Stagecoach** to generate new candidates.
+
+The sheet uses the installed game's interface artwork. Hero classes and skins follow the active content order. Hover over a stat to see whether it excludes conditional effects or may have missing data. These values describe the character sheet before a particular skill and target are chosen.
+
 ### Current town event
 
-The **Events** tab is between **Trinkets** and **Heroes**. In town, select an event from the active content, generate a preview, and apply it to replace the current event or add one when none is active. Neither operation advances the campaign week. Event editing and hero generation are both unavailable during an expedition.
+The **Events** tab is between **Trinkets** and **Stagecoach**. In town, select an event from the active content, generate a preview, and apply it to replace the current event or add one when none is active. Neither operation advances the campaign week. Event editing and hero generation are both unavailable during an expedition.
 
 Replacement removes the old event's pending recruitment/revival offers, unused quotas and event-only interaction state. It preserves results already delivered to other systems: stagecoach candidates, roster heroes, existing quests, inventory, currency, cures, unlocks and settled progression. Existing quests are not failed or abandoned. The new event initializes its one-time results; later recruitment, interaction and departure effects remain game-managed. See [Town event editing](docs/town-events.md) for lifecycle details, validation coverage and limitations.
 

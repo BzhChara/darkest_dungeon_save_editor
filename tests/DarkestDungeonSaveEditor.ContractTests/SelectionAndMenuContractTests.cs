@@ -92,7 +92,11 @@ internal static partial class ContractSuite
             var actions = (FrameworkElement)window.FindName("CatalogActionPanel");
             var search = (TextBox)window.FindName("SearchTextBox");
             var copies = (TextBox)window.FindName("CopiesTextBox");
-            tabs.SelectedIndex = 4;
+            ((TabItem)window.FindName("RosterTab")).IsSelected = true;
+            Assert(tools.Visibility == Visibility.Collapsed && actions.Visibility == Visibility.Collapsed &&
+                !search.IsEnabled && !copies.IsEnabled && !((Button)window.FindName("PreviewButton")).IsEnabled,
+                "The recruited roster is read-only, separate from generation and map actions.");
+            ((TabItem)window.FindName("BattleTab")).IsSelected = true;
             Assert(tools.Visibility == Visibility.Collapsed && actions.Visibility == Visibility.Collapsed &&
                 !search.IsEnabled && !copies.IsEnabled, "Battle mode hides and disables the catalog actions.");
             tabs.SelectedIndex = 0;

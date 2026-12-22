@@ -8,6 +8,17 @@ internal static partial class QuantityItemReferenceAnalyzer
     private sealed record Extracted<T>(T Value, List<string> Issues);
     private sealed record SetMember(uint Set, HashSet<uint> Classes);
 
+    // The roster needs the winning definitions for equipped sets, without the
+    // item catalog's search for every potential wearer and source of loot.
+    internal static IReadOnlyDictionary<uint, string[]> ReadEquippedSetDefinitions(ActiveContentSnapshot content)
+    {
+        var issues = new List<string>();
+        var sets = new LootBuffSources(content, issues).SetLibrary();
+        if (issues.Count != 0) return new Dictionary<uint, string[]>();
+        return sets.Where(pair => pair.Value.Issues.Count == 0)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Value);
+    }
+
     // Potential sources in effective content, not a simulation of the current
     // party, purchased districts or random trait generation.
     private sealed partial class LootBuffSources(ActiveContentSnapshot content, List<string> issues)
@@ -187,12 +198,15 @@ internal static partial class QuantityItemReferenceAnalyzer
             return new SetMember(id, Strings(entry, "hero_class_requirements").Select(NativeResourceIdentity.HashCString).ToHashSet());
         });
 
+        internal Dictionary<uint, Extracted<string[]>> SetLibrary() =>
+            Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets", row => Strings(row, "buffs").ToArray());
+
         private void ReadSets(TrinketHeroDependencies heroes, IReadOnlyDictionary<uint, LootTrinket> trinkets, Action<string> buff)
         {
             // 0x501444 replaces the complete hash-keyed set payload, including
             // an omitted/empty Buff list. Entry admission/first-ID selection
             // has already run in the trinket consumer.
-            var sets = Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets", row => Strings(row, "buffs").ToArray());
+            var sets = SetLibrary();
             var members = new Dictionary<uint, List<HashSet<uint>>>();
             foreach (var entry in trinkets.Values)
             {

@@ -12,6 +12,7 @@ public record ProfileCatalogState(
     // Local to this reader. The UI can lag behind a committed read and still
     // needs the same rebuild decision, even when the active artwork set changes.
     public long CatalogRevision { get; internal init; }
+    internal IReadOnlyList<RosterEntry> Roster { get; init; } = [];
     public string ContentFingerprint { get; init; } = string.Empty;
     public string QuestBoardArtworkFingerprint { get; init; } = string.Empty;
     public string BattleMapArtworkFingerprint { get; init; } = string.Empty;
@@ -201,14 +202,16 @@ public sealed partial class ProfileCatalogSnapshotReader
             RequireHash(before, "persist.map.json");
         }
         var quantityFile = ProfileQuantityItems.FileName(scene);
-        // Hero/quirk context and the trinket warehouse have no live rows to rebuild, but
-        // changed files must still decode successfully before calling the whole profile synced.
+        // Keep the roster from the same verified read as the other pages. The
+        // decoder's scratch paths rotate, so never defer reading a path to tab entry.
+        var roster = _lastSnapshot?.Roster ?? [];
         foreach (var name in new[] { "persist.estate.json", "persist.roster.json", "persist.town.json", "persist.upgrades.json" })
         {
             if (name == quantityFile || (_lastSnapshot is not null && _lastSnapshot.FileHashes[name] == before[name]))
                 continue;
             var decodedContext = await DecodeCopyAsync(workspace, name, before, cancellationToken).ConfigureAwait(false);
-            _ = JsonSupport.RequireObject(JsonSupport.ReadObject(decodedContext), "base_root");
+            var root = JsonSupport.RequireObject(JsonSupport.ReadObject(decodedContext), "base_root");
+            if (name == "persist.roster.json") roster = RosterEntry.Read(root);
         }
         // A changed board can introduce new artwork requests even if the old
         // requests still match. Resolve those before deciding which pages to reuse.
@@ -221,6 +224,7 @@ public sealed partial class ProfileCatalogSnapshotReader
         }
         var state = new ProfileCatalogState(content, key, before, DateTime.UtcNow)
         {
+            Roster = roster,
             CatalogRevision = (_lastSnapshot?.CatalogRevision ?? 0) + (contentChanged ? 1 : 0),
             ContentFingerprint = contentFingerprint,
             QuestBoardArtworkFingerprint = board?.Artwork.Fingerprint ?? boardFingerprint,

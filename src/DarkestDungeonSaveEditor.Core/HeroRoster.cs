@@ -1,0 +1,190 @@
+using System.Text.Json.Nodes;
+
+namespace DarkestDungeonSaveEditor.Core;
+
+public sealed record RosterQuirk(string Id, BilingualContentName Name, bool? Positive, bool Disease, bool Locked);
+public sealed record HeroPoseFiles(string Skeleton, string Atlas, string Texture);
+public sealed record HeroAppearance(string? Portrait, HeroPoseFiles? Idle, string? GuildHeader);
+public sealed record RecruitedHero(string Id, string Name, string ClassId, BilingualContentName ClassName,
+    HeroResolve? Resolve, double? Stress, int? Skin, IReadOnlyList<RosterQuirk> Quirks, RosterStats Stats, HeroAppearance? Appearance)
+{
+    public int? Level => Resolve?.Level;
+}
+
+public sealed record HeroResolve(int Level, int Xp, int Floor, int? Next)
+{
+    public double Progress => Next is int next ? (double)(Xp - Floor) / (next - Floor) : 1;
+
+    internal static HeroResolve? Read(int? xp, IReadOnlyList<int> thresholds)
+    {
+        // The hero catalog verifies a strictly increasing sequence starting at zero.
+        if (xp is not >= 0 || thresholds.Count == 0) return null;
+        int level = thresholds.Count(x => x <= xp.Value) - 1;
+        return new(level, xp.Value, thresholds[level], level + 1 < thresholds.Count ? thresholds[level + 1] : null);
+    }
+}
+
+internal sealed record RosterModifier(string Type, string Stat, double? Amount, string Rule, bool Inverse, string Mode);
+
+// Persist only values, never JsonNodes or decoded paths from the rotating scratch directories.
+internal sealed record RosterEntry(string Id, string Name, string ClassId, int? Xp, double? Stress, int? Skin, int? Weapon, int? Armour,
+    int? ModeId, bool Afflicted, IReadOnlyList<(string Id, bool Locked)> Quirks, IReadOnlyList<string> Trinkets,
+    IReadOnlyList<RosterModifier> Effects)
+{
+    internal static IReadOnlyList<RosterEntry> Read(JsonObject root)
+    {
+        static string String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+        static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        var entries = new List<RosterEntry>();
+        if (root["heroes"] is not JsonObject heroes) return entries;
+        foreach (var (id, item) in heroes)
+        {
+            if (item is not JsonObject record || record["hero_file_data"] is not JsonObject file ||
+                file["raw_data"] is not JsonObject data || data["base_root"] is not JsonObject hero ||
+                JsonSupport.ReadInt(hero, "roster.status") == 3 || hero["actor"] is not JsonObject actor) continue;
+            var quirks = new List<(string, bool)>();
+            if (hero["quirks"] is JsonObject traits)
+                foreach (var (key, trait) in traits)
+                    quirks.Add((key, trait is JsonObject q && Flag(q["is_locked"])));
+            var trinkets = new List<string>();
+            if (hero["trinkets"] is JsonObject bag && bag["items"] is JsonObject slots)
+                foreach (var (_, value) in slots)
+                    if (value is JsonObject slot && String(slot["id"]) is { Length: > 0 } key)
+                        trinkets.Add(key);
+            var effects = new List<RosterModifier>();
+            if (actor["buff_group"] is JsonObject buffs)
+                foreach (var (_, value) in buffs)
+                {
+                    if (value is not JsonObject buff) continue;
+                    var kind = JsonSupport.ReadInt(buff, "stat_type") switch
+                    {
+                        2 => "combat_stat_add", 3 => "combat_stat_multiply", 11 => "resistance", _ => null
+                    };
+                    if (kind is null) continue;
+                    effects.Add(new(kind, String(buff["stat_sub_type"]),
+                        buff["amount"] is JsonValue amount && amount.TryGetValue<double>(out var n) ? n : null,
+                        JsonSupport.ReadInt(buff, "rule") == 0 ? "always" : "conditional",
+                        Flag(buff["is_false_rule"]), ""));
+                }
+            entries.Add(new(id, String(actor["name"]), String(hero["heroClass"]), JsonSupport.ReadInt(hero, "resolveXp"),
+                hero["m_Stress"] is JsonValue stress && stress.TryGetValue<double>(out var points) && double.IsFinite(points) ? points : null,
+                JsonSupport.ReadInt(actor, "colour_variation"), JsonSupport.ReadInt(hero, "weapon_rank"),
+                JsonSupport.ReadInt(hero, "armour_rank"), JsonSupport.ReadInt(actor, "current_mode_id"),
+                String(hero["affliction_type_id"]).Length != 0, quirks, trinkets, effects));
+        }
+        return entries;
+    }
+}
+
+public sealed class HeroRoster
+{
+    private readonly IReadOnlyList<RosterEntry> _entries;
+    private readonly HeroClassCatalogResult _catalog;
+    private readonly IReadOnlyList<TrinketDefinition> _trinkets;
+    public IReadOnlyList<RecruitedHero> Heroes { get; }
+    public string? GameDirectory { get; }
+
+    private HeroRoster(ProfileCatalogState state, HeroClassCatalogResult catalog,
+        IReadOnlyList<TrinketDefinition> trinkets, HeroRoster? previous)
+    {
+        _entries = state.Roster;
+        _catalog = catalog;
+        _trinkets = trinkets;
+        GameDirectory = state.Content.Sources.FirstOrDefault(s => s.Kind == "base")?.Directory;
+        var classes = catalog.HeroClasses.ToDictionary(h => h.Id, StringComparer.Ordinal);
+        var traits = catalog.InitialQuirks.ToDictionary(q => NativeResourceIdentity.HashCString(q.Id));
+        var items = trinkets.ToLookup(t => NativeResourceIdentity.HashCString(t.Id));
+        var known = previous?.Heroes.ToDictionary(row => row.Id);
+        bool Reuse(RosterEntry entry) => known?.TryGetValue(entry.Id, out var prior) == true &&
+            prior.ClassId == entry.ClassId && prior.Skin == entry.Skin;
+        var skins = new Dictionary<string, (string Stem, string? Folder)>();
+        foreach (var entry in _entries)
+        {
+            if (Reuse(entry) || !classes.TryGetValue(entry.ClassId, out var hero) || hero.HasProviderConflict ||
+                !SafeSegment(hero.Id)) continue;
+            var folder = entry.Skin is >= 0 && entry.Skin.Value < hero.SkinFolders.Count
+                ? hero.SkinFolders[entry.Skin.Value] : null;
+            skins[entry.Id] = ($"heroes/{hero.Id}/", folder != null && SafeSegment(folder) ? folder + "/" : null);
+        }
+        IEnumerable<string> Requests(RosterEntry entry)
+        {
+            if (!skins.TryGetValue(entry.Id, out var skin)) yield break;
+            yield return skin.Stem + entry.ClassId + "_guild_header.png";
+            if (skin.Folder is null) yield break;
+            var asset = $"anim/{entry.ClassId}.sprite.idle";
+            yield return skin.Stem + skin.Folder + entry.ClassId + "_portrait_roster.png";
+            yield return skin.Stem + asset + ".skel";
+            yield return skin.Stem + asset + ".atlas";
+            yield return skin.Stem + skin.Folder + asset + ".png";
+        }
+        var images = skins.Count == 0 ? null : NativeContentFileResolver.ResolveOpenRequests(
+            state.Content.Sources, _entries.SelectMany(Requests).Distinct(StringComparer.Ordinal), "Hero portrait", []);
+        string? PathFor(string key) => images?.GetValueOrDefault(key)?.Path;
+        HeroAppearance? Appearance(RosterEntry entry)
+        {
+            if (Reuse(entry)) return known![entry.Id].Appearance;
+            if (!skins.TryGetValue(entry.Id, out var skin)) return null;
+            var header = PathFor(skin.Stem + entry.ClassId + "_guild_header.png");
+            if (skin.Folder is null) return header is null ? null : new(null, null, header);
+            var asset = $"anim/{entry.ClassId}.sprite.idle";
+            var pose = PathFor(skin.Stem + asset + ".skel") is { } skeleton &&
+                PathFor(skin.Stem + asset + ".atlas") is { } atlas &&
+                PathFor(skin.Stem + skin.Folder + asset + ".png") is { } texture
+                ? new HeroPoseFiles(skeleton, atlas, texture) : null;
+            return new(PathFor(skin.Stem + skin.Folder + entry.ClassId + "_portrait_roster.png"), pose, header);
+        }
+        IReadOnlyDictionary<uint, string[]>? sets = null;
+        Heroes = _entries.Select(entry =>
+        {
+            var hero = classes.GetValueOrDefault(entry.ClassId);
+            var resolve = HeroResolve.Read(entry.Xp, catalog.ResolveLevelThresholds);
+            var modifiers = new List<RosterModifier>(entry.Effects);
+            bool missingData = false;
+            void Include(IEnumerable<string> ids)
+            {
+                foreach (var id in ids)
+                {
+                    if (!catalog.RosterBuffs.TryGetValue(NativeResourceIdentity.HashCString(id), out var modifier))
+                        missingData = true;
+                    else if (modifier is not null) modifiers.Add(modifier);
+                }
+            }
+            var quirks = new List<RosterQuirk>();
+            foreach (var (id, locked) in entry.Quirks)
+            {
+                var trait = traits.GetValueOrDefault(NativeResourceIdentity.HashCString(id));
+                if (trait is not null) Include(trait.BuffIds);
+                else missingData = true;
+                quirks.Add(new(id, trait?.LocalizedName ?? BilingualContentName.Empty,
+                    trait?.IsPositive, trait?.IsDisease == true, locked));
+            }
+            var members = new Dictionary<uint, HashSet<uint>>();
+            foreach (var id in entry.Trinkets)
+            {
+                var hash = NativeResourceIdentity.HashCString(id);
+                var item = items[hash].FirstOrDefault();
+                if (item is null || item.HasProviderConflict) { missingData = true; continue; }
+                Include(item.BuffIds);
+                if (item.SetId is not uint set) { missingData = true; continue; }
+                if (set == 0) continue;
+                if (!members.TryGetValue(set, out var ids)) members[set] = ids = [];
+                if (!ids.Add(hash) || ids.Count != 2) continue;
+                sets ??= QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(state.Content);
+                if (sets.TryGetValue(set, out var buffs)) Include(buffs);
+                else missingData = true;
+            }
+            return new RecruitedHero(entry.Id, entry.Name, entry.ClassId, hero?.LocalizedName ?? BilingualContentName.Empty,
+                resolve, entry.Stress, entry.Skin, quirks, RosterStats.Calculate(entry, hero, resolve?.Level, modifiers, missingData), Appearance(entry));
+        }).ToArray();
+    }
+
+    private static bool SafeSegment(string name) => name.Length > 0 && name is not ("." or "..") &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    public static HeroRoster Load(CatalogBuild build, ProfileCatalogState state, HeroClassCatalogResult catalog,
+        IReadOnlyList<TrinketDefinition> trinkets, HeroRoster? previous = null) =>
+        previous is not null && ReferenceEquals(state.Roster, previous._entries) &&
+        ReferenceEquals(catalog, previous._catalog) && ReferenceEquals(trinkets, previous._trinkets)
+            ? previous : build.Read(() => new HeroRoster(state, catalog, trinkets,
+                ReferenceEquals(catalog, previous?._catalog) ? previous : null));
+}

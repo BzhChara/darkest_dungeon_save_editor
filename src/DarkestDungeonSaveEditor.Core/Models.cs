@@ -181,6 +181,8 @@ public sealed record HeroClassDefinition(
     public IReadOnlyDictionary<string, IReadOnlyList<int>> CombatSkillLevels { get; init; } =
         new Dictionary<string, IReadOnlyList<int>>(StringComparer.Ordinal);
     internal HeroEquipmentDefinition? Equipment { get; init; }
+    internal IReadOnlyList<string> SkinFolders { get; init; } = [];
+    internal IReadOnlyDictionary<string, double> Resistances { get; init; } = new Dictionary<string, double>();
 }
 
 public sealed record HeroCombatSkillSelection(bool Visible = true, bool CountsTowardsLimit = true, bool ForceSelection = false);
@@ -254,6 +256,7 @@ public sealed record HeroInitialQuirkDefinition(
     }
     public int? DefinitionLimit { get; init; }
     internal IReadOnlyList<string> Tags { get; init; } = [];
+    internal IReadOnlyList<string> BuffIds { get; init; } = [];
     public bool HasEvolution => Evolution is not null;
 }
 
@@ -274,6 +277,8 @@ public sealed record HeroClassCatalogResult(
     IReadOnlyList<string> Issues)
 {
     public HeroInitialQuirkLimits InitialQuirkLimits { get; init; } = HeroInitialQuirkLimits.Default;
+    // A null value is a verified Buff that does not affect a character sheet stat.
+    internal IReadOnlyDictionary<uint, RosterModifier?> RosterBuffs { get; init; } = new Dictionary<uint, RosterModifier?>();
     // The UI/save-ID catalog above is last-match. Native random generation
     // retains every definition and its own weight, attributes and identity.
     internal IReadOnlyList<HeroInitialQuirkDefinition> RandomInitialQuirks { get; init; } = [];
@@ -302,6 +307,8 @@ public sealed record TrinketDefinition(
     }
     public int? QuestUses { get; init; }
     public int? TriggerLimit { get; init; }
+    internal uint? SetId { get; init; } = 0;
+    internal IReadOnlyList<string> BuffIds { get; init; } = [];
     public string OriginDungeon { get; init; } = string.Empty;
     public IReadOnlyList<string> TransformTargetIds { get; init; } = [];
     public string SaveIdentityIssue => NativeInventoryIdentity.GetSaveIssue("trinket", Id);
