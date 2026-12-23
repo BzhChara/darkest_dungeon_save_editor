@@ -26,11 +26,9 @@ public partial class HeroRosterPanel
             new(hero, RosterAction.Replace, trait, disease));
         Add(menu, disease ? "Roster_RemoveDisease" : "Roster_RemoveQuirk", MapMenuIcon.Remove,
             new(hero, RosterAction.Remove, trait, disease));
-        if (!disease && trait.Positive is bool positive)
+        if (!disease && trait.Positive is not null)
         {
-            var label = positive ? trait.Locked ? "Roster_Unlock" : "Roster_Lock"
-                : trait.Locked ? "Roster_Weaken" : "Roster_Reinforce";
-            Add(menu, label, trait.Locked ? MapMenuIcon.Remove : MapMenuIcon.Add,
+            Add(menu, RosterPresentation.LockActionKey(trait), trait.Locked ? MapMenuIcon.Remove : MapMenuIcon.Add,
                 new(hero, trait.Locked ? RosterAction.Unlock : RosterAction.Lock, trait));
         }
         return menu;

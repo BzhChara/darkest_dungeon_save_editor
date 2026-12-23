@@ -225,7 +225,7 @@ public partial class HeroRosterPanel : UserControl
                 {
                     Margin = new Thickness(7, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center,
                     Background = Brushes.Transparent, ContextMenu = TraitMenu(hero, q.Disease, q),
-                    ToolTip = q.Locked ? $"{text} · {EditorText.Get(q.Positive == false ? "Roster_Reinforced" : "Roster_Locked")}" : text
+                    ToolTip = RosterPresentation.QuirkTooltip(q)
                 };
                 if (q.Locked && !q.Disease)
                 {

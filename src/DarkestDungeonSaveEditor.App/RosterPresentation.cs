@@ -35,25 +35,39 @@ internal static class RosterPresentation
         $"{(hero.Name.Length == 0 ? hero.Id : hero.Name)}  ·  {EditorText.ContentName(hero.ClassName, hero.ClassId)}" +
         (hero.Level is int level ? "  ·  " + EditorText.Format("Roster_Level", level) : "");
 
+    internal static string LockActionKey(RosterQuirk quirk) => quirk.Locked ? "Roster_Unlock" : "Roster_Lock";
+
+    private static string LockState(RosterQuirk quirk) =>
+        EditorText.Get(quirk.Positive == false ? "Roster_Reinforced" : "Roster_Locked");
+
+    internal static string QuirkTooltip(RosterQuirk quirk)
+    {
+        var name = EditorText.ContentName(quirk.Name, quirk.Id);
+        var id = EditorText.Format("Content_Id", quirk.Id);
+        var text = name == quirk.Id ? id : name;
+        if (quirk.Locked) text += " · " + LockState(quirk);
+        if (name != quirk.Id) text += "\n" + id;
+        if (quirk.EvolutionDurationType is { } type && quirk.EvolutionRemaining is int remaining)
+            text += "\n" + EditorText.Format("Roster_EvolutionRemaining", EditorText.QuirkCountdown(remaining, type));
+        return text;
+    }
+
     internal static string Describe(RosterPreview preview)
     {
         var (before, after, action, warnings) = preview;
         var lines = new List<string> { Hero(before), "" };
-        static string Name(RosterQuirk q) => EditorText.ContentName(q.Name, q.Id);
+        static string Name(RosterQuirk q) => EditorText.ContentNameWithId(q.Name, q.Id);
         if (action != RosterAction.Personal)
         {
             var old = before.Quirks.Except(after.Quirks).SingleOrDefault();
             var added = after.Quirks.Except(before.Quirks).ToArray();
             if (action is RosterAction.Lock or RosterAction.Unlock)
-                lines.Add(EditorText.Get(old!.Positive == true
-                    ? old.Locked ? "Roster_Unlock" : "Roster_Lock"
-                    : old.Locked ? "Roster_Weaken" : "Roster_Reinforce") + "  ·  " + Name(old));
+                lines.Add(EditorText.Get(LockActionKey(old!)) + "  ·  " + Name(old!));
             else
             {
                 if (old != null)
-                    lines.Add("−  " + Name(old) + (old.Locked
-                        ? "  ·  " + EditorText.Get(old.Positive == true ? "Roster_Locked" : "Roster_Reinforced") : ""));
-                foreach (var q in added) lines.Add("+  " + Name(q) + "   (" + q.Id + ")");
+                    lines.Add("−  " + Name(old) + (old.Locked ? "  ·  " + LockState(old) : ""));
+                foreach (var q in added) lines.Add("+  " + Name(q));
             }
         }
         else

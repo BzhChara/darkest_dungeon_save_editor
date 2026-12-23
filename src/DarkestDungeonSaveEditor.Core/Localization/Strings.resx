@@ -5057,8 +5057,11 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>The save enables local Mod '{0}', but the local Mod directory is not configured or is unavailable. Select this game's mods directory, then reload the profile.</value>
   </data>
   <data name="QuirkEvolution_Turns" xml:space="preserve"><value>turns</value></data>
-  <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>combat completions</value></data>
-  <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>quest completions</value></data>
+  <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>battles</value></data>
+  <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>quests</value></data>
+  <data name="QuirkEvolution_OneTurn" xml:space="preserve"><value>turn</value></data>
+  <data name="QuirkEvolution_OneCombat" xml:space="preserve"><value>battle</value></data>
+  <data name="QuirkEvolution_OneQuest" xml:space="preserve"><value>quest</value></data>
   <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>The enabled Mod list (applied_ugcs_1_0) in persist.game.json has an invalid structure. Check the save before loading it again.</value></data>
   <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>Expiring offers — {0}.</value></data>
   <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>, </value></data>
@@ -5128,7 +5131,8 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_CountWithSlots" xml:space="preserve"><value>{0} ({1} slots)</value></data>
   <data name="Roster_Changed" xml:space="preserve"><value>The hero or related data changed. Select the hero and preview again.</value></data>
   <data name="Roster_LockLimit" xml:space="preserve"><value>The lock limit for this category was reached or could not be read ({0}).</value></data>
-  <data name="Roster_Evolving" xml:space="preserve"><value>{0} starts with a countdown of {1} {2}.</value></data>
+  <data name="Roster_Evolving" xml:space="preserve"><value>{0} starts with a countdown of {1}.</value></data>
+  <data name="Roster_EvolutionRemaining" xml:space="preserve"><value>Evolution countdown · {0} remaining</value></data>
   <data name="Roster_ExpiryDeath" xml:space="preserve"><value>This trait may kill the hero when it expires.</value></data>
   <data name="Roster_Curse" xml:space="preserve"><value>This directly changes the selected hero's Crimson Curse. It bypasses treatment requirements, uses no Blood and leaves quest progress unchanged.</value></data>
   <data name="Roster_RosterLimit" xml:space="preserve"><value>Roster limit reached ({1} max for {0}).</value></data>
@@ -5151,9 +5155,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_SlotHint" xml:space="preserve"><value>Shows the count after this edit and the limit. If a trait uses zero or multiple slots, the total slots used appear in parentheses. Both totals must stay within the limit.</value></data>
   <data name="Roster_Lock" xml:space="preserve"><value>Lock</value></data>
   <data name="Roster_Unlock" xml:space="preserve"><value>Unlock</value></data>
-  <data name="Roster_Reinforce" xml:space="preserve"><value>Lock</value></data>
   <data name="Roster_Reinforced" xml:space="preserve"><value>Locked (severe)</value></data>
-  <data name="Roster_Weaken" xml:space="preserve"><value>Unlock</value></data>
   <data name="Roster_ClearAll" xml:space="preserve"><value>Clear all personal modifiers</value></data>
   <data name="Roster_ClearStat" xml:space="preserve"><value>Clear this modifier</value></data>
   <data name="Roster_EditStats" xml:space="preserve"><value>Edit personal modifiers</value></data>
@@ -5174,7 +5176,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Text_LabelSeparator" xml:space="preserve"><value>: </value></data>
   <data name="MainWindow_WriteError" xml:space="preserve"><value>{0}. {1}
 {2}</value></data>
-  <data name="BattleMapView_ContentId" xml:space="preserve"><value>ID: {0}</value></data>
+  <data name="Content_Id" xml:space="preserve"><value>ID: {0}</value></data>
   <data name="ActiveContentResolver_MissingSave" xml:space="preserve"><value>The selected save is missing persist.game.json.</value></data>
   <data name="ActiveContentResolver_ChangedSave" xml:space="preserve"><value>persist.game.json changed while reading enabled content.</value></data>
   <data name="ActiveContentResolver_InvalidWorkshopId" xml:space="preserve"><value>Invalid numeric ID for an enabled Workshop item: {0}</value></data>

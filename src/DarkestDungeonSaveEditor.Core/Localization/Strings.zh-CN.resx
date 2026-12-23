@@ -5057,8 +5057,11 @@
     <value>存档启用了本地 Mod「{0}」，但本地 Mod 目录未设置或不可用。请选择当前游戏的 mods 文件夹，然后重新载入存档。</value>
   </data>
   <data name="QuirkEvolution_Turns" xml:space="preserve"><value>回合</value></data>
-  <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>次战斗结束</value></data>
-  <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>次任务结束</value></data>
+  <data name="QuirkEvolution_CombatEnd" xml:space="preserve"><value>场战斗</value></data>
+  <data name="QuirkEvolution_QuestEnd" xml:space="preserve"><value>次任务</value></data>
+  <data name="QuirkEvolution_OneTurn" xml:space="preserve"><value>回合</value></data>
+  <data name="QuirkEvolution_OneCombat" xml:space="preserve"><value>场战斗</value></data>
+  <data name="QuirkEvolution_OneQuest" xml:space="preserve"><value>次任务</value></data>
   <data name="ActiveContentResolver_InvalidModList" xml:space="preserve"><value>persist.game.json 中的启用 Mod 列表（applied_ugcs_1_0）结构异常。请检查存档后重新载入。</value></data>
   <data name="TownEvent_ExpiringOffers" xml:space="preserve"><value>将撤销旧事件的{0}。</value></data>
   <data name="TownEvent_OfferSeparator" xml:space="preserve"><value>、</value></data>
@@ -5128,7 +5131,8 @@
   <data name="Roster_CountWithSlots" xml:space="preserve"><value>{0}（占位 {1}）</value></data>
   <data name="Roster_Changed" xml:space="preserve"><value>人物或相关数据已变化，请重新选择并预览。</value></data>
   <data name="Roster_LockLimit" xml:space="preserve"><value>已达到此类怪癖的锁定上限，或上限不可用（{0}）。</value></data>
-  <data name="Roster_Evolving" xml:space="preserve"><value>{0} 的初始倒计时为 {1} {2}。</value></data>
+  <data name="Roster_Evolving" xml:space="preserve"><value>{0} 的初始倒计时为 {1}。</value></data>
+  <data name="Roster_EvolutionRemaining" xml:space="preserve"><value>进化倒计时剩余 {0}</value></data>
   <data name="Roster_ExpiryDeath" xml:space="preserve"><value>该特质到期可能导致英雄死亡。</value></data>
   <data name="Roster_RosterLimit" xml:space="preserve"><value>最多 {1} 人持有，名额已满（{0}）。</value></data>
   <data name="Roster_Singleton" xml:space="preserve"><value>已有英雄或马车候选人持有唯一特质 {0}。</value></data>
@@ -5150,9 +5154,7 @@
   <data name="Roster_SlotHint" xml:space="preserve"><value>显示修改后的数量和上限。若有特质不占位置或占用多个位置，括号里会显示总占位。数量和占位都不能超过上限。</value></data>
   <data name="Roster_Lock" xml:space="preserve"><value>锁定</value></data>
   <data name="Roster_Unlock" xml:space="preserve"><value>解除锁定</value></data>
-  <data name="Roster_Reinforce" xml:space="preserve"><value>锁定</value></data>
   <data name="Roster_Reinforced" xml:space="preserve"><value>已锁定（严重）</value></data>
-  <data name="Roster_Weaken" xml:space="preserve"><value>解除锁定</value></data>
   <data name="Roster_ClearAll" xml:space="preserve"><value>清除全部个人修正</value></data>
   <data name="Roster_ClearStat" xml:space="preserve"><value>清除该项修正</value></data>
   <data name="Roster_EditStats" xml:space="preserve"><value>修改个人修正</value></data>
@@ -5174,7 +5176,7 @@
   <data name="Text_LabelSeparator" xml:space="preserve"><value>：</value></data>
   <data name="MainWindow_WriteError" xml:space="preserve"><value>{0}。{1}
 {2}</value></data>
-  <data name="BattleMapView_ContentId" xml:space="preserve"><value>ID：{0}</value></data>
+  <data name="Content_Id" xml:space="preserve"><value>ID：{0}</value></data>
   <data name="ActiveContentResolver_MissingSave" xml:space="preserve"><value>所选存档缺少 persist.game.json。</value></data>
   <data name="ActiveContentResolver_ChangedSave" xml:space="preserve"><value>读取已启用的内容时，persist.game.json 发生变化。</value></data>
   <data name="ActiveContentResolver_InvalidWorkshopId" xml:space="preserve"><value>已启用的创意工坊项目 ID 不是有效数字：{0}</value></data>

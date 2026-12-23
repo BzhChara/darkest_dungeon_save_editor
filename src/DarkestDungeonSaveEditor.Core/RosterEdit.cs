@@ -156,13 +156,8 @@ internal static class RosterMutation
                     fresh[definition.Id] = state;
                     if (definition.Evolution is { } evolution)
                     {
-                        warnings.Add(EditorText.Format("Roster_Evolving", EditorText.ContentName(definition.LocalizedName, definition.Id),
-                            remaining, EditorText.Get(evolution.DurationType switch
-                            {
-                                HeroQuirkEvolutionDurationType.CombatEnd => "QuirkEvolution_CombatEnd",
-                                HeroQuirkEvolutionDurationType.QuestEnd => "QuirkEvolution_QuestEnd",
-                                _ => "QuirkEvolution_Turns"
-                            })));
+                        warnings.Add(EditorText.Format("Roster_Evolving", EditorText.ContentNameWithId(definition.LocalizedName, definition.Id),
+                            EditorText.QuirkCountdown(remaining, evolution.DurationType)));
                         if (evolution.CausesDeath) warnings.Add(EditorText.Get("Roster_ExpiryDeath"));
                     }
                 }

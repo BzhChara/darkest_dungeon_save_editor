@@ -56,7 +56,7 @@ public partial class InitialQuirkSelectionDialog : Window
             Heading.Text = Title = EditorText.Get(roster.Disease
                 ? old == null ? "Roster_AddDisease" : "Roster_ReplaceDisease"
                 : old == null ? "Roster_AddQuirk" : "Roster_ReplaceQuirk");
-            Subtitle.Text = old == null ? hero : $"{hero}  ·  {EditorText.ContentName(old.Name, old.Id)}";
+            Subtitle.Text = old == null ? hero : $"{hero}  ·  {EditorText.ContentNameWithId(old.Name, old.Id)}";
             RecruitHint.Visibility = Visibility.Collapsed;
             ListTitle.Content = EditorText.Get(roster.Disease ? "Roster_Diseases" : "Roster_Quirks");
             if (roster.Disease)

@@ -40,6 +40,7 @@ internal static partial class ContractSuite
         var content = QueryContent(game, [new("base", "base", "base", game, 0)]);
         var view = window.RosterPanel;
         var build = new CatalogBuild();
+        VerifyRosterTooltips(view, build, content);
         foreach (var (pos, neg) in new[] { (5, 5), (6, 6), (12, 5), (5, 9) })
         {
             var definitions = Enumerable.Range(0, pos + neg + 1).Select(i =>
@@ -47,7 +48,7 @@ internal static partial class ContractSuite
                     HeroInitialQuirkKind.Natural, false, HeroInitialQuirkWriteStatus.Direct, "", "", "", [])).ToArray();
             var catalog = new HeroClassCatalogResult("", [0], [], [], definitions, [], []);
             var entry = new RosterEntry("1", "Name", "test", 0, 130, 0, 0, 0, null, "",
-                definitions.Select(d => (d.Id, false)).ToArray(), [], []);
+                definitions.Select(d => (d.Id, false, (int?)null)).ToArray(), [], []);
             var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
                 { Roster = [entry] };
             view.SetRoster(HeroRoster.Load(build, state, catalog, []));
@@ -83,6 +84,86 @@ internal static partial class ContractSuite
             }
         }
         view.SetRoster(null);
+    }
+
+    private static void VerifyRosterTooltips(HeroRosterPanel view, CatalogBuild build, ActiveContentSnapshot content)
+    {
+        var sameName = new BilingualContentName("黯夜", "Night");
+        var turns = new HeroQuirkEvolutionDefinition(20, 30, null, "stage2", false, null);
+        HeroInitialQuirkDefinition Trait(string id, HeroQuirkEvolutionDefinition? timer, bool positive = true, bool disease = false) =>
+            new(id, positive, 0, disease, timer, [], [], HeroInitialQuirkKind.Natural, false,
+                HeroInitialQuirkWriteStatus.Direct, "", "", "", []) { LocalizedName = sameName };
+        var catalog = new HeroClassCatalogResult("", [0], [], [], [
+            Trait("stage1", turns), Trait("stage2", null), Trait("no_timer", turns),
+            Trait("negative", turns with { DurationType = HeroQuirkEvolutionDurationType.CombatEnd }, false),
+            Trait("disease", turns with { DurationType = HeroQuirkEvolutionDurationType.QuestEnd }, false, true)
+        ], [], []);
+        var root = JsonNode.Parse("""
+            {"heroes":{"1":{"hero_file_data":{"raw_data":{"base_root":{"actor":{},"quirks":{
+              "stage1":{"is_locked":true,"evolution_duration_remaining":7},
+              "stage2":{"evolution_duration_remaining":0},"no_timer":{},
+              "untranslated":{"evolution_duration_remaining":99},
+              "negative":{"is_locked":true,"evolution_duration_remaining":1},
+              "disease":{"evolution_duration_remaining":0}
+            }}}}}}}
+            """)!.AsObject();
+        var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
+            { Roster = RosterEntry.Read(root) };
+        var roster = HeroRoster.Load(build, state, catalog, []);
+        view.SetRoster(roster);
+        static DockPanel Row(ScrollViewer list, string id) => ((Panel)list.Content).Children.OfType<DockPanel>()
+            .Single(r => ((string)r.ToolTip).Contains(EditorText.Format("Content_Id", id)));
+        var pos = Row(view.PositiveQuirks, "stage1");
+        var neg = Row(view.NegativeQuirks, "negative");
+        var name = EditorText.IsChinese ? "黯夜" : "Night";
+        Assert(pos.Children.OfType<TextBlock>().Single().Text == name && (string)pos.ToolTip == (EditorText.IsChinese
+                ? "黯夜 · 已锁定\nID：stage1\n进化倒计时剩余 7 回合"
+                : "Night · Locked\nID: stage1\nEvolution countdown · 7 turns remaining") &&
+            (string)neg.ToolTip == (EditorText.IsChinese
+                ? "黯夜 · 已锁定（严重）\nID：negative\n进化倒计时剩余 1 场战斗"
+                : "Night · Locked (severe)\nID: negative\nEvolution countdown · 1 battle remaining") &&
+            (string)Row(view.Diseases, "disease").ToolTip == (EditorText.IsChinese
+                ? "黯夜\nID：disease\n进化倒计时剩余 0 次任务"
+                : "Night\nID: disease\nEvolution countdown · 0 quests remaining"),
+            "The roster must show saved counters in the correct units and keep names and lock states.");
+        foreach (var id in new[] { "stage2", "no_timer" })
+            Assert((string)Row(view.PositiveQuirks, id).ToolTip == name + "\n" + EditorText.Format("Content_Id", id),
+                "Do not invent a countdown for a final stage or a missing counter.");
+        Assert((string)Row(view.PositiveQuirks, "untranslated").ToolTip == EditorText.Format("Content_Id", "untranslated") &&
+            new[] { pos, neg }.All(row => (string)((MenuItem)row.ContextMenu.Items[2]).Header == EditorText.Get("Roster_Unlock")),
+            "Show an unknown ID once and use the same unlock action for both polarities.");
+        VerifyRosterQuirkLabels(roster, name);
+        var labels = new[] { view.Attributes, view.Resistances }.SelectMany(grid => grid.Children.OfType<Panel>())
+            .SelectMany(row => row.Children.OfType<DockPanel>()).Select(cell => cell.Children.OfType<TextBlock>().Last().Text);
+        Assert(labels.SequenceEqual(new[] { "Hp", "Acc", "Dodge", "Crit", "Prot", "Damage", "Speed", "Stun", "Move",
+            "Poison", "Bleed", "Disease", "Debuff", "Death", "Trap" }.Select(key => EditorText.Get("Roster_" + key))),
+            "Each stat must remain in its game sheet row, with a single damage range.");
+    }
+
+    private static void VerifyRosterQuirkLabels(HeroRoster roster, string name)
+    {
+        var hero = roster.Heroes.Single();
+        RosterQuirk Trait(string id) => hero.Quirks.Single(q => q.Id == id);
+        var first = Trait("stage1");
+        var second = Trait("stage2");
+        string Summary(RosterAction action, RosterQuirk? before, RosterQuirk? after) =>
+            RosterPresentation.Describe(new(hero with { Quirks = before == null ? [] : [before] },
+                hero with { Quirks = after == null ? [] : [after] }, action, []));
+
+        var replacement = Summary(RosterAction.Replace, first, second);
+        Assert(replacement.Contains($"−  {name} (stage1)  ·  " + EditorText.Get("Roster_Locked")) &&
+               replacement.Contains($"+  {name} (stage2)"), "The preview and log must distinguish both stages.");
+        Assert(Summary(RosterAction.Lock, second, second with { Locked = true }).Contains($"{name} (stage2)") &&
+               Summary(RosterAction.Unlock, first, first with { Locked = false }).Contains($"{name} (stage1)") &&
+               Summary(RosterAction.Remove, Trait("disease"), null).Contains($"{name} (disease)"),
+            "Lock, unlock and removal must identify the affected saved trait.");
+        var added = Summary(RosterAction.Add, null, Trait("untranslated"));
+        Assert(added.Contains("+  untranslated") && added.IndexOf("untranslated", StringComparison.Ordinal) ==
+            added.LastIndexOf("untranslated", StringComparison.Ordinal), "A missing name must show the ID once.");
+        using var picker = new QuirkDialogSession(new InitialQuirkSelectionDialog(
+            new(roster, hero with { Quirks = [first] }, false, first), "Test", []));
+        Assert(picker.Window.Subtitle.Text.EndsWith($"{name} (stage1)", StringComparison.Ordinal),
+            "The replacement dialog must identify the original stage.");
     }
 
     private static void VerifyRosterResize(MainWindow window, string root)
@@ -206,7 +287,7 @@ internal static partial class ContractSuite
         VerifyRosterConditions(HeroRoster.Load(build, state, catalog, trinkets, roster), state, raw);
         RosterStats Equipped(string quirk, params string[] ids)
         {
-            var entry = state.Roster[0] with { Trinkets = ids, Quirks = [(quirk, false)] };
+            var entry = state.Roster[0] with { Trinkets = ids, Quirks = [(quirk, false, null)] };
             return HeroRoster.Load(build, state with { Roster = [entry] }, catalog, trinkets, roster).Heroes.Single().Stats;
         }
         Assert(first.Stress == 12.5 && roster.Heroes[1].Stress is null, "Read the hero's saved stress without rounding.");

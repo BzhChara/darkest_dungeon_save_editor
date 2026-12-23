@@ -3,7 +3,11 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
-public sealed record RosterQuirk(string Id, BilingualContentName Name, bool? Positive, bool Disease, bool Locked);
+public sealed record RosterQuirk(string Id, BilingualContentName Name, bool? Positive, bool Disease, bool Locked)
+{
+    public int? EvolutionRemaining { get; internal init; }
+    public HeroQuirkEvolutionDurationType? EvolutionDurationType { get; internal init; }
+}
 public sealed record HeroPoseFiles(string Skeleton, string Atlas, string Texture);
 public sealed record HeroAppearance(string? Portrait, HeroPoseFiles? Idle, string? GuildHeader);
 public sealed record RecruitedHero(string Id, string Name, string ClassId, BilingualContentName ClassName,
@@ -31,7 +35,7 @@ internal sealed record RosterModifier(string Type, string Stat, double? Amount, 
 
 // Persist only values, never JsonNodes or decoded paths from the rotating scratch directories.
 internal sealed record RosterEntry(string Id, string Name, string ClassId, int? Xp, double? Stress, int? Skin, int? Weapon, int? Armour,
-    int? ModeId, string AfflictionId, IReadOnlyList<(string Id, bool Locked)> Quirks, IReadOnlyList<string> Trinkets,
+    int? ModeId, string AfflictionId, IReadOnlyList<(string Id, bool Locked, int? EvolutionRemaining)> Quirks, IReadOnlyList<string> Trinkets,
     IReadOnlyList<RosterModifier> Effects)
 {
     internal IReadOnlyDictionary<string, float> Personal { get; init; } = new Dictionary<string, float>();
@@ -61,10 +65,13 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
             if (item is not JsonObject record || record["hero_file_data"] is not JsonObject file ||
                 file["raw_data"] is not JsonObject data || data["base_root"] is not JsonObject hero ||
                 JsonSupport.ReadInt(hero, "roster.status") == 3 || hero["actor"] is not JsonObject actor) continue;
-            var quirks = new List<(string Id, bool Locked)>();
+            var quirks = new List<(string Id, bool Locked, int? EvolutionRemaining)>();
             if (hero["quirks"] is JsonObject traits)
                 foreach (var (key, trait) in traits)
-                    quirks.Add((key, trait is JsonObject q && Flag(q["is_locked"])));
+                {
+                    var q = trait as JsonObject;
+                    quirks.Add((key, Flag(q?["is_locked"]), JsonSupport.ReadInt(q, "evolution_duration_remaining")));
+                }
             var trinkets = new List<string>();
             if (hero["trinkets"] is JsonObject bag && bag["items"] is JsonObject slots)
                 foreach (var (_, value) in slots)
@@ -197,7 +204,7 @@ public sealed class HeroRoster
             IncludeTrait(entry.VirtueId);
             var quirks = new List<RosterQuirk>();
             var definitions = new List<HeroInitialQuirkDefinition>();
-            foreach (var (id, locked) in entry.Quirks)
+            foreach (var (id, locked, remaining) in entry.Quirks)
             {
                 var trait = traits.GetValueOrDefault(NativeResourceIdentity.HashCString(id));
                 if (trait is not null)
@@ -207,7 +214,8 @@ public sealed class HeroRoster
                 }
                 else missingData = true;
                 quirks.Add(new(id, trait?.LocalizedName ?? BilingualContentName.Empty,
-                    trait?.IsPositive, trait?.IsDisease == true, locked));
+                    trait?.IsPositive, trait?.IsDisease == true, locked)
+                    { EvolutionRemaining = remaining, EvolutionDurationType = trait?.Evolution?.DurationType });
             }
             var trinketModifiers = new List<RosterModifier>();
             var members = new Dictionary<uint, HashSet<uint>>();

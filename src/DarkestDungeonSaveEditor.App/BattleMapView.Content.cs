@@ -110,7 +110,7 @@ public partial class BattleMapView : UserControl
             : $"{kindLabel}: {EditorText.ContentName(definition.LocalizedName, definition.Id)} ({definition.Id})";
         if (!ThemedDialog.Confirm(owner,
                 EditorText.Format("BattleMapView_Content_007", target.DisplayName, action, contentDescription) +
-                Environment.NewLine + EditorText.Format("BattleMapView_ContentId", definition.Id) +
+                Environment.NewLine + EditorText.Format("Content_Id", definition.Id) +
                 Environment.NewLine + EditorText.Format("BattleMapView_Commands_049", definition.DisplaySourceLabel) +
                 Environment.NewLine + EditorText.Get("BattleMapView_Content_008") +
                 Environment.NewLine + EditorText.Get("BattleMapView_Commands_040"),

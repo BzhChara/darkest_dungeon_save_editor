@@ -129,7 +129,7 @@ internal static partial class ContractSuite
             var before = File.ReadAllBytes(live);
             var result = await service.CommitAsync(prepared);
             var saved = RosterEntry.Read((await ReadAsync())["base_root"]!.AsObject()).Single(h => h.Id == edit.HeroId);
-            Assert(saved.Quirks.SequenceEqual(prepared.Preview.After.Quirks.Select(q => (q.Id, q.Locked))) &&
+            Assert(saved.Quirks.SequenceEqual(prepared.Preview.After.Quirks.Select(q => (q.Id, q.Locked, q.EvolutionRemaining))) &&
                 saved.Personal.SequenceEqual(prepared.Preview.After.Personal), "Preview order differs from the saved sheet.");
             Assert(File.ReadAllBytes(live).SequenceEqual(File.ReadAllBytes(prepared.File.EncodedPath)) &&
                 Directory.EnumerateFiles(result.BackupDirectory, "persist.roster.json", SearchOption.AllDirectories)
@@ -204,6 +204,11 @@ internal static partial class ContractSuite
         var curse = await Preview(curseEdit);
         Assert(curse.Preview.Warnings.Count == 3 && curse.Preview.Warnings.Contains(EditorText.Get("Roster_Curse")) &&
             curse.Preview.Warnings.Contains(EditorText.Get("Roster_ExpiryDeath")), "Missing curse, death or duration warning.");
+        var disease = curse.Preview.After.Quirks.Single(q => q.Id == "curse");
+        var countdown = EditorText.QuirkCountdown(61, HeroQuirkEvolutionDurationType.Turns);
+        Assert(curse.Preview.Warnings.Any(w => w.Contains(countdown)) &&
+            RosterPresentation.QuirkTooltip(disease).Contains(EditorText.Format("Roster_EvolutionRemaining", countdown)),
+            "The disease tooltip and preview must agree on the actual countdown.");
         await Apply(curseEdit);
         Assert(Hero(await ReadAsync())["quirks"]!["curse"]!["evolution_duration_remaining"]!.GetValue<int>() == 61,
             "Curse countdown was not initialized.");
@@ -377,8 +382,8 @@ internal static partial class ContractSuite
                 }
                 else if (dialog is ThemedDialog pending && dialogs == 7)
                 {
-                    Assert(pending.MessageTextBlock.Text.Contains(EditorText.Get("Roster_Reinforce")),
-                        "Expected the reinforcement preview.");
+                    Assert(pending.MessageTextBlock.Text.Contains(EditorText.Get("Roster_Lock")),
+                        "Expected the lock preview.");
                     running = true;
                     typeof(MainWindow).GetMethod("CheckGameProcess", flags)!.Invoke(window, null);
                     Assert(!pending.IsVisible, "Starting the game must dismiss the roster preview.");

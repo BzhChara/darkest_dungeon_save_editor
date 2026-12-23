@@ -613,7 +613,7 @@ public partial class BattleMapView : UserControl
                 owner,
                 EditorText.Format("BattleMapView_Commands_054", target.DisplayName, actionLabel,
                     EditorText.ContentName(attachment.LocalizedName, attachment.Id), attachment.Id) +
-                Environment.NewLine + EditorText.Format("BattleMapView_ContentId", attachment.Id) +
+                Environment.NewLine + EditorText.Format("Content_Id", attachment.Id) +
                 Environment.NewLine + EditorText.Format("BattleMapView_Commands_049", attachment.DisplaySourceLabel) +
                 Environment.NewLine +
                 EditorText.Get("BattleMapView_Commands_055"),

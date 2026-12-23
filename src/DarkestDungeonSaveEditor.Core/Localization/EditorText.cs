@@ -49,8 +49,25 @@ public static class EditorText
         if (!Equals(previous, culture)) CultureChanged?.Invoke(null, EventArgs.Empty);
     }
 
+    public static string QuirkCountdown(int remaining, HeroQuirkEvolutionDurationType type)
+    {
+        var unit = type switch
+        {
+            HeroQuirkEvolutionDurationType.CombatEnd => remaining == 1 ? "QuirkEvolution_OneCombat" : "QuirkEvolution_CombatEnd",
+            HeroQuirkEvolutionDurationType.QuestEnd => remaining == 1 ? "QuirkEvolution_OneQuest" : "QuirkEvolution_QuestEnd",
+            _ => remaining == 1 ? "QuirkEvolution_OneTurn" : "QuirkEvolution_Turns"
+        };
+        return $"{remaining} {Get(unit)}";
+    }
+
     public static string ContentName(BilingualContentName name, string fallbackId) =>
         ContentName(name.Chinese, name.English, fallbackId);
+
+    public static string ContentNameWithId(BilingualContentName name, string id)
+    {
+        var label = ContentName(name, id);
+        return label == id ? id : $"{label} ({id})";
+    }
 
     public static string ContentName(string chinese, string english, string fallbackId)
     {
