@@ -88,17 +88,17 @@
                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="15"
                            Foreground="{StaticResource TextPrimaryBrush}" />
             </StackPanel>
-            <Grid Grid.Row="1" ClipToBounds="True" Background="Black">
+            <Grid x:Name="PortraitArea" Grid.Row="1" ClipToBounds="True" Background="Black">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="17*" />
                     <RowDefinition Height="83*" />
                 </Grid.RowDefinitions>
-                <!-- One crop preserves the original join between the status frame and arch.
-                     The canvas origin is (14,113) in characterpanel_frames.png. -->
                 <!-- Reserve space on both sides for companions and equipment, even in a narrow window. -->
                 <Viewbox Grid.RowSpan="2" VerticalAlignment="Center" UseLayoutRounding="False">
-                    <Canvas Width="208" Height="625" Margin="64,0">
-                        <Image x:Name="Arch" Width="193" Height="625" />
+                    <Canvas x:Name="PortraitFrame" Width="208" Height="625" Margin="64,0">
+                        <!-- Split just below the status frame so only the arch changes width. -->
+                        <Image x:Name="StatusFrame" Width="193" Height="149" />
+                        <Image x:Name="Arch" Canvas.Top="149" Height="476" Stretch="Fill" />
                         <!-- Original hero_pos + sprite_offset, relative to frames_pos and the crop.
                              (98,700) + (35,-10) - (10,10) - (14,113) = (109,567). -->
                         <Canvas Canvas.Left="109" Canvas.Top="567" IsHitTestVisible="False">

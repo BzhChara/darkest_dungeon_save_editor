@@ -43,6 +43,14 @@ public partial class HeroRosterPanel : UserControl
         PositiveQuirks.SizeChanged += (_, _) => FitTraits(PositiveQuirks);
         NegativeQuirks.SizeChanged += (_, _) => FitTraits(NegativeQuirks);
         Diseases.SizeChanged += (_, _) => FitTraits(Diseases);
+        PortraitArea.SizeChanged += (_, e) =>
+        {
+            // Convert the whole column to the original frame's units before reserving 10% on each side.
+            if (PortraitArea.TransformToDescendant(PortraitFrame) is not { } transform) return;
+            var column = transform.TransformBounds(new Rect(e.NewSize));
+            Arch.Width = column.Width * .8;
+            Canvas.SetLeft(Arch, column.Left + column.Width * .1);
+        };
         StatColumn.SizeChanged += (_, _) =>
         {
             var height = StatColumn.ActualHeight;
@@ -103,7 +111,8 @@ public partial class HeroRosterPanel : UserControl
         ResistanceBand.Source = Frame(794, 438, 512, 43);
         TraitBackdrop.Source = Frame(208, 160, 512, 185);
         DiseaseEmblem.Source = Frame(794, 645, 512, 119);
-        Arch.Source = Frame(14, 113, 193, 625);
+        StatusFrame.Source = Frame(14, 113, 193, 149);
+        Arch.Source = Frame(14, 262, 193, 476);
         StatBackdrop.Source = Frame(210, 388, 512, 105);
         ResistBackdrop.Source = Frame(794, 481, 512, 121);
         var band = Crop(BaseImage("campaign/town/roster/rosterelement.background.png"), 16, 4, 378, 47);

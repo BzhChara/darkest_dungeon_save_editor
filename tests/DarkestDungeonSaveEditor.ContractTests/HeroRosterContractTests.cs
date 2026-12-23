@@ -17,12 +17,26 @@ internal static partial class ContractSuite
             $"The hero banner ({left}–{right}) must cover the panel from {bandLeft} to the roster ({rosterLeft}).");
     }
 
+    private static void VerifyRosterArch(HeroRosterPanel view)
+    {
+        var area = view.PortraitArea;
+        Rect Bounds(Image image) => image.TransformToAncestor(area).TransformBounds(new Rect(image.RenderSize));
+        var arch = Bounds(view.Arch);
+        var status = Bounds(view.StatusFrame);
+        var inset = area.ActualWidth * .1;
+        Assert(inset > 0 && Math.Abs(arch.Left - inset) < 1 && Math.Abs(arch.Right - (area.ActualWidth - inset)) < 1,
+            $"The arch must be centered at 80% of the portrait column: {arch} in {area.RenderSize}.");
+        Assert(Math.Abs(status.Width - status.Height * 193 / 149) < 1 && Math.Abs(arch.Top - status.Bottom) < 1,
+            "Widening the arch must preserve the status frame proportions and vertical join.");
+    }
+
     private static void VerifyRosterOverflow(MainWindow window, string root)
     {
         window.RosterTab.IsSelected = true;
         FlushLanguageBindings();
         var game = Path.Combine(root, "roster-counts");
         WriteBoardTestImage(Path.Combine(game, "campaign/town/roster/rosterelement.background.png"), 400, 60, 68);
+        WriteBoardTestImage(Path.Combine(game, "shared/character/characterpanel_frames.png"), 1400, 800, 68);
         var content = QueryContent(game, [new("base", "base", "base", game, 0)]);
         var view = window.RosterPanel;
         var build = new CatalogBuild();
@@ -85,6 +99,7 @@ internal static partial class ContractSuite
             window.Height = size.Height;
             FlushLanguageBindings();
             window.UpdateLayout();
+            VerifyRosterArch(window.RosterPanel);
             append.Invoke(window, [message, false, DiagnosticLogLevel.Error]);
             FlushLanguageBindings();
             var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
@@ -321,7 +336,7 @@ internal static partial class ContractSuite
                 await view.ArtworkReady;
                 var selected = list.SelectedValue;
                 Assert(new[] { view.QuirkBand, view.DiseaseBand, view.StatBand, view.ResistanceBand, view.RosterHeader,
-                    view.TraitBackdrop, view.DiseaseEmblem, view.StatBackdrop, view.ResistBackdrop, view.Arch }
+                    view.TraitBackdrop, view.DiseaseEmblem, view.StatBackdrop, view.ResistBackdrop, view.StatusFrame, view.Arch }
                     .All(image => image.Source != null),
                     "The original installed textures must be present on the sheet and roster.");
                 RenderContractWindow(window, new Size(1460, 920), Path.Combine(root, "window.png"));
@@ -338,9 +353,9 @@ internal static partial class ContractSuite
                     }
                     if (art.Source == null) return;
                     var origin = new Point(-Canvas.GetLeft(art), -Canvas.GetTop(art));
-                    var anchor = view.Arch.TranslatePoint(new Point(109, 567), view.Sheet);
-                    var scale = view.Arch.TranslatePoint(new Point(0, 100), view.Sheet) -
-                                view.Arch.TranslatePoint(default, view.Sheet);
+                    var anchor = view.PortraitFrame.TranslatePoint(new Point(109, 567), view.Sheet);
+                    var scale = view.PortraitFrame.TranslatePoint(new Point(0, 100), view.Sheet) -
+                                view.PortraitFrame.TranslatePoint(default, view.Sheet);
                     Assert((art.TranslatePoint(origin, view.Sheet) - anchor).Length < 1 &&
                            (art.TranslatePoint(origin + new Vector(0, 100), view.Sheet) - anchor - scale).Length < 1,
                         "Standing art must follow the same origin and scale as the original character frame.");
@@ -348,6 +363,7 @@ internal static partial class ContractSuite
                 void CaptureSheet(string filename)
                 {
                     VerifyRosterHeaderAlignment(view);
+                    VerifyRosterArch(view);
                     VerifyStandingPlacement();
                     Assert(view.HeroName.FontWeight == FontWeights.Bold, "The selected hero's name must be bold.");
                     Assert(view.Sheet.RenderSize == view.RenderSize,
