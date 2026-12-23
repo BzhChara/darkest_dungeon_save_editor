@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -19,6 +20,8 @@ public sealed record PersonalStat(string Key, string Label, int Scale = 1, bool 
         new("move", "Roster_Move", 100, true, true), new("bleed", "Roster_Bleed", 100, true, true),
         new("debuff", "Roster_Debuff", 100, true, true), new("trap", "Roster_Trap", 100, true, true)
     ]);
+
+    public static IReadOnlyDictionary<string, PersonalStat> ByKey { get; } = All.ToFrozenDictionary(s => s.Key, StringComparer.Ordinal);
 
     internal static bool Matches(JsonObject effect, PersonalStat stat) =>
         effect["id"] is JsonValue id && id.TryGetValue<string>(out var name) && name == stat.EffectId &&
@@ -47,8 +50,7 @@ public sealed record PersonalStat(string Key, string Label, int Scale = 1, bool 
         bool changed = false;
         foreach (var (key, value) in changes)
         {
-            var stat = All.SingleOrDefault(s => s.Key == key);
-            if (stat is null || !float.IsFinite(value))
+            if (!ByKey.TryGetValue(key, out var stat) || !float.IsFinite(value))
                 throw new InvalidOperationException(EditorText.Get("Roster_InvalidAmount"));
             var matches = group.Where(pair => pair.Value is JsonObject buff &&
                 JsonNode.DeepEquals(buff["id"], stat.EffectId)).ToArray();

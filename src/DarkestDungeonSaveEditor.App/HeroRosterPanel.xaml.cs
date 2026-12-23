@@ -303,17 +303,21 @@ public partial class HeroRosterPanel : UserControl
             if (right is not null) line.Children.Add(right);
             section.Children.Add(line);
         }
-        FrameworkElement Field(int index)
+        FrameworkElement Field(string key)
         {
-            var stat = PersonalStat.All[index];
+            var stat = PersonalStat.ByKey[key];
             return Cell(stat.Label, stat.Key, RosterPresentation.Value(stats, stat), stat.Resistance);
         }
         string range = stats.Values.ContainsKey("damage_low") && stats.Values.ContainsKey("damage_high")
-            ? RosterPresentation.Value(stats, PersonalStat.All[6]) + "–" + RosterPresentation.Value(stats, PersonalStat.All[7]) : "–";
-        AddRow(Attributes, Field(0), Field(4));
-        AddRow(Attributes, Field(1), Field(5));
-        AddRow(Attributes, Field(2), Cell("Roster_Damage", "damage_low", range));
-        AddRow(Attributes, Field(3));
-        for (int i = 8; i < 12; i++) AddRow(Resistances, Field(i), Field(i + 4));
+            ? RosterPresentation.Value(stats, PersonalStat.ByKey["damage_low"]) + "–" +
+              RosterPresentation.Value(stats, PersonalStat.ByKey["damage_high"]) : "–";
+        AddRow(Attributes, Field("max_hp"), Field("attack_rating"));
+        AddRow(Attributes, Field("defense_rating"), Field("crit_chance"));
+        AddRow(Attributes, Field("protection_rating"), Cell("Roster_Damage", "damage_low", range));
+        AddRow(Attributes, Field("speed_rating"));
+        AddRow(Resistances, Field("stun"), Field("move"));
+        AddRow(Resistances, Field("poison"), Field("bleed"));
+        AddRow(Resistances, Field("disease"), Field("debuff"));
+        AddRow(Resistances, Field("death_blow"), Field("trap"));
     }
 }

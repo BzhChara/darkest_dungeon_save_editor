@@ -162,7 +162,7 @@ internal static partial class ContractSuite
         WriteMultiMash(game, "shared/trait/trait_library.json", """
             {"traits":[{"id":"depressed","buff_ids":["absent"]}]}
             """);
-        SelectionResource(fixture, "shared/trait/trait_library.json", """
+        var traitFile = SelectionResource(fixture, "shared/trait/trait_library.json", """
             {"traits":[{"id":"depressed","is_generated":false,"buff_ids":["slow"]},
                        {"id":"stalwart","buff_ids":["virtue"]}]}
             """);
@@ -178,7 +178,7 @@ internal static partial class ContractSuite
                         {"id":"conditions","buffs":["fasting","baron","vice","calm","tense"]},
                         {"id":"invalid_set","set_id":"\uD800","buffs":["pair_hp"]}]}
             """);
-        SelectionResource(fixture, "trinkets/roster.sets.trinkets.json", """
+        var setFile = SelectionResource(fixture, "trinkets/roster.sets.trinkets.json", """
             {"sets":[{"id":"pair","buffs":["absent"]},{"id":"pair","buffs":["pair_hp"]}]}
             """);
         var raw = JsonNode.Parse("""
@@ -253,6 +253,19 @@ internal static partial class ContractSuite
         Assert(HeroRoster.Load(build, change, catalog, [], roster).Heroes.All(h =>
             h.Appearance is { Portrait: null, Idle: null, GuildHeader: not null }) &&
                before == raw.ToJsonString(), "A missing skin cannot silently select the first palette or alter the save.");
+        var equipped = state.Roster[0] with { AfflictionId = "depressed", Trinkets = ["piece_a", "piece_b"], Quirks = [] };
+        var assigned = state with { Roster = [equipped] };
+        var loaded = HeroRoster.Load(build, assigned, catalog, trinkets, roster);
+        File.WriteAllText(traitFile, """{"traits":[{"id":"depressed","buff_ids":[]}]}""");
+        File.WriteAllText(setFile, """{"sets":[{"id":"pair","buffs":[]}]}""");
+        var updated = state with { Roster = [equipped with { Stress = 35 }] };
+        var retained = HeroRoster.Load(new CatalogBuild(), updated, catalog, trinkets, loaded).Heroes.Single().Stats;
+        var next = new CatalogBuild();
+        var reloaded = HeroRoster.Load(next, updated, next.LoadHeroes(fixture.Content), trinkets, loaded).Heroes.Single().Stats;
+        Assert(retained.Values["speed_rating"] == 2 && Math.Abs(retained.Values["max_hp"] - 30) < 1e-5 &&
+               reloaded.Values["speed_rating"] == 5 && reloaded.Values["max_hp"] == 25 &&
+               !retained.HasMissingData && !reloaded.HasMissingData,
+            "Roster refresh reuses assigned traits and sets only until content is rebuilt.");
         Console.WriteLine("PASS: read-only roster, skin slots, base layout, equipped stats and identity.");
     }
 

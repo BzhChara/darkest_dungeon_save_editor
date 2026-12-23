@@ -82,7 +82,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                     };
                     if (kind is null) continue;
                     var key = String(buff["stat_sub_type"]);
-                    if (PersonalStat.All.FirstOrDefault(s => s.Key == key) is { } stat && PersonalStat.Matches(buff, stat))
+                    if (PersonalStat.ByKey.TryGetValue(key, out var stat) && PersonalStat.Matches(buff, stat))
                         personal[key] = (float)buff["amount"]!.GetValue<double>();
                     // Steam x64 28385, rule_type table at 0x140079340. Target conditions
                     // (e.g. 30, target_is_vampire) never describe the selected hero.
@@ -113,6 +113,8 @@ public sealed class HeroRoster
     private readonly IReadOnlyList<RosterEntry> _entries;
     private readonly HeroClassCatalogResult _catalog;
     private readonly IReadOnlyList<TrinketDefinition> _trinkets;
+    private readonly IReadOnlyDictionary<uint, string[]>? _sets;
+    private readonly IReadOnlyDictionary<uint, string[]>? _traitBuffs;
     public IReadOnlyList<RecruitedHero> Heroes { get; }
     public string? GameDirectory { get; }
 
@@ -165,8 +167,9 @@ public sealed class HeroRoster
                 ? new HeroPoseFiles(skeleton, atlas, texture) : null;
             return new(PathFor(skin.Stem + skin.Folder + entry.ClassId + "_portrait_roster.png"), pose, header);
         }
-        IReadOnlyDictionary<uint, string[]>? sets = null;
-        IReadOnlyDictionary<uint, string[]>? traitBuffs = null;
+        // Load passes a previous roster only within the same hero catalog.
+        var sets = ReferenceEquals(previous?._trinkets, trinkets) ? previous?._sets : null;
+        var traitBuffs = previous?._traitBuffs;
         Heroes = _entries.Select(entry =>
         {
             var hero = classes.GetValueOrDefault(entry.ClassId);
@@ -227,6 +230,9 @@ public sealed class HeroRoster
                     definitions, modifiers, trinketModifiers, missingData), Appearance(entry))
                 { Personal = entry.Personal };
         }).ToArray();
+        // An unreadable library yields an empty result. Allow a later read to retry it.
+        _sets = sets is { Count: > 0 } ? sets : null;
+        _traitBuffs = traitBuffs is { Count: > 0 } ? traitBuffs : null;
     }
 
     internal HeroClassCatalogResult Catalog => _catalog;
