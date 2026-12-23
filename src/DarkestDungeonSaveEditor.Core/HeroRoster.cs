@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -34,6 +35,10 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
 {
     internal IReadOnlyDictionary<string, float> Personal { get; init; } = new Dictionary<string, float>();
 
+    // The game compares at most 64 bytes of the ID. A prefix may end inside a UTF-8 character.
+    private static readonly IComparer<byte[]> QuirkIds = Comparer<byte[]>.Create((left, right) =>
+        left.AsSpan(0, Math.Min(64, left.Length)).SequenceCompareTo(right.AsSpan(0, Math.Min(64, right.Length))));
+
     internal static IReadOnlyList<RosterEntry> Read(JsonObject root, string? onlyHero = null)
     {
         static string String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
@@ -46,7 +51,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
             if (item is not JsonObject record || record["hero_file_data"] is not JsonObject file ||
                 file["raw_data"] is not JsonObject data || data["base_root"] is not JsonObject hero ||
                 JsonSupport.ReadInt(hero, "roster.status") == 3 || hero["actor"] is not JsonObject actor) continue;
-            var quirks = new List<(string, bool)>();
+            var quirks = new List<(string Id, bool Locked)>();
             if (hero["quirks"] is JsonObject traits)
                 foreach (var (key, trait) in traits)
                     quirks.Add((key, trait is JsonObject q && Flag(q["is_locked"])));
@@ -74,11 +79,13 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                         JsonSupport.ReadInt(buff, "rule") == 0 ? "always" : "conditional",
                         Flag(buff["is_false_rule"]), ""));
                 }
+            var ordered = quirks.OrderByDescending(q => q.Locked)
+                .ThenBy(q => Encoding.UTF8.GetBytes(NativeJsonReader.CString(q.Id)), QuirkIds).ToArray();
             entries.Add(new(id, String(actor["name"]), String(hero["heroClass"]), JsonSupport.ReadInt(hero, "resolveXp"),
                 hero["m_Stress"] is JsonValue stress && stress.TryGetValue<double>(out var points) && double.IsFinite(points) ? points : null,
                 JsonSupport.ReadInt(actor, "colour_variation"), JsonSupport.ReadInt(hero, "weapon_rank"),
                 JsonSupport.ReadInt(hero, "armour_rank"), JsonSupport.ReadInt(actor, "current_mode_id"),
-                String(hero["affliction_type_id"]).Length != 0, quirks, trinkets, effects) { Personal = personal });
+                String(hero["affliction_type_id"]).Length != 0, ordered, trinkets, effects) { Personal = personal });
         }
         return entries;
     }

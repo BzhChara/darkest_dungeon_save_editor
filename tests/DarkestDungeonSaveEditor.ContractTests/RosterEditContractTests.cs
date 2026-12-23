@@ -137,7 +137,13 @@ internal static partial class ContractSuite
         await Reject(() => service.CommitAsync(stale), "stale selection");
         await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["conflict"])), "conflict");
         await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["extra"])), "duplicate");
-        await Apply(new("1", RosterAction.Lock, "extra"));
+        var savedOrder = Hero(await ReadAsync())["quirks"]!.AsObject().Select(q => q.Key).ToArray();
+        var lockExtra = new RosterEdit("1", RosterAction.Lock, "extra");
+        Assert((await Preview(lockExtra)).Preview.After.Quirks.First() is { Id: "extra", Locked: true },
+            "Preview should move the locked quirk to the front immediately.");
+        await Apply(lockExtra);
+        Assert(Hero(await ReadAsync())["quirks"]!.AsObject().Select(q => q.Key).SequenceEqual(savedOrder),
+            "Changing a lock must not reorder the underlying save fields.");
         await Reject(() => Preview(new("1", RosterAction.Lock, "event_positive")), "positive lock cap");
         await Apply(new("1", RosterAction.Lock, "singleton"));
         await Reject(() => Preview(new("1", RosterAction.Lock, "vampire")), "negative lock cap");

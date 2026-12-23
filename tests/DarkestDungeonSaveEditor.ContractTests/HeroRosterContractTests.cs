@@ -179,6 +179,7 @@ internal static partial class ContractSuite
             "Load active and deployed heroes by ID, exclude the dead and use the base UI root.");
         var first = roster.Heroes[0];
         var trinkets = build.LoadTrinkets(state.Content).Trinkets;
+        VerifyRosterSheet(roster, state, raw);
         RosterStats Equipped(string quirk, params string[] ids)
         {
             var entry = state.Roster[0] with { Trinkets = ids, Quirks = [(quirk, false)] };
@@ -229,6 +230,22 @@ internal static partial class ContractSuite
             h.Appearance is { Portrait: null, Idle: null, GuildHeader: not null }) &&
                before == raw.ToJsonString(), "A missing skin cannot silently select the first palette or alter the save.");
         Console.WriteLine("PASS: read-only roster, skin slots, base layout, equipped stats and identity.");
+    }
+
+    private static void VerifyRosterSheet(HeroRoster roster, ProfileCatalogState state, JsonObject source)
+    {
+        var root = source.DeepClone().AsObject();
+        var hero = JsonSupport.RequireObject(root, "heroes", "71", "hero_file_data", "raw_data", "base_root");
+        var prefix = new string('z', 63);
+        var quirks = new JsonObject();
+        foreach (var id in new[] { "bloodthirsty", "off_guard", "Z", "alpha", "𐀀", "\uE000", prefix + "乙", prefix + "一" })
+            quirks[id] = new JsonObject { ["is_locked"] = id is "off_guard" or "alpha" };
+        hero["quirks"] = quirks;
+        var before = root.ToJsonString();
+        RecruitedHero Read() => roster.Recalculate(state, root, "71");
+        Assert(Read().Quirks.Select(q => q.Id).SequenceEqual(
+            ["alpha", "off_guard", "Z", "bloodthirsty", prefix + "乙", prefix + "一", "\uE000", "𐀀"]) &&
+            root.ToJsonString() == before, "Sort locked traits first, then compare 64 UTF-8 bytes without reordering the save.");
     }
 
     private static void VerifyStandingPose(string folder)
