@@ -821,9 +821,9 @@ internal static partial class ContractSuite
             initialQuirkDialogXaml.Descendants(presentationNamespace + "DataGridTextColumn")
                 .Single(column => column.Attribute("Header")?.Value == "来源")
                 .Attribute("MinWidth")?.Value == "135" &&
-            initialQuirkDialogXaml.Descendants(presentationNamespace + "DataGridTextColumn")
+            (double?)initialQuirkDialogXaml.Descendants(presentationNamespace + "DataGridTextColumn")
                 .Single(column => column.Attribute("Header")?.Value == "限制 / 不可用原因")
-                .Attribute("MinWidth")?.Value == "190" &&
+                .Attribute("MinWidth") >= 190 &&
             !initialQuirkDialogXaml.ToString().Contains("职业禁用项", StringComparison.Ordinal),
             "Leave room for the quirk kind, source and unavailable reason.");
         var initialQuirkGrid = initialQuirkDialogXaml

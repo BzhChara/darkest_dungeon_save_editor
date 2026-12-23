@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Xml.Linq;
@@ -264,9 +265,28 @@ internal static partial class ContractSuite
                     finally { attachment.Close(); }
                     var hero = new HeroClassDefinition("hero_id", "fixture", "", true, 4, null, 20,
                         [new HeroLevelProfile(0, 0, 0, 0, 20)], [], "", 1, [], [], [], [], [], [], [], [], false, ["fixture"]);
-                    var catalog = new HeroClassCatalogResult("darkest", [0], [hero], [], [], ["Test"], []);
+                    var traits = Enumerable.Range(1, 15).Select(i => new HeroInitialQuirkDefinition(
+                        $"trait_{i}", true, 0, false, null, [], [], HeroInitialQuirkKind.Natural, false,
+                        HeroInitialQuirkWriteStatus.Direct, "", "Test", "", [])).ToArray();
+                    var catalog = new HeroClassCatalogResult("darkest", [0], [hero], [], traits, ["Test"], []);
                     var quirks = new InitialQuirkSelectionDialog(catalog, hero, 0, []);
-                    try { RenderContractWindow(quirks, new Size(quirks.Width, quirks.Height), Path.Combine(runRoot, $"quirks-{language}.png")); }
+                    try
+                    {
+                        RenderContractWindow(quirks, new Size(quirks.Width, quirks.Height), Path.Combine(runRoot, $"quirks-{language}.png"));
+                        RenderContractWindow(quirks, new Size(quirks.MinWidth, quirks.MinHeight), Path.Combine(runRoot, $"quirks-min-{language}.png"));
+                        var grid = quirks.QuirkGrid;
+                        var selector = grid.Columns[0];
+                        Assert(selector.IsFrozen && selector.ActualWidth >= 66 &&
+                               selector.GetCellContent(grid.Items[0]) is { ActualWidth: >= 18 },
+                            $"The {language} quirk picker must keep the checkbox visible and pinned at minimum size.");
+                        foreach (var column in grid.Columns)
+                        {
+                            var header = new DataGridColumnHeader { Content = column.Header };
+                            header.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                            Assert(column.ActualWidth >= header.DesiredSize.Width - 0.5,
+                                $"The {language} quirk column must fit '{column.Header}' at minimum size.");
+                        }
+                    }
                     finally { quirks.Close(); }
                     var confirmation = (ThemedDialog)Activator.CreateInstance(typeof(ThemedDialog),
                         System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null,
@@ -278,6 +298,17 @@ internal static partial class ContractSuite
                             confirmation.FindName("ConfirmButton") is Button { IsDefault: false, IsCancel: false },
                             "Localized save confirmation must retain the safe default action.");
                         RenderContractWindow(confirmation, new Size(680, 420), Path.Combine(runRoot, $"confirmation-{language}.png"));
+                        confirmation.CancelButton.Content = EditorText.Get("Roster_Back");
+                        confirmation.ConfirmButton.Content = EditorText.Get("Roster_Apply");
+                        RenderContractWindow(confirmation, new Size(confirmation.MinWidth, 420),
+                            Path.Combine(runRoot, $"confirmation-edit-{language}.png"));
+                        foreach (var button in new[] { confirmation.CancelButton, confirmation.ConfirmButton })
+                        {
+                            var natural = new Button { Style = button.Style, Content = button.Content, Margin = new Thickness(0) };
+                            natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                            Assert(button.ActualWidth >= natural.DesiredSize.Width - 0.5,
+                                $"The {language} confirmation must fit '{button.Content}' without clipping.");
+                        }
                     }
                     finally { confirmation.Close(); }
                 }

@@ -110,12 +110,12 @@
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal">
                         <Button x:Name="CancelButton"
-                                Width="112"
+                                MinWidth="112"
                                 Style="{StaticResource GhostButtonStyle}"
                                 Content="{local:Text ThemedDialog_006}"
                                 Click="Cancel_Click" />
                         <Button x:Name="ConfirmButton"
-                                Width="112"
+                                MinWidth="112"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Content="{local:Text ThemedDialog_007}"
                                 Click="Confirm_Click" />

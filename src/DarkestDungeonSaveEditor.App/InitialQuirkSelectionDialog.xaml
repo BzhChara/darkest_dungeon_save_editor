@@ -102,11 +102,12 @@
                           CanUserAddRows="False"
                           CanUserDeleteRows="False"
                           HeadersVisibility="Column"
+                          FrozenColumnCount="1"
                           ScrollViewer.HorizontalScrollBarVisibility="Auto"
                           SelectionMode="Single"
                           SelectionUnit="FullRow">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="{local:Text App_002}" Width="66" CanUserSort="False">
+                        <DataGridTemplateColumn Header="{local:Text App_002}" Width="66" MinWidth="66" CanUserSort="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -119,12 +120,12 @@
                         <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_035}" Binding="{Binding Id}" Width="1.2*" MinWidth="135" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                         <DataGridTextColumn Header="{local:Text BattleRoomAttachmentSelectionDialog_009}" Binding="{Binding ChineseName}" Width="0.85*" MinWidth="95" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                         <DataGridTextColumn Header="English" Binding="{Binding EnglishName}" Width="0.95*" MinWidth="105" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_036}" Binding="{Binding Kind}" Width="96" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_037}" Binding="{Binding Polarity}" Width="58" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_038}" Binding="{Binding WriteStatus}" Width="92" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_039}" Binding="{Binding MaxHpSummary}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_036}" Binding="{Binding Kind}" Width="96" MinWidth="88" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_037}" Binding="{Binding Polarity}" Width="58" MinWidth="56" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_038}" Binding="{Binding WriteStatus}" Width="92" MinWidth="84" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_039}" Binding="{Binding MaxHpSummary}" Width="110" MinWidth="108" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                         <DataGridTextColumn Header="{local:Text BattleEncounterSelectionDialog_029}" Binding="{Binding Source}" Width="1.2*" MinWidth="135" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_040}" Binding="{Binding UnavailableReason}" Width="1.8*" MinWidth="190" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_040}" Binding="{Binding UnavailableReason}" Width="1.8*" MinWidth="252" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                     </DataGrid.Columns>
             </DataGrid>
 
