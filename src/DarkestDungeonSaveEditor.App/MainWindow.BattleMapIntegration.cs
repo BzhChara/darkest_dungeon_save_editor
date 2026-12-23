@@ -47,12 +47,6 @@ public partial class MainWindow : Window
     private void BattleMapPanel_SaveEditApplied(string message) =>
         AppendStatusSafely(message, "BattleMap: applied save edit");
 
-    private bool BattleMapPanel_ProfileBrowseChecking()
-    {
-        CheckGameProcess();
-        return !_gameRunning && !IsBusy && _syncReady && !_catalogCloseRequested;
-    }
-
     private Task<bool> BattleMapPanel_ProfileEditChecking() =>
         CheckProfileBeforeOperationAsync(requireUnchanged: true);
 

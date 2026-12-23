@@ -878,7 +878,7 @@ internal static partial class ContractSuite
             var board = (QuestBoardPreview)window.FindName("QuestBoardPanel");
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var editHandler = typeof(MainWindow).GetMethod("QuestBoardPanel_SaveEditRequested", flags)!;
-            var browseHandler = typeof(MainWindow).GetMethod("BattleMapPanel_ProfileBrowseChecking", flags)!;
+            var browseHandler = typeof(MainWindow).GetMethod("CanStartProfileOperation", flags)!;
             board.SaveEditRequested -= editHandler.CreateDelegate<Func<QuestBoardEditRequest, Task>>(window);
             board.ProfileBrowseChecking -= browseHandler.CreateDelegate<Func<bool>>(window);
             var allowed = true;

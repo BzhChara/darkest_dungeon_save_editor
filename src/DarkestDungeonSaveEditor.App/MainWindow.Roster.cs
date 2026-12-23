@@ -40,7 +40,7 @@ public partial class MainWindow
 
         try
         {
-            while (Current() && BattleMapPanel_ProfileBrowseChecking())
+            while (Current() && CanStartProfileOperation())
             {
                 draft = Choose();
                 if (draft == null || !Current() || !await CheckProfileBeforeOperationAsync(requireUnchanged: true) ||

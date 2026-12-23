@@ -82,6 +82,12 @@ public partial class MainWindow
             throw new InvalidOperationException(EditorText.Get("MainWindow_ProfileSync_GameRunning"));
     }
 
+    private bool CanStartProfileOperation()
+    {
+        CheckGameProcess();
+        return !_gameRunning && !IsBusy && _syncReady && !_catalogCloseRequested;
+    }
+
     private async Task<bool> CheckProfileBeforeOperationAsync(bool requireUnchanged = false)
     {
         if (IsBusy || _catalogSnapshotReader is null || _catalogCloseRequested) return false;
