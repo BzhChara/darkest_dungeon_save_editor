@@ -95,16 +95,21 @@
                 </Grid.RowDefinitions>
                 <!-- One crop preserves the original join between the status frame and arch.
                      The canvas origin is (14,113) in characterpanel_frames.png. -->
-                <Viewbox Grid.RowSpan="2" VerticalAlignment="Top" UseLayoutRounding="False">
-                    <Canvas Width="208" Height="625">
+                <!-- Reserve space on both sides for companions and equipment, even in a narrow window. -->
+                <Viewbox Grid.RowSpan="2" VerticalAlignment="Center" UseLayoutRounding="False">
+                    <Canvas Width="208" Height="625" Margin="64,0">
                         <Image x:Name="Arch" Width="193" Height="625" />
+                        <!-- Original hero_pos + sprite_offset, relative to frames_pos and the crop.
+                             (98,700) + (35,-10) - (10,10) - (14,113) = (109,567). -->
+                        <Canvas Canvas.Left="109" Canvas.Top="567" IsHitTestVisible="False">
+                            <Image x:Name="Standing" Stretch="Fill" />
+                        </Canvas>
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ResolveDisplay}"
                                           Canvas.Left="75" Canvas.Top="-2" />
                         <UniformGrid x:Name="StressPips" Canvas.Left="55" Canvas.Top="94" Width="100" Height="12"
                                      Background="Transparent" Columns="10" Rows="1" />
                     </Canvas>
                 </Viewbox>
-                <Image x:Name="Standing" Grid.Row="1" Margin="3,12,3,10" VerticalAlignment="Bottom" Stretch="Uniform" />
                 <StackPanel x:Name="MissingArt" Grid.Row="1" Visibility="Collapsed" Margin="5" VerticalAlignment="Center">
                     <Image Source="{Binding Portrait}" Height="76" />
                     <TextBlock Text="{local:Text Roster_MissingArt}" TextWrapping="Wrap" Margin="0,10,0,0"

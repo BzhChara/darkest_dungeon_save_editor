@@ -6,7 +6,7 @@ using System.Text;
 namespace DarkestDungeonSaveEditor.App;
 
 // Static character-sheet sampling for the game's Spine 2.1 binary assets.
-// Coordinates stay in skeleton space until the final fit to the panel.
+// Geometry stays in skeleton space. Only texture coordinates depend on the skin's PNG size.
 internal sealed class HeroPoseReader
 {
     internal sealed record Part(Vector2[] Points, Vector2[] Texels, int[] Indices, Vector4 Color);
@@ -52,6 +52,7 @@ internal sealed class HeroPoseReader
     private sealed record Mesh(string Region, Vector2[] UV, int[] Triangles, float[] Data, Vector4 Color, int Type);
     private readonly BinaryReader _data;
     private readonly Dictionary<string, Region> _regions = new(StringComparer.Ordinal);
+    private Vector2? _pageSize;
     private readonly Dictionary<(int Slot, string Key), Mesh> _meshes = [];
     private readonly Dictionary<(int Slot, string Key), (int Start, float[] Values)> _deformations = [];
     private readonly Bone[] _bones;
@@ -136,8 +137,9 @@ internal sealed class HeroPoseReader
 
     private void ReadAtlas(string path)
     {
-        // The atlas page filename is deliberately ignored. Its texture is
-        // supplied by the selected colour slot's mounted path.
+        // The first name introduces the page. Its size describes the coordinate
+        // system of every region, even when the selected skin uses a smaller PNG.
+        bool pageName = true;
         string? key = null;
         var origin = Vector2.Zero;
         var size = Vector2.Zero;
@@ -149,7 +151,12 @@ internal sealed class HeroPoseReader
             var field = raw.Trim();
             if (field.Length == 0) continue;
             int colon = field.IndexOf(':');
-            if (colon < 0) { key = field; continue; }
+            if (colon < 0)
+            {
+                if (!pageName) key = field;
+                pageName = false;
+                continue;
+            }
             string value = field[(colon + 1)..].Trim();
             Vector2 Coords()
             {
@@ -161,6 +168,11 @@ internal sealed class HeroPoseReader
             {
                 case "rotate": rotated = value == "true"; break;
                 case "xy": origin = Coords(); break;
+                case "size" when key is null:
+                    var page = Coords();
+                    if (page.X <= 0 || page.Y <= 0) throw new InvalidDataException();
+                    _pageSize = page;
+                    break;
                 case "size": size = Coords(); break;
                 case "orig": original = Coords(); break;
                 case "offset": offset = Coords(); break;
@@ -287,8 +299,9 @@ internal sealed class HeroPoseReader
             if (_order[i] < 0) _order[i] = remaining.Dequeue();
     }
 
-    private Part[] Parts()
+    private Part[] Parts(Vector2 textureSize)
     {
+        var texelScale = _pageSize is { } page ? textureSize / page : Vector2.One;
         var parts = new List<Part>();
         foreach (int index in _order)
         {
@@ -331,14 +344,15 @@ internal sealed class HeroPoseReader
                         }
                 }
             }
-            parts.Add(new(points, mesh.UV.Select(region.Texel).ToArray(), mesh.Triangles, slot.Color * mesh.Color));
+            var texels = mesh.UV.Select(uv => region.Texel(uv) * texelScale).ToArray();
+            parts.Add(new(points, texels, mesh.Triangles, slot.Color * mesh.Color));
         }
         return parts.ToArray();
     }
 
-    internal static Part[] Load(string skeleton, string atlas)
+    internal static Part[] Load(string skeleton, string atlas, Vector2 textureSize)
     {
         using var data = new BinaryReader(File.OpenRead(skeleton));
-        return new HeroPoseReader(data, atlas).Parts();
+        return new HeroPoseReader(data, atlas).Parts(textureSize);
     }
 }

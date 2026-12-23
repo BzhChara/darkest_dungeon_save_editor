@@ -27,15 +27,18 @@ internal static class HeroArtwork
         }
     }
 
-    internal static BitmapSource? Render(HeroPoseFiles? pose, CancellationToken token)
+    internal sealed record PoseImage(BitmapSource Bitmap, Rect Bounds);
+
+    internal static PoseImage? Render(HeroPoseFiles? pose, CancellationToken token)
     {
         if (pose == null) return null;
         try
         {
-            var parts = HeroPoseReader.Load(pose.Skeleton, pose.Atlas);
+            if (Image(pose.Texture) is not { } texture || texture.PixelWidth < 2 || texture.PixelHeight < 2)
+                return null;
             token.ThrowIfCancellationRequested();
-            if (parts.Length == 0 || Image(pose.Texture) is not { } texture ||
-                texture.PixelWidth < 2 || texture.PixelHeight < 2) return null;
+            var parts = HeroPoseReader.Load(pose.Skeleton, pose.Atlas, new(texture.PixelWidth, texture.PixelHeight));
+            if (parts.Length == 0) return null;
             var min = new Vector2(float.PositiveInfinity);
             var max = new Vector2(float.NegativeInfinity);
             foreach (var p in parts.SelectMany(part => part.Points))
@@ -45,6 +48,7 @@ internal static class HeroArtwork
             }
             var size = max - min;
             if (size.X <= 0 || size.Y <= 0 || !float.IsFinite(size.X + size.Y)) return null;
+            // Limit raster resolution independently of the hero's on-screen size.
             float scale = 1280 / Math.Max(size.X, size.Y);
             int width = (int)MathF.Ceiling(size.X * scale) + 2, height = (int)MathF.Ceiling(size.Y * scale) + 2;
             var bitmap = new FormatConvertedBitmap(texture, PixelFormats.Pbgra32, null, 0);
@@ -89,8 +93,7 @@ internal static class HeroArtwork
                     }
                 }
             }
-            // Transparent atlas borders (and invisible helper bones) do not
-            // determine how large the hero should appear in the portrait box.
+            // Trim the bitmap, retaining its position relative to the skeleton origin.
             int left = width, right = -1, top = height, bottom = -1;
             for (int y = 0; y < height; ++y)
                 for (int x = 0; x < width; ++x)
@@ -103,7 +106,10 @@ internal static class HeroArtwork
             var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, output, width * 4);
             var crop = new CroppedBitmap(image, new Int32Rect(left, top, right - left + 1, bottom - top + 1));
             crop.Freeze();
-            return crop;
+            // Undo the one-pixel raster padding, scale and Y flip from above.
+            var bounds = new Rect(min.X + (left - 1) / scale, -max.Y + (top - 1) / scale,
+                crop.PixelWidth / scale, crop.PixelHeight / scale);
+            return new PoseImage(crop, bounds);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
             ArgumentException or FormatException or OverflowException or IndexOutOfRangeException or

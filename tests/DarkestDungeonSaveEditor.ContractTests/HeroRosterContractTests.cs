@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using DarkestDungeonSaveEditor.App;
+using Vector2 = System.Numerics.Vector2;
 
 internal static partial class ContractSuite
 {
@@ -101,6 +102,7 @@ internal static partial class ContractSuite
 
     private static void VerifyRosterReading(string root)
     {
+        VerifyStandingPose(Path.Combine(root, "standing-pose"));
         int[] levels = [0, 2, 8, 14, 24, 36, 48];
         Assert(HeroResolve.Read(0, levels) is { Level: 0, Progress: 0 } &&
                HeroResolve.Read(31, levels) is { Level: 4, Next: 36 } current &&
@@ -214,6 +216,58 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: read-only roster, skin slots, base layout, equipped stats and identity.");
     }
 
+    private static void VerifyStandingPose(string folder)
+    {
+        var pose = new HeroPoseFiles(Path.Combine(folder, "idle.skel"), Path.Combine(folder, "idle.atlas"),
+            Path.Combine(folder, "skin.png"));
+        // Only the left half is opaque. Sampling raw atlas pixels would miss the entire attachment.
+        WriteBoardTestImage(pose.Texture, 50, 20, 190, opaqueSide: -1);
+        using (var data = new BinaryWriter(File.Create(pose.Skeleton)))
+        {
+            void Text(string value)
+            {
+                var bytes = Encoding.UTF8.GetBytes(value);
+                data.Write7BitEncodedInt(bytes.Length + 1);
+                data.Write(bytes);
+            }
+            void Numbers(params float[] values)
+            {
+                foreach (var f in values) data.Write(BinaryPrimitives.ReverseEndianness(BitConverter.SingleToInt32Bits(f)));
+            }
+            data.Write((byte)0); Text("2.1.27"); Numbers(0, 0); data.Write(false);
+            data.Write((byte)1); Text("root"); data.Write((byte)0); Numbers(15, 24, 1, 1, 0, 0);
+            data.Write(new byte[] { 0, 0, 1, 1, 0 }); // bone flags, no IK
+            data.Write((byte)1); Text("slot"); data.Write((byte)0); data.Write(uint.MaxValue); Text("body"); data.Write((byte)0);
+            data.Write(new byte[] { 1, 0, 1 }); Text("body"); // default skin, slot zero, one region
+            data.Write(new byte[] { 0, 0, 0 }); Numbers(0, 0, 1, 1, 0, 12, 18); data.Write(uint.MaxValue);
+            data.Write(new byte[] { 0, 0, 0 }); // no additional skins, events or animations
+        }
+        foreach (bool rotated in new[] { false, true })
+        {
+            File.WriteAllText(pose.Atlas, $"""
+                idle.png
+                size: 100,80
+                format: RGBA8888
+                filter: Linear,Linear
+                repeat: none
+                body
+                  rotate: {rotated.ToString().ToLowerInvariant()}
+                  xy: 28,16
+                  size: 12,18
+                  orig: 12,18
+                  offset: 0,0
+                  index: -1
+                """);
+            var part = HeroPoseReader.Load(pose.Skeleton, pose.Atlas, new(50, 20)).Single();
+            Assert(part.Texels[0] == (rotated ? new Vector2(23, 7) : new Vector2(14, 8.5f)),
+                "Convert both atlas axes to skin pixels after rotation.");
+            var image = HeroArtwork.Render(pose, default);
+            Assert(image is not null && Math.Abs(image.Bounds.X - 9) < .02 && Math.Abs(image.Bounds.Y + 33) < .02 &&
+                Math.Abs(image.Bounds.Width - 12) < .02 && Math.Abs(image.Bounds.Height - 18) < .02,
+                "A resized skin must preserve the attachment's size and position relative to the skeleton.");
+        }
+    }
+
     // Optional real-asset check. Only the caller's isolated copy is decoded. No game process,
     // manifest preparation, automatic maintenance or write operation is started here.
     public static async Task RunRosterReadOnlyAsync(string repository, string game, string workshop, string copy)
@@ -239,6 +293,11 @@ internal static partial class ContractSuite
         Assert(roster.Heroes.Count > 0 && ReferenceEquals(snapshot.Roster, state.Roster),
             "The isolated profile must have recruited heroes in its verified snapshot.");
         Console.WriteLine($"Recruited: {roster.Heroes.Count}. Active Mods: {state.Content.AppliedModCount}.");
+        var placements = new Dictionary<HeroPoseFiles, Rect?>();
+        // WPF's arranged size can differ from the requested size by floating-point roundoff.
+        static bool SamePlacement(Rect? a, Rect? b) => a is { } x && b is { } y
+            ? (x.TopLeft - y.TopLeft).Length < .001 && (x.BottomRight - y.BottomRight).Length < .001
+            : a == b;
         foreach (var h in roster.Heroes.Take(4))
             Console.WriteLine($"{h.ClassId} {h.Id} skin {h.Skin} XP {h.Resolve}: {h.Appearance?.Portrait}\n" +
                 string.Join(" ", h.Stats.Values.Select(pair => $"{pair.Key}={pair.Value:0.###}")));
@@ -266,9 +325,30 @@ internal static partial class ContractSuite
                     .All(image => image.Source != null),
                     "The original installed textures must be present on the sheet and roster.");
                 RenderContractWindow(window, new Size(1460, 920), Path.Combine(root, "window.png"));
+                void VerifyStandingPlacement()
+                {
+                    var art = view.Standing;
+                    if (view.SelectedHero?.Appearance?.Idle is { } pose)
+                    {
+                        Rect? shown = art.Source is null ? null :
+                            new Rect(Canvas.GetLeft(art), Canvas.GetTop(art), art.ActualWidth, art.ActualHeight);
+                        Assert(!placements.TryGetValue(pose, out var previous) || SamePlacement(previous, shown),
+                            "Resizing the window must scale the frame without changing the pose's local bounds.");
+                        placements[pose] = shown;
+                    }
+                    if (art.Source == null) return;
+                    var origin = new Point(-Canvas.GetLeft(art), -Canvas.GetTop(art));
+                    var anchor = view.Arch.TranslatePoint(new Point(109, 567), view.Sheet);
+                    var scale = view.Arch.TranslatePoint(new Point(0, 100), view.Sheet) -
+                                view.Arch.TranslatePoint(default, view.Sheet);
+                    Assert((art.TranslatePoint(origin, view.Sheet) - anchor).Length < 1 &&
+                           (art.TranslatePoint(origin + new Vector(0, 100), view.Sheet) - anchor - scale).Length < 1,
+                        "Standing art must follow the same origin and scale as the original character frame.");
+                }
                 void CaptureSheet(string filename)
                 {
                     VerifyRosterHeaderAlignment(view);
+                    VerifyStandingPlacement();
                     Assert(view.HeroName.FontWeight == FontWeights.Bold, "The selected hero's name must be bold.");
                     Assert(view.Sheet.RenderSize == view.RenderSize,
                         $"The sheet {view.Sheet.RenderSize} must fit the panel {view.RenderSize}.");
@@ -317,6 +397,8 @@ internal static partial class ContractSuite
                 {
                     list.SelectedValue = hero.Id;
                     await view.ArtworkReady;
+                    view.UpdateLayout();
+                    VerifyStandingPlacement();
                     VerifyRosterHeaderAlignment(view);
                     var band = view.GuildHeader;
                     if (band.Background is ImageBrush) loaded++;
@@ -352,7 +434,11 @@ internal static partial class ContractSuite
         var distinct = roster.Heroes.Select(hero => hero.Appearance?.Idle).Distinct().ToArray();
         foreach (var pose in distinct)
         {
-            if (HeroArtwork.Render(pose, default) is not null) rendered++;
+            var image = HeroArtwork.Render(pose, default);
+            if (pose != null && placements.TryGetValue(pose, out var shown))
+                Assert(SamePlacement(shown, image?.Bounds),
+                    $"The sheet must show the rendered pose at its original offset and size: {shown} vs {image?.Bounds}.");
+            if (image is not null) rendered++;
             else Console.WriteLine("Unavailable pose: " + pose?.Skeleton);
         }
         Console.WriteLine($"Standing poses rendered: {rendered}/{distinct.Length}");

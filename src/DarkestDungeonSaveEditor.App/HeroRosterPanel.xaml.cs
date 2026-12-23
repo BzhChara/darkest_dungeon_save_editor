@@ -151,8 +151,16 @@ public partial class HeroRosterPanel : UserControl
                 GuildHeader.Background = new ImageBrush(header) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top };
             var idle = await Task.Run(() => HeroArtwork.Render(files?.Idle, token), token);
             if (token.IsCancellationRequested) return;
-            Standing.Source = idle;
-            MissingArt.Visibility = idle is null ? Visibility.Visible : Visibility.Collapsed;
+            if (idle is null)
+            {
+                MissingArt.Visibility = Visibility.Visible;
+                return;
+            }
+            Canvas.SetLeft(Standing, idle.Bounds.X);
+            Canvas.SetTop(Standing, idle.Bounds.Y);
+            Standing.Width = idle.Bounds.Width;
+            Standing.Height = idle.Bounds.Height;
+            Standing.Source = idle.Bitmap;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
