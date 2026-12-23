@@ -456,7 +456,7 @@ If any step fails, including the closing catalog check, recover each replaced ta
 - A supported limit is a nonnegative 32-bit JSON integer, including zero. An invalid field makes that category unresolved; an unreadable or missing winning rule file makes all three unresolved until later explicit valid fields establish them. Never expose a replaced baseline or silently fall back to 5 / 5 / 3. Unknown categories cannot be selected; an empty candidate and selections from known categories remain allowed.
 - Count selected records, not `slot_size`: the native acquisition flow's weighted slot consumption is separate from its load-time record-count checks. Zero-slot quirks do not bypass this check; multi-slot quirks are not multiplied here.
 - The selection summary, generation validator and save preflight use the same catalog limits. Effective limit changes invalidate prepared previews even without a manifest change; pairing an old candidate with a refreshed catalog also reruns selection validation before saving. See implementation and evidence (archived record `hero-quirk-rule-fixes-2026-09-14.md`).
-- Quota exhaustion is shown by the summary and click guard, not repeated as an unavailable reason on every catalog row.
+- Both pickers show the selection totals and disable choices that would exceed a quota. Each disabled row explains the restriction. Removing a selection immediately updates the available choices.
 - `incompatible_quirks` remains a hard pairwise exclusion with a specific explanation.
 - Console mode ignores class `incompatible_class_ids`. Any structurally writable quirk may be assigned to any class.
 - Being writable on any class does not guarantee that every effect is meaningful. A mode-dependent buff assigned to a class with no mode system may never activate.
@@ -480,7 +480,7 @@ For `singleton`:
 - the definition limit is 1;
 - count matching quirks in the recruited roster, ordinary stagecoach, shard stagecoach, and other saved hero-candidate pools;
 - add the pending candidate and warn when the result exceeds 1, but preserve the user's ability to continue;
-- use the compact table reason `singleton definition limit 1`.
+- Both pickers display a short ownership warning in the current language alongside any blocking reason. Validation outside the table retains the full explanation.
 
 The baseline contains 25 such quirks:
 

@@ -2,6 +2,16 @@ using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
 
+// The picker already displays the ownership warning in its own column text.
+public sealed class QuirkWriteException(HeroInitialQuirkDefinition quirk)
+    : InvalidOperationException(FormatReason(quirk.Id, quirk.WriteStatusReason))
+{
+    public string BlockingMessage => FormatReason(quirk.Id, quirk.BlockingReason);
+
+    private static string FormatReason(string id, string reason) =>
+        EditorText.Format("StagecoachHeroCandidateFactory_Quirks_006", id, reason);
+}
+
 public static partial class StagecoachHeroCandidateFactory
 {
     private static IReadOnlyList<HeroInitialQuirkDefinition> ResolveSelectedQuirks(
@@ -63,8 +73,7 @@ public static partial class StagecoachHeroCandidateFactory
             if (quirk.WriteStatus != HeroInitialQuirkWriteStatus.Direct &&
                 !canWriteWithPreviewLimitCheck)
             {
-                throw new InvalidOperationException(
-                    EditorText.Format("StagecoachHeroCandidateFactory_Quirks_006", quirk.Id, quirk.WriteStatusReason));
+                throw new QuirkWriteException(quirk);
             }
         }
 

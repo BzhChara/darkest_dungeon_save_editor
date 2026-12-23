@@ -368,7 +368,7 @@ public static partial class HeroClassCatalog
         string? TargetQuirkId,
         bool CausesDeath,
         int? TownAttemptUseItemDurationThreshold,
-        IReadOnlyList<string> ValidationErrors)
+        IReadOnlyList<QuirkIssue> ValidationErrors)
     {
         public HeroQuirkEvolutionDurationType DurationType { get; init; }
     }

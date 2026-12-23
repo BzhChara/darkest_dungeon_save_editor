@@ -33,24 +33,23 @@ public static partial class HeroClassCatalog
         IReadOnlyDictionary<uint, BuffDefinition> effectiveBuffs,
         IReadOnlySet<uint> knownBuffHashes)
     {
-        var contextReasons = new List<string>();
-        var unverifiedReasons = new List<string>();
-        var definitionLimits = new List<int>();
+        var unverifiedReasons = new List<QuirkIssue>();
+        var singleton = quirk.Tags.Contains("singleton");
         if (!effectiveQuirks.ContainsKey(NativeResourceIdentity.HashCString(quirk.Id)))
-            unverifiedReasons.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_001"));
+            unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_001"));
         var visitedEvolutionIds = new HashSet<string>(StringComparer.Ordinal) { quirk.Id };
         var evolutionStep = quirk;
         while (evolutionStep.Evolution?.TargetQuirkId is { } targetId)
         {
             if (!effectiveQuirks.TryGetValue(NativeResourceIdentity.HashCString(targetId), out var target))
             {
-                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_002", targetId, evolutionStep.Id));
+                unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_002", targetId, evolutionStep.Id));
                 break;
             }
             if (target.Evolution is { ValidationErrors.Count: > 0 })
             {
-                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_003", targetId,
-                    string.Join(EditorText.Get("Text_FieldSeparator"), target.Evolution.ValidationErrors)));
+                unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_003", targetId,
+                    Causes: target.Evolution.ValidationErrors));
                 break;
             }
             // Some authored evolutions cycle; an existing, valid cycle is not a missing target.
@@ -61,16 +60,8 @@ public static partial class HeroClassCatalog
 
         if (quirk.IsPositive is null)
         {
-            unverifiedReasons.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_004"));
+            unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_004"));
         }
-
-        if (quirk.Tags.Contains("singleton"))
-        {
-            definitionLimits.Add(1);
-            contextReasons.Add(EditorText.Get("InitialQuirkSelectionDialog_001"));
-        }
-
-        int? definitionLimit = definitionLimits.Count == 0 ? null : definitionLimits.Min();
 
         var referencedBuffs = new List<BuffDefinition>();
         foreach (var buffId in quirk.BuffIds)
@@ -80,13 +71,13 @@ public static partial class HeroClassCatalog
             {
                 if (!knownBuffHashes.Contains(buffHash))
                 {
-                    unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_005", buffId));
+                    unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_005", buffId));
                 }
                 else
                 {
                     // A later unreadable file or unknown provider may replace
                     // this hash, even if the readable candidates are non-HP.
-                    unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_006", buffId));
+                    unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_006", buffId));
                 }
 
                 continue;
@@ -96,7 +87,7 @@ public static partial class HeroClassCatalog
                 (buff.StatType is "combat_stat_add" or "combat_stat_multiply" &&
                  !CombatStatHashes.Contains(Loc2LocalizationReader.HashName(buff.StatSubType))))
             {
-                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_007", buff.Id));
+                unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_007", buff.Id));
                 continue;
             }
             referencedBuffs.Add(buff);
@@ -127,7 +118,7 @@ public static partial class HeroClassCatalog
                 buff.IsFalseRule is null ||
                 !hasValidRuleData)
             {
-                unverifiedReasons.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_008", buff.Id));
+                unverifiedReasons.Add(new("HeroClassCatalog_QuirkDefinitions_008", buff.Id));
             }
             else
             {
@@ -172,12 +163,9 @@ public static partial class HeroClassCatalog
                 : HeroInitialQuirkKind.Special;
         var writeStatus = unverifiedReasons.Count > 0
             ? HeroInitialQuirkWriteStatus.Unverified
-            : contextReasons.Count > 0
+            : singleton
                 ? HeroInitialQuirkWriteStatus.RequiresSaveContext
                 : HeroInitialQuirkWriteStatus.Direct;
-        var writeStatusReason = string.Join(
-            EditorText.Get("Text_FieldSeparator"),
-            unverifiedReasons.Concat(contextReasons));
 
         return new HeroInitialQuirkDefinition(
             quirk.Id,
@@ -190,12 +178,13 @@ public static partial class HeroClassCatalog
             kind,
             kind == HeroInitialQuirkKind.Natural && writeStatus == HeroInitialQuirkWriteStatus.Direct,
             writeStatus,
-            writeStatusReason,
+            string.Empty,
             quirk.Source,
             quirk.SourcePath,
             quirk.AllSources)
         {
-            DefinitionLimit = definitionLimit,
+            ValidationErrors = unverifiedReasons.ToArray(),
+            DefinitionLimit = singleton ? 1 : null,
             RosterLimit = quirk.RosterLimit,
             SlotSize = quirk.SlotSize,
             Tags = quirk.Tags
@@ -376,7 +365,7 @@ public static partial class HeroClassCatalog
     {
         // 0x1404E02E0 initializes these six fields to zero/false. The quirk
         // loader reads their exact names; an arbitrary evolution_* note has no effect.
-        var validationErrors = new List<string>();
+        var validationErrors = new List<QuirkIssue>();
         // 28385, RVA 0x4EA6E1: only combat_end and quest_end assign the enum.
         // Missing, non-string and unsupported values leave the turns default.
         var durationHash = NativeResourceIdentity.HashCString(NativeJsonReader.ReadCString(element, "evolution_duration_type"));
@@ -412,7 +401,7 @@ public static partial class HeroClassCatalog
             }
             else
             {
-                validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_009"));
+                validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_009"));
             }
         }
 
@@ -425,7 +414,7 @@ public static partial class HeroClassCatalog
             }
             else
             {
-                validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_010"));
+                validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_010"));
             }
         }
 
@@ -436,24 +425,23 @@ public static partial class HeroClassCatalog
 
         if (durationMin is < 0)
         {
-            validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_011"));
+            validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_011"));
         }
         if (durationMax is < 0)
         {
-            validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_012"));
+            validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_012"));
         }
         if (durationMin is { } minimum && durationMax is { } maximum && minimum > maximum)
         {
-            validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_013"));
+            validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_013"));
         }
         if (townAttemptUseItemDurationThreshold is < 0)
         {
-            validationErrors.Add(EditorText.Get("HeroClassCatalog_QuirkDefinitions_014"));
+            validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_014"));
         }
         if (string.IsNullOrWhiteSpace(targetQuirkId) && !causesDeath)
         {
-            validationErrors.Add(
-                EditorText.Get("HeroClassCatalog_QuirkDefinitions_015"));
+            validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_015"));
         }
 
         return new ParsedQuirkEvolutionDefinition(
@@ -469,7 +457,7 @@ public static partial class HeroClassCatalog
     private static int? ReadEvolutionInteger(
         JsonElement element,
         string propertyName,
-        List<string> validationErrors)
+        List<QuirkIssue> validationErrors)
     {
         if (!NativeJsonReader.TryGetProperty(element, propertyName, out var property))
         {
@@ -481,7 +469,7 @@ public static partial class HeroClassCatalog
             return value;
         }
 
-        validationErrors.Add(EditorText.Format("HeroClassCatalog_QuirkDefinitions_016", propertyName));
+        validationErrors.Add(new("HeroClassCatalog_QuirkDefinitions_016", propertyName));
         return null;
     }
 

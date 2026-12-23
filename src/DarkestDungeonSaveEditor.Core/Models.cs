@@ -230,6 +230,14 @@ public enum HeroInitialQuirkWriteStatus
     Unsupported
 }
 
+// Keep the diagnostic inputs so reopening a picker can use the current language.
+internal sealed record QuirkIssue(string Key, string? Value = null, string? SourceId = null,
+    IReadOnlyList<QuirkIssue>? Causes = null)
+{
+    public override string ToString() => Value == null ? EditorText.Get(Key) :
+        EditorText.Format(Key, Value, Causes == null ? SourceId : string.Join(EditorText.Get("Text_FieldSeparator"), Causes));
+}
+
 public sealed record HeroInitialQuirkDefinition(
     string Id,
     bool? IsPositive,
@@ -246,6 +254,21 @@ public sealed record HeroInitialQuirkDefinition(
     string SourcePath,
     IReadOnlyList<string> AllSources)
 {
+    private readonly string _writeStatusReason = WriteStatusReason;
+    internal IReadOnlyList<QuirkIssue> ValidationErrors { get; init; } = [];
+    internal string BlockingReason => ValidationErrors.Count == 0
+        ? _writeStatusReason : string.Join(EditorText.Get("Text_FieldSeparator"), ValidationErrors);
+    public string WriteStatusReason
+    {
+        get
+        {
+            var reason = BlockingReason;
+            if (DefinitionLimit != 1) return reason;
+            var warning = EditorText.Get("InitialQuirkSelectionDialog_001");
+            return reason.Length == 0 ? warning : reason + EditorText.Get("Text_FieldSeparator") + warning;
+        }
+        init => _writeStatusReason = value;
+    }
     public BilingualContentName LocalizedName { get; init; } = BilingualContentName.Empty;
     private readonly string _sourceLabel = string.Empty;
     internal ContentSourceLabel? LocalizedSource { get; init; }

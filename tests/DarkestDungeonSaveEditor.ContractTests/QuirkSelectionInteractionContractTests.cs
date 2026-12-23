@@ -156,9 +156,7 @@ internal static partial class ContractSuite
         using (var unknownLimit = new QuirkDialogSession(catalog with { InitialQuirkLimits = new(null, 5, 3) }, hero, 0, []))
             Assert(!unknownLimit.Box("ui_flat_gain").IsEnabled && unknownLimit.Box("fragile").IsEnabled,
                 "An unresolved category quota must not disable a different valid category.");
-        using (var singleton = new QuirkDialogSession(catalog, hero, 0, []))
-            Assert(singleton.Box("context_special").IsEnabled && singleton.Reason("context_special").Contains("最多 1 名英雄持有", StringComparison.Ordinal) &&
-                !singleton.Reason("context_special").Contains("预览时会统计", StringComparison.Ordinal), "Singleton keeps its compact context warning without becoming prohibited.");
+        VerifyQuirkLanguageSwitch(catalog, hero, content);
         var duplicate = catalog with { InitialQuirks = catalog.InitialQuirks.Concat([catalog.InitialQuirks.Single(q => q.Id == "ui_small_gain")]).ToArray() };
         using (var ambiguous = new QuirkDialogSession(duplicate, hero, 0, []))
             Assert(!ambiguous.Box("ui_small_gain").IsEnabled, "Unresolved duplicate definitions remain disabled.");
@@ -183,6 +181,42 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: WPF level-sensitive availability and removal of multiple invalid selections.");
         File.WriteAllText(Path.Combine(root, "results.json"), JsonSerializer.Serialize(savedResults, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Quirk UI artifacts: {root}");
+    }
+
+    private static void VerifyQuirkLanguageSwitch(HeroClassCatalogResult catalog, HeroClassDefinition hero, ActiveContentSnapshot content)
+    {
+        var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
+        {
+            Roster = [new RosterEntry("1", "Test", hero.Id, 0, 0, 0, 0, 0, null, "", [], [], [])]
+        };
+        var roster = HeroRoster.Load(new CatalogBuild(), state, catalog, []);
+        var original = EditorText.Culture.Name;
+        try
+        {
+            // Reopen both pickers on the same loaded definitions after switching languages.
+            foreach (var language in new[] { "zh-CN", "en", "zh-CN" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                var compact = EditorText.Get("InitialQuirkSelectionDialog_002");
+                var detailed = EditorText.Get("InitialQuirkSelectionDialog_001");
+                var blocked = catalog.InitialQuirks.Single(q => q.Id == "context_unverified_singleton");
+                using var coach = new QuirkDialogSession(catalog, hero, 0, []);
+                using var sheet = new QuirkDialogSession(new InitialQuirkSelectionDialog(
+                    new(roster, roster.Heroes.Single(), false, null), "Test", []));
+                foreach (var picker in new[] { coach, sheet })
+                {
+                    Assert(picker.Box("context_special").IsEnabled && picker.Reason("context_special") == compact,
+                        $"Expected the current compact singleton warning in {language}: {picker.Describe("context_special")}");
+                    var reason = picker.Reason(blocked.Id);
+                    Assert(!picker.Box(blocked.Id).IsEnabled && reason.Contains(compact) && !reason.Contains(detailed) &&
+                        reason.Contains(EditorText.Format("HeroClassCatalog_QuirkDefinitions_008", "MAXHP_CONDITIONAL")),
+                        $"The blocked row must keep the localized HP error and short singleton warning: {reason}");
+                }
+                Assert(blocked.WriteStatusReason.Contains(detailed), "Keep full localized details outside the picker.");
+                AssertInitialQuirkSelectionRejected(catalog, hero, [blocked.Id], blocked.WriteStatusReason);
+            }
+        }
+        finally { EditorText.Initialize(original, EditorText.SystemCulture); }
     }
 
     private sealed class QuirkDialogSession : IDisposable

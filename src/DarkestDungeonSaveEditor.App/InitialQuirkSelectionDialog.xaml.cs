@@ -10,9 +10,6 @@ namespace DarkestDungeonSaveEditor.App;
 
 public partial class InitialQuirkSelectionDialog : Window
 {
-    private static string DetailedSingletonReason =>
-        EditorText.Get("InitialQuirkSelectionDialog_001");
-    private static string CompactSingletonReason => EditorText.Get("InitialQuirkSelectionDialog_002");
     private readonly HeroClassCatalogResult _catalog;
     private readonly IReadOnlyList<HeroClassDefinition> _heroClasses;
     private readonly int _resolveLevel;
@@ -128,6 +125,10 @@ public partial class InitialQuirkSelectionDialog : Window
         {
             ValidateSelection(quirkIds);
             return string.Empty;
+        }
+        catch (QuirkWriteException ex)
+        {
+            return ex.BlockingMessage;
         }
         catch (InvalidOperationException ex)
         {
@@ -248,7 +249,7 @@ public partial class InitialQuirkSelectionDialog : Window
                 : GetUnavailableReason(_roster?.Replacing != null ? [row.Id] : [.. selectedIds, row.Id]);
             row.SetAvailability(
                 row.IsSelected || string.IsNullOrWhiteSpace(reason),
-                CompactRowReason(CombineReasons(row.ContextReason, reason)));
+                CombineReasons(row.ContextReason, reason));
         }
 
         RefreshView();
@@ -265,12 +266,6 @@ public partial class InitialQuirkSelectionDialog : Window
             ? first
             : first + EditorText.Get("Text_FieldSeparator") + second;
     }
-
-    private static string CompactRowReason(string reason) =>
-        reason.Replace(
-            DetailedSingletonReason,
-            CompactSingletonReason,
-            StringComparison.Ordinal);
 
     private void RefreshView()
     {
@@ -325,8 +320,8 @@ public partial class InitialQuirkSelectionDialog : Window
         {
             Definition = definition;
             Source = source;
-            ContextReason = definition.WriteStatus == HeroInitialQuirkWriteStatus.RequiresSaveContext
-                ? CompactRowReason(definition.WriteStatusReason)
+            ContextReason = definition.DefinitionLimit == 1
+                ? EditorText.Get("InitialQuirkSelectionDialog_002")
                 : string.Empty;
             _unavailableReason = ContextReason;
             _isSelectable = true;
