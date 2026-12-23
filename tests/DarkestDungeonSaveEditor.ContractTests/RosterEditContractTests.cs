@@ -63,6 +63,14 @@ internal static partial class ContractSuite
              "duration":-1,"duration_type":"after_turn","rule":0,"amount":-0.25}
             """)!;
         initial["actor"]!["buff_group"]!["1"] = native.DeepClone();
+        var temporary = JsonNode.Parse("""
+            {"2":{"stat_type":2,"stat_sub_type":"speed_rating","source":1,"duration":2,"duration_type":"after_turn","rule":0,"amount":100.0},
+             "3":{"stat_type":3,"stat_sub_type":"damage_low","source":1,"duration":2,"duration_type":"after_turn","rule":0,"amount":0.5},
+             "4":{"stat_type":3,"stat_sub_type":"damage_high","source":1,"duration":2,"duration_type":"after_turn","rule":0,"amount":0.5},
+             "5":{"stat_type":2,"stat_sub_type":"max_hp","source":1,"duration":2,"duration_type":"after_turn","rule":0,"amount":-20.0}}
+            """)!.AsObject();
+        foreach (var (id, buff) in temporary) initial["actor"]!["buff_group"]![id] = buff!.DeepClone();
+        initial["actor"]!["buff_group_next_guid"] = 6;
         await codec.EncodeAsync(WriteMultiMash(root, "roster-input.json", seed.ToJsonString()), live, null);
         var build = new CatalogBuild();
         var catalog = build.LoadHeroes(f.Content);
@@ -181,6 +189,12 @@ internal static partial class ContractSuite
         await Reject(() => Preview(Stats(new() { ["max_hp"] = float.NaN })), "nonfinite");
         await Reject(() => Preview(Stats(new() { ["max_hp"] = -1000 })), "negative max HP");
         await Reject(() => Preview(Stats(new() { ["damage_low"] = 10 })), "reversed damage range");
+        // 8–16 becomes 17–17 after rounding, but 26–25 under a saved +50% damage effect.
+        await Reject(() => Preview(Stats(new() { ["damage_low"] = 8.9f, ["damage_high"] = .1f })), "reversed during combat");
+        await Reject(() => Preview(Stats(new() { ["max_hp"] = -20 })), "zero HP during combat");
+        var safe = await Preview(Stats(new() { ["damage_low"] = 8, ["max_hp"] = -19 }));
+        Assert(safe.Preview.After.Stats.Values["damage_low"] == 16 && safe.Preview.After.Stats.Values["max_hp"] == 21,
+            "Validate combat effects without displaying them in the proposed sheet.");
         await Reject(() => Preview(Stats(new() { ["speed_rating"] = 0 })), "empty changes");
         foreach (var stat in PersonalStat.All)
             foreach (var x in new[] { -0.125f, 0.07f, 12f, float.Epsilon, float.MaxValue })
@@ -188,16 +202,18 @@ internal static partial class ContractSuite
                     "Display units must round-trip to the original modifier.");
         await Apply(Stats(all));
         var edit = await Preview(Stats(new() { ["speed_rating"] = -3 }));
-        Assert(edit.Preview.Before.Personal.Count == 16 && edit.Preview.After.Personal["speed_rating"] == -3,
-            "Personal corrections must remain independent.");
+        Assert(edit.Preview.Before.Personal.Count == 16 && edit.Preview.After.Personal["speed_rating"] == -3 &&
+            edit.Preview.Before.Stats.Values["speed_rating"] == 7 && edit.Preview.After.Stats.Values["speed_rating"] == 2,
+            "Personal corrections must remain independent of temporary combat bonuses in both preview values.");
         await service.CommitAsync(edit);
         var actor = Hero(await ReadAsync())["actor"]!;
-        Assert(actor["buff_group"]!.AsObject().Count == 17 && actor["buff_group_next_guid"]!.GetValue<int>() == 18,
+        Assert(actor["buff_group"]!.AsObject().Count == 21 && actor["buff_group_next_guid"]!.GetValue<int>() == 22,
             "A repeated edit must preserve the record number.");
         await Apply(Stats(all.Keys.ToDictionary(k => k, _ => 0f)));
         var final = await ReadAsync();
         var remaining = Hero(final)["actor"]!["buff_group"]!.AsObject();
-        Assert(remaining.Count == 1 && JsonNode.DeepEquals(remaining["1"],native) &&
+        Assert(remaining.Count == 5 && JsonNode.DeepEquals(remaining["1"],native) &&
+            temporary.All(pair => JsonNode.DeepEquals(remaining[pair.Key],pair.Value)) &&
             JsonNode.DeepEquals(final["base_root"]!["heroes"]!["2"],seed["base_root"]!["heroes"]!["2"]) &&
             JsonNode.DeepEquals(Hero(final)["actor"]!["current_hp"],initial["actor"]!["current_hp"]),
             "Reset changed a native buff, another hero or current HP.");

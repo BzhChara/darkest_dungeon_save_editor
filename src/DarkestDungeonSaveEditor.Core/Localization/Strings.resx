@@ -5116,7 +5116,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Trap" xml:space="preserve"><value>Trap</value></data>
   <data name="Roster_Locked" xml:space="preserve"><value>Locked</value></data>
   <data name="Roster_MissingArt" xml:space="preserve"><value>Standing art unavailable for this skin</value></data>
-  <data name="Roster_Conditional" xml:space="preserve"><value>Conditional effects omitted</value></data>
+  <data name="Roster_Conditional" xml:space="preserve"><value>Temporary and situational effects are excluded.</value></data>
   <data name="Roster_MissingData" xml:space="preserve"><value>Missing data may affect these stats</value></data>
   <data name="Roster_Level" xml:space="preserve"><value>Level {0}</value></data>
   <data name="Roster_Stress" xml:space="preserve"><value>Stress {0}</value></data>

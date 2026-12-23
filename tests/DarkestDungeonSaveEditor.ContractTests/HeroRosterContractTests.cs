@@ -275,6 +275,17 @@ internal static partial class ContractSuite
         var town = Read().Stats;
         Assert(!town.HasMissingData && town.Values["speed_rating"] == 5 - 3 + 1 + 2 + 4 && town.ConditionalStats.Count == 0,
             "Apply the active Mod's assigned affliction once, independently of conditional Buffs and the random pool.");
+        Add(100, sourceId: 1);
+        Add(100, sourceId: 8, type: "till_removed");
+        Add(100, sourceId: 15);
+        Add(100, sourceId: 30, duration: 1);
+        Add(100, duration: 2);
+        Add(100, type: "quest_end");
+        Add(100, battleOnly: true);
+        Add(100, rule: 20, inverse: true);
+        var raid = Read().Stats;
+        Assert(!raid.HasMissingData && raid.Values["speed_rating"] == town.Values["speed_rating"] &&
+            raid.ConditionalStats.SequenceEqual(["speed_rating"]), "Combat, camping and quest effects leaked into the sheet.");
         hero["affliction_type_id"] = "";
         Assert(Read().Stats.Values["speed_rating"] == 5 + 2 + 4 + 8, "Removing an affliction must also reverse its rule.");
         hero["affliction_type_id"] = "absent";

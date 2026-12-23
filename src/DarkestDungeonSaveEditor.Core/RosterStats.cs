@@ -7,6 +7,7 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
     IReadOnlyList<string> ConditionalStats)
 {
     internal double? EquipmentHp { get; init; }
+    internal IReadOnlyDictionary<string, double> WithTemporaryEffects { get; init; } = Values;
 
     public static IReadOnlyList<string> Resistances { get; } =
         Array.AsReadOnly(PersonalStat.All.Where(s => s.Resistance).Select(s => s.Key).ToArray());
@@ -30,7 +31,19 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
     }
 
     internal static RosterStats Calculate(RosterEntry entry, HeroClassDefinition? hero, int? level,
-        IEnumerable<RosterModifier> effects, bool missingData)
+        IReadOnlyList<RosterModifier> effects, bool missingData)
+    {
+        var sheet = Evaluate(entry, hero, level, effects, missingData, includeTemporary: false);
+        // A resumed battle still uses its saved buffs. Check the same edits in that state
+        // without exposing those values to the panel or loading the definitions again.
+        if (!effects.Any(e => e.Temporary && e.Rule != "conditional" && e.Stat is "max_hp" or "damage_low" or "damage_high"))
+            return sheet;
+        var current = Evaluate(entry, hero, level, effects, missingData, includeTemporary: true);
+        return sheet with { WithTemporaryEffects = current.Values };
+    }
+
+    private static RosterStats Evaluate(RosterEntry entry, HeroClassDefinition? hero, int? level,
+        IReadOnlyList<RosterModifier> effects, bool missingData, bool includeTemporary)
     {
         var values = new Dictionary<string, double>();
         if (hero?.Equipment is not { } equipment || hero.HasProviderConflict) return new(values, true, []);
@@ -53,7 +66,6 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
         foreach (var effect in effects)
         {
             if (!values.ContainsKey(effect.Stat)) continue;
-            if (effect.Amount is not { } amount || !double.IsFinite(amount)) { missingData = true; continue; }
             bool? active = effect.Rule switch
             {
                 "always" or "" => true,
@@ -63,10 +75,10 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
                     unchecked((uint)mode) == Loc2LocalizationReader.HashName(effect.Mode),
                 _ => null
             };
-            // A roster view has no skill, target or battle turn. Never silently
-            // include situational modifiers as if they were permanent.
-            if (!active.HasValue) { conditional.Add(effect.Stat); continue; }
+            // Exclude temporary effects and conditions that need a combat or quest context.
+            if (!active.HasValue || (effect.Temporary && !includeTemporary)) { conditional.Add(effect.Stat); continue; }
             if (active.Value == effect.Inverse) continue;
+            if (effect.Amount is not { } amount || !double.IsFinite(amount)) { missingData = true; continue; }
             if (effect.Type == "combat_stat_multiply")
                 percentages[effect.Stat] = percentages.GetValueOrDefault(effect.Stat) + amount;
             else values[effect.Stat] += amount;

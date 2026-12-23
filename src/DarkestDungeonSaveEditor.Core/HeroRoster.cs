@@ -26,7 +26,8 @@ public sealed record HeroResolve(int Level, int Xp, int Floor, int? Next)
     }
 }
 
-internal sealed record RosterModifier(string Type, string Stat, double? Amount, string Rule, bool Inverse, string Mode);
+internal sealed record RosterModifier(string Type, string Stat, double? Amount, string Rule, bool Inverse, string Mode,
+    bool Temporary = false);
 
 // Persist only values, never JsonNodes or decoded paths from the rotating scratch directories.
 internal sealed record RosterEntry(string Id, string Name, string ClassId, int? Xp, double? Stress, int? Skin, int? Weapon, int? Armour,
@@ -43,6 +44,12 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
     {
         static string String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
         static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        // 28385 saves combat effects too. Even duration -1 can be cleared by source at
+        // quest end. Keep town effects while assigned, plus town event, vampire and district.
+        static bool IsTemporary(JsonObject buff) =>
+            JsonSupport.ReadInt(buff, "source") is not (10 or 22 or 23 or 26) ||
+            JsonSupport.ReadInt(buff, "duration") != -1 || Flag(buff["remove_on_battle_complete"]) ||
+            String(buff["duration_type"]) is not ("after_turn" or "till_removed" or "none");
         var entries = new List<RosterEntry>();
         if (root["heroes"] is not JsonObject heroes) return entries;
         foreach (var (id, item) in heroes)
@@ -81,7 +88,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                     };
                     effects.Add(new(kind, key,
                         buff["amount"] is JsonValue amount && amount.TryGetValue<double>(out var n) ? n : null,
-                        rule, Flag(buff["is_false_rule"]), String(buff["ruledata_string"])));
+                        rule, Flag(buff["is_false_rule"]), String(buff["ruledata_string"]), IsTemporary(buff)));
                 }
             var ordered = quirks.OrderByDescending(q => q.Locked)
                 .ThenBy(q => Encoding.UTF8.GetBytes(NativeJsonReader.CString(q.Id)), QuirkIds).ToArray();

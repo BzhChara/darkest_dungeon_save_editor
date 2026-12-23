@@ -185,11 +185,15 @@ internal static class RosterMutation
         var after = roster.Recalculate(snapshot, JsonSupport.RequireObject(verified, "base_root"), before.Id);
         var values = after.Stats.Values;
         bool Edited(string key) => request.Changes?.ContainsKey(key) == true ||
-            values.GetValueOrDefault(key) != before.Stats.Values.GetValueOrDefault(key);
+            values.GetValueOrDefault(key) != before.Stats.Values.GetValueOrDefault(key) ||
+            after.Stats.WithTemporaryEffects.GetValueOrDefault(key) != before.Stats.WithTemporaryEffects.GetValueOrDefault(key);
         if (request.Action is RosterAction.Add or RosterAction.Remove or RosterAction.Replace || Edited("max_hp"))
             ValidateHealth(roster.Catalog, before, after);
-        if ((Edited("damage_low") || Edited("damage_high")) && values.TryGetValue("damage_low", out var low) &&
-            values.TryGetValue("damage_high", out var high) && Math.Ceiling((float)low) > Math.Ceiling((float)high))
+        static bool Reversed(IReadOnlyDictionary<string, double> stats) =>
+            stats.TryGetValue("damage_low", out var low) && stats.TryGetValue("damage_high", out var high) &&
+            Math.Ceiling((float)low) > Math.Ceiling((float)high);
+        if ((Edited("damage_low") || Edited("damage_high")) &&
+            (Reversed(values) || Reversed(after.Stats.WithTemporaryEffects)))
             throw new RosterInputException(EditorText.Get("Roster_InvalidDamage"));
         return new(before, after, request.Action, warnings);
     }
@@ -210,11 +214,12 @@ internal static class RosterMutation
                 throw new RosterInputException(EditorText.Get("Roster_UnknownHp"));
             return;
         }
-        if (!after.Stats.Values.TryGetValue("max_hp", out var hp) || hp <= 0 || hp > float.MaxValue)
+        static bool Valid(IReadOnlyDictionary<string, double> stats) =>
+            stats.TryGetValue("max_hp", out var hp) && hp > 0 && hp <= float.MaxValue;
+        if (!Valid(after.Stats.Values) || !Valid(after.Stats.WithTemporaryEffects))
             throw new RosterInputException(EditorText.Get("Roster_InvalidHp"));
 
-        // The live sheet includes equipped trinkets and current effects. A persistent edit
-        // must also work when temporary bonuses expire and quirk conditions change.
+        // A persistent edit must also work without trinkets and when quirk conditions change.
         try
         {
             StagecoachHeroCandidateFactory.ValidateAllReachableMaxHpStates(after.ClassId, baseHp + personal, modifiers);
