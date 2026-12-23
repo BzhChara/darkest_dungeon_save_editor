@@ -56,6 +56,7 @@ internal static partial class ContractSuite
               {"id":"sun_flat","is_positive":true,"buffs":["light_loss"]},
               {"id":"limited","is_positive":true,"roster_limit":1,"buffs":[]},
               {"id":"full","is_positive":true,"roster_limit":1,"buffs":[]},
+              {"id":"free","is_positive":true,"slot_size":0,"buffs":[]},
               {"id":"conflict","is_positive":true,"buffs":[],"incompatible_quirks":["event_positive"]}]}
             """);
         var seed = f.Saves["persist.roster.json"];
@@ -135,13 +136,13 @@ internal static partial class ContractSuite
                     .Any(p => before.SequenceEqual(File.ReadAllBytes(p))), "Commit must use the verified proposal and back up the displaced roster.");
         }
 
-        async Task Reject(Func<Task> work, string label, string? message = null)
+        async Task Reject(Func<Task> work, string label, string? message = null, params object[] args)
         {
             var before = File.ReadAllBytes(live);
             Exception? failure = null;
             try { await work(); }
             catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { failure = e; }
-            Assert(failure != null && (message == null || failure.Message == EditorText.Get(message)) &&
+            Assert(failure != null && (message == null || failure.Message == EditorText.Format(message, args)) &&
                 before.SequenceEqual(File.ReadAllBytes(live)), $"Expected refusal or rollback: {label}. {failure?.Message}");
         }
 
@@ -155,7 +156,14 @@ internal static partial class ContractSuite
             { ["max_hp"] = -1000 })), "negative HP with missing armour");
         await Preview(new("3", RosterAction.Personal, Changes: new Dictionary<string,float> { ["speed_rating"] = 1 }));
         await Preview(new("1", RosterAction.Add, Additions: ["limited"]));
-        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["full"])), "living holder fills roster limit");
+        await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["full"])), "living holder fills roster limit",
+            "Roster_RosterLimit", "full", 1);
+        await Reject(() => Preview(new("1", RosterAction.Replace, "singleton", ["full"])), "replacement at roster limit",
+            "Roster_RosterLimit", "full", 1);
+        var five = new RosterEdit("1", RosterAction.Add, Additions: ["free", "event_positive", "extra", "limited", "sun"]);
+        await Preview(five);
+        await Reject(() => Preview(five with { Additions = [.. five.Additions!, "sun_flat"] }),
+            "six positive records exceed the limit even with a zero-slot quirk");
         await Reject(() => Preview(new("2", RosterAction.Add, Additions: ["extra"])), "dead hero");
         File.AppendAllText(rules," ");
         await Reject(() => service.CommitAsync(prepared), "definition changed");
@@ -279,6 +287,15 @@ internal static partial class ContractSuite
         await DsonSaveCodec.CreateNative().EncodeAsync(WriteMultiMash(root, "ui-quest.json", board.ToJsonString()),
             Path.Combine(f.Content.Profile.ProfileDirectory, "persist.quest.json"), null);
         var roster = f.Saves["persist.roster.json"];
+        var heroes = JsonSupport.RequireObject(roster, "base_root", "heroes");
+        heroes["3"] = heroes["1"]!.DeepClone();
+        var holder = JsonSupport.RequireObject(heroes, "3", "hero_file_data", "raw_data", "base_root");
+        holder["roster.status"] = 1;
+        holder["quirks"] = JsonNode.Parse("""{"held":{"is_locked":false},"held_disease":{"is_locked":false}}""");
+        JsonSupport.RequireObject(heroes, "1", "hero_file_data", "raw_data", "base_root", "quirks")["free"] =
+            new JsonObject { ["is_locked"] = false };
+        JsonSupport.RequireObject(heroes, "2", "hero_file_data", "raw_data", "base_root", "quirks")["available"] =
+            new JsonObject { ["is_locked"] = false };
         var actor = JsonSupport.RequireObject(roster, "base_root", "heroes", "1", "hero_file_data", "raw_data", "base_root", "actor");
         actor["buff_group"]!["1"] = JsonNode.Parse("""
             {"stat_type":2,"stat_sub_type":"crit_chance","source":1,"duration":1,"duration_type":"after_turn","rule":0,"amount":0.2}
@@ -286,8 +303,17 @@ internal static partial class ContractSuite
         actor["buff_group_next_guid"] = 2;
         await DsonSaveCodec.CreateNative().EncodeAsync(WriteMultiMash(root, "ui-roster.json", roster.ToJsonString()),
             Path.Combine(f.Content.Profile.ProfileDirectory, "persist.roster.json"), null);
-        WriteMultiMash(game, "shared/quirk/ill.quirk_library.json",
-            """{"quirks":[{"id":"roster_disease","is_positive":false,"is_disease":true,"buffs":[]}]}""");
+        WriteMultiMash(game, "shared/roster.rules.json", """{"quirks_max_positive":2}""");
+        WriteMultiMash(game, "shared/quirk/ill.quirk_library.json", """
+            {"quirks":[
+              {"id":"roster_disease","is_positive":true,"is_disease":true,"buffs":[]},
+              {"id":"second_positive_disease","is_positive":true,"is_disease":true,"buffs":[]},
+              {"id":"roster_curse","is_positive":false,"is_disease":true,"slot_size":3,"buffs":[]},
+              {"id":"held_disease","is_positive":false,"is_disease":true,"roster_limit":1,"buffs":[]},
+              {"id":"free","is_positive":true,"slot_size":0,"buffs":[]},
+              {"id":"held","is_positive":true,"roster_limit":1,"buffs":[]},
+              {"id":"available","is_positive":true,"roster_limit":1,"buffs":[]}]}
+            """);
         var locations = new SaveEditorLocations(root, Path.Combine(root, "ui-work"), Path.Combine(root, "ui-backups"));
         bool running = false;
         var window = new MainWindow(Path.Combine(root, "language.json"), locations, () => running)
@@ -313,7 +339,7 @@ internal static partial class ContractSuite
                     var list = view.HeroesList;
                     Assert(!list.IsEnabled, "The roster must remain disabled during confirmation.");
                     list.UpdateLayout();
-                    // The fixture has one hero. Sample the empty area below the selected row.
+                    // Sample the empty area below the two living heroes.
                     var bitmap = new RenderTargetBitmap((int)list.ActualWidth, (int)list.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                     bitmap.Render(list);
                     var pixel = new byte[4];
@@ -380,26 +406,58 @@ internal static partial class ContractSuite
                 crit == EditorText.Get("Roster_Crit") + "  4.0%" +
                     (hero.Stats.HasMissingData ? "\n" + EditorText.Get("Roster_MissingData") : ""),
                 "The critical chance tooltip must exclude temporary effects and the generic notice. " + crit);
-            var catalog = (HeroClassCatalogResult)typeof(MainWindow).GetField("_heroCatalog", flags)!.GetValue(window)!;
-            var picker = new InitialQuirkSelectionDialog(catalog, new(catalog, hero, true, null), hero.Name, []);
+            var source = view.Source!;
+            var picker = new InitialQuirkSelectionDialog(new(source, hero, true, null), hero.Name, []);
             Assert(picker.QuirkGrid.Items.Count > 0 && picker.QuirkGrid.Items.Cast<object>().All(item =>
                 ((HeroInitialQuirkDefinition)item.GetType().GetProperty("Definition")!.GetValue(item)!).IsDisease),
                 "Disease picker contains ordinary quirks.");
             RenderContractWindow(picker, new Size(1220,740), Path.Combine(root, "diseases.png"));
             using (var diseases = new QuirkDialogSession(picker))
             {
+                Assert(!diseases.Box("held_disease").IsEnabled &&
+                    diseases.Reason("held_disease") == EditorText.Format("Roster_RosterLimit", "held_disease", 1),
+                    "A disease already at the roster limit must be disabled.");
+                await diseases.ToggleAsync("roster_curse");
+                Assert(picker.SelectionSummaryTextBlock.Text == "疾病 1/3（占位 3/3）" &&
+                    !diseases.Box("roster_disease").IsEnabled && diseases.Reason("roster_disease") == EditorText.Format("Roster_Slots", 4, 3),
+                    "One three-slot disease must fill all slots without consuming three records.");
+                await diseases.ToggleAsync("roster_curse");
                 await diseases.ToggleAsync("roster_disease");
-                Assert(picker.Accept.IsEnabled && diseases.SelectedIds().SequenceEqual(["roster_disease"]),
+                Assert(picker.Accept.IsEnabled && diseases.SelectedIds().SequenceEqual(["roster_disease"]) &&
+                    picker.SelectionSummaryTextBlock.Text == "疾病 1/3",
                     "Disease selection should enable preview.");
+                Assert(!diseases.Box("second_positive_disease").IsEnabled &&
+                    diseases.Reason("second_positive_disease") == EditorText.Format("Quirk_PositiveLimit", 2, 3),
+                    "A positive disease can reach the positive record limit before filling the disease slots.");
             }
-            using (var replace = new QuirkDialogSession(new InitialQuirkSelectionDialog(catalog,
-                new(catalog, hero, false, hero.Quirks.First(q => q.Id == "singleton")), hero.Name, [])))
+            using (var add = new QuirkDialogSession(new InitialQuirkSelectionDialog(new(source, hero, false, null), hero.Name, [])))
             {
-                Assert(!replace.Box("singleton").IsEnabled, "Replacement must differ from the original.");
+                Assert(add.Window.SelectionSummaryTextBlock.Text == "正面 1/2（占位 0/2）    负面 3/5" &&
+                    add.Box("available").IsEnabled && !add.Box("held").IsEnabled &&
+                    add.Reason("held") == EditorText.Format("Roster_RosterLimit", "held", 1),
+                    "Count deployed holders and ignore dead heroes in the picker.");
+                await add.ToggleAsync("event_positive");
+                Assert(add.Window.SelectionSummaryTextBlock.Text == "正面 2/2（占位 1/2）    负面 3/5" &&
+                    !add.Box("available").IsEnabled && add.Reason("available") == EditorText.Format("Quirk_PositiveLimit", 2, 3) &&
+                    !add.Reason("available").Contains("初始") && !add.Reason("free").Contains("初始"),
+                    "Reaching the record count must disable additions even when a slot is free.");
+                RenderContractWindow(add.Window, new Size(1220, 740), Path.Combine(root, "quirk-counts.png"));
+                await add.ToggleAsync("event_positive");
+                Assert(add.Box("available").IsEnabled && !add.Box("held").IsEnabled, "Recheck candidates after deselection.");
+            }
+            using (var replace = new QuirkDialogSession(new InitialQuirkSelectionDialog(
+                new(source, hero, false, hero.Quirks.First(q => q.Id == "singleton")), hero.Name, [])))
+            {
+                Assert(!replace.Box("singleton").IsEnabled && !replace.Box("held").IsEnabled,
+                    "Replacement must differ from the original and respect the roster limit.");
                 await replace.ToggleAsync("event_positive");
+                Assert(replace.Window.SelectionSummaryTextBlock.Text == "正面 2/2（占位 1/2）    负面 2/5",
+                    "A replacement should remove the original from the summary.");
                 await replace.ToggleAsync("event_unique");
                 Assert(!replace.Box("event_positive").IsChecked!.Value &&
-                    replace.SelectedIds().SequenceEqual(["event_unique"]), "Replacement must select exactly one entry.");
+                    replace.SelectedIds().SequenceEqual(["event_unique"]) &&
+                    replace.Window.SelectionSummaryTextBlock.Text == "正面 1/2（占位 0/2）    负面 3/5",
+                    "A new replacement must supersede the previous selection in both counts.");
             }
             var first = ((Panel)view.NegativeQuirks.Content).Children.OfType<DockPanel>().First();
             Assert(first.ContextMenu.Items.Count == 3 && view.TraitArea.ContextMenu.Items.Count == 1 &&

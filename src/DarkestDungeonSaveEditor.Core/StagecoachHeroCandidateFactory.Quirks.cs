@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace DarkestDungeonSaveEditor.Core;
@@ -78,14 +77,12 @@ public static partial class StagecoachHeroCandidateFactory
             (negativeCount > 0 && limits.Negative is null) ||
             (diseaseCount > 0 && limits.Diseases is null))
             throw new InvalidOperationException(EditorText.Get("StagecoachHeroCandidateFactory_Quirks_007"));
-        if (positiveCount > limits.Positive || negativeCount > limits.Negative || diseaseCount > limits.Diseases)
-        {
-            throw new InvalidOperationException(
-                EditorText.Format("StagecoachHeroCandidateFactory_Quirks_008", limits.Positive?.ToString(CultureInfo.InvariantCulture) ?? EditorText.Get("BattleEncounterSelectionDialog_017")) +
-                EditorText.Format("StagecoachHeroCandidateFactory_Quirks_009", limits.Negative?.ToString(CultureInfo.InvariantCulture) ?? EditorText.Get("BattleEncounterSelectionDialog_017")) +
-                EditorText.Format("StagecoachHeroCandidateFactory_Quirks_010", limits.Diseases?.ToString(CultureInfo.InvariantCulture) ?? EditorText.Get("BattleEncounterSelectionDialog_017")) +
-                EditorText.Format("StagecoachHeroCandidateFactory_Quirks_011", positiveCount, negativeCount, diseaseCount));
-        }
+        if (positiveCount > limits.Positive)
+            throw new InvalidOperationException(EditorText.Format("Quirk_PositiveLimit", limits.Positive, positiveCount));
+        if (negativeCount > limits.Negative)
+            throw new InvalidOperationException(EditorText.Format("Quirk_NegativeLimit", limits.Negative, negativeCount));
+        if (diseaseCount > limits.Diseases)
+            throw new InvalidOperationException(EditorText.Format("Quirk_DiseaseLimit", limits.Diseases, diseaseCount));
 
         for (var leftIndex = 0; leftIndex < selected.Count; leftIndex++)
         {

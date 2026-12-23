@@ -20,23 +20,30 @@ public sealed record PreparedRosterEdit(string SessionId, SaveProfile Profile, R
 // Shared by the picker and the writer. Resolve existing saved aliases with the game's ID rules.
 public sealed class RosterQuirkSelection
 {
-    private readonly HeroClassCatalogResult _catalog;
     private readonly Dictionary<string, HeroInitialQuirkDefinition> _byId;
     private readonly HeroInitialQuirkDefinition[] _kept;
+    private readonly Dictionary<uint, int> _holders;
+    public HeroClassCatalogResult Catalog { get; }
     public RosterQuirk? Replacing { get; }
     public bool Disease { get; }
 
-    public RosterQuirkSelection(HeroClassCatalogResult catalog, RecruitedHero hero, bool disease, RosterQuirk? replacing)
+    public RosterQuirkSelection(HeroRoster roster, RecruitedHero hero, bool disease, RosterQuirk? replacing)
     {
-        _catalog = catalog;
+        Catalog = roster.Catalog;
         Replacing = replacing;
         Disease = disease;
-        _byId = catalog.InitialQuirks.ToDictionary(q => q.Id, StringComparer.Ordinal);
-        var saved = catalog.InitialQuirks.ToDictionary(q => NativeResourceIdentity.HashCString(q.Id));
+        _byId = Catalog.InitialQuirks.ToDictionary(q => q.Id, StringComparer.Ordinal);
+        var saved = Catalog.InitialQuirks.ToDictionary(q => NativeResourceIdentity.HashCString(q.Id));
         _kept = hero.Quirks.Where(q => q.Id != replacing?.Id)
             .Select(q => saved.GetValueOrDefault(NativeResourceIdentity.HashCString(q.Id))
                 ?? throw new InvalidOperationException(EditorText.Format("Roster_UnknownQuirk", q.Id))).ToArray();
+        // Count living holders once per picker or preview. Each hero counts at most once per native ID.
+        _holders = roster.Heroes.SelectMany(h => h.Quirks.Select(q => NativeResourceIdentity.HashCString(q.Id)).Distinct())
+            .GroupBy(hash => hash).ToDictionary(group => group.Key, group => group.Count());
     }
+
+    private static bool Positive(HeroInitialQuirkDefinition q) => q.IsPositive == true;
+    private static bool Negative(HeroInitialQuirkDefinition q) => !q.IsDisease && q.IsPositive == false;
 
     internal HeroInitialQuirkDefinition[] Resolve(IReadOnlyCollection<string> ids)
     {
@@ -47,10 +54,10 @@ public sealed class RosterQuirkSelection
                 NativeResourceIdentity.HashCString(q.Id) == NativeResourceIdentity.HashCString(Replacing.Id)))
             throw new InvalidOperationException(EditorText.Get("Roster_SelectDifferent"));
         HeroInitialQuirkDefinition[] all = [.. _kept, .. added];
-        StagecoachHeroCandidateFactory.ValidateSelectedQuirks(_catalog, all, _kept.Length);
+        StagecoachHeroCandidateFactory.ValidateSelectedQuirks(Catalog, all, _kept.Length);
         // Manual acquisition must not silently displace existing traits. In particular
         // each Crimson Curse stage consumes three disease slots.
-        var limits = _catalog.InitialQuirkLimits;
+        var limits = Catalog.InitialQuirkLimits;
         void CheckSlots(Func<HeroInitialQuirkDefinition, bool> matches, int? limit)
         {
             if (!added.Any(matches)) return;
@@ -59,8 +66,11 @@ public sealed class RosterQuirkSelection
                 throw new InvalidOperationException(EditorText.Format("Roster_Slots", used, limit));
         }
         CheckSlots(q => q.IsDisease, limits.Diseases);
-        CheckSlots(q => q.IsPositive == true, limits.Positive);
-        CheckSlots(q => !q.IsDisease && q.IsPositive == false, limits.Negative);
+        CheckSlots(Positive, limits.Positive);
+        CheckSlots(Negative, limits.Negative);
+        foreach (var quirk in added)
+            if (quirk.RosterLimit is > 0 && _holders.GetValueOrDefault(NativeResourceIdentity.HashCString(quirk.Id)) >= quirk.RosterLimit)
+                throw new RosterInputException(EditorText.Format("Roster_RosterLimit", quirk.Id, quirk.RosterLimit));
         return added;
     }
 
@@ -72,12 +82,18 @@ public sealed class RosterQuirkSelection
     public string Summary(IReadOnlyCollection<string> ids)
     {
         var all = _kept.Concat(ids.Select(id => _byId[id])).ToArray();
-        var limits = _catalog.InitialQuirkLimits;
-        string Count(Func<HeroInitialQuirkDefinition, bool> matches, int? limit) =>
-            $"{all.Where(matches).Sum(q => (long)q.SlotSize)}/{limit?.ToString() ?? "?"}";
+        var limits = Catalog.InitialQuirkLimits;
+        string Count(Func<HeroInitialQuirkDefinition, bool> matches, int? limit)
+        {
+            var entries = all.Where(matches).ToArray();
+            var max = limit?.ToString() ?? "?";
+            var count = $"{entries.Length}/{max}";
+            return entries.Any(q => q.SlotSize != 1)
+                ? EditorText.Format("Roster_CountWithSlots", count, $"{entries.Sum(q => (long)q.SlotSize)}/{max}")
+                : count;
+        }
         return Disease ? EditorText.Format("Roster_DiseaseSlots", Count(q => q.IsDisease, limits.Diseases))
-            : EditorText.Format("Roster_QuirkSlots", Count(q => q.IsPositive == true, limits.Positive),
-                Count(q => q.IsPositive == false && !q.IsDisease, limits.Negative));
+            : EditorText.Format("Roster_QuirkSlots", Count(Positive, limits.Positive), Count(Negative, limits.Negative));
     }
 }
 
@@ -129,7 +145,7 @@ internal static class RosterMutation
             {
                 var disease = old?.Disease ?? roster.Catalog.InitialQuirks.FirstOrDefault(q => q.Id == ids[0])?.IsDisease
                     ?? throw new InvalidOperationException(EditorText.Get("Roster_Changed"));
-                var added = new RosterQuirkSelection(roster.Catalog, before, disease, old).Resolve(ids);
+                var added = new RosterQuirkSelection(roster, before, disease, old).Resolve(ids);
                 var seed = RandomNumberGenerator.GetInt32(int.MaxValue);
                 var fresh = new JsonObject();
                 foreach (var definition in added)
@@ -149,9 +165,6 @@ internal static class RosterMutation
                             })));
                         if (evolution.CausesDeath) warnings.Add(EditorText.Get("Roster_ExpiryDeath"));
                     }
-                    if (definition.RosterLimit is > 0 && roster.Heroes.Count(h => h.Quirks.Any(q =>
-                            NativeResourceIdentity.HashCString(q.Id) == NativeResourceIdentity.HashCString(definition.Id))) >= definition.RosterLimit)
-                        throw new RosterInputException(EditorText.Format("Roster_RosterLimit", definition.Id, definition.RosterLimit));
                 }
                 if (added.Any(q => q.DefinitionLimit is > 0))
                 {

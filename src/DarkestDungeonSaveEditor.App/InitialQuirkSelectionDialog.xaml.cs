@@ -34,9 +34,8 @@ public partial class InitialQuirkSelectionDialog : Window
         IReadOnlyCollection<string> selectedQuirkIds)
         : this(catalog, heroClasses, resolveLevel, selectedQuirkIds, null, "") { }
 
-    internal InitialQuirkSelectionDialog(HeroClassCatalogResult catalog, RosterQuirkSelection roster,
-        string hero, IReadOnlyCollection<string> selected)
-        : this(catalog, [], 0, selected, roster, hero) { }
+    internal InitialQuirkSelectionDialog(RosterQuirkSelection roster, string hero, IReadOnlyCollection<string> selected)
+        : this(roster.Catalog, [], 0, selected, roster, hero) { }
 
     private InitialQuirkSelectionDialog(HeroClassCatalogResult catalog, IReadOnlyList<HeroClassDefinition> heroClasses,
         int resolveLevel, IReadOnlyCollection<string> selectedQuirkIds, RosterQuirkSelection? roster, string hero)

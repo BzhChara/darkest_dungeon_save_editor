@@ -8,7 +8,7 @@ public partial class MainWindow
 
     private async Task EditRosterAsync(RosterCommand command)
     {
-        if (RosterPanel.Source is not { } roster || _heroCatalog is not { } catalog) return;
+        if (RosterPanel.Source is not { } roster || _heroCatalog is null) return;
         bool Current() => !_catalogCloseRequested && RosterTab.IsSelected &&
             ReferenceEquals(roster, RosterPanel.Source) && ReferenceEquals(command.Hero, RosterPanel.SelectedHero);
         RosterEdit? draft = null;
@@ -24,8 +24,8 @@ public partial class MainWindow
                 return _rosterDialog.Show(dialog) ? new(hero.Id, command.Action, Changes: dialog.Changes) : null;
             }
             if (!command.OpensDialog) return new(hero.Id, command.Action, command.Original!.Id);
-            var picker = new InitialQuirkSelectionDialog(catalog,
-                new RosterQuirkSelection(catalog, hero, command.Disease, command.Original),
+            var picker = new InitialQuirkSelectionDialog(
+                new RosterQuirkSelection(roster, hero, command.Disease, command.Original),
                 RosterPresentation.Hero(hero), draft?.Additions ?? []) { Owner = this };
             return _rosterDialog.Show(picker)
                 ? new(hero.Id, command.Action, command.Original?.Id, picker.SelectedQuirkIds) : null;

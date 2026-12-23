@@ -4053,11 +4053,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_001">
-    <value>Initial quirk ID cannot be empty.</value>
+    <value>Quirk ID cannot be empty.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_002">
-    <value>Initial quirk '{0}' was selected more than once.</value>
+    <value>Cannot select '{0}' more than once.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_003">
@@ -4069,35 +4069,22 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_005">
-    <value>Initial quirk '{0}' has no explicit positive/negative classification.</value>
+    <value>Cannot tell whether '{0}' is positive or negative.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_006">
-    <value>Initial quirk '{0}' cannot currently be written explicitly: {1}</value>
+    <value>Cannot add '{0}' directly. {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_007">
-    <value>Quirk limits in the active shared rules are unknown. Initial quirks of the affected category cannot be added.</value>
+    <value>The active rules do not specify a valid limit for this category. Quirks in this category cannot be added.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_008">
-    <value>Initial quirk limits: positive {0},</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_009">
-    <value> negative {0},</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_010">
-    <value> diseases {0};</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_011">
-    <value> selected +{0}/-{1}/diseases {2}.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
+  <data name="Quirk_PositiveLimit" xml:space="preserve"><value>Positive quirk limit exceeded ({1}/{0}).</value></data>
+  <data name="Quirk_NegativeLimit" xml:space="preserve"><value>Negative quirk limit exceeded ({1}/{0}).</value></data>
+  <data name="Quirk_DiseaseLimit" xml:space="preserve"><value>Disease limit exceeded ({1}/{0}).</value></data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_012">
-    <value>Initial quirks '{0}' and '{1}' are mutually exclusive.</value>
+    <value>'{0}' and '{1}' are mutually exclusive.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_001">
@@ -5135,15 +5122,16 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_UnknownQuirk" xml:space="preserve"><value>Cannot check this combination because the active content does not define {0}.</value></data>
   <data name="Roster_SelectOne" xml:space="preserve"><value>Choose one replacement.</value></data>
   <data name="Roster_SelectDifferent" xml:space="preserve"><value>Choose a different entry of the same type.</value></data>
-  <data name="Roster_Slots" xml:space="preserve"><value>This combination needs {0} slots. The limit is {1}. Remove another entry first or use Replace.</value></data>
-  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>Disease slots  {0}</value></data>
-  <data name="Roster_QuirkSlots" xml:space="preserve"><value>Positive slots  {0}    Negative slots  {1}</value></data>
+  <data name="Roster_Slots" xml:space="preserve"><value>Slots required ({0}/{1}) exceed the limit. Remove another entry first or use Replace.</value></data>
+  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>Diseases {0}</value></data>
+  <data name="Roster_QuirkSlots" xml:space="preserve"><value>Positive {0}    Negative {1}</value></data>
+  <data name="Roster_CountWithSlots" xml:space="preserve"><value>{0} ({1} slots)</value></data>
   <data name="Roster_Changed" xml:space="preserve"><value>The hero or related data changed. Select the hero and preview again.</value></data>
   <data name="Roster_LockLimit" xml:space="preserve"><value>The lock limit for this category was reached or could not be read ({0}).</value></data>
   <data name="Roster_Evolving" xml:space="preserve"><value>{0} starts with a countdown of {1} {2}.</value></data>
   <data name="Roster_ExpiryDeath" xml:space="preserve"><value>This trait may kill the hero when it expires.</value></data>
   <data name="Roster_Curse" xml:space="preserve"><value>This directly changes the selected hero's Crimson Curse. It bypasses treatment requirements, uses no Blood and leaves quest progress unchanged.</value></data>
-  <data name="Roster_RosterLimit" xml:space="preserve"><value>The roster limit of {1} heroes with {0} has been reached.</value></data>
+  <data name="Roster_RosterLimit" xml:space="preserve"><value>Roster limit reached ({1} max for {0}).</value></data>
   <data name="Roster_Singleton" xml:space="preserve"><value>A hero or stagecoach recruit already has the unique trait {0}.</value></data>
   <data name="Roster_InvalidHp" xml:space="preserve"><value>Maximum HP must be greater than zero and within the supported range.</value></data>
   <data name="Roster_UnknownHp" xml:space="preserve"><value>The hero's base HP is unavailable. Check the class and equipment before reducing maximum HP.</value></data>
@@ -5160,7 +5148,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_RemoveQuirk" xml:space="preserve"><value>Remove quirk</value></data>
   <data name="Roster_RemoveDisease" xml:space="preserve"><value>Remove disease</value></data>
   <data name="Roster_Search" xml:space="preserve"><value>Filter by ID, name in Chinese or English, source, or effect</value></data>
-  <data name="Roster_SlotHint" xml:space="preserve"><value>Shows how many slots will be used after the edit. Some traits use more than one slot.</value></data>
+  <data name="Roster_SlotHint" xml:space="preserve"><value>Shows the count after this edit and the limit. If a trait uses zero or multiple slots, the total slots used appear in parentheses. Both totals must stay within the limit.</value></data>
   <data name="Roster_Lock" xml:space="preserve"><value>Lock</value></data>
   <data name="Roster_Unlock" xml:space="preserve"><value>Unlock</value></data>
   <data name="Roster_Reinforce" xml:space="preserve"><value>Lock</value></data>

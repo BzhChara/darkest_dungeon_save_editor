@@ -407,12 +407,12 @@ internal static partial class ContractSuite
             heroCatalog,
             localHero,
             ["steady", "eagle_eye", "hard_skinned", "slugger", "warrior_of_light", "robust"],
-            "最多正面 5 个");
+            "正面怪癖最多 5 个，选中后将有 6 个");
         AssertHeroGenerationRejected(
             heroCatalog,
             localHero,
             ["clumsy", "slowdraw", "off_guard", "nervous", "weak_grip", "fearful"],
-            "负面 5 个");
+            "负面怪癖最多 5 个，选中后将有 6 个");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["tough", "fragile"], "互斥");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["unknown_hp_rule"], "当前不能显式写入");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["unknown_hp_disease"], "当前不能显式写入");
@@ -430,7 +430,7 @@ internal static partial class ContractSuite
             heroCatalog,
             localHero,
             ["test_disease", "test_disease_two", "test_disease_three", "test_disease_four"],
-            "疾病 3 个");
+            "疾病最多 3 个，选中后将有 4 个");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["steady", "steady"], "重复选择");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["steady", "STEADY"], "不在当前活动内容目录");
         AssertHeroGenerationRejected(heroCatalog, localHero, ["missing_quirk"], "不在当前活动内容目录");

@@ -4053,11 +4053,11 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_001">
-    <value>初始怪癖 ID 不能为空。</value>
+    <value>怪癖 ID 不能为空。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_002">
-    <value>初始怪癖 '{0}' 被重复选择。</value>
+    <value>不能重复选择“{0}”。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_003">
@@ -4069,35 +4069,22 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_005">
-    <value>初始怪癖 '{0}' 没有明确的正负类型。</value>
+    <value>无法确定“{0}”是正面还是负面怪癖。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_006">
-    <value>初始怪癖 '{0}' 当前不能显式写入：{1}</value>
+    <value>“{0}”当前不能显式写入。{1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_007">
-    <value>活动 shared 规则中的怪癖上限无法确定，不能添加对应类别的初始怪癖。</value>
+    <value>当前规则中的怪癖上限无法确定，不能添加该类别的怪癖。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_008">
-    <value>初始怪癖最多正面 {0} 个、</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_009">
-    <value>负面 {0} 个、</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_010">
-    <value>疾病 {0} 个；</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_011">
-    <value>当前选择为 +{0}/-{1}/疾病 {2}。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
-  </data>
+  <data name="Quirk_PositiveLimit" xml:space="preserve"><value>正面怪癖最多 {0} 个，选中后将有 {1} 个。</value></data>
+  <data name="Quirk_NegativeLimit" xml:space="preserve"><value>负面怪癖最多 {0} 个，选中后将有 {1} 个。</value></data>
+  <data name="Quirk_DiseaseLimit" xml:space="preserve"><value>疾病最多 {0} 个，选中后将有 {1} 个。</value></data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Quirks_012">
-    <value>初始怪癖 '{0}' 与 '{1}' 互斥，不能同时选择。</value>
+    <value>“{0}”与“{1}”互斥，不能同时选择。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Quirks.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_001">
@@ -5135,14 +5122,15 @@
   <data name="Roster_UnknownQuirk" xml:space="preserve"><value>当前游戏资源无法识别特质 {0}，无法核对组合。</value></data>
   <data name="Roster_SelectOne" xml:space="preserve"><value>替换时只能选择一项。</value></data>
   <data name="Roster_SelectDifferent" xml:space="preserve"><value>请选择同类中的其他项目。</value></data>
-  <data name="Roster_Slots" xml:space="preserve"><value>这一组合需要 {0} 个位置，上限为 {1}。请先移除其他项目或使用替换。</value></data>
-  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>疾病占位  {0}</value></data>
-  <data name="Roster_QuirkSlots" xml:space="preserve"><value>正面占位  {0}    负面占位  {1}</value></data>
+  <data name="Roster_Slots" xml:space="preserve"><value>需要 {0} 个位置，上限为 {1}。请先移除其他项目或使用替换。</value></data>
+  <data name="Roster_DiseaseSlots" xml:space="preserve"><value>疾病 {0}</value></data>
+  <data name="Roster_QuirkSlots" xml:space="preserve"><value>正面 {0}    负面 {1}</value></data>
+  <data name="Roster_CountWithSlots" xml:space="preserve"><value>{0}（占位 {1}）</value></data>
   <data name="Roster_Changed" xml:space="preserve"><value>人物或相关数据已变化，请重新选择并预览。</value></data>
   <data name="Roster_LockLimit" xml:space="preserve"><value>已达到此类怪癖的锁定上限，或上限不可用（{0}）。</value></data>
   <data name="Roster_Evolving" xml:space="preserve"><value>{0} 的初始倒计时为 {1} {2}。</value></data>
   <data name="Roster_ExpiryDeath" xml:space="preserve"><value>该特质到期可能导致英雄死亡。</value></data>
-  <data name="Roster_RosterLimit" xml:space="preserve"><value>名册中持有 {0} 的人数已达到上限 {1}。</value></data>
+  <data name="Roster_RosterLimit" xml:space="preserve"><value>最多 {1} 人持有，名额已满（{0}）。</value></data>
   <data name="Roster_Singleton" xml:space="preserve"><value>已有英雄或马车候选人持有唯一特质 {0}。</value></data>
   <data name="Roster_InvalidHp" xml:space="preserve"><value>修改后的最大生命值必须大于 0，且不能超出数值范围。</value></data>
   <data name="Roster_UnknownHp" xml:space="preserve"><value>无法确定基础生命，暂时不能降低最大生命。请检查职业和装备数据。</value></data>
@@ -5159,7 +5147,7 @@
   <data name="Roster_RemoveQuirk" xml:space="preserve"><value>删除怪癖</value></data>
   <data name="Roster_RemoveDisease" xml:space="preserve"><value>删除疾病</value></data>
   <data name="Roster_Search" xml:space="preserve"><value>按 ID、中英文名、来源或效果筛选</value></data>
-  <data name="Roster_SlotHint" xml:space="preserve"><value>显示修改后占用的位置数。部分特质会占用多个位置。</value></data>
+  <data name="Roster_SlotHint" xml:space="preserve"><value>显示修改后的数量和上限。若有特质不占位置或占用多个位置，括号里会显示总占位。数量和占位都不能超过上限。</value></data>
   <data name="Roster_Lock" xml:space="preserve"><value>锁定</value></data>
   <data name="Roster_Unlock" xml:space="preserve"><value>解除锁定</value></data>
   <data name="Roster_Reinforce" xml:space="preserve"><value>锁定</value></data>
