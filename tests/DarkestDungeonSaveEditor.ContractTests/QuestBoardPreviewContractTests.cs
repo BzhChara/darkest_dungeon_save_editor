@@ -87,11 +87,13 @@ internal static partial class ContractSuite
                         var defaultSurface = (Canvas)board.FindName("MapSurface");
                         var defaultBounds = defaultSurface.TransformToAncestor(defaultViewport).TransformBounds(new Rect(defaultSurface.RenderSize));
                         var contentBounds = QuestBoardContentBounds(board, defaultViewport);
+                        // At 490 DIP the half-scale map's vertical anchor is centered with its top exactly at zero.
                         Assert(((ScaleTransform)board.FindName("MapScale")).ScaleX == 0.5 &&
                                Math.Abs(defaultBounds.Width - 960) < 0.001 && Math.Abs(defaultBounds.Height - 540) < 0.001 &&
                                Math.Abs(contentBounds.Left - (defaultViewport.ActualWidth - contentBounds.Right)) < 0.001 &&
                                Math.Abs(defaultSurface.TransformToAncestor(defaultViewport).Transform(new Point(0, 490)).Y - defaultViewport.ActualHeight / 2) < 0.001 &&
-                               defaultBounds.Left < 0 && defaultBounds.Top < 0 && defaultViewport.ClipToBounds &&
+                               defaultBounds.Left < 0 && defaultBounds.Contains(new Rect(defaultViewport.RenderSize)) &&
+                               defaultViewport.ClipToBounds &&
                                !((Button)board.FindName("ZoomOutButton")).IsEnabled,
                             $"The embedded map must center the 50% crop on its layout. Window={size}, viewport={defaultViewport.RenderSize}, " +
                             $"map={defaultBounds}, content={contentBounds}, zoom-out={((Button)board.FindName("ZoomOutButton")).IsEnabled}.");
@@ -222,7 +224,7 @@ internal static partial class ContractSuite
                     var initialBackdropWidth = backdrop.TransformToAncestor(viewport).TransformBounds(new Rect(backdrop.RenderSize)).Width;
                     var fittedBounds = surface.TransformToAncestor(viewport).TransformBounds(new Rect(surface.RenderSize));
                     var fittedContent = QuestBoardContentBounds(board, viewport);
-                    Assert(initialMarkerScale == 0.5 && fittedBounds.Left < 0 && fittedBounds.Top < 0 &&
+                    Assert(initialMarkerScale == 0.5 && fittedBounds.Left < 0 && fittedBounds.Contains(new Rect(viewport.RenderSize)) &&
                            Math.Abs(fittedContent.Left - (viewport.ActualWidth - fittedContent.Right)) < 0.001 &&
                            Math.Abs(surface.TransformToAncestor(viewport).Transform(new Point(0, 490)).Y - viewport.ActualHeight / 2) < 0.001,
                         "100% must restore horizontal content centering and the fixed town vertical reference at half native size.");
