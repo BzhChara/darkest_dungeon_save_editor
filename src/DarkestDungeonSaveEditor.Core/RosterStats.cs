@@ -58,7 +58,7 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
             {
                 "always" or "" => true,
                 "no_trinkets" => entry.Trinkets.Count == 0,
-                "afflicted" => entry.Afflicted,
+                "afflicted" => entry.AfflictionId.Length > 0,
                 "in_mode" when entry.ModeId is int mode && effect.Mode.Length > 0 =>
                     unchecked((uint)mode) == Loc2LocalizationReader.HashName(effect.Mode),
                 _ => null

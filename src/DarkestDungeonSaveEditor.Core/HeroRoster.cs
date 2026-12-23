@@ -30,7 +30,7 @@ internal sealed record RosterModifier(string Type, string Stat, double? Amount, 
 
 // Persist only values, never JsonNodes or decoded paths from the rotating scratch directories.
 internal sealed record RosterEntry(string Id, string Name, string ClassId, int? Xp, double? Stress, int? Skin, int? Weapon, int? Armour,
-    int? ModeId, bool Afflicted, IReadOnlyList<(string Id, bool Locked)> Quirks, IReadOnlyList<string> Trinkets,
+    int? ModeId, string AfflictionId, IReadOnlyList<(string Id, bool Locked)> Quirks, IReadOnlyList<string> Trinkets,
     IReadOnlyList<RosterModifier> Effects)
 {
     internal IReadOnlyDictionary<string, float> Personal { get; init; } = new Dictionary<string, float>();
@@ -74,10 +74,14 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                     var key = String(buff["stat_sub_type"]);
                     if (PersonalStat.All.FirstOrDefault(s => s.Key == key) is { } stat && PersonalStat.Matches(buff, stat))
                         personal[key] = (float)buff["amount"]!.GetValue<double>();
+                    // The saved rule is the numeric index of the rule_type used by game definitions.
+                    var rule = JsonSupport.ReadInt(buff, "rule") switch
+                    {
+                        0 => "always", 8 => "afflicted", 27 => "in_mode", 46 => "no_trinkets", _ => "conditional"
+                    };
                     effects.Add(new(kind, key,
                         buff["amount"] is JsonValue amount && amount.TryGetValue<double>(out var n) ? n : null,
-                        JsonSupport.ReadInt(buff, "rule") == 0 ? "always" : "conditional",
-                        Flag(buff["is_false_rule"]), ""));
+                        rule, Flag(buff["is_false_rule"]), String(buff["ruledata_string"])));
                 }
             var ordered = quirks.OrderByDescending(q => q.Locked)
                 .ThenBy(q => Encoding.UTF8.GetBytes(NativeJsonReader.CString(q.Id)), QuirkIds).ToArray();
@@ -85,7 +89,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                 hero["m_Stress"] is JsonValue stress && stress.TryGetValue<double>(out var points) && double.IsFinite(points) ? points : null,
                 JsonSupport.ReadInt(actor, "colour_variation"), JsonSupport.ReadInt(hero, "weapon_rank"),
                 JsonSupport.ReadInt(hero, "armour_rank"), JsonSupport.ReadInt(actor, "current_mode_id"),
-                String(hero["affliction_type_id"]).Length != 0, ordered, trinkets, effects) { Personal = personal });
+                String(hero["affliction_type_id"]), ordered, trinkets, effects) { Personal = personal });
         }
         return entries;
     }
@@ -149,6 +153,7 @@ public sealed class HeroRoster
             return new(PathFor(skin.Stem + skin.Folder + entry.ClassId + "_portrait_roster.png"), pose, header);
         }
         IReadOnlyDictionary<uint, string[]>? sets = null;
+        IReadOnlyDictionary<uint, string[]>? afflictions = null;
         Heroes = _entries.Select(entry =>
         {
             var hero = classes.GetValueOrDefault(entry.ClassId);
@@ -163,6 +168,13 @@ public sealed class HeroRoster
                         missingData = true;
                     else if (modifier is not null) modifiers.Add(modifier);
                 }
+            }
+            if (entry.AfflictionId.Length > 0)
+            {
+                afflictions ??= QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(state.Content);
+                if (afflictions.TryGetValue(NativeResourceIdentity.HashCString(entry.AfflictionId), out var ids))
+                    Include(ids);
+                else missingData = true;
             }
             var quirks = new List<RosterQuirk>();
             foreach (var (id, locked) in entry.Quirks)

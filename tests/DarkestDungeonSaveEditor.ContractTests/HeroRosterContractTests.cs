@@ -46,7 +46,7 @@ internal static partial class ContractSuite
                 new HeroInitialQuirkDefinition("trait_" + i, i < pos, 0, i == pos + neg, null, [], [],
                     HeroInitialQuirkKind.Natural, false, HeroInitialQuirkWriteStatus.Direct, "", "", "", [])).ToArray();
             var catalog = new HeroClassCatalogResult("", [0], [], [], definitions, [], []);
-            var entry = new RosterEntry("1", "Name", "test", 0, 130, 0, 0, 0, null, false,
+            var entry = new RosterEntry("1", "Name", "test", 0, 130, 0, 0, 0, null, "",
                 definitions.Select(d => (d.Id, false)).ToArray(), [], []);
             var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
                 { Roster = [entry] };
@@ -145,7 +145,14 @@ internal static partial class ContractSuite
             "resistances: .stun 40% .disease 30% .death_blow 67%\n");
         SelectionResource(fixture, "shared/buffs/roster.buffs.json", """
             {"buffs":[{"id":"pair_hp","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":0.2,"rule_type":"always"},
+                      {"id":"slow","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":-3,"rule_type":"always"},
                       {"id":"outside_panel","stat_type":"stress_dmg_received_percent","amount":0.1,"rule_type":"always"}]}
+            """);
+        WriteMultiMash(game, "shared/trait/trait_library.json", """
+            {"traits":[{"id":"depressed","buff_ids":["absent"]}]}
+            """);
+        SelectionResource(fixture, "shared/trait/trait_library.json", """
+            {"traits":[{"id":"depressed","is_generated":false,"buff_ids":["slow"]}]}
             """);
         SelectionResource(fixture, "shared/quirk/roster.quirk_library.json", """
             {"quirks":[{"id":"known","is_positive":true,"buffs":["outside_panel"]},
@@ -161,8 +168,8 @@ internal static partial class ContractSuite
         var raw = JsonNode.Parse("""
             {"heroes":{"71":{"hero_file_data":{"raw_data":{"base_root":{
               "actor":{"name":"Same","colour_variation":1,"current_mode_id":1781460143,"buff_group":{
-                 "9":{"stat_type":2,"stat_sub_type":"damage_low","amount":4,"rule":0},
-                 "10":{"stat_type":11,"stat_sub_type":"death_blow","amount":0.3,"rule":0}}},
+                 "9":{"stat_type":2,"stat_sub_type":"damage_low","amount":4,"rule":0,"source":22,"duration":-1,"duration_type":"till_removed"},
+                 "10":{"stat_type":11,"stat_sub_type":"death_blow","amount":0.3,"rule":0,"source":10,"duration":-1,"duration_type":"after_turn"}}},
               "roster.status":1,"heroClass":"selection","resolveXp":0,"m_Stress":12.5,"weapon_rank":0,"armour_rank":0,
               "quirks":{"missing":{"is_locked":true}}}}}},
               "72":{"hero_file_data":{"raw_data":{"base_root":{"actor":{"name":"Same","colour_variation":0},
@@ -246,6 +253,32 @@ internal static partial class ContractSuite
         Assert(Read().Quirks.Select(q => q.Id).SequenceEqual(
             ["alpha", "off_guard", "Z", "bloodthirsty", prefix + "乙", prefix + "一", "\uE000", "𐀀"]) &&
             root.ToJsonString() == before, "Sort locked traits first, then compare 64 UTF-8 bytes without reordering the save.");
+
+        hero["quirks"] = new JsonObject { ["known"] = new JsonObject() };
+        hero["affliction_type_id"] = "depressed";
+        var group = JsonSupport.RequireObject(hero, "actor", "buff_group");
+        void Add(int amount, int sourceId = 22, int duration = -1, string type = "after_turn",
+            int rule = 0, bool inverse = false, bool battleOnly = false)
+        {
+            group.Add($"test{group.Count}", new JsonObject
+            {
+                ["stat_type"] = 2, ["stat_sub_type"] = "speed_rating", ["amount"] = (double)amount,
+                ["source"] = sourceId, ["duration"] = duration, ["duration_type"] = type,
+                ["rule"] = rule, ["is_false_rule"] = inverse, ["ruledata_string"] = "styleB",
+                ["remove_on_battle_complete"] = battleOnly
+            });
+        }
+        Add(1, rule: 8);   // afflicted
+        Add(2, rule: 27);  // in_mode
+        Add(4, rule: 46);  // no_trinkets
+        Add(8, rule: 8, inverse: true);
+        var town = Read().Stats;
+        Assert(!town.HasMissingData && town.Values["speed_rating"] == 5 - 3 + 1 + 2 + 4 && town.ConditionalStats.Count == 0,
+            "Apply the active Mod's assigned affliction once, independently of conditional Buffs and the random pool.");
+        hero["affliction_type_id"] = "";
+        Assert(Read().Stats.Values["speed_rating"] == 5 + 2 + 4 + 8, "Removing an affliction must also reverse its rule.");
+        hero["affliction_type_id"] = "absent";
+        Assert(Read().Stats.HasMissingData, "An unresolved affliction must mark the sheet as incomplete.");
     }
 
     private static void VerifyStandingPose(string folder)

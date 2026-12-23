@@ -8,14 +8,20 @@ internal static partial class QuantityItemReferenceAnalyzer
     private sealed record Extracted<T>(T Value, List<string> Issues);
     private sealed record SetMember(uint Set, HashSet<uint> Classes);
 
-    // The roster needs the winning definitions for equipped sets, without the
-    // item catalog's search for every potential wearer and source of loot.
-    internal static IReadOnlyDictionary<uint, string[]> ReadEquippedSetDefinitions(ActiveContentSnapshot content)
+    // The roster only needs the winning Buff lists for currently assigned traits and sets.
+    internal static IReadOnlyDictionary<uint, string[]> ReadEquippedSetDefinitions(ActiveContentSnapshot content) =>
+        ReadRosterLibrary(content, sources => sources.SetLibrary());
+
+    internal static IReadOnlyDictionary<uint, string[]> ReadAfflictionDefinitions(ActiveContentSnapshot content) =>
+        ReadRosterLibrary(content, sources => sources.TraitLibrary());
+
+    private static IReadOnlyDictionary<uint, string[]> ReadRosterLibrary(ActiveContentSnapshot content,
+        Func<LootBuffSources, Dictionary<uint, Extracted<string[]>>> read)
     {
         var issues = new List<string>();
-        var sets = new LootBuffSources(content, issues).SetLibrary();
+        var entries = read(new LootBuffSources(content, issues));
         if (issues.Count != 0) return new Dictionary<uint, string[]>();
-        return sets.Where(pair => pair.Value.Issues.Count == 0)
+        return entries.Where(pair => pair.Value.Issues.Count == 0)
             .ToDictionary(pair => pair.Key, pair => pair.Value.Value);
     }
 
@@ -41,9 +47,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             // not application of an already assigned trait.
             Source(add =>
             {
-                var traits = Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits",
-                    row => Strings(row, "buff_ids").ToArray());
-                foreach (var trait in traits.Values)
+                foreach (var trait in TraitLibrary().Values)
                     foreach (var id in Use(trait)) add(id);
             });
             Source(add =>
@@ -197,6 +201,9 @@ internal static partial class QuantityItemReferenceAnalyzer
             if (id == 0) return null;
             return new SetMember(id, Strings(entry, "hero_class_requirements").Select(NativeResourceIdentity.HashCString).ToHashSet());
         });
+
+        internal Dictionary<uint, Extracted<string[]>> TraitLibrary() =>
+            Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits", row => Strings(row, "buff_ids").ToArray());
 
         internal Dictionary<uint, Extracted<string[]>> SetLibrary() =>
             Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets", row => Strings(row, "buffs").ToArray());
