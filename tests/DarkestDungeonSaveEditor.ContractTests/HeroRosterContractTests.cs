@@ -20,7 +20,9 @@ internal static partial class ContractSuite
     {
         window.RosterTab.IsSelected = true;
         FlushLanguageBindings();
-        var content = QueryContent(Path.Combine(root, "roster-counts"), []);
+        var game = Path.Combine(root, "roster-counts");
+        WriteBoardTestImage(Path.Combine(game, "campaign/town/roster/rosterelement.background.png"), 400, 60, 68);
+        var content = QueryContent(game, [new("base", "base", "base", game, 0)]);
         var view = window.RosterPanel;
         var build = new CatalogBuild();
         foreach (var (pos, neg) in new[] { (5, 5), (6, 6), (12, 5), (5, 9) })
@@ -60,6 +62,8 @@ internal static partial class ContractSuite
                 "Scrolling one list must not displace the other traits or the diseases.");
             if (pos == 5 && neg == 5)
             {
+                var many = state with { Roster = Enumerable.Range(1, 32).Select(i => entry with { Id = i.ToString() }).ToArray() };
+                view.SetRoster(HeroRoster.Load(build, many, catalog, []));
                 VerifyRosterResize(window, root);
             }
         }
@@ -68,10 +72,12 @@ internal static partial class ContractSuite
 
     private static void VerifyRosterResize(MainWindow window, string root)
     {
+        var list = window.RosterPanel.HeroesList;
         var log = window.StatusTextBox;
         var append = typeof(MainWindow).GetMethod("AppendStatus", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var message = EditorText.IsChinese ? "无法读取存档文件" : "Could not read the save file";
         log.Text = string.Join(Environment.NewLine, Enumerable.Repeat("Status", 20));
+        // The row's wide background can keep a virtualized row at its previous width until a scroll.
         foreach (var size in new[] { new Size(1460, 920), new Size(1920, 1080), new Size(1460, 920), new Size(1120, 720) })
         {
             window.Width = size.Width;
@@ -80,6 +86,11 @@ internal static partial class ContractSuite
             window.UpdateLayout();
             append.Invoke(window, [message, false, DiagnosticLogLevel.Error]);
             FlushLanguageBindings();
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var viewport = FindViewport(row);
+            var bounds = row.TransformToAncestor(viewport).TransformBounds(new Rect(row.RenderSize));
+            Assert(viewport.ActualWidth > 0 && Math.Abs(bounds.Right - viewport.ActualWidth) <= 1,
+                $"The level and XP column must stay inside the roster after resizing to {size}: {bounds} vs {viewport.RenderSize}.");
             var error = log.GetRectFromCharacterIndex(log.Text.LastIndexOf(message, StringComparison.Ordinal));
             Assert(log.Text.EndsWith(message, StringComparison.Ordinal) && error.Height > 0 &&
                    error.Top >= 0 && error.Bottom <= log.ActualHeight && Math.Abs(log.ViewportHeight - 3 * error.Height) <= 1,
