@@ -901,7 +901,7 @@
             <Setter Property="BorderBrush" Value="#434A47" />
             <Setter Property="FontFamily" Value="{local:Font Body}" />
             <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="Padding" Value="12" />
+            <Setter Property="Padding" Value="6,0" />
         </Style>
 
         <Style TargetType="ToolTip">

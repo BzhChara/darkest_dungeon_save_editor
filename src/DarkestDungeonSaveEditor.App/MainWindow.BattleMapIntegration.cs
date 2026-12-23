@@ -66,7 +66,8 @@ public partial class MainWindow : Window
             CrashDiagnostics.RecordStatus(message, level);
         }
 
-        StatusTextBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+        var separator = StatusTextBox.Text.Length == 0 ? "" : Environment.NewLine;
+        StatusTextBox.AppendText($"{separator}[{DateTime.Now:HH:mm:ss}] {message}");
         StatusTextBox.ScrollToEnd();
     }
 

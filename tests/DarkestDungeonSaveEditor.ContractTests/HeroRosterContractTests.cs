@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using DarkestDungeonSaveEditor.App;
@@ -57,8 +58,34 @@ internal static partial class ContractSuite
             Assert(longer.VerticalOffset == longer.ScrollableHeight &&
                 (longer == top ? bottom : top).VerticalOffset == 0 && diseases.VerticalOffset == 0,
                 "Scrolling one list must not displace the other traits or the diseases.");
+            if (pos == 5 && neg == 5)
+            {
+                VerifyRosterResize(window, root);
+            }
         }
         view.SetRoster(null);
+    }
+
+    private static void VerifyRosterResize(MainWindow window, string root)
+    {
+        var log = window.StatusTextBox;
+        var append = typeof(MainWindow).GetMethod("AppendStatus", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var message = EditorText.IsChinese ? "无法读取存档文件" : "Could not read the save file";
+        log.Text = string.Join(Environment.NewLine, Enumerable.Repeat("Status", 20));
+        foreach (var size in new[] { new Size(1460, 920), new Size(1920, 1080), new Size(1460, 920), new Size(1120, 720) })
+        {
+            window.Width = size.Width;
+            window.Height = size.Height;
+            FlushLanguageBindings();
+            window.UpdateLayout();
+            append.Invoke(window, [message, false, DiagnosticLogLevel.Error]);
+            FlushLanguageBindings();
+            var error = log.GetRectFromCharacterIndex(log.Text.LastIndexOf(message, StringComparison.Ordinal));
+            Assert(log.Text.EndsWith(message, StringComparison.Ordinal) && error.Height > 0 &&
+                   error.Top >= 0 && error.Bottom <= log.ActualHeight && Math.Abs(log.ViewportHeight - 3 * error.Height) <= 1,
+                $"The newest error must remain readable without scrolling at {size}: {error}, viewport {log.ViewportHeight}.");
+        }
+        RenderContractWindow(window, new Size(1120, 720), Path.Combine(root, $"roster-resized-{EditorText.Culture.Name}.png"));
     }
 
     private static void VerifyRosterReading(string root)

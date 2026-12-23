@@ -254,25 +254,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
-                    <RowDefinition MaxHeight="165">
-                        <RowDefinition.Style>
-                            <Style TargetType="RowDefinition">
-                                <Setter Property="Height" Value="165" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelected, ElementName=RosterTab}" Value="True">
-                                        <Setter Property="Height" Value="0.19*" />
-                                    </DataTrigger>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding IsSelected, ElementName=EventTab}" Value="True" />
-                                            <Condition Binding="{Binding Visibility, ElementName=PreviewWarningTextBlock}" Value="Visible" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Height" Value="0.3*" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </RowDefinition.Style>
-                    </RowDefinition>
+                    <RowDefinition Height="100" />
                 </Grid.RowDefinitions>
 
                 <Border x:Name="CatalogToolsPanel" Grid.Row="0" Style="{StaticResource OpenPanelStyle}"
@@ -568,8 +550,9 @@
                         </Grid.RowDefinitions>
                         <ContentControl Grid.Row="0" Style="{StaticResource PanelHeaderStyle}"
                                         Content="{local:Text MainWindow_044}" />
-                        <TextBox x:Name="StatusTextBox" Grid.Row="1" Margin="10"
+                        <TextBox x:Name="StatusTextBox" Grid.Row="1" Margin="10,4"
                                  Style="{StaticResource LogTextBoxStyle}"
+                                 MinLines="3" MaxLines="3"
                                  IsReadOnly="True"
                                  AcceptsReturn="True"
                                  VerticalScrollBarVisibility="Auto"
