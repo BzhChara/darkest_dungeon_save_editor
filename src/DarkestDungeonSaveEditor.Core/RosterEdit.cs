@@ -167,10 +167,8 @@ internal static class RosterMutation
             {
                 var changed = ids.Select(NativeResourceIdentity.HashCString).ToHashSet();
                 if (old != null) changed.Add(NativeResourceIdentity.HashCString(old.Id));
-                var vampire = NativeResourceIdentity.HashCString("vampire");
                 if (roster.Catalog.InitialQuirks.Any(q => q.IsDisease &&
-                        changed.Contains(NativeResourceIdentity.HashCString(q.Id)) &&
-                        q.Tags.Any(tag => NativeResourceIdentity.HashCString(tag) == vampire)))
+                        changed.Contains(NativeResourceIdentity.HashCString(q.Id)) && q.HasVampireTag))
                     warnings.Add(EditorText.Get("Roster_Curse"));
             }
         }
@@ -186,19 +184,23 @@ internal static class RosterMutation
         var values = after.Stats.Values;
         bool Edited(string key) => request.Changes?.ContainsKey(key) == true ||
             values.GetValueOrDefault(key) != before.Stats.Values.GetValueOrDefault(key) ||
-            after.Stats.WithTemporaryEffects.GetValueOrDefault(key) != before.Stats.WithTemporaryEffects.GetValueOrDefault(key);
-        if (request.Action is RosterAction.Add or RosterAction.Remove or RosterAction.Replace || Edited("max_hp"))
-            ValidateHealth(roster.Catalog, before, after);
+            after.Stats.WithTemporaryEffects.GetValueOrDefault(key) != before.Stats.WithTemporaryEffects.GetValueOrDefault(key) ||
+            after.Stats.WithoutTrinkets.GetValueOrDefault(key) != before.Stats.WithoutTrinkets.GetValueOrDefault(key);
+        var healthChanged = Edited("max_hp");
+        if (healthChanged || request.Action is RosterAction.Add or RosterAction.Remove or RosterAction.Replace)
+            ValidateHealth(roster.Catalog, before, after, healthChanged);
+        // Rounding can hide a reversed range, e.g. 14.52–14.40 displays as 15–15.
         static bool Reversed(IReadOnlyDictionary<string, double> stats) =>
             stats.TryGetValue("damage_low", out var low) && stats.TryGetValue("damage_high", out var high) &&
-            Math.Ceiling((float)low) > Math.Ceiling((float)high);
+            (float)low > (float)high;
         if ((Edited("damage_low") || Edited("damage_high")) &&
-            (Reversed(values) || Reversed(after.Stats.WithTemporaryEffects)))
+            (Reversed(values) || Reversed(after.Stats.WithTemporaryEffects) || Reversed(after.Stats.WithoutTrinkets)))
             throw new RosterInputException(EditorText.Get("Roster_InvalidDamage"));
         return new(before, after, request.Action, warnings);
     }
 
-    private static void ValidateHealth(HeroClassCatalogResult catalog, RecruitedHero before, RecruitedHero after)
+    private static void ValidateHealth(HeroClassCatalogResult catalog, RecruitedHero before, RecruitedHero after,
+        bool healthChanged)
     {
         var definitions = catalog.InitialQuirks.ToDictionary(q => NativeResourceIdentity.HashCString(q.Id));
         HeroMaxHpModifier[] Modifiers(RecruitedHero hero) => hero.Quirks.SelectMany(q =>
@@ -206,7 +208,8 @@ internal static class RosterMutation
 
         var personal = after.Personal.GetValueOrDefault("max_hp");
         var modifiers = Modifiers(after);
-        if (personal == before.Personal.GetValueOrDefault("max_hp") && modifiers.SequenceEqual(Modifiers(before))) return;
+        // A quirk can activate a trinket or saved effect without having HP modifiers of its own.
+        if (!healthChanged && modifiers.SequenceEqual(Modifiers(before))) return;
 
         if (after.Stats.EquipmentHp is not double baseHp)
         {
@@ -216,7 +219,7 @@ internal static class RosterMutation
         }
         static bool Valid(IReadOnlyDictionary<string, double> stats) =>
             stats.TryGetValue("max_hp", out var hp) && hp > 0 && hp <= float.MaxValue;
-        if (!Valid(after.Stats.Values) || !Valid(after.Stats.WithTemporaryEffects))
+        if (!Valid(after.Stats.Values) || !Valid(after.Stats.WithTemporaryEffects) || !Valid(after.Stats.WithoutTrinkets))
             throw new RosterInputException(EditorText.Get("Roster_InvalidHp"));
 
         // A persistent edit must also work without trinkets and when quirk conditions change.

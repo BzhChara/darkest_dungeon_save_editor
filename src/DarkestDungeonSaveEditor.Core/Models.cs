@@ -258,6 +258,8 @@ public sealed record HeroInitialQuirkDefinition(
     internal int? RosterLimit { get; init; }
     internal int SlotSize { get; init; } = 1;
     internal IReadOnlyList<string> Tags { get; init; } = [];
+    private static readonly uint VampireTag = NativeResourceIdentity.HashCString("vampire");
+    internal bool HasVampireTag => Tags.Any(tag => NativeResourceIdentity.HashCString(tag) == VampireTag);
     internal IReadOnlyList<string> BuffIds { get; init; } = [];
     public bool HasEvolution => Evolution is not null;
 }

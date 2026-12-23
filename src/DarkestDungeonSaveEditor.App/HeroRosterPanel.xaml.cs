@@ -274,8 +274,6 @@ public partial class HeroRosterPanel : UserControl
         {
             var name = EditorText.Get(label);
             var tip = $"{name}  {value}";
-            if (stats.ConditionalStats.Contains(key) || (key == "damage_low" && stats.ConditionalStats.Contains("damage_high")))
-                tip += "\n" + EditorText.Get("Roster_Conditional");
             if (stats.HasMissingData) tip += "\n" + EditorText.Get("Roster_MissingData");
             foreach (var stat in RosterPresentation.ForCell(key))
                 if (hero.Personal.TryGetValue(stat.Key, out var amount))

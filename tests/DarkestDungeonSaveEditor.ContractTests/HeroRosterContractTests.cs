@@ -146,20 +146,36 @@ internal static partial class ContractSuite
         SelectionResource(fixture, "shared/buffs/roster.buffs.json", """
             {"buffs":[{"id":"pair_hp","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":0.2,"rule_type":"always"},
                       {"id":"slow","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":-3,"rule_type":"always"},
-                      {"id":"outside_panel","stat_type":"stress_dmg_received_percent","amount":0.1,"rule_type":"always"}]}
+                      {"id":"outside_panel","stat_type":"stress_dmg_received_percent","amount":0.1,"rule_type":"always"},
+                      {"id":"fasting","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":7,
+                       "rule_type":"has_quirk","rule_data":{"string":"wasting"}},
+                      {"id":"baron","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":4,"rule_type":"is_vampire"},
+                      {"id":"vice","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":2,
+                       "rule_type":"negative_quirk_above","rule_data":{"float":1}},
+                      {"id":"calm","stat_type":"combat_stat_add","stat_sub_type":"crit_chance","amount":0.05,
+                       "rule_type":"stress_below","rule_data":{"float":35}},
+                      {"id":"tense","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":1,
+                       "rule_type":"stress_above","rule_data":{"float":35}},
+                      {"id":"virtue","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":8,"rule_type":"virtued"},
+                      {"id":"unarmed","stat_type":"combat_stat_add","stat_sub_type":"damage_low","amount":1,"rule_type":"no_trinkets"}]}
             """);
         WriteMultiMash(game, "shared/trait/trait_library.json", """
             {"traits":[{"id":"depressed","buff_ids":["absent"]}]}
             """);
         SelectionResource(fixture, "shared/trait/trait_library.json", """
-            {"traits":[{"id":"depressed","is_generated":false,"buff_ids":["slow"]}]}
+            {"traits":[{"id":"depressed","is_generated":false,"buff_ids":["slow"]},
+                       {"id":"stalwart","buff_ids":["virtue"]}]}
             """);
         SelectionResource(fixture, "shared/quirk/roster.quirk_library.json", """
             {"quirks":[{"id":"known","is_positive":true,"buffs":["outside_panel"]},
-                       {"id":"partial","is_positive":true,"buffs":["absent"]}]}
+                       {"id":"partial","is_positive":true,"buffs":["absent"]},
+                       {"id":"wasting","is_positive":false,"is_disease":true,"tags":["vampire"],"buffs":[]},
+                       {"id":"custom_stage","is_positive":false,"is_disease":true,"tags":["vampire"],"buffs":[]},
+                       {"id":"vice_quirk","is_positive":false,"buffs":["unarmed"]}]}
             """);
         SelectionResource(fixture, "trinkets/roster.entries.trinkets.json", """
             {"entries":[{"id":"piece_a","set_id":"pair","buffs":[]},{"id":"piece_b","set_id":"pair","buffs":[]},
+                        {"id":"conditions","buffs":["fasting","baron","vice","calm","tense"]},
                         {"id":"invalid_set","set_id":"\uD800","buffs":["pair_hp"]}]}
             """);
         SelectionResource(fixture, "trinkets/roster.sets.trinkets.json", """
@@ -187,6 +203,7 @@ internal static partial class ContractSuite
         var first = roster.Heroes[0];
         var trinkets = build.LoadTrinkets(state.Content).Trinkets;
         VerifyRosterSheet(roster, state, raw);
+        VerifyRosterConditions(HeroRoster.Load(build, state, catalog, trinkets, roster), state, raw);
         RosterStats Equipped(string quirk, params string[] ids)
         {
             var entry = state.Roster[0] with { Trinkets = ids, Quirks = [(quirk, false)] };
@@ -214,7 +231,7 @@ internal static partial class ContractSuite
             first.Stats.Values["death_blow"] == .87 && Math.Abs(first.Stats.Values["defense_rating"] - .15) < .001,
             "Use saved weapon and armour ranks, overrides, individual buffs and the death-blow cap.");
         var stats = RosterStats.Calculate(state.Roster[0], catalog.HeroClasses.Single(h => h.Id == first.ClassId),
-            0, [
+            0, [], [
                 new("combat_stat_add", "attack_rating", -.10, "always", false, ""),
                 new("combat_stat_add", "max_hp", 3, "in_mode", false, "styleB"),
                 new("combat_stat_add", "max_hp", 7, "in_mode", false, "styleA"),
@@ -225,7 +242,7 @@ internal static partial class ContractSuite
                 new("combat_stat_multiply", "damage_low", -.05, "always", false, ""),
                 new("combat_stat_add", "damage_low", 4, "always", false, ""),
                 new("resistance", "stun", 6, "always", false, "")
-            ], false);
+            ], [], false);
         Assert(!stats.HasMissingData && stats.ConditionalStats.SequenceEqual(["attack_rating"]) &&
             stats.Values["max_hp"] == 28 &&
             stats.Values["attack_rating"] == -.10 && stats.Values["defense_rating"] == 0 &&
@@ -237,6 +254,86 @@ internal static partial class ContractSuite
             h.Appearance is { Portrait: null, Idle: null, GuildHeader: not null }) &&
                before == raw.ToJsonString(), "A missing skin cannot silently select the first palette or alter the save.");
         Console.WriteLine("PASS: read-only roster, skin slots, base layout, equipped stats and identity.");
+    }
+
+    private static void VerifyRosterConditions(HeroRoster roster, ProfileCatalogState state, JsonObject source)
+    {
+        var root = source.DeepClone().AsObject();
+        var hero = JsonSupport.RequireObject(root, "heroes", "71", "hero_file_data", "raw_data", "base_root");
+        var actor = JsonSupport.RequireObject(hero, "actor");
+        var traits = new JsonObject();
+        hero["quirks"] = traits;
+        hero["trinkets"] = JsonNode.Parse("""{"items":{"0":{"id":"conditions"}}}""");
+        actor["buff_group"] = new JsonObject();
+        RosterStats Read() => roster.Recalculate(state, root, "71").Stats;
+        double Speed() => Read().Values["speed_rating"];
+        foreach (var (stress, speed, crit) in new[] { (34.99, 5, .09), (35, 6, .09), (35.01, 6, .04) })
+        {
+            hero["m_Stress"] = stress;
+            var stats = Read();
+            Assert(!stats.HasMissingData && stats.Values["speed_rating"] == speed &&
+                Math.Abs(stats.Values["crit_chance"] - crit) < .00001,
+                "Stress gates compare the unrounded value inclusively in both directions.");
+        }
+        hero["m_Stress"] = 0.0;
+        traits["wasting"] = new JsonObject();
+        Assert(Speed() == 5 + 7 + 4, "A disease can satisfy both a specific ID and the vampire tag.");
+        traits.Remove("wasting");
+        traits["custom_stage"] = new JsonObject();
+        Assert(Speed() == 5 + 4, "A Mod's vampire tag is independent of its ID and does not count as a negative quirk.");
+        traits["vice_quirk"] = new JsonObject { ["is_locked"] = true };
+        var equipped = Read();
+        Assert(equipped.Values["speed_rating"] == 5 + 4 + 2 && equipped.WithoutTrinkets["speed_rating"] == 5 &&
+               equipped.Values["damage_low"] == 8 && equipped.WithoutTrinkets["damage_low"] == 9,
+            "Count negative quirks at the threshold and re-evaluate no_trinkets after removing the item.");
+        hero["virtue_type_id"] = "stalwart";
+        Assert(Speed() == 5 + 4 + 2 + 8, "Apply a saved virtue's own effect once.");
+
+        hero.Remove("trinkets");
+        hero["m_Stress"] = 12.5;
+        var group = JsonSupport.RequireObject(actor, "buff_group");
+        void Add(int rule, double amount, double number = 0, string text = "", bool inverse = false)
+        {
+            group.Add($"test{group.Count}", new JsonObject
+            {
+                ["stat_type"] = 2, ["stat_sub_type"] = "speed_rating", ["amount"] = amount,
+                ["source"] = 22, ["duration"] = -1, ["duration_type"] = "till_removed",
+                ["rule"] = rule, ["is_false_rule"] = inverse, ["ruledata_string"] = text, ["ruledata_number"] = number
+            });
+        }
+        Add(6, 1, 12.5);
+        Add(7, 2, 12.5);
+        Add(29, 4);
+        Add(31, 16, text: "wasting", inverse: true);
+        Add(30, 32, inverse: true); // target_is_vampire requires a target, even when inverted.
+        Add(50, 64, 1);
+        Add(9, 128, inverse: true);
+        Assert(Speed() == 5 + 8 + 1 + 2 + 4 + 16 + 64, "Saved rule IDs must agree with the definition rules, excluding target checks.");
+        hero.Remove("m_Stress");
+        hero.Remove("virtue_type_id");
+        traits.Clear();
+        traits["wasting"] = new JsonObject();
+        var noStress = Read();
+        Assert(noStress.HasMissingData && noStress.Values["speed_rating"] == 5 + 4 + 128,
+            "Missing stress leaves persistent stress effects unknown while inverted conditions still follow trait changes.");
+        group.Clear();
+        Add(7, 8, 10);
+        group["test0"]!["duration"] = 1;
+        Assert(!Read().HasMissingData, "A temporary effect alone does not require a saved stress value.");
+
+        group.Clear();
+        traits.Clear();
+        traits["vice_quirk"] = new JsonObject();
+        traits["missing"] = new JsonObject();
+        Add(31, 1, text: "missing");
+        Add(31, 2, text: "wasting", inverse: true);
+        Add(50, 4, 1);
+        Add(50, 8, 2, inverse: true);
+        Add(50, 16, 3, inverse: true);
+        Add(29, 32, inverse: true);
+        var partial = Read();
+        Assert(partial.HasMissingData && partial.Values["speed_rating"] == 5 + 1 + 2 + 4 + 16,
+            "Saved IDs remain known. One or two negative quirks are possible and the missing tag is unknown.");
     }
 
     private static void VerifyRosterSheet(HeroRoster roster, ProfileCatalogState state, JsonObject source)

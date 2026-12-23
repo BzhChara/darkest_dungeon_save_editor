@@ -25,12 +25,25 @@ internal static partial class ContractSuite
             """{"quirks_max_locked_positive":1,"quirks_max_locked_negative":1,"quirks_max_negative":3}""");
         WriteMultiMash(game, "shared/buffs/roster.buffs.json", """
             {"buffs":[
+              {"id":"set_damage","stat_type":"combat_stat_add","stat_sub_type":"damage_high","amount":4,"rule_type":"always"},
+              {"id":"on_curse","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":4,"rule_type":"is_vampire"},
+              {"id":"on_stage","stat_type":"combat_stat_add","stat_sub_type":"speed_rating","amount":7,
+               "rule_type":"has_quirk","rule_data":{"string":"curse"}},
+              {"id":"on_conflict","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":-1,
+               "rule_type":"has_quirk","rule_data":{"string":"conflict"}},
               {"id":"always_half","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":-0.5,
                "rule_type":"always","is_false_rule":false},
               {"id":"light_half","stat_type":"combat_stat_multiply","stat_sub_type":"max_hp","amount":-0.5,
                "rule_type":"lightabove","is_false_rule":false,"rule_data":{"float":35}},
               {"id":"light_loss","stat_type":"combat_stat_add","stat_sub_type":"max_hp","amount":-30,
                "rule_type":"lightabove","is_false_rule":false,"rule_data":{"float":35}}]}
+            """);
+        WriteMultiMash(game, "trinkets/roster.entries.trinkets.json", """
+            {"entries":[{"id":"charm","set_id":"kit","buffs":["on_curse","on_stage","on_conflict"]},
+                        {"id":"ring","set_id":"kit","buffs":[]}]}
+            """);
+        WriteMultiMash(game, "trinkets/roster.sets.trinkets.json", """
+            {"sets":[{"id":"kit","buffs":["set_damage"]}]}
             """);
         WriteMultiMash(game, "shared/quirk/roster.quirk_library.json", """
             {"quirks":[
@@ -56,6 +69,15 @@ internal static partial class ContractSuite
         var unknown = JsonSupport.RequireObject(heroes,"3","hero_file_data","raw_data","base_root");
         unknown["armour_rank"] = 99;
         unknown["quirks"]!["full"] = new JsonObject { ["is_locked"] = false };
+        heroes["4"] = heroes["1"]!.DeepClone();
+        var equipped = JsonSupport.RequireObject(heroes,"4","hero_file_data","raw_data","base_root");
+        equipped["quirks"] = JsonNode.Parse("""{"ill":{"is_locked":false}}""");
+        equipped["trinkets"] = JsonNode.Parse("""{"items":{"0":{"id":"charm"},"1":{"id":"ring"}}}""");
+        equipped["actor"]!["buff_group"]!["1"] = JsonNode.Parse("""
+            {"stat_type":2,"stat_sub_type":"damage_low","source":1,"duration":2,"duration_type":"after_turn",
+             "rule":31,"ruledata_string":"extra","amount":13.0}
+            """);
+        equipped["actor"]!["buff_group_next_guid"] = 2;
         initial["quirks"]!["singleton"]!["mission_count"] = 7;
         initial["quirks"]!["singleton"]!["evolution_duration_remaining"] = 3;
         var native = JsonNode.Parse("""
@@ -113,13 +135,14 @@ internal static partial class ContractSuite
                     .Any(p => before.SequenceEqual(File.ReadAllBytes(p))), "Commit must use the verified proposal and back up the displaced roster.");
         }
 
-        async Task Reject(Func<Task> work, string label)
+        async Task Reject(Func<Task> work, string label, string? message = null)
         {
             var before = File.ReadAllBytes(live);
             Exception? failure = null;
             try { await work(); }
             catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { failure = e; }
-            Assert(failure != null && before.SequenceEqual(File.ReadAllBytes(live)), "Expected refusal or rollback: " + label);
+            Assert(failure != null && (message == null || failure.Message == EditorText.Get(message)) &&
+                before.SequenceEqual(File.ReadAllBytes(live)), $"Expected refusal or rollback: {label}. {failure?.Message}");
         }
 
         var add = new RosterEdit("1", RosterAction.Add, Additions: ["event_positive","extra"]);
@@ -164,6 +187,12 @@ internal static partial class ContractSuite
         await Reject(() => Preview(new("1", RosterAction.Lock, "ill")), "cannot lock disease");
         await Reject(() => Preview(new("1", RosterAction.Add, Additions: ["curse"])), "insufficient slots");
         var curseEdit = new RosterEdit("1", RosterAction.Replace, "ill", ["curse"]);
+        var equippedCurse = (await Preview(curseEdit with { HeroId = "4" })).Preview;
+        Assert(equippedCurse.Before.Stats.Values["speed_rating"] == 5 &&
+               equippedCurse.After.Stats.Values["speed_rating"] == 5 + 4 + 7,
+            "Re-evaluate the saved trinket conditions after replacing a disease.");
+        await Reject(() => Preview(new("4", RosterAction.Add, Additions: ["conflict"])),
+            "a quirk without HP buffs activates a trinket HP penalty", "Roster_InvalidHp");
         var curse = await Preview(curseEdit);
         Assert(curse.Preview.Warnings.Count == 3 && curse.Preview.Warnings.Contains(EditorText.Get("Roster_Curse")) &&
             curse.Preview.Warnings.Contains(EditorText.Get("Roster_ExpiryDeath")), "Missing curse, death or duration warning.");
@@ -189,8 +218,16 @@ internal static partial class ContractSuite
         await Reject(() => Preview(Stats(new() { ["max_hp"] = float.NaN })), "nonfinite");
         await Reject(() => Preview(Stats(new() { ["max_hp"] = -1000 })), "negative max HP");
         await Reject(() => Preview(Stats(new() { ["damage_low"] = 10 })), "reversed damage range");
-        // 8–16 becomes 17–17 after rounding, but 26–25 under a saved +50% damage effect.
-        await Reject(() => Preview(Stats(new() { ["damage_low"] = 8.9f, ["damage_high"] = .1f })), "reversed during combat");
+        // Both normal (17–17) and combat (25–25) displays hide this inversion.
+        await Reject(() => Preview(Stats(new() { ["damage_low"] = 8.2f, ["damage_high"] = .1f })),
+            "reversed before rounding", "Roster_InvalidDamage");
+        var withSet = (await Preview(Stats(new() { ["damage_low"] = 8 }) with { HeroId = "4" })).Preview.After.Stats;
+        Assert(withSet.Values["damage_high"] == 20 && withSet.WithoutTrinkets["damage_high"] == 16,
+            "Keep equipped set bonuses on the visible sheet only.");
+        await Reject(() => Preview(Stats(new() { ["damage_low"] = 9 }) with { HeroId = "4" }),
+            "damage range reversed only after taking off a set", "Roster_InvalidDamage");
+        await Reject(() => Preview(new("4", RosterAction.Add, Additions: ["extra"])),
+            "a new quirk activates a combat-only effect that reverses the damage bounds", "Roster_InvalidDamage");
         await Reject(() => Preview(Stats(new() { ["max_hp"] = -20 })), "zero HP during combat");
         var safe = await Preview(Stats(new() { ["damage_low"] = 8, ["max_hp"] = -19 }));
         Assert(safe.Preview.After.Stats.Values["damage_low"] == 16 && safe.Preview.After.Stats.Values["max_hp"] == 21,
@@ -241,6 +278,14 @@ internal static partial class ContractSuite
         board["base_root"]!["quests"]!["0"] = BoardTestQuest("old_event_quest");
         await DsonSaveCodec.CreateNative().EncodeAsync(WriteMultiMash(root, "ui-quest.json", board.ToJsonString()),
             Path.Combine(f.Content.Profile.ProfileDirectory, "persist.quest.json"), null);
+        var roster = f.Saves["persist.roster.json"];
+        var actor = JsonSupport.RequireObject(roster, "base_root", "heroes", "1", "hero_file_data", "raw_data", "base_root", "actor");
+        actor["buff_group"]!["1"] = JsonNode.Parse("""
+            {"stat_type":2,"stat_sub_type":"crit_chance","source":1,"duration":1,"duration_type":"after_turn","rule":0,"amount":0.2}
+            """);
+        actor["buff_group_next_guid"] = 2;
+        await DsonSaveCodec.CreateNative().EncodeAsync(WriteMultiMash(root, "ui-roster.json", roster.ToJsonString()),
+            Path.Combine(f.Content.Profile.ProfileDirectory, "persist.roster.json"), null);
         WriteMultiMash(game, "shared/quirk/ill.quirk_library.json",
             """{"quirks":[{"id":"roster_disease","is_positive":false,"is_disease":true,"buffs":[]}]}""");
         var locations = new SaveEditorLocations(root, Path.Combine(root, "ui-work"), Path.Combine(root, "ui-backups"));
@@ -298,7 +343,8 @@ internal static partial class ContractSuite
                 else if (dialog is ThemedDialog confirm && dialogs is 4 or 6)
                 {
                     Assert(confirm.MessageTextBlock.Text.Contains(dialogs == 4 ? "+7" : "+8") &&
-                        confirm.MessageTextBlock.Text.Contains(dialogs == 4 ? "5 → 12" : "5 → 13"),
+                        confirm.MessageTextBlock.Text.Contains(dialogs == 4 ? "5 → 12" : "5 → 13") &&
+                        !confirm.MessageTextBlock.Text.Contains("未计入临时效果"),
                         "Preview does not match requested speed: " + confirm.MessageTextBlock.Text);
                     if (dialogs == 4) RenderContractWindow(confirm, new Size(640, 460), Path.Combine(root, "preview.png"));
                     (dialogs == 4 ? confirm.CancelButton : confirm.ConfirmButton).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -328,6 +374,12 @@ internal static partial class ContractSuite
                 [f.Content, DsonSaveCodec.CreateNative(), game, null, Path.Combine(game, "mods"), locations])!;
             window.UpdateLayout();
             var hero = view.SelectedHero!;
+            var crit = view.Attributes.Children.OfType<Panel>().SelectMany(row => row.Children.OfType<DockPanel>())
+                .Select(cell => (string)cell.ToolTip).Single(text => text.StartsWith(EditorText.Get("Roster_Crit")));
+            Assert(hero.Stats.ConditionalStats.Contains("crit_chance") &&
+                crit == EditorText.Get("Roster_Crit") + "  4.0%" +
+                    (hero.Stats.HasMissingData ? "\n" + EditorText.Get("Roster_MissingData") : ""),
+                "The critical chance tooltip must exclude temporary effects and the generic notice. " + crit);
             var catalog = (HeroClassCatalogResult)typeof(MainWindow).GetField("_heroCatalog", flags)!.GetValue(window)!;
             var picker = new InitialQuirkSelectionDialog(catalog, new(catalog, hero, true, null), hero.Name, []);
             Assert(picker.QuirkGrid.Items.Count > 0 && picker.QuirkGrid.Items.Cast<object>().All(item =>

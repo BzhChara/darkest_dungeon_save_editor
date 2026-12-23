@@ -355,7 +355,8 @@ public static partial class HeroClassCatalog
             RosterBuffs = buffsByHash.Where(pair => !pair.Value.HasInvalidNativeString)
                 .ToDictionary(pair => pair.Key, pair => pair.Value.StatType is "combat_stat_add" or "combat_stat_multiply" or "resistance"
                     ? new RosterModifier(pair.Value.StatType, pair.Value.StatSubType,
-                        pair.Value.Amount, pair.Value.RuleType, pair.Value.IsFalseRule == true, pair.Value.RuleString)
+                        pair.Value.Amount, pair.Value.RuleType, pair.Value.IsFalseRule == true, pair.Value.RuleString,
+                        pair.Value.RuleFloat)
                     : null),
             RandomInitialQuirks = quirkCandidates.Select(quirk => BuildInitialQuirk(
                 quirk with { Id = NativeJsonReader.CString(quirk.Id) }, verifiedQuirks, buffsByHash, knownBuffHashes)).ToArray(),

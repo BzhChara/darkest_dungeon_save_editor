@@ -26,8 +26,8 @@ public sealed record HeroResolve(int Level, int Xp, int Floor, int? Next)
     }
 }
 
-internal sealed record RosterModifier(string Type, string Stat, double? Amount, string Rule, bool Inverse, string Mode,
-    bool Temporary = false);
+internal sealed record RosterModifier(string Type, string Stat, double? Amount, string Rule, bool Inverse,
+    string RuleString, double? RuleFloat = null, bool Temporary = false);
 
 // Persist only values, never JsonNodes or decoded paths from the rotating scratch directories.
 internal sealed record RosterEntry(string Id, string Name, string ClassId, int? Xp, double? Stress, int? Skin, int? Weapon, int? Armour,
@@ -35,6 +35,7 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
     IReadOnlyList<RosterModifier> Effects)
 {
     internal IReadOnlyDictionary<string, float> Personal { get; init; } = new Dictionary<string, float>();
+    internal string VirtueId { get; init; } = "";
 
     // The game compares at most 64 bytes of the ID. A prefix may end inside a UTF-8 character.
     private static readonly IComparer<byte[]> QuirkIds = Comparer<byte[]>.Create((left, right) =>
@@ -44,6 +45,8 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
     {
         static string String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
         static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        static double? Number(JsonNode? node) =>
+            node is JsonValue v && v.TryGetValue<double>(out var n) && double.IsFinite(n) ? n : null;
         // 28385 saves combat effects too. Even duration -1 can be cleared by source at
         // quest end. Keep town effects while assigned, plus town event, vampire and district.
         static bool IsTemporary(JsonObject buff) =>
@@ -81,22 +84,25 @@ internal sealed record RosterEntry(string Id, string Name, string ClassId, int? 
                     var key = String(buff["stat_sub_type"]);
                     if (PersonalStat.All.FirstOrDefault(s => s.Key == key) is { } stat && PersonalStat.Matches(buff, stat))
                         personal[key] = (float)buff["amount"]!.GetValue<double>();
-                    // The saved rule is the numeric index of the rule_type used by game definitions.
+                    // Steam x64 28385, rule_type table at 0x140079340. Target conditions
+                    // (e.g. 30, target_is_vampire) never describe the selected hero.
                     var rule = JsonSupport.ReadInt(buff, "rule") switch
                     {
-                        0 => "always", 8 => "afflicted", 27 => "in_mode", 46 => "no_trinkets", _ => "conditional"
+                        0 => "always", 6 => "stress_below", 7 => "stress_above", 8 => "afflicted", 9 => "virtued",
+                        27 => "in_mode", 29 => "is_vampire", 31 => "has_quirk", 46 => "no_trinkets",
+                        50 => "negative_quirk_above", _ => "conditional"
                     };
-                    effects.Add(new(kind, key,
-                        buff["amount"] is JsonValue amount && amount.TryGetValue<double>(out var n) ? n : null,
-                        rule, Flag(buff["is_false_rule"]), String(buff["ruledata_string"]), IsTemporary(buff)));
+                    effects.Add(new(kind, key, Number(buff["amount"]), rule, Flag(buff["is_false_rule"]),
+                        String(buff["ruledata_string"]), Number(buff["ruledata_number"]), IsTemporary(buff)));
                 }
             var ordered = quirks.OrderByDescending(q => q.Locked)
                 .ThenBy(q => Encoding.UTF8.GetBytes(NativeJsonReader.CString(q.Id)), QuirkIds).ToArray();
             entries.Add(new(id, String(actor["name"]), String(hero["heroClass"]), JsonSupport.ReadInt(hero, "resolveXp"),
-                hero["m_Stress"] is JsonValue stress && stress.TryGetValue<double>(out var points) && double.IsFinite(points) ? points : null,
+                Number(hero["m_Stress"]),
                 JsonSupport.ReadInt(actor, "colour_variation"), JsonSupport.ReadInt(hero, "weapon_rank"),
                 JsonSupport.ReadInt(hero, "armour_rank"), JsonSupport.ReadInt(actor, "current_mode_id"),
-                String(hero["affliction_type_id"]), ordered, trinkets, effects) { Personal = personal });
+                String(hero["affliction_type_id"]), ordered, trinkets, effects)
+                { Personal = personal, VirtueId = String(hero["virtue_type_id"]) });
         }
         return entries;
     }
@@ -160,55 +166,65 @@ public sealed class HeroRoster
             return new(PathFor(skin.Stem + skin.Folder + entry.ClassId + "_portrait_roster.png"), pose, header);
         }
         IReadOnlyDictionary<uint, string[]>? sets = null;
-        IReadOnlyDictionary<uint, string[]>? afflictions = null;
+        IReadOnlyDictionary<uint, string[]>? traitBuffs = null;
         Heroes = _entries.Select(entry =>
         {
             var hero = classes.GetValueOrDefault(entry.ClassId);
             var resolve = HeroResolve.Read(entry.Xp, catalog.ResolveLevelThresholds);
             var modifiers = new List<RosterModifier>(entry.Effects);
             bool missingData = false;
-            void Include(IEnumerable<string> ids)
+            void Include(IEnumerable<string> ids, List<RosterModifier> target)
             {
                 foreach (var id in ids)
                 {
                     if (!catalog.RosterBuffs.TryGetValue(NativeResourceIdentity.HashCString(id), out var modifier))
                         missingData = true;
-                    else if (modifier is not null) modifiers.Add(modifier);
+                    else if (modifier is not null) target.Add(modifier);
                 }
             }
-            if (entry.AfflictionId.Length > 0)
+            void IncludeTrait(string id)
             {
-                afflictions ??= QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(state.Content);
-                if (afflictions.TryGetValue(NativeResourceIdentity.HashCString(entry.AfflictionId), out var ids))
-                    Include(ids);
+                if (id.Length == 0) return;
+                traitBuffs ??= QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(state.Content);
+                if (traitBuffs.TryGetValue(NativeResourceIdentity.HashCString(id), out var ids))
+                    Include(ids, modifiers);
                 else missingData = true;
             }
+            IncludeTrait(entry.AfflictionId);
+            IncludeTrait(entry.VirtueId);
             var quirks = new List<RosterQuirk>();
+            var definitions = new List<HeroInitialQuirkDefinition>();
             foreach (var (id, locked) in entry.Quirks)
             {
                 var trait = traits.GetValueOrDefault(NativeResourceIdentity.HashCString(id));
-                if (trait is not null) Include(trait.BuffIds);
+                if (trait is not null)
+                {
+                    definitions.Add(trait);
+                    Include(trait.BuffIds, modifiers);
+                }
                 else missingData = true;
                 quirks.Add(new(id, trait?.LocalizedName ?? BilingualContentName.Empty,
                     trait?.IsPositive, trait?.IsDisease == true, locked));
             }
+            var trinketModifiers = new List<RosterModifier>();
             var members = new Dictionary<uint, HashSet<uint>>();
             foreach (var id in entry.Trinkets)
             {
                 var hash = NativeResourceIdentity.HashCString(id);
                 var item = items[hash].FirstOrDefault();
                 if (item is null || item.HasProviderConflict) { missingData = true; continue; }
-                Include(item.BuffIds);
+                Include(item.BuffIds, trinketModifiers);
                 if (item.SetId is not uint set) { missingData = true; continue; }
                 if (set == 0) continue;
                 if (!members.TryGetValue(set, out var ids)) members[set] = ids = [];
                 if (!ids.Add(hash) || ids.Count != 2) continue;
                 sets ??= QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(state.Content);
-                if (sets.TryGetValue(set, out var buffs)) Include(buffs);
+                if (sets.TryGetValue(set, out var buffs)) Include(buffs, trinketModifiers);
                 else missingData = true;
             }
             return new RecruitedHero(entry.Id, entry.Name, entry.ClassId, hero?.LocalizedName ?? BilingualContentName.Empty,
-                resolve, entry.Stress, entry.Skin, quirks, RosterStats.Calculate(entry, hero, resolve?.Level, modifiers, missingData), Appearance(entry))
+                resolve, entry.Stress, entry.Skin, quirks, RosterStats.Calculate(entry, hero, resolve?.Level,
+                    definitions, modifiers, trinketModifiers, missingData), Appearance(entry))
                 { Personal = entry.Personal };
         }).ToArray();
     }

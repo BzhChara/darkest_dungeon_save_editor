@@ -82,8 +82,6 @@ internal static class RosterPresentation
             lines.AddRange(panel);
         }
         if (before.Stats.HasMissingData || after.Stats.HasMissingData) lines.Add(EditorText.Get("Roster_MissingData"));
-        if (before.Stats.ConditionalStats.Count != 0 || after.Stats.ConditionalStats.Count != 0)
-            lines.Add(EditorText.Get("Roster_Conditional"));
         lines.AddRange(warnings);
         return string.Join(Environment.NewLine, lines);
     }

@@ -58,7 +58,7 @@ One preview covers all selected rows. Applying writes the previewed changes toge
 - Right-click a stat or resistance to edit personal modifiers. Enter the desired modifier, including its sign. For example, changing speed from +2 to +5 adds three more points. Enter percentage changes in percentage points. Zero removes the editor's modifier for that stat. Resetting all modifiers preserves game effects, equipment, current HP and class definitions.
 - Each operation has its own preview. Check the selected hero, changes, projected stats and any disease countdown before applying. You can return to the picker or value form without writing. Applying backs up the profile and updates only `persist.roster.json` for this operation.
 
-The sheet uses the installed game's interface artwork. Hero classes and skins follow the active content order. Hover over a stat to see whether it excludes conditional effects or may have missing data. These values describe the character sheet before a particular skill and target are chosen.
+The sheet uses the installed game's interface artwork. Hero classes and skins follow the active content order. Stats and previews account for equipped trinkets, saved quirks and diseases, stress thresholds, afflictions and virtues. They exclude temporary effects and bonuses that need a particular skill, target or quest context. Hover over a stat to see its value, any personal modifier and warnings about missing data.
 
 ### Current town event
 

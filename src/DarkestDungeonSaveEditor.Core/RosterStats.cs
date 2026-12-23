@@ -8,6 +8,7 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
 {
     internal double? EquipmentHp { get; init; }
     internal IReadOnlyDictionary<string, double> WithTemporaryEffects { get; init; } = Values;
+    internal IReadOnlyDictionary<string, double> WithoutTrinkets { get; init; } = Values;
 
     public static IReadOnlyList<string> Resistances { get; } =
         Array.AsReadOnly(PersonalStat.All.Where(s => s.Resistance).Select(s => s.Key).ToArray());
@@ -31,19 +32,28 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
     }
 
     internal static RosterStats Calculate(RosterEntry entry, HeroClassDefinition? hero, int? level,
-        IReadOnlyList<RosterModifier> effects, bool missingData)
+        IReadOnlyList<HeroInitialQuirkDefinition> quirks, IReadOnlyList<RosterModifier> effects,
+        IReadOnlyList<RosterModifier> trinkets, bool missingData)
     {
-        var sheet = Evaluate(entry, hero, level, effects, missingData, includeTemporary: false);
-        // A resumed battle still uses its saved buffs. Check the same edits in that state
-        // without exposing those values to the panel or loading the definitions again.
-        if (!effects.Any(e => e.Temporary && e.Rule != "conditional" && e.Stat is "max_hp" or "damage_low" or "damage_high"))
-            return sheet;
-        var current = Evaluate(entry, hero, level, effects, missingData, includeTemporary: true);
-        return sheet with { WithTemporaryEffects = current.Values };
+        var equipped = trinkets.Count == 0 ? effects : effects.Concat(trinkets);
+        var sheet = Evaluate(entry, hero, level, quirks, equipped, missingData, includeTemporary: false);
+        // The two additional states are only for edit validation. Reuse the resolved
+        // definitions and re-evaluate no_trinkets when removing items and set bonuses.
+        var combat = effects.Any(e => e.Temporary && e.Rule != "conditional" &&
+            e.Stat is "max_hp" or "damage_low" or "damage_high");
+        if (!combat && entry.Trinkets.Count == 0) return sheet;
+        return sheet with
+        {
+            WithTemporaryEffects = combat
+                ? Evaluate(entry, hero, level, quirks, equipped, missingData, includeTemporary: true).Values : sheet.Values,
+            WithoutTrinkets = entry.Trinkets.Count == 0 ? sheet.Values :
+                Evaluate(entry with { Trinkets = [] }, hero, level, quirks, effects, missingData, includeTemporary: false).Values
+        };
     }
 
     private static RosterStats Evaluate(RosterEntry entry, HeroClassDefinition? hero, int? level,
-        IReadOnlyList<RosterModifier> effects, bool missingData, bool includeTemporary)
+        IReadOnlyList<HeroInitialQuirkDefinition> quirks, IEnumerable<RosterModifier> effects,
+        bool missingData, bool includeTemporary)
     {
         var values = new Dictionary<string, double>();
         if (hero?.Equipment is not { } equipment || hero.HasProviderConflict) return new(values, true, []);
@@ -66,17 +76,14 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
         foreach (var effect in effects)
         {
             if (!values.ContainsKey(effect.Stat)) continue;
-            bool? active = effect.Rule switch
-            {
-                "always" or "" => true,
-                "no_trinkets" => entry.Trinkets.Count == 0,
-                "afflicted" => entry.AfflictionId.Length > 0,
-                "in_mode" when entry.ModeId is int mode && effect.Mode.Length > 0 =>
-                    unchecked((uint)mode) == Loc2LocalizationReader.HashName(effect.Mode),
-                _ => null
-            };
+            var active = IsActive(effect, entry, quirks);
             // Exclude temporary effects and conditions that need a combat or quest context.
-            if (!active.HasValue || (effect.Temporary && !includeTemporary)) { conditional.Add(effect.Stat); continue; }
+            if (!active.HasValue || (effect.Temporary && !includeTemporary))
+            {
+                if (!effect.Temporary && effect.Rule is "stress_above" or "stress_below") missingData = true;
+                conditional.Add(effect.Stat);
+                continue;
+            }
             if (active.Value == effect.Inverse) continue;
             if (effect.Amount is not { } amount || !double.IsFinite(amount)) { missingData = true; continue; }
             if (effect.Type == "combat_stat_multiply")
@@ -101,5 +108,42 @@ public sealed record RosterStats(IReadOnlyDictionary<string, double> Values, boo
             };
         }
         return new(values, missingData, conditional.ToArray()) { EquipmentHp = equipmentHp };
+    }
+
+    private static bool? IsActive(RosterModifier effect, RosterEntry entry, IReadOnlyList<HeroInitialQuirkDefinition> quirks)
+    {
+        // Missing definitions only matter if the unknown entries could change the result.
+        bool? AtLeast(float count, Func<HeroInitialQuirkDefinition, bool?> matches)
+        {
+            var known = 0;
+            var possible = entry.Quirks.Count;
+            foreach (var quirk in quirks)
+                switch (matches(quirk))
+                {
+                    case true: known++; break;
+                    case false: possible--; break;
+                }
+            if (known >= count) return true;
+            return possible < count ? false : null;
+        }
+        var threshold = (float?)effect.RuleFloat;
+        return effect.Rule switch
+        {
+            "always" or "" => true,
+            "no_trinkets" => entry.Trinkets.Count == 0,
+            "afflicted" => entry.AfflictionId.Length > 0,
+            "virtued" => entry.VirtueId.Length > 0,
+            "in_mode" when entry.ModeId is int mode && effect.RuleString.Length > 0 =>
+                unchecked((uint)mode) == NativeResourceIdentity.HashCString(effect.RuleString),
+            "has_quirk" when effect.RuleString.Length > 0 => entry.Quirks.Any(q =>
+                NativeResourceIdentity.HashCString(q.Id) == NativeResourceIdentity.HashCString(effect.RuleString)),
+            "is_vampire" => AtLeast(1, q => q.HasVampireTag),
+            // 28385 compares the raw float, including equality on both sides.
+            "stress_above" when entry.Stress is double stress && threshold is float min => (float)stress >= min,
+            "stress_below" when entry.Stress is double stress && threshold is float max => (float)stress <= max,
+            "negative_quirk_above" when threshold is float count =>
+                AtLeast(count, q => q.IsDisease ? false : !q.IsPositive),
+            _ => null
+        };
     }
 }
