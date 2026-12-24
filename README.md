@@ -115,7 +115,7 @@ Run `.\tools\Publish-Release.ps1` in PowerShell 7.1 or later. It reads `Director
 - [Content and save rules](docs/content-save-rules.md) · [Mod overrides](docs/resource-duplicate-semantics.md) · [DSON codec](docs/dson-codec-migration.md)
 - [Hero generation](docs/hero-generation-selection.md) · [Town events](docs/town-events.md) · [Quest board](docs/quest-board-preview.md)
 - [Battle map](docs/battle-map-editor-design.md) · [Encounter order and maintenance](docs/encounter-runtime-order.md) · [Quest completion](docs/quest-completion.md)
-- [UI and visual tests](docs/design-qa.md) · [Localization](docs/ui-localization.md) · [Local files](docs/local-storage.md) · [Website](docs/github-pages.md)
+- [UI and visual tests](docs/design-qa.md) · [Localization](docs/ui-localization.md) · [Local files](docs/local-storage.md)
 - [Archived MO2 tools](archive/mo2/README.md), last shipped in `v0.1.0-beta.9`
 
 ## License and credits
