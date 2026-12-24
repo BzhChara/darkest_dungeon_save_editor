@@ -3,7 +3,7 @@
         xmlns:local="clr-namespace:DarkestDungeonSaveEditor.App"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{local:Text InitialQuirkSelectionDialog_027}"
-        Width="1220"
+        Width="1260"
         Height="740"
         MinWidth="900"
         MinHeight="560"

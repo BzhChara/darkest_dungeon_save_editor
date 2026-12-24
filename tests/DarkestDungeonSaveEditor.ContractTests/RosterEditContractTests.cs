@@ -416,7 +416,7 @@ internal static partial class ContractSuite
             Assert(picker.QuirkGrid.Items.Count > 0 && picker.QuirkGrid.Items.Cast<object>().All(item =>
                 ((HeroInitialQuirkDefinition)item.GetType().GetProperty("Definition")!.GetValue(item)!).IsDisease),
                 "Disease picker contains ordinary quirks.");
-            RenderContractWindow(picker, new Size(1220,740), Path.Combine(root, "diseases.png"));
+            RenderContractWindow(picker, new Size(picker.Width, picker.Height), Path.Combine(root, "diseases.png"));
             using (var diseases = new QuirkDialogSession(picker))
             {
                 Assert(!diseases.Box("held_disease").IsEnabled &&
@@ -446,7 +446,7 @@ internal static partial class ContractSuite
                     !add.Box("available").IsEnabled && add.Reason("available") == EditorText.Format("Quirk_PositiveLimit", 2, 3) &&
                     !add.Reason("available").Contains("初始") && !add.Reason("free").Contains("初始"),
                     "Reaching the record count must disable additions even when a slot is free.");
-                RenderContractWindow(add.Window, new Size(1220, 740), Path.Combine(root, "quirk-counts.png"));
+                RenderContractWindow(add.Window, new Size(add.Window.Width, add.Window.Height), Path.Combine(root, "quirk-counts.png"));
                 await add.ToggleAsync("event_positive");
                 Assert(add.Box("available").IsEnabled && !add.Box("held").IsEnabled, "Recheck candidates after deselection.");
             }

@@ -269,12 +269,24 @@ internal static partial class ContractSuite
                         $"trait_{i}", true, 0, false, null, [], [], HeroInitialQuirkKind.Natural, false,
                         HeroInitialQuirkWriteStatus.Direct, "", "Test", "", [])).ToArray();
                     var catalog = new HeroClassCatalogResult("darkest", [0], [hero], [], traits, ["Test"], []);
-                    var quirks = new InitialQuirkSelectionDialog(catalog, hero, 0, []);
+                    var quirks = new InitialQuirkSelectionDialog(catalog, hero, 0, [])
+                    {
+                        WindowStartupLocation = WindowStartupLocation.Manual,
+                        Left = -20000, Top = -20000, ShowActivated = false
+                    };
                     try
                     {
+                        // Show the window so its native frame is excluded from the available grid width.
+                        quirks.Show();
                         RenderContractWindow(quirks, new Size(quirks.Width, quirks.Height), Path.Combine(runRoot, $"quirks-{language}.png"));
-                        RenderContractWindow(quirks, new Size(quirks.MinWidth, quirks.MinHeight), Path.Combine(runRoot, $"quirks-min-{language}.png"));
                         var grid = quirks.QuirkGrid;
+                        var scroll = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+                        Assert(scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible &&
+                               scroll.ComputedHorizontalScrollBarVisibility != Visibility.Visible && scroll.ScrollableWidth == 0,
+                            $"The {language} quirk picker must fit all columns on open with the vertical scrollbar visible.");
+                        RenderContractWindow(quirks, new Size(quirks.MinWidth, quirks.MinHeight), Path.Combine(runRoot, $"quirks-min-{language}.png"));
+                        Assert(scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible && scroll.ScrollableWidth > 0,
+                            $"The {language} quirk picker must allow horizontal scrolling at minimum size.");
                         var selector = grid.Columns[0];
                         Assert(selector.IsFrozen && selector.ActualWidth >= 66 &&
                                selector.GetCellContent(grid.Items[0]) is { ActualWidth: >= 18 },

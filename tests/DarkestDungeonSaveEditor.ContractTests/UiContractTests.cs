@@ -749,7 +749,7 @@ internal static partial class ContractSuite
         Assert(
             initialQuirkDialogXaml.Root?.Attribute("FontFamily")?.Value == "{local:Font Body}" &&
             initialQuirkDialogXaml.Root?.Attribute("Icon")?.Value == "Assets/save-editor.ico" &&
-            initialQuirkDialogXaml.Root?.Attribute("Width")?.Value == "1220" &&
+            initialQuirkDialogXaml.Root?.Attribute("Width")?.Value == "1260" &&
             initialQuirkDialogXaml.Root?.Attribute("MinWidth")?.Value == "900" &&
             initialQuirkDialogXaml.Root?.Attribute("MinHeight")?.Value == "560" &&
             HasGamePanelWindowFrame(initialQuirkDialogXaml) &&

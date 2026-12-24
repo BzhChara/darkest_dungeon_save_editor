@@ -95,8 +95,8 @@ The relevant assertions live in [UiContractTests.cs](../tests/DarkestDungeonSave
 ### 3.3 Hero and quirk windows
 
 - The hero-level area has enough width for `XP`, weapon rank, and armor rank to remain inside its layout.
-- The quirk window opens at 1220 px. At the 900 px minimum viewport it may scroll horizontally rather than collapsing source or unavailable-reason columns to zero.
-- Source and unavailable-reason columns retain 135/190 px minimum widths and expose truncated text through tooltips.
+- The quirk window opens at 1260 × 740 DIPs. All columns fit even when the vertical scrollbar is visible. At the 900 DIP minimum width, the selection column stays pinned while the other columns scroll horizontally.
+- Source and unavailable-reason columns have minimum widths of 135 and 252 DIPs respectively and expose truncated text through tooltips.
 - The quirk selector has no static rules section or rules disclosure. Keep the quota summary, actual incompatibility/unavailability reasons, and live validation messages; the directory title remains the main separator.
 - Empty quirk validation messages take no layout space. Non-empty messages must remain visible above the dialog actions.
 - Item-filter and quirk checkboxes share fixed-size dark chrome, a clear checked mark, and visible disabled/keyboard-focus states without click scaling.
