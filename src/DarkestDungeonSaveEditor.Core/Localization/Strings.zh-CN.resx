@@ -336,11 +336,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_043">
-    <value>目标仍保留“{0}”；移动只修改队伍落点，</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_044">
-    <value>不会模拟走入该格，因此目标事件不保证立即触发。</value>
+    <value>目标格仍保留“{0}”。移动后，该格事件可能不会立即触发。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_045">
@@ -616,7 +612,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_003">
-    <value>此操作会跳过正常撤退结算，可能导致未结算的副本进度和战利品丢失。编辑器不会额外修改英雄、任务、周数或背包。</value>
+    <value>此操作会跳过正常撤退结算，可能导致未结算的副本进度和战利品丢失。</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_004">
@@ -1468,7 +1464,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_020">
-    <value>这里只修改小镇庄园库存；是否可手动配给未声明，且不会直接修改副本背包。</value>
+    <value>该物品未声明是否可手动配给。</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_021">
@@ -4116,7 +4112,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_008">
-    <value>该职业关闭了常规随机生成；这是用户显式选择的手动候选。</value>
+    <value>该职业不会在马车中随机出现。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_009">
@@ -4125,10 +4121,6 @@
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_010">
     <value>进化怪癖倒计时已按活动内容定义初始化：{0}。</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_011">
-    <value>buff_group_next_guid 使用已通过测试档实机载入验证的观测基线 2。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="App_002">
@@ -4276,7 +4268,7 @@
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_034">
-    <value>正面疾病同时计入正面和疾病上限；每个怪癖只写入一次。</value>
+    <value>正面疾病同时计入正面怪癖和疾病上限。</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_035">
@@ -5170,7 +5162,6 @@
   <data name="Roster_Confirm" xml:space="preserve"><value>确认人物修改</value></data>
   <data name="Roster_Write" xml:space="preserve"><value>确认后会先备份当前存档，再更新英雄名册。</value></data>
   <data name="Roster_DiseaseId" xml:space="preserve"><value>疾病 ID</value></data>
-  <data name="Roster_Curse" xml:space="preserve"><value>本次直接修改此人的猩红诅咒，跳过治疗条件，不消耗鲜血，也不推进剧情。</value></data>
   <data name="Text_ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="Text_FieldSeparator" xml:space="preserve"><value>；</value></data>
   <data name="Text_LabelSeparator" xml:space="preserve"><value>：</value></data>

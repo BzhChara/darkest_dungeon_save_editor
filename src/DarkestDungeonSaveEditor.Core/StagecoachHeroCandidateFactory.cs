@@ -168,8 +168,6 @@ public static partial class StagecoachHeroCandidateFactory
                 EditorText.Format("StagecoachHeroCandidateFactory_010", string.Join(EditorText.Get("Text_FieldSeparator"), evolvingQuirkSummaries)));
         }
 
-        warnings.Add(EditorText.Get("StagecoachHeroCandidateFactory_011"));
-
         var currentHp = GetValidatedInitialCurrentHp(heroClass.Id, baseHp, selectedQuirks);
 
         var name = catalog.HeroNames[random.Next(catalog.HeroNames.Count)];

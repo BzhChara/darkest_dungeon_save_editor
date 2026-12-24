@@ -534,8 +534,7 @@ public partial class BattleMapView : UserControl
         var contentWarning = target.RawContent == 0 || IsHungerContent(target)
             ? string.Empty
             : Environment.NewLine +
-              EditorText.Format("BattleMapView_Commands_043", target.ContentLabel ?? EditorText.Get("BattleMapView_Commands_042")) +
-              EditorText.Get("BattleMapView_Commands_044");
+              EditorText.Format("BattleMapView_Commands_043", target.ContentLabel ?? EditorText.Get("BattleMapView_Commands_042"));
         if (!ThemedDialog.Confirm(
                 owner,
                 EditorText.Format("BattleMapView_Commands_045", target.DisplayName) +

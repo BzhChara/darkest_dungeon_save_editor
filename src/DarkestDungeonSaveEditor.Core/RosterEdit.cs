@@ -171,14 +171,6 @@ internal static class RosterMutation
                 if (old is not null) traits.Remove(old.Id);
                 foreach (var (key, value) in fresh) traits.Add(key, value!.DeepClone());
             }
-            if (action is RosterAction.Add or RosterAction.Replace or RosterAction.Remove)
-            {
-                var changed = ids.Select(NativeResourceIdentity.HashCString).ToHashSet();
-                if (old != null) changed.Add(NativeResourceIdentity.HashCString(old.Id));
-                if (roster.Catalog.InitialQuirks.Any(q => q.IsDisease &&
-                        changed.Contains(NativeResourceIdentity.HashCString(q.Id)) && q.HasVampireTag))
-                    warnings.Add(EditorText.Get("Roster_Curse"));
-            }
         }
 
         return warnings;

@@ -336,11 +336,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_043">
-    <value>The target still contains "{0}". Moving changes only the party's position;</value>
-    <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleMapView_Commands_044">
-    <value> it does not simulate entering the tile, so the event may not trigger immediately.</value>
+    <value>"{0}" will remain on the tile. The event may not trigger immediately after the move.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.Commands.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_Commands_045">
@@ -616,7 +612,7 @@ Right-click to open the action menu</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_003">
-    <value>This skips the normal retreat process. You may lose expedition progress and loot. The editor leaves heroes, quests, the week number, and inventory unchanged.</value>
+    <value>This skips the normal retreat process. You may lose expedition progress and loot.</value>
     <comment>src/DarkestDungeonSaveEditor.App/BattleMapView.ForceTown.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleMapView_ForceTown_004">
@@ -1468,7 +1464,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_020">
-    <value>Only town estate stock is changed here. Manual provisioning is unspecified, and raid inventory is not modified directly.</value>
+    <value>The item definition does not specify whether you can provision it manually.</value>
     <comment>src/DarkestDungeonSaveEditor.App/MainWindow.Presentation.cs</comment>
   </data>
   <data xml:space="preserve" name="MainWindow_Presentation_021">
@@ -4116,7 +4112,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_008">
-    <value>Natural random generation is disabled for this class. This is an explicitly selected manual candidate.</value>
+    <value>Heroes of this class do not appear at random in the stagecoach.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_009">
@@ -4125,10 +4121,6 @@ Backup directory:
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_010">
     <value>Evolution quirk timers were initialized from active content definitions: {0}.</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
-  </data>
-  <data xml:space="preserve" name="StagecoachHeroCandidateFactory_011">
-    <value>buff_group_next_guid uses the observed baseline of 2, verified by loading a test save in the game.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="App_002">
@@ -4276,7 +4268,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_034">
-    <value>Positive diseases count toward both positive and disease limits. Each quirk is written only once.</value>
+    <value>Positive diseases count toward both the positive quirk limit and the disease limit.</value>
     <comment>src/DarkestDungeonSaveEditor.App/InitialQuirkSelectionDialog.xaml</comment>
   </data>
   <data xml:space="preserve" name="InitialQuirkSelectionDialog_035">
@@ -5134,7 +5126,6 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Evolving" xml:space="preserve"><value>{0} starts with a countdown of {1}.</value></data>
   <data name="Roster_EvolutionRemaining" xml:space="preserve"><value>Evolution countdown · {0} remaining</value></data>
   <data name="Roster_ExpiryDeath" xml:space="preserve"><value>This trait may kill the hero when it expires.</value></data>
-  <data name="Roster_Curse" xml:space="preserve"><value>This directly changes the selected hero's Crimson Curse. It bypasses treatment requirements, uses no Blood and leaves quest progress unchanged.</value></data>
   <data name="Roster_RosterLimit" xml:space="preserve"><value>Roster limit reached ({1} max for {0}).</value></data>
   <data name="Roster_Singleton" xml:space="preserve"><value>A hero or stagecoach recruit already has the unique trait {0}.</value></data>
   <data name="Roster_InvalidHp" xml:space="preserve"><value>Maximum HP must be greater than zero and within the supported range.</value></data>

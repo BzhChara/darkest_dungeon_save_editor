@@ -202,8 +202,8 @@ internal static partial class ContractSuite
         await Reject(() => Preview(new("4", RosterAction.Add, Additions: ["conflict"])),
             "a quirk without HP buffs activates a trinket HP penalty", "Roster_InvalidHp");
         var curse = await Preview(curseEdit);
-        Assert(curse.Preview.Warnings.Count == 3 && curse.Preview.Warnings.Contains(EditorText.Get("Roster_Curse")) &&
-            curse.Preview.Warnings.Contains(EditorText.Get("Roster_ExpiryDeath")), "Missing curse, death or duration warning.");
+        Assert(curse.Preview.Warnings.Count == 2 && curse.Preview.Warnings.Contains(EditorText.Get("Roster_ExpiryDeath")),
+            "An expiring curse should show only its countdown and death warning.");
         var disease = curse.Preview.After.Quirks.Single(q => q.Id == "curse");
         var countdown = EditorText.QuirkCountdown(61, HeroQuirkEvolutionDurationType.Turns);
         Assert(curse.Preview.Warnings.Any(w => w.Contains(countdown)) &&
@@ -212,7 +212,10 @@ internal static partial class ContractSuite
         await Apply(curseEdit);
         Assert(Hero(await ReadAsync())["quirks"]!["curse"]!["evolution_duration_remaining"]!.GetValue<int>() == 61,
             "Curse countdown was not initialized.");
-        await Apply(new("1", RosterAction.Remove, "curse"));
+        var removeCurse = new RosterEdit("1", RosterAction.Remove, "curse");
+        Assert((await Preview(removeCurse)).Preview.Warnings.Count == 0,
+            "Removing the curse should not add a generic warning.");
+        await Apply(removeCurse);
         await Apply(new("1", RosterAction.Remove, "extra"));
         var unique = await Preview(new("1", RosterAction.Replace, "singleton", ["event_unique"]));
         Assert(unique.TownHash != null && unique.Preview.Warnings.Count > 0, "Singleton warning missing.");
