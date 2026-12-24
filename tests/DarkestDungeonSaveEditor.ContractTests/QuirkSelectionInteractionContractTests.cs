@@ -157,6 +157,14 @@ internal static partial class ContractSuite
             Assert(!unknownLimit.Box("ui_flat_gain").IsEnabled && unknownLimit.Box("fragile").IsEnabled,
                 "An unresolved category quota must not disable a different valid category.");
         VerifyQuirkLanguageSwitch(catalog, hero, content);
+        using (var filtered = new QuirkDialogSession(catalog, hero, 0, ["context_special", "fragile"]))
+        {
+            filtered.Window.SearchTextBox.Text = "ui_";
+            filtered.AssertVisibleOrder("ui_flat_gain", "ui_small_gain", "ui_missing", "ui_flat_loss", "ui_positive_disease");
+            Assert(filtered.SelectedIds().SequenceEqual(["fragile", "context_special"]),
+                "Filtering and grouping by polarity must preserve the original order of selected IDs.");
+        }
+        Console.WriteLine("PASS: both quirk pickers group positives before negatives in Chinese and English, with diseases last and selection order unchanged.");
         var duplicate = catalog with { InitialQuirks = catalog.InitialQuirks.Concat([catalog.InitialQuirks.Single(q => q.Id == "ui_small_gain")]).ToArray() };
         using (var ambiguous = new QuirkDialogSession(duplicate, hero, 0, []))
             Assert(!ambiguous.Box("ui_small_gain").IsEnabled, "Unresolved duplicate definitions remain disabled.");
@@ -205,6 +213,7 @@ internal static partial class ContractSuite
                     new(roster, roster.Heroes.Single(), false, null), "Test", []));
                 foreach (var picker in new[] { coach, sheet })
                 {
+                    picker.AssertVisibleOrder("steady", "tough", "context_special", "fragile", "context_roster_limited");
                     Assert(picker.Box("context_special").IsEnabled && picker.Reason("context_special") == compact,
                         $"Expected the current compact singleton warning in {language}: {picker.Describe("context_special")}");
                     var reason = picker.Reason(blocked.Id);
@@ -237,6 +246,14 @@ internal static partial class ContractSuite
         public string Validation => ((TextBlock)Window.FindName("ValidationTextBlock")).Text;
         public object? Call(string method, params object[] args) => typeof(InitialQuirkSelectionDialog).GetMethod(method, Private)!.Invoke(Window, args);
         public string[] SelectedIds() => (string[])Call("GetSelectedIds")!;
+        public void AssertVisibleOrder(params string[] ids)
+        {
+            var visible = Window.QuirkGrid.Items.Cast<object>()
+                .Select(row => (string)row.GetType().GetProperty("Id")!.GetValue(row)!)
+                .Where(ids.Contains).ToArray();
+            Assert(visible.SequenceEqual(ids),
+                $"Expected {string.Join(", ", ids)} in the picker, got {string.Join(", ", visible)}.");
+        }
         public CheckBox Box(string id)
         {
             if (_boxes.TryGetValue(id, out var box)) return box;

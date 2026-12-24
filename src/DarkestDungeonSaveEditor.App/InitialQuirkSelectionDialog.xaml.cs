@@ -71,13 +71,9 @@ public partial class InitialQuirkSelectionDialog : Window
         foreach (var group in catalog.InitialQuirks
                      .Where(quirk => roster == null || quirk.IsDisease == roster.Disease)
                      .GroupBy(quirk => quirk.Id, StringComparer.Ordinal)
-                     .OrderBy(group => group.First().Kind)
-                     .ThenBy(group => group.First().IsPositive switch
-                     {
-                         true => 0,
-                         false => 1,
-                         _ => 2
-                     })
+                     .OrderBy(group => group.First().IsDisease)
+                     .ThenByDescending(group => group.First().IsPositive)
+                     .ThenBy(group => group.First().Kind)
                      .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
         {
             var definition = group.First();
@@ -230,8 +226,10 @@ public partial class InitialQuirkSelectionDialog : Window
 
     private string[] GetSelectedIds()
     {
+        // Keep the original kind-first order for validation, previews and save writes.
         return _rows
             .Where(row => row.IsSelected)
+            .OrderBy(row => row.Definition.Kind)
             .Select(row => row.Id)
             .ToArray();
     }
