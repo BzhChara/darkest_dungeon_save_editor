@@ -16,9 +16,9 @@ The bilingual project website is maintained in [`docs/index.html`](docs/index.ht
 
 Download a **Windows x64 ZIP** from [GitHub Releases](https://github.com/BzhChara/darkest_dungeon_save_editor/releases), extract all files, and run `DarkestDungeonSaveEditor.App.exe`. Keep the included `zh-CN` resource directory. The .NET 8 runtime is included. The editor reads and writes saves with the built-in C# codec. Java is not required.
 
-See [Installation and first use](docs/release-installation.md) for requirements, checksum verification, backups and updates. This is a prerelease: keep a separate save backup and check the selected profile before editing. The **Source code** archives on GitHub require building the project.
+See [Installation and first use](docs/release-installation.md) for requirements, checksum verification, backups and updates. Keep a separate save backup and check the selected profile before editing. The **Source code** archives on GitHub require building the project.
 
-The current source version is `0.1.0-beta.11`. This prerelease adds multi-selection for items, trinkets and heroes, reduces repeated work during synchronization and updates editor-placed battles across saved expeditions. [Read the beta.11 release notes and upgrade guidance](docs/releases/v0.1.0-beta.11.md).
+**[v1.0.0](docs/releases/v1.0.0.md) is the first stable release.** Open **Heroes** to edit a recruited hero's quirks, diseases and personal stat modifiers. Use **Stagecoach** to create new candidates.
 
 ## License
 

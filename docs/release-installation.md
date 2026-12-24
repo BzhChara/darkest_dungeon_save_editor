@@ -9,7 +9,7 @@ The Windows x64 package includes the C# save reader and writer and the .NET 8 ru
 
 ## Download and start
 
-1. Open the [GitHub Releases page](https://github.com/BzhChara/darkest_dungeon_save_editor/releases) and choose a release. Versions marked **Pre-release** are testing builds.
+1. Open [GitHub Releases](https://github.com/BzhChara/darkest_dungeon_save_editor/releases) and choose the version marked **Latest** for the current stable release.
 2. Download `DarkestDungeonSaveEditor-v<version>-win-x64.zip` and `SHA256SUMS.txt` from the same release. The automatically generated **Source code** archives are for developers; they do not contain the runnable application.
 3. Optionally verify the ZIP in PowerShell with `Get-FileHash -Algorithm SHA256 .\DarkestDungeonSaveEditor-v<version>-win-x64.zip`. Replace `<version>` with the downloaded version and compare the complete hash with `SHA256SUMS.txt`.
 4. Extract the entire ZIP to a writable folder. Do not run the EXE inside the archive or copy it out alone.
@@ -20,7 +20,9 @@ The Windows x64 package includes the C# save reader and writer and the .NET 8 ru
 1. Close Darkest Dungeon before loading for the first time or applying changes, and keep a separate copy of the save profile you intend to edit.
 2. Use **Discover**, or enter the game, local-Mod and save paths manually. Choose the game folder containing both `dungeons` and `monsters`. The local-Mod path must be its `mods` folder, even if it contains no Mods. The Workshop path is optional unless the save enables Workshop items. Check that the selected profile is the one you intend to edit.
 3. Select **Load save** and wait for loading and the first synchronization to finish. If the game folder lacks the expected base files or an enabled Mod, DLC or DLC feature cannot be found, loading stops before manifest preparation and battle maintenance. Check the reported path, local title, Workshop ID or DLC name, correct the installation or paths and reload. Missing manifests for resolved Mods may be prepared during this explicit load.
-4. Choose the item, trinket, event, hero, quest-board or expedition operation. Generate and inspect its preview, then confirm the write. Relevant save or content changes require a new preview. Events, hero generation and the quest board require a town profile.
+4. Choose an operation and review the proposed changes before confirming. Relevant save or content changes require a new preview. Events, the Stagecoach and the quest board require a town profile.
+
+To edit a recruited hero, open **Heroes** in town or on an expedition and select a portrait. Right-click a quirk, disease, stat or resistance to see the available actions. Use **Stagecoach** to create new candidates.
 
 The editor disables loading and editing while the game runs. After the game exits, it synchronizes before enabling editing. It also checks saves and content at operation boundaries. Map menus use the loaded snapshot. Confirmed map writes run the full check. Editing resumes after the affected pages refresh. If synchronization fails, select **Load save** to retry.
 
