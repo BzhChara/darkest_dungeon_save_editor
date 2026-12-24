@@ -6,7 +6,7 @@ Historical filenames marked `archived record` refer to entries in the retired lo
 
 This document is the durable record of the Darkest Dungeon Save Editor's confirmed content-resolution, hero-generation, quirk, trinket, and save-write rules. It separates behavior proven by the game or real saves from implementation conclusions and remaining live-test requirements, so later work does not turn one example Mod into a hard-coded special case.
 
-- Last updated: 2026-11-11
+- Last updated: 2026-12-24 (historical evidence and release guidance moved from the README)
 - Persistent expedition path rule updated: 2026-09-10
 - Historical audit baseline: `profile_1` (the counts and hash below are a snapshot, not live state)
 - Baseline `persist.game.json` SHA-256: `f0f707d734a93b9e04c9792d47490acbc8bbc046edd51ee8b2c108ca712e6b17`
@@ -55,6 +55,10 @@ The fixed local evidence corpus is `local-analysis/save-corpus`. It is ignored b
 - `legacy-runtime-curated-town-decodes`: manually curated town-save analyses retained by the old project.
 
 These files are read-only analysis snapshots. They do not automatically follow live-save changes and must never be copied back into a live profile as an implicit step. Any real-save mutation still requires separate authorization and the preview, confirmation, backup, atomic replacement, and verification workflow.
+
+The editor draws on the save codec, catalogs and write safeguards from `DarkestDungeonRuntimeFramework`. It runs independently of that project's RuntimeHook, ManagedAction, Boss Gauntlet and quest board. Its experimental saves can serve as fixtures. Its plugin priority rules do not establish the game's native Mod order.
+
+Use isolated fixtures or read-only analysis for automated tests. For a live game check, confirm the target, back up the profiles and record file hashes before and after the run. A new campaign needs a confirmed empty slot. The game can update shared `profile_9` data even when playing a temporary campaign. Keep slot assignments, procedures and captured evidence in the ignored `artifacts/` run directory. Record reusable findings and their limits in the relevant rule document.
 
 ## 2. Active content and override order
 
@@ -537,7 +541,7 @@ Treat additive terms, multipliers, or results within `1e-9` of zero as non-posit
 Evidence:
 
 - A: in the ordinary `profile_0` stagecoach, a rank-2 Crusader with base 47 and `insipid_ship -4` saves `current_hp=43`; a rank-2 Jester with base 27 saves 23.
-- A: a tested candidate with base 26 and `fragile -10%` saved `current_hp=23.4`. The game displayed maximum HP 24 and `Base 26 / Quirk -10%`, demonstrating no duplicate application.
+- A: a historical live check added `Cumin`, a Hellion (GUID 364), to the ordinary stagecoach after a full backup. The owned roster stayed at 36. With base HP 26 and `fragile -10%` the candidate saved `current_hp=23.4`. The game displayed maximum HP 24 and `Base 26 / Quirk -10%`, confirming the quirk applied once. Loading and exiting left `persist.town.json` and `persist.roster.json` unchanged. This check did not establish how the game reserializes `buff_group_next_guid` or `buff_group`, or what happens after recruitment.
 - B: active Mod definitions explicitly declare `combat_stat_add`, `combat_stat_multiply`, their values, and their rules.
 - C: the independent [Darkest-Dungeon-Unity](https://github.com/Reinisch/Darkest-Dungeon-Unity) reverse-engineered implementation uses `(RawValue + FlatAddition) * Multiplier` and applies/reverts conditional buffs. This corroborates the ordering but is not official source code.
 
@@ -708,6 +712,10 @@ When maintenance changes a map, it updates the pending record with the final map
 - Map diagnostics keep a per-window baseline, reset on catalog invalidation or profile/context change. The first entry describes the snapshot; subsequent entries describe movement, battle-state changes, map-state changes, or changes confined to other saved data. Identical source pairs do not repeat diagnostics. New/cleared parser warnings are explicit, while each emitted update retains both full source hashes in a trace entry. This baseline never controls the live watcher, map rendering, or write guards.
 
 ## 10. Maintenance requirements
+
+The [build instructions](../README.md#build-and-test) use `-m:1` because parallel solution restore on the development machine could exit with code 1 without diagnostics under the .NET 10 SDK. Restoring each of the three projects individually succeeded.
+
+Before publishing, run the [contract suite](../tests/DarkestDungeonSaveEditor.ContractTests/README.md) and build the package from the same clean commit. Verify its checksum, extract it and check startup and codec operation. Tag that commit and attach the ZIP and checksum file to the matching GitHub Release. Use the corresponding notes under `docs/releases/` and mark prereleases as **Pre-release**.
 
 Whenever a catalog or save-write rule changes:
 
