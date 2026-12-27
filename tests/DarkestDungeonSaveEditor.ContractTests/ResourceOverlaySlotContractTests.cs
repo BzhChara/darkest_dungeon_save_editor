@@ -173,18 +173,20 @@ internal static partial class ContractSuite
         var content = f.Files.Content;
         var game = content.Sources[0].Directory;
         var overlays = new List<string>();
-        void Overlay(string directory, string suffix, string kept, string covered)
+        string Overlay(string directory, string suffix, string kept, string covered)
         {
             WriteMultiMash(game, $"{directory}/a.{suffix}", kept);
             var path = $"{directory}/z.{suffix}";
             WriteMultiMash(game, path, covered);
-            overlays.Add(f.Write(path, ""));
+            var file = f.Write(path, "");
+            overlays.Add(file);
+            return file;
         }
         Overlay("shared", "rules.json", """{"quirks_max_positive":7,"quirks_max_locked_negative":4}""",
             """{"quirks_max_negative":9}""");
-        Overlay("shared/trait", "trait_library.json", """{"traits":[{"id":"courage","buff_ids":["trigger"]}]}""",
+        var traitFile = Overlay("shared/trait", "trait_library.json", """{"traits":[{"id":"courage","buff_ids":["trigger"]}]}""",
             """{"traits":[{"id":"covered","buff_ids":[]}]}""");
-        Overlay("trinkets", "sets.trinkets.json", """{"sets":[{"id":"pair","buffs":["trigger"]}]}""",
+        var setFile = Overlay("trinkets", "sets.trinkets.json", """{"sets":[{"id":"pair","buffs":["trigger"]}]}""",
             """{"sets":[{"id":"covered","buffs":[]}]}""");
         Overlay("campaign/quest", "quest.types.json", """{"goals":[{"id":"kept","type":"battle","data":{"amount":2}}]}""",
             """{"goals":[{"id":"covered","type":"battle","data":{"amount":3}}]}""");
@@ -196,11 +198,6 @@ internal static partial class ContractSuite
 
         Assert(HeroClassCatalog.Load(content).InitialQuirkLimits == new HeroInitialQuirkLimits(7, 5, 3) { LockedNegative = 4 },
             "Empty shared rules preserve earlier limits and mask the covered negative limit.");
-        var traits = QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content);
-        var sets = QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content);
-        Assert(traits.Count == 1 && traits[NativeResourceIdentity.HashCString("courage")].SequenceEqual(["trigger"]) &&
-               sets.Count == 1 && sets[NativeResourceIdentity.HashCString("pair")].SequenceEqual(["trigger"]),
-            "Only the surviving trait and set supply roster Buffs.");
         Assert(QuestBoardSnapshotReader.ReadGoalDefinitions(content).Keys.Single() == NativeResourceIdentity.HashCString("kept"),
             "Forced completion uses only the surviving goal.");
         Assert(TownEventCatalog.Load(content).Events.Single().Currencies?.Keys.Single() == NativeResourceIdentity.HashCString("query_token"),
@@ -208,11 +205,36 @@ internal static partial class ContractSuite
         var town = JsonNode.Parse("""{"base_root":{"wallet":{},"estate_items":{"items":{}}}}""")!.AsObject();
         Assert(QuantityItemCatalog.Load(content, town).Items.Single(i => i.ItemId == "orphan_token").ReferenceStatus ==
                QuantityItemReferenceStatus.SuspectedUnused, "Empty estate overlays leave town reference analysis complete.");
-        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "The surviving trait still supplies loot");
+        foreach (var json in new[] { "", "{}", """{"author":"test"}""" })
+        {
+            File.WriteAllText(traitFile, json);
+            File.WriteAllText(setFile, json);
+            WriteFixtureManifest(f.Files.Source);
+            var traits = QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content);
+            var sets = QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content);
+            Assert(traits.Count == 1 && traits[NativeResourceIdentity.HashCString("courage")].SequenceEqual(["trigger"]),
+                $"Only the surviving trait supplies roster Buffs with overlay '{json}'.");
+            Assert(sets.Count == 1 && sets[NativeResourceIdentity.HashCString("pair")].SequenceEqual(["trigger"]),
+                $"Only the surviving set supplies roster Buffs with overlay '{json}'.");
+            f.Check(QuantityItemReferenceStatus.ConfirmedActive, $"The surviving trait still supplies loot with overlay '{json}'");
+        }
 
         var modifier = f.Write("campaign/quest/empty.quest.modifiers.json", "");
         f.Check(QuantityItemReferenceStatus.ConfirmedActive, "Quest modifiers still require valid JSON", globalIncomplete: true);
+        File.WriteAllText(modifier, "{}");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "Quest modifiers still require their array", globalIncomplete: true);
         File.WriteAllText(modifier, """{"modifiers":[]}""");
+        foreach (var (trait, set) in new[] { ("[]", "[]"), ("""{"traits":null}""", """{"sets":{}}""") })
+        {
+            File.WriteAllText(traitFile, trait);
+            File.WriteAllText(setFile, set);
+            WriteFixtureManifest(f.Files.Source);
+            Assert(QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content).Count == 0 &&
+                   QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content).Count == 0,
+                $"Invalid roots or array types must still invalidate their libraries: {trait}, {set}.");
+            f.Check(QuantityItemReferenceStatus.AnalysisIncomplete, "Invalid libraries prevent a verified loot path", globalIncomplete: true);
+        }
+
         foreach (var path in overlays) File.WriteAllText(path, "{");
         WriteFixtureManifest(f.Files.Source);
         Assert(HeroClassCatalog.Load(content).InitialQuirkLimits.Positive is null &&

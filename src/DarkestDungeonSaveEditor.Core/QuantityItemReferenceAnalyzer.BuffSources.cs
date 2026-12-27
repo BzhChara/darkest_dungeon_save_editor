@@ -171,9 +171,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         private Dictionary<uint, Extracted<T>> Library<T>(IEnumerable<JsonElement> documents,
             string array, Func<JsonElement, T> extract, int? idBytes = null)
         {
+            // Native trait and set loaders contribute no rows when the member is absent.
+            var requireArray = array is not ("traits" or "sets");
             var result = new Dictionary<uint, Extracted<T>>();
             foreach (var document in documents)
-                foreach (var entry in Array(document, array, required: true))
+                foreach (var entry in Array(document, array, required: requireArray))
                 {
                     var id = Text(entry, "id", idBytes, required: true);
                     if (id.Length > 0) result[NativeResourceIdentity.HashCString(id)] = Extract(() => extract(entry));
