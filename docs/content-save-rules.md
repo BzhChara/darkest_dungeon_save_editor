@@ -214,6 +214,12 @@ Select the effective file before reading its contents. In Buff, quirk, camping s
 
 Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration files, saves and manifest validation are unchanged.
 
+### 2.10 File selection and catalog warnings
+
+Each definition query tracks whether it could determine the effective providers and their order. It can share a diagnostic log with the rest of the catalog. The number of messages in the log has no bearing on that decision. A tie between winning providers still invalidates the affected query, including a tie when reopening a base path.
+
+A missing file listed by a Mod keeps its position during selection. If a higher-priority file fully replaces it, the installation warning remains, and readers use the replacement. This applies to item references and roster set and affliction modifiers as well. If a selected file cannot be read, the consumer applies its existing failed-read rules. Additive files remain separate inputs even when their names match.
+
 ## 3. Localization
 
 1. Quantity-item, hero, quirk, trinket, monster and curio catalogs share Simplified Chinese/English name resolution while retaining internal IDs.

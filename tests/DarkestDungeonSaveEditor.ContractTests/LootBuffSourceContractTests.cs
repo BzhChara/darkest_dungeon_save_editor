@@ -48,6 +48,39 @@ internal static partial class ContractSuite
             VerifyLootSourceCompleteness(Path.Combine(root, kind, "completeness"), kind);
         }
         VerifyLootSourceProviderRules(Path.Combine(root, "providers"));
+        VerifyShadowedManifestWarnings(Path.Combine(root, "shadowed-manifest"));
+    }
+
+    private static void VerifyShadowedManifestWarnings(string root)
+    {
+        var f = new LootSourceFixture(root, "workshop");
+        const string traitPath = "shared/trait/query.trait_library.json";
+        const string setPath = "trinkets/query.sets.trinkets.json";
+        var trait = f.Write(traitPath, """{"traits":[{"id":"courage","buff_ids":["trigger"]}]}""");
+        var set = f.Write(setPath, """{"sets":[{"id":"pair","buffs":["trigger"]}]}""");
+        var low = new ActiveContentSource("low", "Low", "workshop", Path.Combine(root, "low"), 1001);
+        Directory.CreateDirectory(low.Directory);
+        File.WriteAllLines(Path.Combine(low.Directory, "modfiles.txt"),
+            [traitPath, setPath, "shared/buffs/query.buffs.json"]);
+        var content = f.Files.Content with { Sources = [.. f.Files.Content.Sources, low] };
+        var raid = JsonNode.Parse("""{"base_root":{"party":{"inventory":{"items":{}}}}}""")!.AsObject();
+        var catalog = QuantityItemCatalog.LoadRaid(content, raid);
+        Assert(catalog.Items.Single(i => i.ItemId == "query_token").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+               catalog.Items.Single(i => i.ItemId == "orphan_token").ReferenceStatus == QuantityItemReferenceStatus.SuspectedUnused,
+            "Missing lower Buff, trait and set files cannot invalidate effective loot references.");
+        Assert(catalog.Issues.Any(issue => issue.Contains(low.Directory, StringComparison.OrdinalIgnoreCase)),
+            "The installation warning for the shadowed Mod must still be visible.");
+        Assert(QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content)[NativeResourceIdentity.HashCString("courage")].Single() == "trigger" &&
+               QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content)[NativeResourceIdentity.HashCString("pair")].Single() == "trigger",
+            "Missing lower files cannot clear the roster's effective trait or set Buffs.");
+        File.Delete(trait);
+        File.Delete(set);
+        Assert(QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content).Count == 0 &&
+               QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content).Count == 0 &&
+               QuantityItemCatalog.LoadRaid(content, raid).Items.Single(i => i.ItemId == "orphan_token").ReferenceStatus ==
+                   QuantityItemReferenceStatus.AnalysisIncomplete,
+            "A missing effective library still prevents an absence verdict.");
+        Console.WriteLine("PASS: shadowed missing files warn without invalidating raid references or roster modifiers.");
     }
 
     private static void VerifyDeathDoorLootSources(string root, string kind)

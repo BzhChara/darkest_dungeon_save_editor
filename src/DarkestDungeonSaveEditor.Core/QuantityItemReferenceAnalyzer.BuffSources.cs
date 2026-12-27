@@ -18,9 +18,9 @@ internal static partial class QuantityItemReferenceAnalyzer
     private static IReadOnlyDictionary<uint, string[]> ReadRosterLibrary(ActiveContentSnapshot content,
         Func<LootBuffSources, Dictionary<uint, Extracted<string[]>>> read)
     {
-        var issues = new List<string>();
-        var entries = read(new LootBuffSources(content, issues));
-        if (issues.Count != 0) return new Dictionary<uint, string[]>();
+        var sources = new LootBuffSources(content, []);
+        var entries = read(sources);
+        if (!sources.IsComplete) return new Dictionary<uint, string[]>();
         return entries.Where(pair => pair.Value.Issues.Count == 0)
             .ToDictionary(pair => pair.Key, pair => pair.Value.Value);
     }
@@ -30,6 +30,7 @@ internal static partial class QuantityItemReferenceAnalyzer
     private sealed partial class LootBuffSources(ActiveContentSnapshot content, List<string> issues)
     {
         private int failures;
+        internal bool IsComplete => failures == 0;
         private readonly IReadOnlyList<string> prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
 
         internal bool Read(RaidInputs raid, TrinketHeroDependencies heroes,
@@ -109,27 +110,12 @@ internal static partial class QuantityItemReferenceAnalyzer
         private IReadOnlyList<EffectiveContentFile> SourceFiles(string directory, string pattern,
             Func<string, IReadOnlyList<string>, bool, bool> accepts, bool additive = false)
         {
-            var candidates = new List<ContentFileCandidate>();
-            foreach (var source in content.Sources)
-            {
-                if (!Directory.Exists(source.Directory)) Incomplete(source.Directory);
-                try
-                {
-                    var priorIssues = issues.Count;
-                    candidates.AddRange(ContentFileDiscovery.EnumerateQuery(source, prefixes, issues, "Effect loot sources",
-                        path => accepts(path, prefixes, source.Kind is "local" or "workshop"), new ContentFileRule(directory, pattern))
-                        .Select(path => new ContentFileCandidate(source, path)));
-                    failures += issues.Count - priorIssues;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                { Incomplete($"{source.Directory}: {error.Message}"); }
-            }
-            var resolutionIssues = new List<string>();
+            var resolution = new ContentFileResolution(issues);
+            var candidates = FindEffectCandidates(content, prefixes, new(directory, pattern), accepts, "Effect loot sources", resolution);
             var files = additive
-                ? NativeContentFileResolver.ResolveAdditiveFiles(candidates, content.Sources, "Effect loot sources", resolutionIssues)
-                : NativeContentFileResolver.Resolve(candidates, content.Sources, "Effect loot sources", resolutionIssues);
-            failures += resolutionIssues.Count;
-            issues.AddRange(resolutionIssues);
+                ? NativeContentFileResolver.ResolveAdditiveFiles(candidates, content.Sources, "Effect loot sources", resolution)
+                : NativeContentFileResolver.Resolve(candidates, content.Sources, "Effect loot sources", resolution);
+            if (!resolution.OrderKnown) failures++;
             return files;
         }
 

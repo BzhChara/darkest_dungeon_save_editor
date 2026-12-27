@@ -11,7 +11,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         QuantityItemSaveContext saveContext,
         List<string> issues,
         ref bool scanComplete,
-        ref bool upgradeFilesComplete)
+        ref bool upgradeFilesComplete,
+        out bool lootOrderKnown)
     {
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         var actorRequests = new HashSet<string>(StringComparer.Ordinal);
@@ -74,11 +75,13 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
         var fileGroups = candidates.GroupBy(QueryKey).Where(group => group.Key != "actor");
         var actorFiles = NativeContentFileResolver.ResolveOpenedFiles(activeContent.Sources, actorRequests, "Quantity-item reference", issues);
+        var lootResolution = new ContentFileResolution(issues);
         foreach (var file in actorFiles.Concat(fileGroups.SelectMany(group => group.Key switch
                  {
                      // Unknown consumers retain their conservative full-path
                      // overlay analysis; they are not proven canonical opens.
                      "open" => ResolveUnverifiedReferenceFiles(group.ToArray(), activeContent.Sources, enabledDlcPrefixes, issues),
+                     "loot" => NativeContentFileResolver.Resolve(group.ToArray(), activeContent.Sources, "Quantity-item reference", lootResolution),
                      "curio" or "json:Districts" => NativeContentFileResolver.ResolveAdditiveFiles(group.ToArray(), activeContent.Sources, "Quantity-item reference", issues),
                      _ => NativeContentFileResolver.Resolve(group.ToArray(), activeContent.Sources, "Quantity-item reference", issues)
                  })))
@@ -92,6 +95,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 NativeResourceFileRules.IsCurioTypeFile(file.RelativePath, enabledDlcPrefixes));
             result.Add(scanned);
         }
+        lootOrderKnown = lootResolution.OrderKnown;
         return result;
     }
 

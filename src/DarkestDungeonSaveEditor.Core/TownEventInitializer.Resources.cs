@@ -17,7 +17,7 @@ internal sealed partial class TownEventInitializer
     {
         var issues = new List<string>();
         var files = NativeContentFileResolver.ResolveOpenedFiles(content.Sources, [relative], "Town event dependency", issues);
-        if (issues.Count > 0 || files.Count != 1)
+        if (files.Count != 1)
             throw new InvalidDataException($"Town event dependency is unresolved: {relative}. {string.Join("; ", issues)}");
         return ReadResource(files[0].Path);
     }
@@ -38,10 +38,11 @@ internal sealed partial class TownEventInitializer
     private IReadOnlyList<EffectiveContentFile> ResourceFiles(string directory,
         Func<string, bool, IReadOnlyList<string>, bool> matches)
     {
-        var issues = new List<string>();
+        var resolution = new ContentFileResolution([]);
         var files = ContentFileDiscovery.ResolveFiles(content.Sources, new(directory, "*json"), matches,
-            "Town event dependency", issues);
-        if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues.Select(CatalogIssueCode.DiscoveryMessage)));
+            "Town event dependency", resolution);
+        if (!resolution.OrderKnown)
+            throw new InvalidDataException(string.Join("; ", resolution.Issues.Select(CatalogIssueCode.DiscoveryMessage)));
         return files;
     }
 

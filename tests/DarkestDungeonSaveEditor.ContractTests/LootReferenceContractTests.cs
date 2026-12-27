@@ -127,6 +127,14 @@ internal static partial class ContractSuite
             string[] Active(ActiveContentSnapshot snapshot) => QuantityItemCatalog.LoadRaid(snapshot, raid).Items
                 .Where(i => i.ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive).Select(i => i.ItemId).ToArray();
             Assert(Active(overlayContent).SequenceEqual(["loot_b"]), "Higher Mod must replace a same-path loot file before table selection.");
+            var tied = content with { Sources = [.. sources, overlayContent.Sources[^1] with { LoadOrder = sources[0].LoadOrder }] };
+            File.WriteAllText(bPath, LootFile(Root(a)));
+            var uncertain = QuantityItemCatalog.LoadRaid(tied, raid);
+            Assert(uncertain.Items.Count == 2 && uncertain.Items.All(item =>
+                    item.ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete &&
+                    !item.IsHiddenByDefault && !item.HasProviderConflict),
+                "A tied loot provider cannot establish absence or promote a later table. Item definitions stay usable.");
+            File.WriteAllText(bPath, LootFile());
             WriteMultiMash(overlayRoot, prefix + "loot/c.loot.json", LootFile(Root(b)));
             File.WriteAllText(Path.Combine(overlayRoot, "modfiles.txt"), prefix + "loot/c.loot.json\n");
             Assert(Active(overlayContent).SequenceEqual(["loot_a"]), "Distinct later loot files must keep first-table lookup and exclude unlisted overlays.");

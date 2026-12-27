@@ -23,6 +23,27 @@ internal static partial class QuantityItemReferenceAnalyzer
         catch (InvalidOperationException) { return null; }
     }
 
+    private static List<ContentFileCandidate> FindEffectCandidates(ActiveContentSnapshot content,
+        IReadOnlyList<string> prefixes, ContentFileRule rule, Func<string, IReadOnlyList<string>, bool, bool> accepts,
+        string label, ContentFileResolution resolution)
+    {
+        var candidates = new List<ContentFileCandidate>();
+        foreach (var source in content.Sources)
+        {
+            try
+            {
+                var paths = ContentFileDiscovery.EnumerateQuery(source, prefixes, resolution, label,
+                    path => accepts(path, prefixes, source.Kind is "local" or "workshop"), null, [rule]);
+                candidates.AddRange(paths.Select(path => new ContentFileCandidate(source, path)));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                resolution.Fail($"{label} discovery failed: {source.Directory}: {error.Message}");
+            }
+        }
+        return candidates;
+    }
+
     private sealed partial class RaidInputs(ActiveContentSnapshot content)
     {
         private readonly IReadOnlyList<string> prefixes = ContentFileOverlay.GetEnabledDlcPrefixes(content.Sources);
@@ -62,26 +83,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         private IReadOnlyList<EffectiveContentFile> Files(string directory, string pattern,
             Func<string, IReadOnlyList<string>, bool, bool> accepts, bool effects = false)
         {
-            var candidates = new List<ContentFileCandidate>();
-            foreach (var source in content.Sources)
-            {
-                if (!Directory.Exists(source.Directory)) complete = false;
-                try
-                {
-                    var priorIssues = graphIssues.Count;
-                    candidates.AddRange(ContentFileDiscovery.EnumerateQuery(source, prefixes, graphIssues, "Effect loot",
-                        path => accepts(path, prefixes, source.Kind is "local" or "workshop"), new ContentFileRule(directory, pattern))
-                        .Select(path => new ContentFileCandidate(source, path)));
-                    complete &= graphIssues.Count == priorIssues;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                { complete = false; graphIssues.Add($"Effect loot discovery failed: {source.Directory}: {error.Message}"); }
-            }
-            var resolutionIssues = new List<string>();
-            var result = effects ? NativeContentFileResolver.ResolveEffectFiles(candidates, content.Sources, "Effect loot", resolutionIssues)
-                : NativeContentFileResolver.Resolve(candidates, content.Sources, "Effect loot", resolutionIssues);
-            complete &= resolutionIssues.Count == 0;
-            graphIssues.AddRange(resolutionIssues);
+            var resolution = new ContentFileResolution(graphIssues);
+            var candidates = FindEffectCandidates(content, prefixes, new(directory, pattern), accepts, "Effect loot", resolution);
+            var result = effects ? NativeContentFileResolver.ResolveEffectFiles(candidates, content.Sources, "Effect loot", resolution)
+                : NativeContentFileResolver.Resolve(candidates, content.Sources, "Effect loot", resolution);
+            complete &= resolution.OrderKnown;
             return result;
         }
 

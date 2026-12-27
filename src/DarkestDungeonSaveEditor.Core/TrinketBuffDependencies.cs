@@ -37,9 +37,8 @@ internal sealed record TrinketBuffDependencies(
             }
         }
 
-        var resolutionIssues = new List<string>();
-        var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Trinket Buff", resolutionIssues);
-        issues.AddRange(resolutionIssues);
+        var resolution = new ContentFileResolution(issues);
+        var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Trinket Buff", resolution);
         var ids = new HashSet<uint>();
         foreach (var file in files)
         {
@@ -60,6 +59,6 @@ internal sealed record TrinketBuffDependencies(
         }
         // Missing/failed effective files cannot establish absence. A shadowed
         // provider's failure does not matter: only resolved winners are opened.
-        return new(ids, complete, unresolvedProviders || resolutionIssues.Count > 0);
+        return new(ids, complete, unresolvedProviders || !resolution.OrderKnown);
     }
 }

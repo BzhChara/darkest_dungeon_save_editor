@@ -33,11 +33,9 @@ public static partial class QuantityItemCatalog
             ScanFile(file, saveContext, definitions, issues, readFailures, forceProviderConflict: true);
         }
 
-        var resolutionIssues = new List<string>();
-        var files = NativeContentFileResolver.Resolve(candidates, activeContent.Sources, "Inventory item definition", resolutionIssues);
-        issues.AddRange(resolutionIssues);
-        readFailures?.AddRange(resolutionIssues);
-        var reads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: resolutionIssues.Count == 0);
+        var resolution = new ContentFileResolution(issues, readFailures);
+        var files = NativeContentFileResolver.Resolve(candidates, activeContent.Sources, "Inventory item definition", resolution);
+        var reads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: resolution.OrderKnown);
         foreach (var file in files)
         {
             ScanFile(file, saveContext, definitions, issues, readFailures, reads: reads);

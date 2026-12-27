@@ -22,10 +22,9 @@ public static class TownEventCatalog
                 candidates.Add(new ContentFileCandidate(source, path));
         }
 
-        var resolutionIssues = new List<string>();
-        var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Town event", resolutionIssues);
-        issues.AddRange(resolutionIssues);
-        var reads = new OrderedDefinitionReadState<int>(firstMatch: true, orderKnown: resolutionIssues.Count == 0);
+        var resolution = new ContentFileResolution(issues);
+        var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Town event", resolution);
+        var reads = new OrderedDefinitionReadState<int>(firstMatch: true, orderKnown: resolution.OrderKnown);
         var definitions = new List<TownEventDefinition>();
         foreach (var file in files)
         {
@@ -96,10 +95,11 @@ public static class TownEventCatalog
     private static IReadOnlyDictionary<uint, QuantityItemDefinition>? ReadCurrencies(
         ActiveContentSnapshot content, List<string> issues)
     {
-        var before = issues.Count;
+        var resolution = new ContentFileResolution(issues);
         var files = ContentFileDiscovery.ResolveFiles(content.Sources, new("campaign/estate", "*json"),
             (path, mod, prefixes) => NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod)
-                == NativeReferenceJsonKind.Estate, "Town event currency", issues);
+                == NativeReferenceJsonKind.Estate, "Town event currency", resolution);
+        var complete = resolution.OrderKnown;
         var result = new Dictionary<uint, QuantityItemDefinition>();
         foreach (var file in files)
         {
@@ -121,10 +121,11 @@ public static class TownEventCatalog
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
                 or InvalidDataException or InvalidOperationException or ArgumentException)
             {
+                complete = false;
                 issues.Add($"Town event currencies could not be read: {file.Path}: {error.Message}");
             }
         }
         // An incomplete table cannot prove a reward is unregistered.
-        return issues.Count == before ? result : null;
+        return complete ? result : null;
     }
 }

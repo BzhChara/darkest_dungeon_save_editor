@@ -84,7 +84,12 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 0);
+        => Resolve(candidates, activeSources, contentLabel, new ContentFileResolution(issues));
+
+    internal static IReadOnlyList<EffectiveContentFile> Resolve(
+        IReadOnlyList<ContentFileCandidate> candidates, IReadOnlyList<ActiveContentSource> activeSources,
+        string contentLabel, ContentFileResolution resolution)
+        => ResolveCore(candidates, activeSources, contentLabel, resolution, flags: 0);
 
     // OpenFile (0x140248040) tests the ORIGINAL request against each Mod's
     // case-sensitive manifest keys. Only physical directory devices use Windows
@@ -102,6 +107,11 @@ internal static class NativeContentFileResolver
         string contentLabel,
         List<string> issues,
         ModManifestBatch? batch = null)
+        => ResolveOpenRequests(sources, requests, contentLabel, new ContentFileResolution(issues), batch);
+
+    private static IReadOnlyDictionary<string, EffectiveContentFile> ResolveOpenRequests(
+        IReadOnlyList<ActiveContentSource> sources, IEnumerable<string> requests,
+        string contentLabel, ContentFileResolution resolution, ModManifestBatch? batch = null)
     {
         var comparer = Comparer<ActiveContentSource>.Create(ContentFileOverlay.ComparePriority);
         var ordered = sources.DistinctBy(source => source.Id, StringComparer.OrdinalIgnoreCase)
@@ -137,7 +147,7 @@ internal static class NativeContentFileResolver
             var winner = eligible[^1];
             if (eligible.Length > 1 && comparer.Compare(eligible[^2], winner) == 0)
             {
-                issues.Add($"{contentLabel} request '{request}' has multiple providers at the same unverified priority and was ignored.");
+                resolution.Fail($"{contentLabel} request '{request}' has multiple providers at the same unverified priority and was ignored.");
                 continue;
             }
             // Preserve the requested spelling for actor IDs, even when Windows
@@ -160,7 +170,12 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 1);
+        => ResolveEffectFiles(candidates, activeSources, contentLabel, new ContentFileResolution(issues));
+
+    internal static IReadOnlyList<EffectiveContentFile> ResolveEffectFiles(
+        IReadOnlyList<ContentFileCandidate> candidates, IReadOnlyList<ActiveContentSource> activeSources,
+        string contentLabel, ContentFileResolution resolution)
+        => ResolveCore(candidates, activeSources, contentLabel, resolution, flags: 1);
 
     // PropLibrary (0x1404D87F7 / 0x1404D8A0A) and District (0x140559EB3)
     // use mode 1, flags 9.
@@ -172,14 +187,19 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 9);
+        => ResolveAdditiveFiles(candidates, activeSources, contentLabel, new ContentFileResolution(issues));
+
+    internal static IReadOnlyList<EffectiveContentFile> ResolveAdditiveFiles(
+        IReadOnlyList<ContentFileCandidate> candidates, IReadOnlyList<ActiveContentSource> activeSources,
+        string contentLabel, ContentFileResolution resolution)
+        => ResolveCore(candidates, activeSources, contentLabel, resolution, flags: 9);
 
     // The mode directory enumerates the names. Only the subsequent file open
     // asks Mod manifests for modes/<mode>/<path>. A Mod's modes tree is not
     // another root for discovery or for canonical actor/roster requests.
     private static IReadOnlyDictionary<string, EffectiveContentFile> ResolveModeOverrides(
         IReadOnlyList<ActiveContentSource> sources, IEnumerable<ContentFileCandidate> modeFiles,
-        string label, List<string> issues, ModManifestBatch? batch = null)
+        string label, ContentFileResolution resolution, ModManifestBatch? batch = null)
     {
         var requests = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (mode, path) in modeFiles)
@@ -190,7 +210,7 @@ internal static class NativeContentFileResolver
         }
 
         var mods = sources.Where(source => source.Kind is "local" or "workshop").ToArray();
-        return ResolveOpenRequests(mods, requests.Keys, label, issues, batch)
+        return ResolveOpenRequests(mods, requests.Keys, label, resolution, batch)
             .ToDictionary(pair => requests[pair.Key], pair => pair.Value, StringComparer.Ordinal);
     }
 
@@ -201,7 +221,7 @@ internal static class NativeContentFileResolver
         if (source.Kind != "mode") return paths;
         var files = paths.ToArray();
         var overrides = ResolveModeOverrides(sources, files.Select(path => new ContentFileCandidate(source, path)),
-            "Mode resource", issues, batch);
+            "Mode resource", new ContentFileResolution(issues), batch);
         return files.Concat(overrides.Values.SelectMany(file => file.ProviderPaths));
     }
 
@@ -209,14 +229,14 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ContentFileCandidate> candidates,
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
-        List<string> issues,
+        ContentFileResolution resolution,
         int flags)
     {
         var sources = candidates.Select(candidate => candidate.Source)
             .DistinctBy(source => source.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(source => source.Id, StringComparer.OrdinalIgnoreCase);
         var sourceComparer = Comparer<ActiveContentSource>.Create(ContentFileOverlay.ComparePriority);
-        var files = ContentFileOverlay.Resolve(candidates, contentLabel, issues, preservePathCase: true);
+        var files = ContentFileOverlay.Resolve(candidates, contentLabel, resolution, preservePathCase: true);
         var dlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeSources);
         string? MountPrefix(string path) => dlcPrefixes.OrderByDescending(prefix => prefix.Length)
             .FirstOrDefault(prefix => path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
@@ -275,7 +295,7 @@ internal static class NativeContentFileResolver
         if (result.Any(file => file.Source.Kind == "mode"))
         {
             var overrides = ResolveModeOverrides(activeSources, result.Where(file => file.Source.Kind == "mode")
-                .Select(file => new ContentFileCandidate(file.Source, file.Path)), contentLabel, issues);
+                .Select(file => new ContentFileCandidate(file.Source, file.Path)), contentLabel, resolution);
             for (var index = 0; index < result.Count; index++)
             {
                 var prior = result[index];
@@ -290,7 +310,7 @@ internal static class NativeContentFileResolver
             // that mount replaced a different, containing enumeration slot.
             // Preserve the slots, including repeated reads of the same bytes.
             var opened = ResolveOpenRequests(activeSources,
-                result.Where(file => file.Source.Kind == "base").Select(file => file.RelativePath), contentLabel, issues);
+                result.Where(file => file.Source.Kind == "base").Select(file => file.RelativePath), contentLabel, resolution);
             for (var index = 0; index < result.Count; index++)
             {
                 var prior = result[index];

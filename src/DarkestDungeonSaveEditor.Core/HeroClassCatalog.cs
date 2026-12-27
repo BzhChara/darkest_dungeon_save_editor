@@ -54,30 +54,16 @@ public static partial class HeroClassCatalog
             foreach (var suffix in new[] { HeroArtSuffix, HeroOverrideSuffix })
                 if (actorFiles.TryGetValue($"heroes/{id}/{id}{suffix}", out var file)) heroOverrideFiles.Add(file);
         }
-        var effectResolutionIssues = new List<string>();
-        var effectFiles = ResolveFiles(sourceFiles, files => files.EffectFiles, "Effect definition", effectResolutionIssues, effects: true);
-        issues.AddRange(effectResolutionIssues);
-        var quirkResolutionIssues = new List<string>();
-        var quirkFiles = NativeContentFileResolver.Resolve(sourceFiles.SelectMany(item =>
-            item.Files.QuirkFiles.Select(path => new ContentFileCandidate(item.Source, path))).ToArray(),
-            activeContent.Sources, "Quirk definition", quirkResolutionIssues);
-        issues.AddRange(quirkResolutionIssues);
-        var eventResolutionIssues = new List<string>();
-        var eventFiles = ResolveFiles(sourceFiles, files => files.TownEventFiles, "Town event definition", eventResolutionIssues);
-        issues.AddRange(eventResolutionIssues);
-        var buffResolutionIssues = new List<string>();
-        var buffFiles = ResolveFiles(sourceFiles, files => files.BuffFiles, "Buff definition", buffResolutionIssues);
-        issues.AddRange(buffResolutionIssues);
-        var campingResolutionIssues = new List<string>();
-        var campingFiles = ResolveFiles(sourceFiles, files => files.CampingSkillFiles, "Camping skill definition", campingResolutionIssues);
-        issues.AddRange(campingResolutionIssues);
-        var nameFiles = ResolveFiles(sourceFiles, files => files.NameFiles, "Hero name definition", issues);
-        var upgradeResolutionIssues = new List<string>();
-        var upgradeFiles = ResolveFiles(sourceFiles, files => files.HeroUpgradeFiles, "Hero upgrade definition", upgradeResolutionIssues);
-        issues.AddRange(upgradeResolutionIssues);
-        var rosterVariableFiles = ResolveFiles(sourceFiles, files => files.RosterVariableFiles, "Roster variables", issues,
-            openPath: "campaign/roster/roster.variables.json");
-        var sharedRuleFiles = ResolveFiles(sourceFiles, files => files.SharedRuleFiles, "Shared rules", issues);
+        var (effectFiles, effectOrderKnown) = ResolveFiles(sourceFiles, files => files.EffectFiles, "Effect definition", issues, effects: true);
+        var (quirkFiles, quirkOrderKnown) = ResolveFiles(sourceFiles, files => files.QuirkFiles, "Quirk definition", issues);
+        var (eventFiles, eventOrderKnown) = ResolveFiles(sourceFiles, files => files.TownEventFiles, "Town event definition", issues);
+        var (buffFiles, buffOrderKnown) = ResolveFiles(sourceFiles, files => files.BuffFiles, "Buff definition", issues);
+        var (campingFiles, campingOrderKnown) = ResolveFiles(sourceFiles, files => files.CampingSkillFiles, "Camping skill definition", issues);
+        var (nameFiles, _) = ResolveFiles(sourceFiles, files => files.NameFiles, "Hero name definition", issues);
+        var (upgradeFiles, upgradeOrderKnown) = ResolveFiles(sourceFiles, files => files.HeroUpgradeFiles, "Hero upgrade definition", issues);
+        var rosterVariableFiles = NativeContentFileResolver.ResolveOpenedFiles(activeContent.Sources,
+            ["campaign/roster/roster.variables.json"], "Roster variables", issues);
+        var (sharedRuleFiles, _) = ResolveFiles(sourceFiles, files => files.SharedRuleFiles, "Shared rules", issues);
         var initialQuirkLimits = ReadInitialQuirkLimits(sharedRuleFiles, issues);
 
         var skins = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -120,7 +106,7 @@ public static partial class HeroClassCatalog
         }
 
         var effectReads = new OrderedDefinitionReadState<uint>(firstMatch: false,
-            orderKnown: effectResolutionIssues.Count == 0);
+            orderKnown: effectOrderKnown);
         foreach (var file in effectFiles)
         {
             try
@@ -141,7 +127,7 @@ public static partial class HeroClassCatalog
         }
 
         var quirkReads = new OrderedDefinitionReadState<uint>(firstMatch: false,
-            orderKnown: quirkResolutionIssues.Count == 0);
+            orderKnown: quirkOrderKnown);
         foreach (var file in quirkFiles)
         {
             try
@@ -181,7 +167,7 @@ public static partial class HeroClassCatalog
                 issues.Add($"Failed to read buff definitions '{file.Path}': {ex.Message}");
             }
         }
-        if (buffResolutionIssues.Count > 0 || ActiveContentResolver.HasUnresolvedSources(activeContent) ||
+        if (!buffOrderKnown || ActiveContentResolver.HasUnresolvedSources(activeContent) ||
             activeContent.Sources.Any(source => !Directory.Exists(source.Directory)))
         {
             // Unknown providers have no provable slot relative to the files above.
@@ -189,7 +175,7 @@ public static partial class HeroClassCatalog
             issues.Add("Hero Buff provider discovery is incomplete; referenced attributes could not be verified.");
         }
 
-        var campingReads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: campingResolutionIssues.Count == 0);
+        var campingReads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: campingOrderKnown);
         foreach (var file in campingFiles)
         {
             try
@@ -236,7 +222,7 @@ public static partial class HeroClassCatalog
             }
         }
 
-        var eventReads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: eventResolutionIssues.Count == 0);
+        var eventReads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: eventOrderKnown);
         foreach (var file in eventFiles)
         {
             try
@@ -271,7 +257,7 @@ public static partial class HeroClassCatalog
             .ToDictionary(pair => pair.Key, pair => pair.Value);
         var buffsByHash = ResolveBuffDefinitions(buffCandidates, verifiedBuffHashes, issues);
         var knownBuffHashes = buffCandidates.Select(buff => NativeResourceIdentity.HashCString(buff.Id)).ToHashSet();
-        var effectiveUpgrades = ResolveHeroUpgradeTrees(upgradeFiles, issues, upgradeResolutionIssues.Count == 0);
+        var effectiveUpgrades = ResolveHeroUpgradeTrees(upgradeFiles, issues, upgradeOrderKnown);
         var resolveLevelThresholds = ReadEffectiveResolveLevelThresholds(rosterVariableFiles, enabledDlcPrefixes, issues);
         var effectiveEvents = ResolveOrderedDefinitions(
             eventCandidates,

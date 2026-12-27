@@ -30,10 +30,9 @@ internal static class InventorySystemConfigCatalog
                 .Select(path => new ContentFileCandidate(source, path)));
         }
 
-        var resolutionIssues = new List<string>();
-        var files = NativeContentFileResolver.Resolve(candidates, sources, "Inventory system config", resolutionIssues);
-        issues.AddRange(resolutionIssues);
-        if (unresolved || resolutionIssues.Count > 0) return null;
+        var resolution = new ContentFileResolution(issues);
+        var files = NativeContentFileResolver.Resolve(candidates, sources, "Inventory system config", resolution);
+        if (unresolved || !resolution.OrderKnown) return null;
 
         var targetHash = HashType(type);
         EffectiveInventoryCapacity? capacity = null;

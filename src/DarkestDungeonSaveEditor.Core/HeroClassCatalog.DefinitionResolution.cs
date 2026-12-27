@@ -74,21 +74,20 @@ public static partial class HeroClassCatalog
         return result;
     }
 
-    private static IReadOnlyList<EffectiveContentFile> ResolveFiles(
+    private static (IReadOnlyList<EffectiveContentFile> Files, bool OrderKnown) ResolveFiles(
         IReadOnlyList<SourceFiles> sourceFiles,
         Func<SourceFileSet, IReadOnlyList<string>> selectFiles,
         string contentLabel,
         List<string> issues,
-        string? openPath = null,
         bool effects = false)
     {
         var candidates = sourceFiles.SelectMany(item =>
             selectFiles(item.Files).Select(path => new ContentFileCandidate(item.Source, path))).ToArray();
         var sources = sourceFiles.Select(item => item.Source).ToArray();
-        return openPath is not null
-            ? NativeContentFileResolver.ResolveOpenedFiles(sources, [openPath], contentLabel, issues)
-            : effects ? NativeContentFileResolver.ResolveEffectFiles(candidates, sources, contentLabel, issues)
-            : NativeContentFileResolver.Resolve(candidates, sources, contentLabel, issues);
+        var resolution = new ContentFileResolution(issues);
+        var files = effects ? NativeContentFileResolver.ResolveEffectFiles(candidates, sources, contentLabel, resolution)
+            : NativeContentFileResolver.Resolve(candidates, sources, contentLabel, resolution);
+        return (files, resolution.OrderKnown);
     }
 
     private static void AddCandidate<T>(

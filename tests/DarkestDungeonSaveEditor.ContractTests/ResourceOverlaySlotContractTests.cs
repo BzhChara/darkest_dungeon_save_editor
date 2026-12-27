@@ -10,7 +10,7 @@ internal static partial class ContractSuite
     private static async Task RunResourceOverlaySlotContractsAsync(string runRoot, DsonSaveCodec codec)
     {
         VerifyOverlaySlotBoundaries(runRoot);
-        VerifyCaseDistinctModLibraries(Path.Combine(runRoot, "case-distinct-mod-libraries"));
+        VerifyFiveModLibraries(Path.Combine(runRoot, "five-mod-libraries"));
         VerifyBlankModLibraries(Path.Combine(runRoot, "blank-mod-libraries"));
         VerifyOverlayReopenedFiles(runRoot);
         VerifyOverlayCatalogs(runRoot);
@@ -59,6 +59,21 @@ internal static partial class ContractSuite
         files = NativeContentFileResolver.Resolve([overlay, alias], [low, high], "Case alias", issues);
         Assert(files.Select(file => file.Path).SequenceEqual([overlay.Path, alias.Path]) && issues.Count == 0,
             "Case-distinct paths across Mods occupy separate slots in mount order.");
+        var tied = high with { LoadOrder = low.LoadOrder };
+        var diagnostics = new List<string>();
+        var failures = new List<string>();
+        var conflict = new ContentFileResolution(diagnostics, failures);
+        var ambiguous = NativeContentFileResolver.Resolve([overlay, final with { Source = tied }], [low, tied], "Tie", conflict);
+        Assert(ambiguous.Count == 0 && !conflict.OrderKnown && failures.Count == 1 && failures.SequenceEqual(diagnostics),
+            "Equally ranked winners must remain a resolution failure for both catalog and save-only checks.");
+        var reopened = new ContentFileResolution(diagnostics);
+        _ = NativeContentFileResolver.Resolve([exact], [baseline, low, tied], "Reopen", reopened);
+        Assert(!reopened.OrderKnown, "A tie during a canonical Base reopen also invalidates the query.");
+        var next = new ContentFileResolution(diagnostics, failures);
+        ContentFileDiscovery.ReportMissing(Path.Combine(root, "absent"), "Warning", diagnostics);
+        var known = NativeContentFileResolver.Resolve([overlay, final], [low, high], "Ordered", next);
+        Assert(next.OrderKnown && known.Single().Path == final.Path && failures.Count == 1 && diagnostics.Count == 3,
+            "Other queries' failures and installation warnings must not contaminate an ordered override.");
         var dlc = new ActiveContentSource("dlc", "DLC", "dlc-feature", Path.Combine(root, "dlc"), 0)
             { VirtualPathPrefix = "dlc/feature" };
         var physicalDlc = File(dlc, key);
@@ -71,13 +86,16 @@ internal static partial class ContractSuite
         Console.WriteLine("PASS: base/alternate first-match slots, Mod priority, provenance, case and canonical-open boundaries.");
     }
 
-    private static void VerifyCaseDistinctModLibraries(string root)
+    // Issue #4, reduced to the five provider roles. No downloaded Mods required.
+    private static void VerifyFiveModLibraries(string root)
     {
         var content = HeroProgressionQueryContent(root, "workshop");
         var lower = content.Sources.Single(s => s.Kind == "workshop");
         var upper = new ActiveContentSource("upper", "Upper", "workshop", Path.Combine(root, "upper"), lower.LoadOrder + 1);
         var patch = new ActiveContentSource("patch", "Patch", "workshop", Path.Combine(root, "patch"), lower.LoadOrder - 1);
-        foreach (var (source, stem) in new[] { (lower, "probe"), (upper, "Probe") })
+        var empty = new ActiveContentSource("empty", "Empty", "workshop", Path.Combine(root, "empty"), lower.LoadOrder - 2);
+        var support = new ActiveContentSource("support", "Support", "workshop", Path.Combine(root, "support"), lower.LoadOrder - 3);
+        foreach (var (source, stem) in new[] { (lower, "faust"), (upper, "Faust") })
         {
             WriteMultiMash(source.Directory, $"raid/camping/{stem}.camping_skills.json", SupportingCamping(stem));
             WriteMultiMash(source.Directory, $"shared/buffs/{stem}.buffs.json", ReferenceHpBuff(stem, 0.5));
@@ -85,20 +103,39 @@ internal static partial class ContractSuite
                 new JsonObject { ["id"] = stem, ["buffs"] = new JsonArray(stem) });
             WriteFixtureManifest(source.Directory);
         }
-        WriteDependencyEntries(patch.Directory, "trinkets/probe.entries.trinkets.json",
-            new JsonObject { ["id"] = "patched", ["buffs"] = new JsonArray("probe") });
+        WriteDependencyEntries(patch.Directory, "trinkets/faust.entries.trinkets.json",
+            new JsonObject { ["id"] = "patched", ["buffs"] = new JsonArray("faust") });
         WriteFixtureManifest(patch.Directory);
-        content = content with { Sources = [.. content.Sources, upper, patch] };
-        var heroes = HeroClassCatalog.Load(content);
-        var purchases = GenerateProgressionHero(heroes).UpgradePurchases.Select(p => p.TreeId).ToArray();
-        Assert(purchases.Contains("progression.probe") && purchases.Contains("progression.Probe"),
-            "Both Mods must contribute camping skills to the generated hero.");
-        var trinkets = TrinketCatalog.Load(content).Trinkets;
-        Assert(trinkets.Count == 2 && trinkets.All(t => !t.HasProviderConflict) &&
-               trinkets.Single(t => t.Id == "patched").Source == patch.Id &&
-               trinkets.Single(t => t.Id == "Probe").Source == upper.Id,
-            "An exact-path patch replaces only its own spelling. Both Buff libraries must remain usable.");
-        Console.WriteLine("PASS: case-distinct Workshop camping skills, Buffs and trinkets with an exact-path patch.");
+        WriteMultiMash(empty.Directory, "shared/buffs/dante.trinkets.buffs.json", "");
+        WriteFixtureManifest(empty.Directory);
+        WriteMultiMash(support.Directory, "shared/buffs/support.buffs.json", ReferenceHpBuff("support", 0.25));
+        WriteDependencyEntries(support.Directory, "trinkets/support.entries.trinkets.json",
+            new JsonObject { ["id"] = "invalid", ["buffs"] = new JsonArray("unavailable") },
+            new JsonObject { ["id"] = "working", ["buffs"] = new JsonArray("support") });
+        WriteFixtureManifest(support.Directory);
+
+        foreach (var reverse in new[] { false, true })
+        {
+            var snapshot = content with { Sources = [content.Sources[0], support, empty, patch,
+                lower with { LoadOrder = reverse ? upper.LoadOrder : lower.LoadOrder },
+                upper with { LoadOrder = reverse ? lower.LoadOrder : upper.LoadOrder }] };
+            var heroes = HeroClassCatalog.Load(snapshot);
+            var purchases = GenerateProgressionHero(heroes).UpgradePurchases.Select(p => p.TreeId).ToArray();
+            Assert(purchases.Contains("progression.faust") && purchases.Contains("progression.Faust"),
+                "Both Mods must contribute camping skills to the generated hero in either order.");
+            Assert(new[] { "faust", "Faust", "support" }.All(id =>
+                    heroes.RosterBuffs.ContainsKey(NativeResourceIdentity.HashCString(id))),
+                "The empty Buff file cannot discard earlier hero modifiers.");
+            var catalog = TrinketCatalog.Load(snapshot);
+            var trinkets = catalog.Trinkets;
+            Assert(trinkets.Count == 3 && trinkets.All(t => !t.HasProviderConflict) &&
+                   trinkets.Single(t => t.Id == "patched").Source == patch.Id &&
+                   trinkets.Single(t => t.Id == "Faust").Source == upper.Id &&
+                   trinkets.Single(t => t.Id == "working").Source == support.Id &&
+                   catalog.Issues.Any(issue => issue.Contains("unavailable", StringComparison.Ordinal)),
+                "An exact-path patch replaces only its spelling. Only the entry missing its Buff is rejected.");
+        }
+        Console.WriteLine("PASS: five Workshop Mods, both case orders, exact patch, empty Buff library and a missing dependency.");
     }
 
     private static void VerifyBlankModLibraries(string root)

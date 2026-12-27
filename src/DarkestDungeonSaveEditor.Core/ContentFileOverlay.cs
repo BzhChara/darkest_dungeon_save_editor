@@ -8,6 +8,21 @@ internal sealed record ContentFileProvider(
     string SourceId,
     string Path);
 
+// One file query can share the catalog's log without inheriting its warnings.
+// Only a failure to establish the effective providers invalidates the order.
+internal sealed class ContentFileResolution(List<string> issues, List<string>? readFailures = null)
+{
+    internal List<string> Issues { get; } = issues;
+    internal bool OrderKnown { get; private set; } = true;
+
+    internal void Fail(string message)
+    {
+        OrderKnown = false;
+        Issues.Add(message);
+        readFailures?.Add(message);
+    }
+}
+
 internal sealed record EffectiveContentFile(
     ActiveContentSource Source,
     string Path,
@@ -90,11 +105,16 @@ internal static class ContentFileOverlay
     public static IReadOnlyList<EffectiveContentFile> Resolve(
         IEnumerable<ContentFileCandidate> candidates,
         string contentLabel,
-        List<string> issues,
-        bool preservePathCase = false)
+        List<string> issues) => Resolve(candidates, contentLabel, new ContentFileResolution(issues), preservePathCase: false);
+
+    internal static IReadOnlyList<EffectiveContentFile> Resolve(
+        IEnumerable<ContentFileCandidate> candidates,
+        string contentLabel,
+        ContentFileResolution resolution,
+        bool preservePathCase)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        ArgumentNullException.ThrowIfNull(issues);
+        ArgumentNullException.ThrowIfNull(resolution);
 
         // Native query slots retain case-distinct virtual requests, including
         // aliases inside one Mod. Other consumers keep their existing policy.
@@ -106,7 +126,7 @@ internal static class ContentFileOverlay
             var relativePath = NormalizeRelativePath(candidate.Source, fullPath);
             if (relativePath is null)
             {
-                issues.Add($"Ignored {contentLabel} path outside its active content source: {fullPath}");
+                resolution.Fail($"Ignored {contentLabel} path outside its active content source: {fullPath}");
                 continue;
             }
 
@@ -136,7 +156,7 @@ internal static class ContentFileOverlay
                     .Skip(1)
                     .Any())
             {
-                issues.Add(
+                resolution.Fail(
                     $"{contentLabel} '{pair.Key}' has multiple providers at the same unverified priority and was ignored: " +
                     string.Join(" | ", winners.Select(candidate => $"{candidate.Source.Id}:{candidate.Path}")));
                 continue;

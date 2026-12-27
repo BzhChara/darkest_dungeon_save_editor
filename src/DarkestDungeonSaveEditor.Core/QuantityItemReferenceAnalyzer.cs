@@ -48,7 +48,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         var uncertainLootEvidence = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var scanComplete = true;
         var upgradeFilesComplete = true;
-        var files = FindEffectiveFiles(activeContent, saveContext, issues, ref scanComplete, ref upgradeFilesComplete);
+        var files = FindEffectiveFiles(activeContent, saveContext, issues, ref scanComplete, ref upgradeFilesComplete,
+            out var lootFilesComplete);
         var eventIds = new Dictionary<uint, string>();
         var eventReads = new OrderedDefinitionReadState(firstMatch: true);
         var dlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
@@ -63,7 +64,9 @@ internal static partial class QuantityItemReferenceAnalyzer
                     : EditorText.Get("QuantityItemReferenceAnalyzer_002"));
         }
 
-        var lootFilesComplete = true;
+        // A skipped ambiguous table may precede any readable variant. Keep direct
+        // evidence from unrelated consumers, but do not infer absence from this scan.
+        scanComplete &= lootFilesComplete;
         foreach (var file in ReadFiles(files.Where(file => file.IsLootFile), saveContext, issues))
         {
             var parsed = !file.ReadFailed && ParseLootFile(file, index, lootTables, incompleteEvidence, issues, lootFilesComplete);

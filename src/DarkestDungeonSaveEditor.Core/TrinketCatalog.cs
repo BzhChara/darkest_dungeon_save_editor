@@ -74,10 +74,9 @@ public static class TrinketCatalog
             }
         }
 
-        var resolutionIssues = new List<string>();
-        var files = NativeContentFileResolver.Resolve(fileCandidates, activeContent.Sources, "Trinket definition", resolutionIssues);
-        issues.AddRange(resolutionIssues);
-        var reads = new OrderedDefinitionReadState<uint>(firstMatch: true, orderKnown: resolutionIssues.Count == 0);
+        var resolution = new ContentFileResolution(issues);
+        var files = NativeContentFileResolver.Resolve(fileCandidates, activeContent.Sources, "Trinket definition", resolution);
+        var reads = new OrderedDefinitionReadState<uint>(firstMatch: true, orderKnown: resolution.OrderKnown);
         foreach (var file in files)
         {
             ScanFile(file, heroes, buffs, definitions, issues, reads);
