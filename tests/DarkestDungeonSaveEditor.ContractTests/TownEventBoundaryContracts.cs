@@ -119,13 +119,18 @@ internal static partial class ContractSuite
         }
         var text = File.ReadAllText(f.EventsPath);
         File.AppendAllText(f.EventsPath, " ");
-        await MustReject(() => f.Service.CommitAsync(prepared), "Resource change after preview blocks the event write.");
+        var resourceError = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(prepared));
+        Assert(resourceError is InvalidOperationException && resourceError.Message == EditorText.Get("TownEvent_ResourcesChanged"),
+            "An event resource change after preview must invalidate the preview and request a reload.");
         File.WriteAllText(f.EventsPath, text);
         foreach (var name in new[] { "persist.game.json", "persist.town_event.json", "persist.quest.json", "persist.progression.json" })
         {
             var path = Path.Combine(f.Content.Profile.ProfileDirectory, name);
             File.AppendAllText(path, " ");
-            await MustReject(() => f.Service.CommitAsync(prepared), name + " changed after preview must block writing.");
+            var changed = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(prepared));
+            Assert(changed is InvalidOperationException && (name == "persist.game.json" ||
+                   changed.Message == EditorText.Format("TownEvent_SaveChanged", name)),
+                name + " changed after preview must block writing and identify the changed file unless the profile guard ran first.");
             File.WriteAllBytes(path, originals[name]);
         }
         Assert(originals.All(pair => File.ReadAllBytes(Path.Combine(f.Content.Profile.ProfileDirectory, pair.Key)).SequenceEqual(pair.Value)),

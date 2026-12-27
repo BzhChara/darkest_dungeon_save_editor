@@ -4639,8 +4639,13 @@
   <data name="TownEvent_RequirementCooldown" xml:space="preserve"><value>最近 {0} 次事件中没有该事件</value></data>
   <data name="TownEvent_Select" xml:space="preserve"><value>请先选择事件。</value></data>
   <data name="TownEvent_Addition" xml:space="preserve"><value>无当前事件 → {0}。在第 {1} 周新增事件，不推进周数。</value></data>
-  <data name="TownEvent_Unresolved" xml:space="preserve"><value>无法核对所选事件或其所需资源，请重新载入存档。</value></data>
-  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>当前事件与存档周数不符，请重新载入存档。</value></data>
+  <data name="TownEvent_Unresolved" xml:space="preserve"><value>无法确定实际生效的事件定义，暂不可触发。</value></data>
+  <data name="TownEvent_InvalidId" xml:space="preserve"><value>事件 ID 无效，无法触发。</value></data>
+  <data name="TownEvent_DefinitionChanged" xml:space="preserve"><value>所选事件已变化或不再可用，请重新载入存档。</value></data>
+  <data name="TownEvent_ResourcesChanged" xml:space="preserve"><value>事件相关资源已变化，请重新载入存档并生成预览。</value></data>
+  <data name="TownEvent_SaveChanged" xml:space="preserve"><value>生成预览后，{0} 已变化。请重新生成预览。</value></data>
+  <data name="TownEvent_UnverifiedRevivalClass" xml:space="preserve"><value>无法确定职业「{0}」的生效定义，暂时无法计算复活时的生命值。</value></data>
+  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>存档中的事件记录与周数不符，暂不可触发事件。</value></data>
   <data name="TownEvent_HistoryMismatch" xml:space="preserve"><value>当前事件与历史记录不一致，未写入任何修改。</value></data>
   <data name="TownEvent_UnsupportedEffect" xml:space="preserve"><value>未知事件效果：{0}。</value></data>
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>事件所需的职业不可用：{0}。</value></data>

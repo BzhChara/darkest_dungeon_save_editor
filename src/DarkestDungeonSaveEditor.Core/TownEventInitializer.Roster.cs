@@ -57,7 +57,7 @@ internal sealed partial class TownEventInitializer
         var id = JsonSupport.ReadRawString(hero, "heroClass");
         var definition = Heroes.HeroClasses.FirstOrDefault(item => Hash(item.Id) == Hash(id))
             ?? throw new InvalidDataException(EditorText.Format("TownEvent_MissingHero", id));
-        if (definition.HasProviderConflict) throw new InvalidDataException(EditorText.Get("TownEvent_Unresolved"));
+        if (definition.HasProviderConflict) throw new InvalidDataException(EditorText.Format("TownEvent_UnverifiedRevivalClass", id));
         var rank = TownEventSaveEditor.RequiredInt(hero, "armour_rank");
         var baseHp = definition.Equipment?.Armour.SingleOrDefault(item => item.Rank == rank)?.Hp
             ?? definition.LevelProfiles.FirstOrDefault(item => item.ArmourRank == rank)?.ArmourHp

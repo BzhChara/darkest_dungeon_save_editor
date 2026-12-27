@@ -52,6 +52,26 @@ internal static partial class ContractSuite
                cost.Message == TownEventAvailability.UnavailableReason(events["bad_cost"]), "An unknown cost cannot be waived.");
 
         var selected = events["mixed"];
+        var previousLanguage = EditorText.Culture.Name;
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                var unresolved = selected with { HasProviderConflict = true };
+                var restriction = TownEventAvailability.UnavailableReason(unresolved);
+                var blocked = await CaptureSaveFailureAsync(() => f.Service.PrepareTownEventEditAsync(f.Content.Profile, unresolved, f.Content));
+                var stale = await CaptureSaveFailureAsync(() => f.Service.PrepareTownEventEditAsync(f.Content.Profile,
+                    selected with { Effects = [] }, f.Content));
+                var reload = language == "zh-CN" ? "重新载入" : "Reload";
+                Assert(restriction == EditorText.Get("TownEvent_Unresolved") && blocked.Message == restriction &&
+                       !restriction.Contains(reload, StringComparison.OrdinalIgnoreCase) &&
+                       TownEventAvailability.UnavailableReason(selected with { Id = "" }) == EditorText.Get("TownEvent_InvalidId") &&
+                       stale.Message == EditorText.Get("TownEvent_DefinitionChanged") && stale.Message.Contains(reload),
+                    "Only a changed selection should prompt a reload. Unverified and invalid events need their own reasons in " + language);
+            }
+        }
+        finally { EditorText.Initialize(previousLanguage, EditorText.SystemCulture); }
         var warning = EditorText.Format("TownEvent_SkippedCurrency", "warm_stone");
         Assert(TownEventAvailability.UnavailableReason(selected).Length == 0 && TownEventAvailability.RewardWarning(selected) == warning,
             "An inventory-only item cannot be granted as an estate currency. Warn on selection.");

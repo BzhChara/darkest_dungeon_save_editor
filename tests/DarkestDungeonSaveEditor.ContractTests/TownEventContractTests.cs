@@ -170,7 +170,7 @@ internal static partial class ContractSuite
         var plot = catalog.Events.Single(item => item.Id == "test_plot_quest");
         await VerifyClosingManifestCheckAsync(fixture.Root, fixture.Content, (service, snapshot) =>
             service.PrepareTownEventEditAsync(snapshot.Profile, plot, snapshot),
-            "Active event resources changed; reload the catalog and preview again.");
+            EditorText.Get("TownEvent_ResourcesChanged"));
         var codec = DsonSaveCodec.CreateNative();
         foreach (var test in EventCases)
         {

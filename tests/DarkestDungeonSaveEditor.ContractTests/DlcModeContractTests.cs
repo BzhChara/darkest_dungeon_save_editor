@@ -178,7 +178,7 @@ internal static partial class ContractSuite
         var prepared = await fixture.Service.PrepareTownEventEditAsync(profile, selected, content);
         File.WriteAllText(replacement, empty);
         var error = await CaptureSaveFailureAsync(() => fixture.Service.CommitAsync(prepared));
-        Assert(error is InvalidOperationException && error.Message.Contains("Active event resources changed") &&
+        Assert(error is InvalidOperationException && error.Message == EditorText.Get("TownEvent_ResourcesChanged") &&
             originals.All(pair => ComputeSha256(Path.Combine(profile.ProfileDirectory, pair.Key)) == pair.Value),
             "A changed Mod mode file must invalidate a prepared event before any save is replaced.");
     }

@@ -4639,8 +4639,13 @@ Backup directory:
   <data name="TownEvent_RequirementCooldown" xml:space="preserve"><value>Absent from the last {0} events</value></data>
   <data name="TownEvent_Select" xml:space="preserve"><value>Select an event to continue.</value></data>
   <data name="TownEvent_Addition" xml:space="preserve"><value>No active event → {0}. Add an event for week {1} without advancing the week.</value></data>
-  <data name="TownEvent_Unresolved" xml:space="preserve"><value>The selected event or its required resources could not be verified. Reload the save.</value></data>
-  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>The event doesn't match the current week. Reload the save.</value></data>
+  <data name="TownEvent_Unresolved" xml:space="preserve"><value>Cannot trigger this event because its active definition could not be verified.</value></data>
+  <data name="TownEvent_InvalidId" xml:space="preserve"><value>Cannot trigger this event because its ID is invalid.</value></data>
+  <data name="TownEvent_DefinitionChanged" xml:space="preserve"><value>The selected event has changed or is no longer available. Reload the save.</value></data>
+  <data name="TownEvent_ResourcesChanged" xml:space="preserve"><value>Event resources have changed. Reload the save and preview the change again.</value></data>
+  <data name="TownEvent_SaveChanged" xml:space="preserve"><value>{0} has changed since the preview. Generate a new preview.</value></data>
+  <data name="TownEvent_UnverifiedRevivalClass" xml:space="preserve"><value>Cannot calculate revival HP because the active definition for class '{0}' could not be verified.</value></data>
+  <data name="TownEvent_StaleWeek" xml:space="preserve"><value>Cannot trigger an event because the event records do not match the current week in the save.</value></data>
   <data name="TownEvent_HistoryMismatch" xml:space="preserve"><value>Current event and campaign history do not agree; no changes were written.</value></data>
   <data name="TownEvent_UnsupportedEffect" xml:space="preserve"><value>Unknown event effect: {0}.</value></data>
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>Event hero class is unavailable: {0}.</value></data>

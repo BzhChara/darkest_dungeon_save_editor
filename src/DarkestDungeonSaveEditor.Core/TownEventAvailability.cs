@@ -4,7 +4,8 @@ public static class TownEventAvailability
 {
     public static string UnavailableReason(TownEventDefinition definition)
     {
-        if (definition.HasProviderConflict || definition.NativeId == 0) return EditorText.Get("TownEvent_Unresolved");
+        if (definition.HasProviderConflict) return EditorText.Get("TownEvent_Unresolved");
+        if (definition.NativeId == 0) return EditorText.Get("TownEvent_InvalidId");
         if (definition.InvalidEffectField is { } field)
             return EditorText.Format("TownEvent_InvalidEffectField", definition.Id, field, definition.SourcePath);
         foreach (var effect in definition.Effects)

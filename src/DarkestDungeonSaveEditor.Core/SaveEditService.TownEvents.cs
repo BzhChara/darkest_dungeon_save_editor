@@ -21,9 +21,11 @@ public sealed partial class SaveEditService
         var build = new CatalogBuild();
         var fingerprint = ProfileCatalogContentFingerprint.Capture(content.Sources, cancellationToken, build.StartCheck());
         var current = build.LoadTownEvents(content).Events.SingleOrDefault(item => item.NativeId == selectedEvent.NativeId);
-        if (current is null || selectedEvent.HasProviderConflict || current.Id != selectedEvent.Id ||
-            !current.Effects.SequenceEqual(selectedEvent.Effects))
+        if (selectedEvent.HasProviderConflict || current?.HasProviderConflict == true)
             throw new InvalidOperationException(EditorText.Get("TownEvent_Unresolved"));
+        if (current is null || current.Id != selectedEvent.Id ||
+            !current.Effects.SequenceEqual(selectedEvent.Effects))
+            throw new InvalidOperationException(EditorText.Get("TownEvent_DefinitionChanged"));
         var unavailable = TownEventAvailability.UnavailableReason(current);
         if (unavailable.Length > 0) throw new InvalidOperationException(unavailable);
 
@@ -112,9 +114,9 @@ public sealed partial class SaveEditService
                 throw new InvalidDataException("Incomplete town event save guard.");
             var expected = replaced.SingleOrDefault(file => file.FileName == name)?.EncodedSha256 ?? original;
             var actual = ReadTownSaveHash(prepared.Profile, name, gameHash);
-            if (actual != expected) throw new InvalidOperationException($"{name} changed after preview; preview again.");
+            if (actual != expected) throw new InvalidOperationException(EditorText.Format("TownEvent_SaveChanged", name));
         }
         if (checkContent && ProfileCatalogContentFingerprint.Capture(prepared.Content.Sources, token) != prepared.ContentFingerprint)
-            throw new InvalidOperationException("Active event resources changed; reload the catalog and preview again.");
+            throw new InvalidOperationException(EditorText.Get("TownEvent_ResourcesChanged"));
     }
 }
