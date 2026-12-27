@@ -216,6 +216,8 @@ For enumerated libraries, select the effective file before reading its contents.
 
 Static inspection of the Windows x64 executable identified in §2.1 traced the JSON reader (`0x290600`) and the shared rules (`0x4F401B`), traits (`0x51B69D`), trinket sets (`0x50122C`), quest types (`0x45B9F9`) and estate (`0x4530FD`) call sites. The game can show an assertion for empty input. After the player skips it with Esc, these loaders have no fields or rows to apply. The editor follows this continued load result, including keeping prior rule values.
 
+An affliction or virtue library without a top-level `traits` member and a trinket set library without a top-level `sets` member also contribute zero entries. The root must still be a JSON object. If present, the member must be an array. This rule applies to both hero stats and item reference analysis. Quest modifiers still require a `modifiers` array.
+
 Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration must still resolve to valid data. Save and manifest validation are unchanged.
 
 ### 2.10 File selection and catalog warnings
