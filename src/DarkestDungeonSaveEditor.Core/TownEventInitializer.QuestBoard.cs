@@ -106,7 +106,7 @@ internal sealed partial class TownEventInitializer
             try
             {
                 isPlotQuest = IsPlotQuest(template);
-                ValidateQuestTemplate(entry.Definition);
+                ValidateQuestTemplate(entry.Definition, checkGatherItems: true);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             { errors[entry.Key] = error.Message; }
@@ -238,7 +238,7 @@ internal sealed partial class TownEventInitializer
 
     private (JsonObject Template, string[] Goals, string[] ProgressionGoals, string[] Modifiers,
         int RetentionCount, int CompletionThreshold)
-        ValidateQuestTemplate(JsonObject definition)
+        ValidateQuestTemplate(JsonObject definition, bool checkGatherItems)
     {
         var template = definition["quest"] as JsonObject
             ?? throw new InvalidDataException(EditorText.Format("QuestBoard_NoTemplate", Text(definition, "id")));
@@ -267,7 +267,13 @@ internal sealed partial class TownEventInitializer
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", goal));
             if (!types.Goals.TryGetValue(Hash(goal), out var target))
                 throw new InvalidDataException(EditorText.Format("QuestBoard_MissingGoal", goal));
-            if (target.Error is { } error) throw new InvalidDataException(error);
+            // Events attach the goal by ID and only require a valid goal structure.
+            if ((checkGatherItems ? target.Error : target.DefinitionError) is { } error)
+                throw new InvalidDataException(error);
+            if (checkGatherItems && target is { Type: "gather", Amount: > 0 } &&
+                !QuestItemLimits.ContainsKey(NativeQuantityItemIdentity.FromSaved(
+                    QuantityItemStorageKind.RaidInventory, target.ItemType, target.ItemId)))
+                throw new InvalidDataException(EditorText.Format("QuestCompletion_Item", target.ItemId));
         }
         _ = AdditionalTrinketRewards(definition);
         var retentionCount = OptionalRewardInt(definition, "trinket_retention_count");

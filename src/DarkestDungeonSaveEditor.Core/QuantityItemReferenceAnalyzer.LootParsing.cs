@@ -81,12 +81,7 @@ internal static partial class QuantityItemReferenceAnalyzer
 
                     if (entryType == LootItemEntryHash)
                     {
-                        // ItemEntry::LoadFromJsonValue calls Item's JSON reader:
-                        // copy each identity to a 64-byte C buffer, then hash
-                        // those bytes. Keep the selected definition unchanged.
-                        var itemType = ReadLootCode(ReadString(data, "type"), 63).Hash;
-                        var itemId = ReadLootCode(ReadString(data, "id"), 63).Hash;
-                        foreach (var definition in index.ResolveLootItemHashes(itemType, itemId))
+                        foreach (var definition in index.ResolveItemReference(ReadString(data, "type"), ReadString(data, "id")))
                         {
                             if (definition.HasProviderConflict) table.ConflictedItemKeys.Add(definition.CatalogKey);
                             if (usable != true) table.UncertainItemKeys.Add(definition.CatalogKey);

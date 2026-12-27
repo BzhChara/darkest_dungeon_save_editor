@@ -69,7 +69,8 @@ internal sealed partial class TownEventInitializer
         }
         // Both entry points are explicit manual edits. Natural generation
         // predicates are advisory; identity and initialization guards still apply.
-        var (template, goals, progressionGoals, requestedModifiers, retentionCount, threshold) = ValidateQuestTemplate(definition);
+        var (template, goals, progressionGoals, requestedModifiers, retentionCount, threshold) =
+            ValidateQuestTemplate(definition, checkGatherItems: source != QuestSource.TownEvent);
         var losses = ReadTrinkets(RetainedTrinketItems(saves), () => RetentionInventory.MaxSlots, changes, warnings);
         var unavailable = source == QuestSource.TownEvent
             ? PlotQuestUnavailableReason(saves, definition, retentionCount, losses) : string.Empty;
@@ -263,10 +264,10 @@ internal sealed partial class TownEventInitializer
     private EffectiveInventoryCapacity? _rewardInventory;
     private EffectiveInventoryCapacity RewardInventory => _rewardInventory ??=
         ReadQuestInventory("quest_rewards", "QuestBoard_RewardInventoryUnavailable");
-    private Dictionary<NativeQuantityItemIdentity, int?>? _rewardItems;
+    private Dictionary<NativeQuantityItemIdentity, int?>? _questItemLimits;
 
     // The town wallet would merge typed IDs and omit supplies and expedition-only definitions.
-    private Dictionary<NativeQuantityItemIdentity, int?> RewardItemLimits => _rewardItems ??=
+    private Dictionary<NativeQuantityItemIdentity, int?> QuestItemLimits => _questItemLimits ??=
         QuantityItemCatalog.LoadDefinitions(content, QuantityItemSaveContext.Raid)
             .Where(item => !item.HasProviderConflict && item.SaveIdentityIssue.Length == 0)
             .ToDictionary(NativeQuantityItemIdentity.FromDefinition, item => item.BaseStackLimit);
@@ -286,7 +287,7 @@ internal sealed partial class TownEventInitializer
             return typeHash == Hash("trinket") ? trinket.Definition : null;
         }
 
-        if (!RewardItemLimits.ContainsKey(NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id)))
+        if (!QuestItemLimits.ContainsKey(NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory, type, id)))
             throw new InvalidDataException(EditorText.Format("QuestBoard_MissingItem", type, id));
         return null;
     }
@@ -309,7 +310,7 @@ internal sealed partial class TownEventInitializer
         {
             // The game creates trinket and unlock inventory definitions with a stack size of one.
             if (identity.Type == Hash("trinket") || identity.Type == Hash("trinket_unlock")) limit = 1;
-            else if (RewardItemLimits[identity] is > 0 and int size) limit = size;
+            else if (QuestItemLimits[identity] is > 0 and int size) limit = size;
             else throw new InvalidDataException(EditorText.Format("QuestBoard_RewardStackUnavailable", type, id));
         }
 

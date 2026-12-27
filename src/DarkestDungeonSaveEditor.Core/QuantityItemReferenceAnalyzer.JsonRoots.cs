@@ -4,10 +4,17 @@ namespace DarkestDungeonSaveEditor.Core;
 
 internal static partial class QuantityItemReferenceAnalyzer
 {
+    private sealed class QuestReferences(bool orderKnown)
+    {
+        public HashSet<uint> Seen { get; } = [];
+        public bool CanVerify { get; set; } = orderKnown;
+        public List<(LootCode Code, bool Uncertain, string Evidence)> Loot { get; } = [];
+    }
+
     private static bool VisitReferenceJson(JsonElement root, ScannedContentFile file, QuantityItemIndex index,
         IEnumerable<string> knownLootTables, QuantityItemSaveContext context,
         Dictionary<string, List<string>> evidence, Dictionary<string, List<string>> incompleteEvidence,
-        Dictionary<string, List<string>> uncertainLootEvidence, Dictionary<uint, string>? eventIds,
+        Dictionary<string, List<string>> uncertainLootEvidence, QuestReferences quests, Dictionary<uint, string>? eventIds,
         OrderedDefinitionReadState? eventReads, List<string> issues)
     {
         var path = file.File.RelativePath;
@@ -20,6 +27,17 @@ internal static partial class QuantityItemReferenceAnalyzer
         static string String(JsonElement node, string key) => NativeJsonReader.ReadCString(node, key);
         void Item(JsonElement node) => MarkResolved(index.Resolve(String(node, "type"), String(node, "id")), evidence, path);
         void Items(IEnumerable<JsonElement> nodes) { foreach (var node in nodes) Item(node); }
+        void QuestItem(JsonElement node, string source, bool verified)
+        {
+            var type = String(node, "type");
+            if (string.IsNullOrWhiteSpace(type)) return;
+            var matches = index.ResolveItemReference(type, String(node, "id"));
+            foreach (var item in matches)
+            {
+                var usable = verified && matches.Count == 1 && !item.HasProviderConflict;
+                AddEvidence(usable ? evidence : incompleteEvidence, item.CatalogKey, source);
+            }
+        }
         void Currencies(JsonElement node)
         {
             foreach (var cost in List(node, "currency_cost"))
@@ -152,14 +170,35 @@ internal static partial class QuantityItemReferenceAnalyzer
                 break;
 
             case NativeReferenceJsonKind.QuestTypes:
-                if (!town)
-                    foreach (var goal in List(root, "goals"))
+                if (town) break;
+                if (root.ValueKind != JsonValueKind.Object) return false;
+                foreach (var goal in List(root, "goals").Reverse())
+                {
+                    var id = String(goal, "id");
+                    if (id.Length != 0 && !quests.Seen.Add(NativeResourceIdentity.HashCString(id))) continue;
+                    var source = id.Length == 0 ? path : $"{path} ({id})";
+                    foreach (var start in List(goal, "starting_items"))
+                        QuestItem(start, source, quests.CanVerify);
+
+                    var data = Child(goal, "data");
+                    var goalType = String(goal, "type");
+                    if (goalType is not ("gather" or "activate"))
                     {
-                        Items(List(goal, "starting_items"));
-                        // Goal-specific data uses separate virtual consumers. It
-                        // cannot certify an item merely because data contains an ID.
-                        Uncertain(Child(goal, "data"), "$.goals[].data");
+                        Uncertain(data, "$.goals[].data");
+                        continue;
                     }
+
+                    // Even for malformed goals, keep the bounded references as clues.
+                    // A raw token scan alone misses names longer than native item or table fields.
+                    var valid = id.Length > 0 && QuestCompletionSaveEditor.Goal.Read(goal) is { Amount: > 0, Error: null };
+                    if (!valid) Uncertain(data, "$.goals[].data");
+                    var verified = valid && quests.CanVerify;
+                    if (goalType == "gather") QuestItem(Child(data, "item"), source, verified);
+
+                    var extra = String(data, "additional_loot");
+                    if (extra.Length > 0)
+                        quests.Loot.Add((ReadLootCode(extra, 31), !verified, source));
+                }
                 break;
 
             case NativeReferenceJsonKind.Districts:

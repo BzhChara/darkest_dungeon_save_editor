@@ -4907,6 +4907,7 @@
   <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>
   <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>完成 {0} 场房间战斗。</value></data>
   <data name="QuestBoard_InvalidGoalItem" xml:space="preserve"><value>收集目标 {0} 的物品必须有非空类型（type）和字符串标识（id）。</value></data>
+  <data name="QuestBoard_TruncatedGoalItem" xml:space="preserve"><value>收集目标 {0} 的物品类型或 ID 超出游戏的长度限制，截断后字符不完整，无法识别物品。</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>任务目标 {0} 的数量（amount）必须是非负整数。</value>
   </data>

@@ -15,6 +15,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         Dictionary<string, List<string>> rootLootEvidence,
         Dictionary<string, List<string>> incompleteEvidence,
         Dictionary<string, List<string>> uncertainLootEvidence,
+        QuestReferences quests,
         List<string> issues,
         Dictionary<uint, string>? eventIds = null,
         OrderedDefinitionReadState? eventReads = null)
@@ -30,7 +31,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     try
                     {
                         return VisitReferenceJson(document.RootElement, file, index, knownLootTables, saveContext,
-                            activeEvidence, incompleteEvidence, uncertainLootEvidence, eventIds, eventReads, issues);
+                            activeEvidence, incompleteEvidence, uncertainLootEvidence, quests, eventIds, eventReads, issues);
                     }
                     // JsonElement decodes escaped strings lazily. An unpaired
                     // surrogate is reported by GetString as InvalidOperationException.

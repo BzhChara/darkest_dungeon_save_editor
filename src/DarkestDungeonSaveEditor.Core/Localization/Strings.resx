@@ -4907,6 +4907,7 @@ Backup directory:
   <data name="QuestBoard_OneRoomBattle" xml:space="preserve"><value>Complete {0} room battle.</value></data>
   <data name="QuestBoard_RoomBattles" xml:space="preserve"><value>Complete {0} room battles.</value></data>
   <data name="QuestBoard_InvalidGoalItem" xml:space="preserve"><value>Gather objective {0} requires an item with a nonempty type and a string id.</value></data>
+  <data name="QuestBoard_TruncatedGoalItem" xml:space="preserve"><value>Cannot identify the item for gather objective {0}. The game's length limit cuts off a character in its type or ID.</value></data>
   <data name="QuestBoard_InvalidGoalAmount" xml:space="preserve">
     <value>The count (amount) for quest objective {0} must be a nonnegative integer.</value>
   </data>

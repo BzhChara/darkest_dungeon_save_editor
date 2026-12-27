@@ -380,7 +380,7 @@ Manifest membership and same-path provider election happen first. The item-refer
 | `campaign/estate/.*estate.json` | `currencies[].id` | Town |
 | `campaign/quest/.*quest.plot_quests.json` | `plot_quests[].quest.completion_reward.items_definition.items`, threshold reward inventories, estate inventory dependency; `plot_quests[].additional_provisions.items` | Rewards/dependencies town; provisions raid |
 | `campaign/quest/.*quest.generation.json` | `generation.rewards.item_table` and heirloom amount table | Town |
-| `campaign/quest/.*quest.types.json` | `goals[].starting_items[]` | Raid |
+| `campaign/quest/.*quest.types.json` | `goals[].starting_items[]`, gather `data.item`, gather and activate `data.additional_loot` | Raid |
 | `campaign/town/districts/.*districts.json` | `buildings[].currency_cost[]`; recognized supply/replacement `buff_list[]` fields | Cost/estate target town; provision/replacement raid |
 | `upgrades/**/*.upgrades.json` | Final tree and final per-code `requirements[].currency_cost[]`; see section 25 | Town |
 | Native event filename query from section 14 | First event result's recognized currency payloads | Town |
@@ -389,7 +389,13 @@ Evidence includes provisioning `0x1404503C0`, estate `0x14044CDA0`, quest types 
 
 Inventory dictionaries are read at numeric slot keys, not by recursively matching arbitrary child objects. A repeated member keeps its first value. `system_config_type`, a `type/id` pair, or a loot code in an unrelated object no longer creates a gameplay root. `campaign/quest/notes.json` and matching quest/event files containing only `notes` do not prove use. Missing or malformed **eligible** files still retain analysis-incomplete safeguards; unconsumed filenames do not poison analysis.
 
-The native district supply structure uses `item_type`, `item_name`, and `target_inventory`; it is not a generic loot-table container. Nested loot traversal remains supported through real actor and curio roots. For known loaded structures whose item consumer is not established (building-specific data/requirements, goal-specific data, quest modifiers/restriction/exit-penalty content), textual clues stay **uncertain**, never confirmed. These are coverage limits, not proof that the game cannot use the resource. No full mission/event trigger simulator or new blanket normalization rule is introduced.
+### Quest goal references
+
+Static inspection of the Windows x64 executable (SHA-256 `F9D914CA1D7D9AD3FF4F151A46E4853E532CE1F5F109F700B0C1381A3F7E0D12`) located the quest loader at `0x14045B8A0`. It visits resolved files and goal entries in order. The assignment at `0x14045DEE8` replaces the entire goal for an existing ID hash. The board, generation, force completion and item analysis therefore use the last definition. This rule applies to `goals[]` and leaves quest type selection unchanged.
+
+The loader reads `additional_loot` for gather and activate (`0x14045CE09`, `0x14045D246`). The quest curio result at `0x1404B4230` grants one gather item per interaction. It also sends a nonempty table code from either goal type to the loot queue (`0x1404B43DC`, `0x1404B44A1`). The item reader at `0x1405DDE50` is called for both gather items and starting items (`0x14045CF90`, `0x14045DC52`). Type and ID each have 63 payload bytes. The table code has 31. Item definitions keep their full IDs. The board and completion use the same bounded gather references. If a limit splits a UTF-8 character, the editor reports an unreadable target and leaves the inventory alone. A confirmed use means the effective goal references the item or can reach it through a loot table. Force completion only supplies required gather items and never rolls these extra tables.
+
+The native district supply structure uses `item_type`, `item_name`, and `target_inventory`. Nested loot traversal follows actor, curio and quest interaction references. For structures whose item consumer is still unknown (building-specific data or requirements, other goal data, quest modifiers, restrictions and exit penalties), textual clues stay **uncertain**. The analysis does not simulate a full mission or event.
 
 ## 16. Trinket and map JSON members; catalog file queries (2026-09-10)
 

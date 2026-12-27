@@ -52,6 +52,7 @@ internal static partial class QuantityItemReferenceAnalyzer
 
     private static void TraverseLootRoots(LootTableLibrary library,
         IReadOnlyDictionary<string, List<string>> roots, IReadOnlyDictionary<string, List<string>> uncertainRoots,
+        IEnumerable<(LootCode Code, bool Uncertain, string Evidence)> questLoot,
         Dictionary<string, List<string>> activeEvidence, Dictionary<string, List<string>> incompleteEvidence)
     {
         var queue = new Queue<(LootCode Code, LootContext Context, bool Uncertain, string Evidence)>();
@@ -63,6 +64,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
         Roots(roots, false);
         Roots(uncertainRoots, true);
+        foreach (var (code, uncertain, source) in questLoot)
+            queue.Enqueue((code, LootContext.Any, uncertain, source));
         var visited = new Dictionary<(uint Hash, bool Uncertain), List<LootContext>>();
         while (queue.TryDequeue(out var state))
         {

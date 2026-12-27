@@ -12,7 +12,8 @@ internal static partial class QuantityItemReferenceAnalyzer
         List<string> issues,
         ref bool scanComplete,
         ref bool upgradeFilesComplete,
-        out bool lootOrderKnown)
+        out bool lootOrderKnown,
+        out bool questOrderKnown)
     {
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         var actorRequests = new HashSet<string>(StringComparer.Ordinal);
@@ -37,6 +38,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         // the exact actor request and separately checks the manifest key.
         var actorPaths = actorRequests.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var candidates = new List<ContentFileCandidate>();
+        var questResolution = new ContentFileResolution(issues);
         foreach (var source in activeContent.Sources)
         {
             try
@@ -50,7 +52,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             {
                 scanComplete = false;
                 upgradeFilesComplete = false;
-                issues.Add($"Failed to enumerate quantity-item reference files in '{source.Directory}': {ex.Message}");
+                questResolution.Fail($"Failed to enumerate quantity-item reference files in '{source.Directory}': {ex.Message}");
             }
         }
 
@@ -82,6 +84,9 @@ internal static partial class QuantityItemReferenceAnalyzer
                      // overlay analysis; they are not proven canonical opens.
                      "open" => ResolveUnverifiedReferenceFiles(group.ToArray(), activeContent.Sources, enabledDlcPrefixes, issues),
                      "loot" => NativeContentFileResolver.Resolve(group.ToArray(), activeContent.Sources, "Quantity-item reference", lootResolution),
+                     // Process the resolved files and their goals backwards. Only the last
+                     // definition of each goal contributes references, including starting items.
+                     "json:QuestTypes" => NativeContentFileResolver.Resolve(group.ToArray(), activeContent.Sources, "Quantity-item reference", questResolution).Reverse(),
                      "curio" or "json:Districts" => NativeContentFileResolver.ResolveAdditiveFiles(group.ToArray(), activeContent.Sources, "Quantity-item reference", issues),
                      _ => NativeContentFileResolver.Resolve(group.ToArray(), activeContent.Sources, "Quantity-item reference", issues)
                  })))
@@ -96,6 +101,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             result.Add(scanned);
         }
         lootOrderKnown = lootResolution.OrderKnown;
+        questOrderKnown = questResolution.OrderKnown;
         return result;
     }
 

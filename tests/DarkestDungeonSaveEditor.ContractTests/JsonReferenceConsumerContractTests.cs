@@ -29,6 +29,9 @@ internal static partial class ContractSuite
             ("quest-slot-notes", "campaign/quest/jc.quest.plot_quests.json", plot.Replace("\"0\":", "\"notes\":"), false, false, false),
             ("quest-provisions", "campaign/quest/jc.quest.plot_quests.json", "{\"plot_quests\":[{\"additional_provisions\":" + inventory + "}]}", false, true, false),
             ("quest-goal-start", "campaign/quest/jc.quest.types.json", "{\"goals\":[{\"starting_items\":[" + item + "]}]}", false, true, false),
+            ("quest-goal-gather", "campaign/quest/jc.quest.types.json", "{\"goals\":[{\"id\":\"collect\",\"type\":\"gather\",\"data\":{\"item\":" + item + "}}]}", false, true, false),
+            ("quest-goal-activate", "campaign/quest/jc.quest.types.json", "{\"goals\":[{\"id\":\"gather_crate\",\"type\":\"activate\",\"data\":{\"amount\":2,\"item\":" + item + "}}]}", false, false, false),
+            ("quest-goal-shadow", "campaign/quest/jc.quest.types.json", "{\"goals\":[{\"id\":\"old\",\"starting_items\":[" + item + "]},{\"id\":\"old\",\"type\":\"activate\",\"data\":{\"amount\":1}}]}", false, false, false),
             ("quest-generation", "campaign/quest/jc.quest.generation.json", "{\"generation\":{\"rewards\":{\"item_table\":[[[" + item + "]]]}}}", true, false, false),
             ("provision-hero", "campaign/provision/jc.provision.json", provision, false, true, false),
             ("provision-native-regex", "campaign/provision/jcXprovisionXjson", provision, false, true, false),
@@ -78,6 +81,7 @@ internal static partial class ContractSuite
             }
         }
 
+        VerifyQuestItemReferences(original, root, town, raid);
         // Keep graph traversal covered with a real actor consumer, rather than
         // the old fictitious DistrictSupplyBuffData.loot_table_code fixture.
         var graph = Path.Combine(root, "loot-graph");
@@ -99,5 +103,69 @@ internal static partial class ContractSuite
                unknownGraph.ReferenceEvidence.Any(e => e.Contains("jc_root") && e.Contains("jc_nested")),
             "Escaped codes in valid unverified JSON must preserve uncertainty through nested loot without becoming confirmed roots.");
         Console.WriteLine($"PASS: {cases.Length * 2} JSON consumer/context cases, nonliteral-name refresh and real actor-to-nested-loot reachability.");
+    }
+
+    private static void VerifyQuestItemReferences(ActiveContentSnapshot original, string root, JsonObject town, JsonObject raid)
+    {
+        var mod = Path.Combine(root, "quest-goal-items");
+        var content = original with { Sources = [new ActiveContentSource("local:jc-goals", "Quest items", "local", mod, 0)] };
+        var id = new string('i', 63);
+        var code = new string('x', 31);
+        WriteMultiMash(mod, "inventory/jc.inventory.items.darkest",
+            $"inventory_item: .type quest_item .id {id} .base_stack_limit 1\n" +
+            "inventory_item: .type estate .id jc_token .base_stack_limit 6 .estate_can_be_provision false\n");
+        WriteMultiMash(mod, "loot/jc.loot.json", $$$"""
+            {"loot_tables":[{"id":"{{{code}}}","entries":[{"type":"table","chances":1,"data":{"table":"jc_nested"}}]},
+              {"id":"jc_nested","entries":[{"type":"item","chances":1,"data":{"type":"estate","id":"jc_token"}}]}]}
+            """);
+        var gather = $$$"""
+            {"id":"collect","type":"gather","data":{"item":{"type":"quest_item","id":"{{{id}}}suffix","amount":3},"additional_loot":"{{{code}}}suffix"}}
+            """;
+        var activate = $$$"""{"id":"collect","type":"activate","data":{"amount":1,"additional_loot":"{{{code}}}"}}""";
+        const string unused = """{"id":"collect","type":"activate","data":{"amount":1,"additional_loot":""}}""";
+        string Goals(string rows) => "{\"goals\":[" + rows + "]}";
+        QuantityItemCatalogResult Load(string a, string z)
+        {
+            WriteMultiMash(mod, "campaign/quest/a.quest.types.json", a);
+            WriteMultiMash(mod, "campaign/quest/z.quest.types.json", z);
+            WriteFixtureManifest(mod);
+            return QuantityItemCatalog.LoadRaid(content, raid);
+        }
+        var both = Load(Goals(unused), Goals(activate + "," + gather));
+        Assert(both.Items.Single(i => i.ItemId == id).ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+               both.Items.Single(i => i.ItemId == "jc_token").ReferenceEvidence.Any(e => e.Contains(code) && e.Contains("jc_nested")) &&
+               !both.Issues.Any(i => i.Contains("$.goals[].data")) &&
+               QuestBoardSnapshotReader.ReadGoalDefinitions(content).Values.Single().Type == "gather",
+            "The last goal supplies a typed item and optional nested loot using their respective native byte limits.");
+        Assert(QuantityItemCatalog.Load(content, town).Items.Single(i => i.ItemId == "jc_token").ReferenceStatus == QuantityItemReferenceStatus.SuspectedUnused,
+            "Quest interaction loot cannot establish a town use.");
+        var onlyLoot = Load(Goals(gather), Goals(activate));
+        Assert(onlyLoot.Items.Single(i => i.ItemId == id).ReferenceStatus == QuantityItemReferenceStatus.SuspectedUnused &&
+               onlyLoot.Items.Single(i => i.ItemId == "jc_token").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+               QuestBoardSnapshotReader.ReadGoalDefinitions(content).Values.Single().Type == "activate",
+            "A later activate goal completely replaces the gather goal, retaining only its own loot.");
+        Assert(Load(Goals(activate), Goals(unused)).Items.Single(i => i.ItemId == "jc_token").ReferenceStatus == QuantityItemReferenceStatus.SuspectedUnused,
+            "An empty additional_loot cannot inherit the previous table.");
+        var start = $$$"""
+            {"id":"collect","type":"activate","data":{"amount":1},"starting_items":[{"type":"quest_item","id":"{{{id}}}suffix","amount":1}]}
+            """;
+        Assert(Load(Goals(unused), Goals(start)).Items.Single(i => i.ItemId == id).ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive,
+            "Starting items use the same native item fields as gather goals.");
+        var invalidCount = Load(Goals(unused), Goals(gather.Replace("\"amount\":3", "\"amount\":\"bad\"")));
+        Assert(invalidCount.Items.Where(i => i.ItemId == id || i.ItemId == "jc_token")
+                .All(i => i.ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete && !i.IsHiddenByDefault),
+            "An invalid gather count must keep bounded item and nested loot references as unconfirmed clues.");
+        foreach (var invalid in new[] { activate.Replace("activate", "unknown"), activate.Replace("\"amount\":1", "\"amount\":\"bad\"") })
+        {
+            var result = Load(Goals(activate), Goals(invalid));
+            Assert(result.Items.Single(i => i.ItemId == "jc_token").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete &&
+                   result.Issues.Any(i => i.Contains("$.goals[].data")), "Unverified goal data must not certify a loot root.");
+        }
+        var beforeFailure = Load(Goals(gather), "{");
+        var afterFailure = Load("{", Goals(gather));
+        foreach (var key in new[] { id, "jc_token" })
+            Assert(beforeFailure.Items.Single(i => i.ItemId == key).ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete &&
+                   afterFailure.Items.Single(i => i.ItemId == key).ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive,
+                "Only a later unreadable slot can obscure a known goal and its additional loot.");
     }
 }

@@ -46,15 +46,14 @@ internal static partial class QuantityItemReferenceAnalyzer
     private sealed class QuantityItemIndex
     {
         private readonly IReadOnlyList<QuantityItemDefinition> _definitions;
-        private readonly Dictionary<(uint Type, uint Id), QuantityItemDefinition[]> _lootDefinitions;
+        private readonly Dictionary<(uint Type, uint Id), QuantityItemDefinition[]> _itemsByHash;
 
         public QuantityItemIndex(IReadOnlyList<QuantityItemDefinition> definitions)
         {
             _definitions = definitions;
-            // Definition hashes use their complete C strings. Only the Loot
-            // consumer's reference buffers truncate to 63 bytes; other typed
-            // consumers and the persisted identities keep their own rules.
-            _lootDefinitions = definitions.GroupBy(definition => (
+            // Definitions use full C strings. Loot entries, starting items and
+            // gather goals use the same fixed-size fields for references.
+            _itemsByHash = definitions.GroupBy(definition => (
                     Loc2LocalizationReader.HashName(NativeJsonReader.CString(definition.InventoryType)),
                     Loc2LocalizationReader.HashName(NativeJsonReader.CString(definition.ItemId))))
                 .ToDictionary(group => group.Key, group => group.ToArray());
@@ -68,8 +67,9 @@ internal static partial class QuantityItemReferenceAnalyzer
 
         public IReadOnlyList<ItemIdentity> Identities { get; }
 
-        public IReadOnlyList<QuantityItemDefinition> ResolveLootItemHashes(uint type, uint id) =>
-            _lootDefinitions.TryGetValue((type, id), out var matches) ? matches : [];
+        public IReadOnlyList<QuantityItemDefinition> ResolveItemReference(string type, string id) =>
+            _itemsByHash.TryGetValue((NativeInventoryIdentity.HashSavedField(type), NativeInventoryIdentity.HashSavedField(id)),
+                out var matches) ? matches : [];
 
         public IEnumerable<string> Resolve(string type, string id)
         {

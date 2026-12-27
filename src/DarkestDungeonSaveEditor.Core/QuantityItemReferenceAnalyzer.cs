@@ -49,7 +49,9 @@ internal static partial class QuantityItemReferenceAnalyzer
         var scanComplete = true;
         var upgradeFilesComplete = true;
         var files = FindEffectiveFiles(activeContent, saveContext, issues, ref scanComplete, ref upgradeFilesComplete,
-            out var lootFilesComplete);
+            out var lootFilesComplete, out var questOrderKnown);
+        var quests = new QuestReferences(questOrderKnown);
+        if (saveContext == QuantityItemSaveContext.Raid) scanComplete &= questOrderKnown;
         var eventIds = new Dictionary<uint, string>();
         var eventReads = new OrderedDefinitionReadState(firstMatch: true);
         var dlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
@@ -93,16 +95,18 @@ internal static partial class QuantityItemReferenceAnalyzer
                 rootLootEvidence,
                 incompleteEvidence,
                 uncertainLootEvidence,
+                quests,
                 issues,
                 isEvent ? eventIds : null,
                 isEvent ? eventReads : null);
             scanComplete &= parsed;
             if (isEvent && !parsed) eventReads.RecordFailure();
+            if (file.JsonKind == NativeReferenceJsonKind.QuestTypes && !parsed) quests.CanVerify = false;
         }
 
         if (raid is not null)
             scanComplete &= raid.ResolveLoot(rootLootEvidence, uncertainLootEvidence, issues);
-        TraverseLootRoots(lootTables, rootLootEvidence, uncertainLootEvidence, activeEvidence, incompleteEvidence);
+        TraverseLootRoots(lootTables, rootLootEvidence, uncertainLootEvidence, quests.Loot, activeEvidence, incompleteEvidence);
 
         var sourcesById = activeContent.Sources.ToDictionary(
             source => source.Id,

@@ -21,6 +21,7 @@ internal static partial class ContractSuite
           {"id":"kill_practitioner","type":"kill_monster","data":{"monster_class_ids":["torii_D"],"amount":2}},
           {"id":"inventory_activate_beacons","type":"activate","data":{"curio_name":"beacon","amount":3}},
           {"id":"gather_bloodcrate","type":"activate","data":{"curio_name":"cc_wine_crate_quest","additional_loot":"BLOOD_CRATE","amount":3}},
+          {"id":"gather_holy_relic","type":"activate","data":{"amount":1}},
           {"id":"gather_holy_relic","type":"gather","data":{"curio_name":"reliquary","item":{"type":"quest_item","id":"holy_relic","amount":3}}},
           {"id":"gather_tome","type":"gather","data":{"curio_name":"vermintide_bone_alter","item":{"type":"quest_item","id":"vermintide_tome","amount":3}}},
           {"id":"tutorial_final_room","type":"tutorial_room","data":{"room_id":"rooB"}},
@@ -152,6 +153,37 @@ internal static partial class ContractSuite
             Assert(rejected && raid.ToJsonString() == before && map.ToJsonString() == originalMap,
                 "Unsupported or nonstationary input must fail without any partial mutation.");
         }
+        var bounded = item with { InventoryType = new string('t', 63), ItemId = new string('i', 60) + "物" };
+        const string gatherId = "gather_holy_relic";
+        var gatherKey = NativeResourceIdentity.HashCString(gatherId);
+        QuestCompletionSaveEditor.Goal ReadGather(string itemId)
+        {
+            var data = new { item = new { type = bounded.InventoryType + "_suffix", id = itemId, amount = 2 }, additional_loot = "bonus" };
+            var doc = JsonSerializer.SerializeToElement(new { goals = new[] { new { id = gatherId, type = "gather", data } } });
+            var board = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
+            QuestBoardSnapshotReader.AddBoardGoals(doc, board);
+            var goal = QuestCompletionSaveEditor.Goal.Read(doc.GetProperty("goals")[0]);
+            Assert(board[gatherKey].Error == goal.Error && board[gatherKey].ItemType == goal.ItemType && board[gatherKey].ItemId == goal.ItemId,
+                "The board and force completion must read the same bounded gather item.");
+            return goal;
+        }
+        var longReference = ReadGather(bounded.ItemId + "_suffix");
+        Assert(longReference.ItemType == bounded.InventoryType && longReference.ItemId == bounded.ItemId,
+            "Gather type and ID each retain 63 UTF-8 bytes, including a full final multibyte character.");
+        var boundedGoals = new Dictionary<uint, QuestCompletionSaveEditor.Goal> { [gatherKey] = longReference };
+        QuantityItemCatalogResult GatherInventory(params QuantityItemDefinition[] items) => Inventory(relicRaid) with { Items = items };
+        var boundedResult = QuestCompletionSaveEditor.Complete(map, relicRaid, Snapshot(relicRaid), boundedGoals, _ => GatherInventory(bounded));
+        Assert(boundedResult.Preview.AddedItems == 2 && RaidInventorySaveEditor.CountAmount(boundedResult.Raid, bounded) == 2,
+            "A unique bounded reference must add only the required items, without extra interaction loot.");
+        Reject(relicRaid, boundedGoals, _ => GatherInventory(bounded with { ItemId = bounded.ItemId + "_suffix" }));
+        Reject(relicRaid, boundedGoals, _ => GatherInventory(bounded, bounded));
+        Reject(relicRaid, boundedGoals, _ => GatherInventory(bounded with { HasProviderConflict = true }));
+        var split = ReadGather(new string('i', 62) + "物");
+        Assert(split.Error == EditorText.Format("QuestBoard_TruncatedGoalItem", gatherId),
+            "A split character must not silently select a shorter item.");
+        boundedGoals[gatherKey] = split;
+        Reject(relicRaid, boundedGoals, _ => GatherInventory(bounded with { ItemId = new string('i', 62) }));
+
         foreach (var type in new[] { "kill_monster", "activate", "encounter_monster", "deaths_door", "trait_applied",
                      "gather", "explore_room", "battle_room", "battle" })
         foreach (var count in new[] { "-1", "1.5", "\"2\"", "null", "2147483648" })

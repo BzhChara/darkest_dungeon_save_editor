@@ -31,11 +31,8 @@ internal static class QuestCompletionSaveEditor
             var id = NativeJsonReader.ReadCString(node, "id");
             var type = NativeJsonReader.ReadCString(node, "type");
             NativeJsonReader.TryGetProperty(node, "data", out var data);
-            NativeJsonReader.TryGetProperty(data, "item", out var item);
-            var (amount, percentage) = QuestBoardSnapshotReader.ReadGoalTarget(id, type, data, item);
-            var gathering = type == "gather" && amount > 0;
-            return new(id, type, amount, percentage,
-                gathering ? NativeJsonReader.ReadCString(item, "type") : "", gathering ? NativeJsonReader.ReadCString(item, "id") : "");
+            var target = QuestBoardSnapshotReader.ReadGoalTarget(id, type, data);
+            return new(id, type, target.Count, target.Percentage, target.ItemType, target.ItemId, target.ItemError);
         }
 
         internal int RequireAmount() => Amount ?? throw new InvalidDataException(EditorText.Format("QuestBoard_InvalidGoalAmount", Id));
@@ -129,12 +126,12 @@ internal static class QuestCompletionSaveEditor
                     var amount = definition.RequireAmount();
                     if (amount == 0) break;
                     catalog ??= inventoryCatalog(updatedRaid);
-                    var identity = new NativeQuantityItemIdentity(QuantityItemStorageKind.RaidInventory,
-                        NativeResourceIdentity.HashCString(definition.ItemType), NativeResourceIdentity.HashCString(definition.ItemId));
+                    var identity = NativeQuantityItemIdentity.FromSaved(QuantityItemStorageKind.RaidInventory,
+                        definition.ItemType, definition.ItemId);
                     var matches = catalog.Items.Where(candidate => !candidate.IsSaveOnly &&
                         NativeQuantityItemIdentity.FromDefinition(candidate) == identity).ToArray();
                     // The catalog already marks items whose first definition a read failure could hide.
-                    if (matches.Length != 1 || matches[0].HasProviderConflict)
+                    if (matches.Length != 1 || matches[0].HasProviderConflict || matches[0].SaveIdentityIssue.Length > 0)
                         throw new InvalidOperationException(EditorText.Format("QuestCompletion_Item", definition.ItemId));
                     var capacity = catalog.RaidStorage?.MaxSlots
                         ?? throw new InvalidOperationException(EditorText.Get("QuestCompletion_Storage"));

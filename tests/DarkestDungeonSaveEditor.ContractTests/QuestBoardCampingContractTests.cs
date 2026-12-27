@@ -26,8 +26,8 @@ internal static partial class ContractSuite
           {"id":"survive_endless","type":"survival","data":{"amount":0},"starting_items":[]},
           {"id":"survive_short","type":"survival","data":{"amount":20},"starting_items":[]},
           {"id":"kill_formless_flesh_A","type":"kill_monster","data":{"monster_class_ids":["formless_guard_A","formless_melee_A","formless_ranged_A","formless_weak_A"],"amount":4}},
-          {"id":"supplied_goal","type":"activate","data":{"amount":1},"starting_items":[{"type":"supply","id":"firewood","amount":4}]},
           {"id":"supplied_goal","type":"activate","data":{"amount":1},"starting_items":[]},
+          {"id":"supplied_goal","type":"activate","data":{"amount":1},"starting_items":[{"type":"supply","id":"firewood","amount":4}]},
           {"id":"unused","type":"kill_monster","data":{"monster_class_ids":[1]}},
           {"id":"unused_item","type":"gather","data":{"item":{"id":"\ud800","amount":1}}}
         ]}
@@ -85,7 +85,7 @@ internal static partial class ContractSuite
             Quest("not_wave", "explore", 2, true, "survive_endless"),
             Quest("not_plot", "wave", 2, false, "survive_endless"), Quest("no_bucket", "explore", 5, false));
         Assert(board.Quests.Select(quest => quest.Firewood).SequenceEqual(new[] { 0, 3, 2, 12, 0, 0, 3, 3, 0 }),
-            "Camp totals use length, goal and last plot, skip only unreadable provisions, count each slot once and honor disabled firewood.");
+            "Camp totals use length, last goal and last plot, skip only unreadable provisions, count each slot once and honor disabled firewood.");
         Assert(board.Quests.Select(quest => quest.HasRandomCamping).SequenceEqual(new[] { false, false, false, false, false, true, false, false, false }),
             "Only a plot of type wave with a zero-amount survival goal uses the native random camp label.");
         Assert(board.Quests[1].LocalizedCampingTooltip.English == "Three camps" &&

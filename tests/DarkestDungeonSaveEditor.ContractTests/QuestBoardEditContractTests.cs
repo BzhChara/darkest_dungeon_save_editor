@@ -15,13 +15,15 @@ internal static partial class ContractSuite
         if (nativeProfile is not null) { await RunNativeQuestBoardEditsAsync(root, nativeProfile); return; }
         var fixture = await BuildTownEventFixtureAsync(Path.Combine(root, "fixture"));
         var game = fixture.Content.Sources[0].Directory;
+        WriteMultiMash(game, "inventory/board.inventory.items.darkest",
+            $"inventory_item: .type quest_item .id {new string('g', 63)} .base_stack_limit 1\n");
         WriteMultiMash(game, "dungeons/weald/weald.dungeon.json", """{"requires_quest_to_display":false}""");
         WriteMultiMash(game, "campaign/quest/board.quest.types.json", """
         {"types":[{"id":"explore","goal_lists":[{"dungeon":"all","goals":[["explore_all_rooms"]]},
           {"dungeon":"weald","goals":[["regional_goal"]]}]},{"id":"kill_boss","goal_lists":[]},
           {"id":"explore","goal_lists":[{"dungeon":"all","goals":[["discarded"]]}]}],
          "goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"percentage":0.9}},
-          {"id":"regional_goal","type":"activate","data":{"amount":1}},{"id":"kill_event","type":"kill_monster","data":{"amount":1}}]}
+          {"id":"regional_goal","type":"activate","data":{"amount":1}},{"id":"kill_board_boss","type":"kill_monster","data":{"amount":1}}]}
         """);
         // Reduced shipped generation tables. The extra region goal and locked
         // plot below are explicit synthetic controls, not claimed live Mod cases.
@@ -43,16 +45,16 @@ internal static partial class ContractSuite
         {"plot_quests":[{"id":"locked_board_plot","is_enabled":false,"is_repeatable":false,"plot_quest_dependency":"uncompleted",
           "is_started_by_event":true,"highest_hero_resolve_level_dependency":6,"dungeon_level":7,
           "additional_trinket_completion_rewards":[{"rarity":"event_rarity","amount":1},{"rarity":"event_rarity","amount":1}],
-          "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":5,"length":3,"goal_ids":["kill_event"],
+          "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":5,"length":3,"goal_ids":["kill_board_boss"],
             "completion_reward":{"resolve_xp":16,"items_definition":{"items":{"0":{"id":"","type":"gold","amount":15000},
               "1":{"id":"quest_prize","type":"trinket","amount":1},"2":{"id":"quest_prize","type":"trinket_unlock","amount":3},
               "3":{"id":"old_owned","type":"trinket","amount":1}}}},
             "threshold_rewards":{"2":{"items_definition":{"items":{"0":{"id":"","type":"gold","amount":400}}},
               "additional_threshold_trinket_rewards":{"1":{"chance_of_loot":1.0,"rarity_table":{"3":{"rarity":"common","chance":0.5}}}}}}}},
          {"id":"recover_board_plot","trinket_retention_count":8,"trinket_retention_minimum_rarity":"event_rarity",
-          "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":3,"length":1,"goal_ids":["kill_event"]}},
+          "quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":3,"length":1,"goal_ids":["kill_board_boss"]}},
          {"id":"invalid_board_plot","quest":{"is_plot_quest":true,"type":"missing_type","dungeon":"weald","difficulty":1,"length":1,"goal_ids":[]}},
-         {"id":"missing_reward_plot","quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":1,"length":1,"goal_ids":["kill_event"],
+         {"id":"missing_reward_plot","quest":{"is_plot_quest":true,"type":"kill_boss","dungeon":"weald","difficulty":1,"length":1,"goal_ids":["kill_board_boss"],
            "completion_reward":{"items_definition":{"items":{"0":{"type":"trinket","id":"missing_reward","amount":1}}}}}}]}
         """);
         var document = fixture.Saves["persist.quest.json"];
@@ -490,6 +492,22 @@ internal static partial class ContractSuite
         var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        var gather = JsonNode.Parse(original[typesPath])!.AsObject();
+        var gatherItem = new JsonObject { ["type"] = "quest_item", ["id"] = new string('g', 63) + "suffix", ["amount"] = 1 };
+        gather["goals"]![1]!["type"] = "gather";
+        gather["goals"]![1]!["data"] = new JsonObject { ["item"] = gatherItem };
+        JsonSupport.WriteObject(typesPath, gather);
+        Assert(QuestBoardEditCatalog.Load(content).Templates.Single(t => t.Key == shortKey).UnavailableReason.Length == 0 &&
+               (await Preview(shortKey)).Preview.Result is not null,
+            "A uniquely resolved bounded item permits selecting and previewing a gather quest.");
+        var missing = new string('z', 63);
+        gatherItem["id"] = missing + "suffix";
+        JsonSupport.WriteObject(typesPath, gather);
+        var gatherError = EditorText.Format("QuestCompletion_Item", missing);
+        Assert(QuestBoardEditCatalog.Load(content).Templates.Single(t => t.Key == shortKey).UnavailableReason == gatherError &&
+               await CaptureSaveFailureAsync(() => Preview(shortKey)) is InvalidDataException missingItem && missingItem.Message == gatherError &&
+               (await Preview(badPlotKey)).Preview.Result?.Id == "locked_board_plot",
+            "A missing bounded gather item excludes only templates using it, including direct preview.");
         var invalidExplore = JsonNode.Parse(original[typesPath])!.AsObject();
         invalidExplore["goals"]![0]!["data"]!["percentage"] = "bad";
         JsonSupport.WriteObject(typesPath, invalidExplore);
@@ -510,7 +528,7 @@ internal static partial class ContractSuite
             "An invalid plot reward must not become zero or disable an unrelated generated quest.");
         File.WriteAllText(plotPath, original[plotPath]);
         foreach (var field in new[] { "goal_ids", "progression_goal_ids", "potential_quest_modifiers" })
-        foreach (var value in new[] { "\"kill_event\"", """{"0":"kill_event"}""", "null", """["kill_event",42]""", """["  "]""" })
+        foreach (var value in new[] { "\"kill_board_boss\"", """{"0":"kill_board_boss"}""", "null", """["kill_board_boss",42]""", """["  "]""" })
         {
             var data = JsonNode.Parse(original[plotPath])!.AsObject();
             var plot = data["plot_quests"]![0]!;
@@ -562,9 +580,9 @@ internal static partial class ContractSuite
         Assert((await Preview(shortKey)).Preview.Result!.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
             "A malformed goal group for another known region must not block this region.");
         File.WriteAllText(typesPath, original[typesPath]);
-        var invalidMonsters = EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_event");
+        var invalidMonsters = EditorText.Format("QuestBoard_InvalidMonsterIds", "kill_board_boss");
         var affected = BoardTestQuest("affected");
-        affected["goal_ids"] = new JsonArray("kill_event");
+        affected["goal_ids"] = new JsonArray("kill_board_boss");
         var saved = new JsonObject { ["base_root"] = new JsonObject
             { ["quests"] = new JsonObject { ["0"] = affected, ["1"] = BoardTestQuest("unaffected") } } };
         File.WriteAllText(generationPath, """
@@ -582,7 +600,7 @@ internal static partial class ContractSuite
             (await Preview(longKey)).Preview.Result is { Dungeon: "weald", Length: 2 },
             "A broken destination must not shift another region's template onto the old preview key.");
         File.WriteAllText(generationPath, original[generationPath]);
-        var invalidAmount = EditorText.Format("QuestBoard_InvalidGoalAmount", "kill_event");
+        var invalidAmount = EditorText.Format("QuestBoard_InvalidGoalAmount", "kill_board_boss");
         foreach (var value in new[] { null, "-1", "\"2\"", "1.5", "null", "2147483648" })
         {
             var definition = JsonNode.Parse(original[typesPath])!.AsObject();
@@ -596,7 +614,7 @@ internal static partial class ContractSuite
                    await CaptureSaveFailureAsync(() => Preview(badPlotKey)) is InvalidDataException error && error.Message == invalidAmount,
                 $"Invalid kill count {value} must affect only quests referring to that objective.");
         }
-        var invalidType = EditorText.Format("QuestBoard_InvalidGoalType", "kill_event");
+        var invalidType = EditorText.Format("QuestBoard_InvalidGoalType", "kill_board_boss");
         foreach (var value in new JsonNode?[] { null, 234, "", "   " })
         {
             var definition = JsonNode.Parse(original[typesPath])!.AsObject();

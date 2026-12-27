@@ -304,6 +304,19 @@ internal static partial class ContractSuite
         Assert(CaptureSaveFailure(() => Apply()) is InvalidDataException invalidTarget &&
             invalidTarget.Message == EditorText.Format("QuestBoard_InvalidGoalPercentage", "kill_event"),
             "An event must not create a quest with a malformed battle objective.");
+        badGoal["goals"]![0]!["type"] = "gather";
+        badGoal["goals"]![0]!["data"] = System.Text.Json.JsonSerializer.SerializeToNode(new
+        {
+            item = new { type = "quest_item", id = new string('i', 62) + "物", amount = 1 }
+        });
+        File.WriteAllText(typesPath, badGoal.ToJsonString());
+        Assert(Count(Apply()) == Count(f.Saves) + 1,
+            "An attached quest stores the goal ID. The manual gather item check must not block its event.");
+        badGoal["goals"]![0]!["data"]!["item"]!["id"] = 12;
+        File.WriteAllText(typesPath, badGoal.ToJsonString());
+        Assert(CaptureSaveFailure(() => Apply()) is InvalidDataException badItem &&
+            badItem.Message == EditorText.Format("QuestBoard_InvalidGoalItem", "kill_event"),
+            "An event still requires a structurally valid gather objective.");
         File.WriteAllText(typesPath, originalTypes);
         definition["dungeon_level"] = 2;
         File.WriteAllText(path, template.ToJsonString());
