@@ -13,7 +13,7 @@ You need **Windows 10 or 11 (x64)**, a local installation of Darkest Dungeon and
 To check the download, get `SHA256SUMS.txt` from the same release. In PowerShell, open your download folder and run the command below with your ZIP's filename. Compare the entire hash with the one in `SHA256SUMS.txt`.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\DarkestDungeonSaveEditor-v1.0.1-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\DarkestDungeonSaveEditor-v1.0.2-win-x64.zip
 ```
 
 ### Steam Workshop

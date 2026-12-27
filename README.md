@@ -2,7 +2,7 @@
 
 Edit a Darkest Dungeon save on Windows, whether your party is in town or halfway through an expedition. You can restock a backpack, change a hero's quirks, pick a town event or edit the dungeon map. The editor reads the base game and the DLC and Mods enabled in your save.
 
-**[Download for Windows x64](https://github.com/BzhChara/darkest_dungeon_save_editor/releases)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3807749028) · [What's new in v1.0.1](docs/releases/v1.0.1.md)
+**[Download for Windows x64](https://github.com/BzhChara/darkest_dungeon_save_editor/releases)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3807749028) · [What's new in v1.0.2](docs/releases/v1.0.2.md)
 
 ## Download and run
 
