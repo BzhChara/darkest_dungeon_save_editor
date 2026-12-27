@@ -46,7 +46,7 @@ internal static partial class QuantityItemReferenceAnalyzer
 
         private void ReadTraitActOuts(TrinketHeroDependencies heroes, Action<NativeEffectReferences.Reference> add)
         {
-            var traits = Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits", trait =>
+            var traits = Library(TraitDocuments(), "traits", trait =>
             {
                 var effects = new List<NativeEffectReferences.Reference>();
                 ReadActOuts(trait, heroes, effects.Add);

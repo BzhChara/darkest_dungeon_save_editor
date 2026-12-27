@@ -12,6 +12,7 @@ internal static partial class ContractSuite
         VerifyOverlaySlotBoundaries(runRoot);
         VerifyFiveModLibraries(Path.Combine(runRoot, "five-mod-libraries"));
         VerifyBlankModLibraries(Path.Combine(runRoot, "blank-mod-libraries"));
+        VerifyBlankDefinitionOverlays(Path.Combine(runRoot, "blank-definition-overlays"));
         VerifyOverlayReopenedFiles(runRoot);
         VerifyOverlayCatalogs(runRoot);
         VerifyOverlayOpenConsumers(runRoot);
@@ -147,7 +148,8 @@ internal static partial class ContractSuite
             "shared/buffs/empty.buffs.json", "raid/camping/empty.camping_skills.json",
             "trinkets/empty.entries.trinkets.json", "shared/quirk/empty.quirk_library.json",
             "campaign/town_events/empty.town_events.events.json", "loot/empty.loot.json",
-            "upgrades/empty.upgrades.json"
+            "upgrades/empty.upgrades.json", "shared/empty.rules.json", "trinkets/empty.sets.trinkets.json",
+            "shared/trait/empty.trait_library.json", "campaign/quest/empty.quest.types.json", "campaign/estate/empty.estate.json"
         })
             f.Write(path, "\uFEFF \t\r\n");
         f.Write("campaign/town_events/query.town_events.events.json", SupportingEvents(("test", 0)));
@@ -163,6 +165,63 @@ internal static partial class ContractSuite
         f.Check(QuantityItemReferenceStatus.AnalysisIncomplete,
             "A non-UTF8 header alone must not bypass the failed earlier loot slot", globalIncomplete: true);
         Console.WriteLine("PASS: blank Workshop libraries, BOM, JSON whitespace and independent loot references.");
+    }
+
+    private static void VerifyBlankDefinitionOverlays(string root)
+    {
+        var f = new LootSourceFixture(root, "local");
+        var content = f.Files.Content;
+        var game = content.Sources[0].Directory;
+        var overlays = new List<string>();
+        void Overlay(string directory, string suffix, string kept, string covered)
+        {
+            WriteMultiMash(game, $"{directory}/a.{suffix}", kept);
+            var path = $"{directory}/z.{suffix}";
+            WriteMultiMash(game, path, covered);
+            overlays.Add(f.Write(path, ""));
+        }
+        Overlay("shared", "rules.json", """{"quirks_max_positive":7,"quirks_max_locked_negative":4}""",
+            """{"quirks_max_negative":9}""");
+        Overlay("shared/trait", "trait_library.json", """{"traits":[{"id":"courage","buff_ids":["trigger"]}]}""",
+            """{"traits":[{"id":"covered","buff_ids":[]}]}""");
+        Overlay("trinkets", "sets.trinkets.json", """{"sets":[{"id":"pair","buffs":["trigger"]}]}""",
+            """{"sets":[{"id":"covered","buffs":[]}]}""");
+        Overlay("campaign/quest", "quest.types.json", """{"goals":[{"id":"kept","type":"battle","data":{"amount":2}}]}""",
+            """{"goals":[{"id":"covered","type":"battle","data":{"amount":3}}]}""");
+        Overlay("campaign/estate", "estate.json", """{"currencies":[{"id":"query_token"}]}""",
+            """{"currencies":[{"id":"orphan_token"}]}""");
+        f.Write("campaign/town_events/query.town_events.events.json",
+            """{"events":[{"id":"reward","data":[{"type":"bonus_currency","string_data":"query_token","number_data":1}]}]}""");
+        WriteFixtureManifest(f.Files.Source);
+
+        Assert(HeroClassCatalog.Load(content).InitialQuirkLimits == new HeroInitialQuirkLimits(7, 5, 3) { LockedNegative = 4 },
+            "Empty shared rules preserve earlier limits and mask the covered negative limit.");
+        var traits = QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content);
+        var sets = QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content);
+        Assert(traits.Count == 1 && traits[NativeResourceIdentity.HashCString("courage")].SequenceEqual(["trigger"]) &&
+               sets.Count == 1 && sets[NativeResourceIdentity.HashCString("pair")].SequenceEqual(["trigger"]),
+            "Only the surviving trait and set supply roster Buffs.");
+        Assert(QuestBoardSnapshotReader.ReadGoalDefinitions(content).Keys.Single() == NativeResourceIdentity.HashCString("kept"),
+            "Forced completion uses only the surviving goal.");
+        Assert(TownEventCatalog.Load(content).Events.Single().Currencies?.Keys.Single() == NativeResourceIdentity.HashCString("query_token"),
+            "An empty estate overlay cannot invalidate the surviving event currency or expose the covered one.");
+        var town = JsonNode.Parse("""{"base_root":{"wallet":{},"estate_items":{"items":{}}}}""")!.AsObject();
+        Assert(QuantityItemCatalog.Load(content, town).Items.Single(i => i.ItemId == "orphan_token").ReferenceStatus ==
+               QuantityItemReferenceStatus.SuspectedUnused, "Empty estate overlays leave town reference analysis complete.");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "The surviving trait still supplies loot");
+
+        var modifier = f.Write("campaign/quest/empty.quest.modifiers.json", "");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "Quest modifiers still require valid JSON", globalIncomplete: true);
+        File.WriteAllText(modifier, """{"modifiers":[]}""");
+        foreach (var path in overlays) File.WriteAllText(path, "{");
+        WriteFixtureManifest(f.Files.Source);
+        Assert(HeroClassCatalog.Load(content).InitialQuirkLimits.Positive is null &&
+               QuantityItemReferenceAnalyzer.ReadAfflictionDefinitions(content).Count == 0 &&
+               QuantityItemReferenceAnalyzer.ReadEquippedSetDefinitions(content).Count == 0 &&
+               TownEventCatalog.Load(content).Events.Single().Currencies is null &&
+               CaptureSaveFailure(() => QuestBoardSnapshotReader.ReadGoalDefinitions(content)) is InvalidDataException,
+            "Malformed nonempty winners must still invalidate the affected definitions.");
+        Console.WriteLine("PASS: empty local rules, traits, sets, goals and currencies mask only their own paths.");
     }
 
     private static void VerifyOverlayReopenedFiles(string runRoot)

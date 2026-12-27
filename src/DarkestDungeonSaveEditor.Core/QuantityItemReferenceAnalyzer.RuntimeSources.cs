@@ -183,7 +183,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             var onset = new List<string>();
             var recovery = new List<string>();
             var stall = "";
-            foreach (var document in Documents("shared", NativeResourceFileRules.IsSharedRuleFile))
+            foreach (var document in Documents("shared", NativeResourceFileRules.IsSharedRuleFile, allowEmpty: true))
             {
                 if (NativeJsonReader.TryGetProperty(document, "stun_onset_buffs", out _)) onset = Strings(document, "stun_onset_buffs", 63).ToList();
                 if (NativeJsonReader.TryGetProperty(document, "stun_recovery_buffs", out _)) recovery = Strings(document, "stun_recovery_buffs", 63).ToList();
@@ -198,7 +198,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             // 0x465DB0 bounds IDs to 63 bytes; 0x616320 keeps the last hash.
             // Conditions are
             // potential quest states, not predicates on the currently open save.
-            var modifiers = Library("campaign/quest", NativeResourceFileRules.IsQuestModifierFile, "modifiers", entry =>
+            var modifiers = Library(Documents("campaign/quest", NativeResourceFileRules.IsQuestModifierFile), "modifiers", entry =>
             {
                 var condition = Text(entry, "condition_type", 63, required: true);
                 return condition is "always" or "wave_kill_count"

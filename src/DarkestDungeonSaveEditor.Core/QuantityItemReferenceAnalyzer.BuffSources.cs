@@ -90,14 +90,15 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
 
         private IEnumerable<JsonElement> Documents(string directory,
-            Func<string, IReadOnlyList<string>, bool, bool> accepts, bool additive = false)
+            Func<string, IReadOnlyList<string>, bool, bool> accepts, bool additive = false, bool allowEmpty = false)
         {
             foreach (var file in SourceFiles(directory, "*json", accepts, additive))
             {
-                JsonDocument document;
-                try { document = NativeJsonReader.OpenDefinition(file.Path); }
+                JsonDocument? document;
+                try { document = NativeJsonReader.OpenDefinition(file.Path, allowEmpty); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
                 { Incomplete($"{file.Path}: {error.Message}"); continue; }
+                if (document is null) continue;
                 using (document)
                 {
                     if (document.RootElement.ValueKind != JsonValueKind.Object)
@@ -167,11 +168,11 @@ internal static partial class QuantityItemReferenceAnalyzer
             }
         }
 
-        private Dictionary<uint, Extracted<T>> Library<T>(string directory,
-            Func<string, IReadOnlyList<string>, bool, bool> accepts, string array, Func<JsonElement, T> extract, int? idBytes = null)
+        private Dictionary<uint, Extracted<T>> Library<T>(IEnumerable<JsonElement> documents,
+            string array, Func<JsonElement, T> extract, int? idBytes = null)
         {
             var result = new Dictionary<uint, Extracted<T>>();
-            foreach (var document in Documents(directory, accepts))
+            foreach (var document in documents)
                 foreach (var entry in Array(document, array, required: true))
                 {
                     var id = Text(entry, "id", idBytes, required: true);
@@ -188,11 +189,15 @@ internal static partial class QuantityItemReferenceAnalyzer
             return new SetMember(id, Strings(entry, "hero_class_requirements").Select(NativeResourceIdentity.HashCString).ToHashSet());
         });
 
+        private IEnumerable<JsonElement> TraitDocuments() =>
+            Documents("shared/trait", NativeResourceFileRules.IsTraitFile, allowEmpty: true);
+
         internal Dictionary<uint, Extracted<string[]>> TraitLibrary() =>
-            Library("shared/trait", NativeResourceFileRules.IsTraitFile, "traits", row => Strings(row, "buff_ids").ToArray());
+            Library(TraitDocuments(), "traits", row => Strings(row, "buff_ids").ToArray());
 
         internal Dictionary<uint, Extracted<string[]>> SetLibrary() =>
-            Library("trinkets", NativeResourceFileRules.IsTrinketSetFile, "sets", row => Strings(row, "buffs").ToArray());
+            Library(Documents("trinkets", NativeResourceFileRules.IsTrinketSetFile, allowEmpty: true),
+                "sets", row => Strings(row, "buffs").ToArray());
 
         private void ReadSets(TrinketHeroDependencies heroes, IReadOnlyDictionary<uint, LootTrinket> trinkets, Action<string> buff)
         {
