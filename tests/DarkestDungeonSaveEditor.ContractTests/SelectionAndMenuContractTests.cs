@@ -296,7 +296,13 @@ internal static partial class ContractSuite
             Assert(fullChecks == 1, "Final map application must still perform and honor the full pre-write check.");
             Console.WriteLine("PASS: repeated right-click/action browsing avoids full checks, immediate browse rejection blocks actions, and final map writes retain the full guard.");
         }
-        finally { map.DismissProfileMenu(); host.Close(); }
+        finally
+        {
+            map.DismissProfileMenu();
+            host.Close();
+            // Let WPF finish closing the context menus before the standalone test shuts down its dispatcher.
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private static void VerifyCatalogRestrictionDetails(MainWindow window, string root, DataGrid[] grids,

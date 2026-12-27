@@ -247,7 +247,7 @@ public partial class InitialQuirkSelectionDialog : Window
                 : GetUnavailableReason(_roster?.Replacing != null ? [row.Id] : [.. selectedIds, row.Id]);
             row.SetAvailability(
                 row.IsSelected || string.IsNullOrWhiteSpace(reason),
-                CombineReasons(row.ContextReason, reason));
+                CombineReasons(row.Definition.VerificationWarning is { Length: > 0 } warning ? warning : reason, row.ContextReason));
         }
 
         RefreshView();
@@ -356,13 +356,15 @@ public partial class InitialQuirkSelectionDialog : Window
             _ => EditorText.Get("BattleEncounterSelectionDialog_017")
         };
         public string MaxHpSummary =>
-            Definition.WriteStatusReason.Contains("max_hp", StringComparison.OrdinalIgnoreCase)
+            Definition.UnverifiedMaxHp
                 ? EditorText.Get("InitialQuirkSelectionDialog_015")
                 : Definition.MaxHpModifiers.Count == 0
                     ? EditorText.Get("InitialQuirkSelectionDialog_016")
                     : string.Join(EditorText.Get("Text_FieldSeparator"), Definition.MaxHpModifiers.Select(FormatMaxHpModifier));
         public string Source { get; }
         public string ContextReason { get; }
+        public string RestrictionTooltip => Definition.VerificationWarning.Length > 0
+            ? Definition.WriteStatusReason : UnavailableReason;
 
         public bool IsSelected
         {
@@ -406,6 +408,7 @@ public partial class InitialQuirkSelectionDialog : Window
 
                 _unavailableReason = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UnavailableReason)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RestrictionTooltip)));
             }
         }
 

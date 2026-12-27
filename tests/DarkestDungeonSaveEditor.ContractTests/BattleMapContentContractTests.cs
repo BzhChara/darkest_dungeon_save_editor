@@ -139,7 +139,7 @@ internal static partial class ContractSuite
                    .Select(item => item.Id).ToHashSet().SetEquals(["lurker", "shared_trap", "dlc_trap", " spaced_trap ", "ambiguous_trap"]) &&
                catalog.GetCandidates(BattleRoomAttachmentKind.Obstacle, "cove").Single().Id == "shipwreck" &&
                catalog.GetCandidates(BattleRoomAttachmentKind.Trap, "").Count == 0 &&
-               catalog.Issues.Count(issue => issue.StartsWith("地图内容候选未纳入：", StringComparison.Ordinal)) == 9 &&
+               catalog.Issues.Count(issue => issue.StartsWith("已跳过", StringComparison.Ordinal) && issue.Contains("来源=")) == 9 &&
                catalog.Definitions.All(item => item.Id is not ("missing_prop_curio" or "missing_type_curio" or
                    "CASE_ONLY_CURIO" or "case_type_curio" or "CASE_ONLY_TRAP")) &&
                catalog.Curios.Count(item => item.Id is "case_twin" or "CASE_TWIN") == 2 &&

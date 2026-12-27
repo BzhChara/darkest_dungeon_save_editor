@@ -1723,7 +1723,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_005">
-    <value>每行只计一类；当前副本不可直写的同一行不重复计数。仅排除这些组合，未禁用整个 Mod。</value>
+    <value>每行只计一类。已从可放置的战斗中排除这些组合，其他组合单独检查。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_006">
@@ -1767,7 +1767,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_016">
-    <value>未找到活动怪物定义；仅凭此项无法区分拼写错误、依赖未启用或缺少对应难度版本；不猜测替代 ID</value>
+    <value>未找到活动怪物定义，已跳过该组合。请检查怪物 ID、难度和已启用的 Mod</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_017">
@@ -2447,7 +2447,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_005">
-    <value>继承资源存在原生 hash collision</value>
+    <value>多个父级资源的游戏标识相同，无法确定使用哪一个</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_006">
@@ -2467,7 +2467,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_002">
-    <value>地图内容候选未纳入：{0}/{1}；原因={2}；</value>
+    <value>已跳过{0}“{1}”。{2}。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_003">
@@ -4868,6 +4868,8 @@
   <data name="QuestBoard_InvalidId" xml:space="preserve">
     <value>已跳过 {0} 中缺少有效字符串标识的任务定义。</value>
   </data>
+  <data name="QuestBoard_ExcludedTemplate" xml:space="preserve"><value>已从新建和替换列表中排除任务“{0}”。{1}</value></data>
+  <data name="QuestBoard_UnresolvedGoal" xml:space="preserve"><value>任务板上的任务“{0}”缺少目标定义“{1}”。</value></data>
   <data name="QuestBoard_InvalidRow" xml:space="preserve">
     <value>已跳过 {0} 中无效的任务生成条目。</value>
   </data>
@@ -5146,6 +5148,13 @@
   <data name="Roster_Ambiguous" xml:space="preserve"><value>个人修正 {0} 重复或内容异常，未修改。</value></data>
   <data name="Roster_BadCounter" xml:space="preserve"><value>人物效果编号无效或已被使用。</value></data>
   <data name="Roster_Unchanged" xml:space="preserve"><value>请至少修改一项数值后再预览。</value></data>
+  <data name="QuirkCheck_Missing" xml:space="preserve"><value>未找到该特质的定义。</value></data>
+  <data name="QuirkCheck_Definition" xml:space="preserve"><value>无法确定实际生效的特质定义。</value></data>
+  <data name="QuirkCheck_Polarity" xml:space="preserve"><value>无法判断是正面还是负面特质。</value></data>
+  <data name="QuirkCheck_Buff" xml:space="preserve"><value>无法核实该特质所需的 Buff。</value></data>
+  <data name="QuirkCheck_Hp" xml:space="preserve"><value>无法核实对最大生命值的影响。</value></data>
+  <data name="QuirkCheck_Target" xml:space="preserve"><value>无法核实该特质的进化目标。</value></data>
+  <data name="QuirkCheck_Evolution" xml:space="preserve"><value>无法核实该特质的进化条件。</value></data>
   <data name="Roster_UnknownQuirk" xml:space="preserve"><value>当前游戏资源无法识别特质 {0}，无法核对组合。</value></data>
   <data name="Roster_SelectOne" xml:space="preserve"><value>替换时只能选择一项。</value></data>
   <data name="Roster_SelectDifferent" xml:space="preserve"><value>请选择同类中的其他项目。</value></data>

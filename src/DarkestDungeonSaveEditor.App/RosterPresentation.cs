@@ -49,6 +49,7 @@ internal static class RosterPresentation
         if (name != quirk.Id) text += "\n" + id;
         if (quirk.EvolutionDurationType is { } type && quirk.EvolutionRemaining is int remaining)
             text += "\n" + EditorText.Format("Roster_EvolutionRemaining", EditorText.QuirkCountdown(remaining, type));
+        if (quirk.VerificationWarning is { Length: > 0 } warning) text += "\n⚠ " + warning;
         return text;
     }
 

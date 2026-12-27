@@ -1723,7 +1723,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_005">
-    <value>Each row is counted once; the same row blocked from direct placement is not counted again. Only these groups are excluded, not the entire Mod.</value>
+    <value>Each row is counted once. These groups were excluded from battle placement. Other groups are checked separately.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_006">
@@ -1767,7 +1767,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_016">
-    <value>No active monster definition found. This alone cannot distinguish a typo, disabled dependency, or missing difficulty variant. No substitute ID is inferred</value>
+    <value>Skipped this group because no active monster definition was found. Check the monster ID, difficulty and enabled mods</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_017">
@@ -2447,7 +2447,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_005">
-    <value>Inherited resource has a native hash collision</value>
+    <value>Multiple parent resources share the same game identifier</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_006">
@@ -2467,7 +2467,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_002">
-    <value>Map content candidate excluded: {0}/{1}; reason={2};</value>
+    <value>Skipped {0} “{1}”. {2}.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_003">
@@ -4868,6 +4868,8 @@ Backup directory:
   <data name="QuestBoard_InvalidId" xml:space="preserve">
     <value>Skipped a quest definition in {0} without a valid string ID.</value>
   </data>
+  <data name="QuestBoard_ExcludedTemplate" xml:space="preserve"><value>Excluded quest “{0}” from the add and replace lists. {1}</value></data>
+  <data name="QuestBoard_UnresolvedGoal" xml:space="preserve"><value>Quest “{0}” on the board is missing the definition for objective “{1}”.</value></data>
   <data name="QuestBoard_InvalidRow" xml:space="preserve">
     <value>Skipped an invalid quest generation entry in {0}.</value>
   </data>
@@ -5146,6 +5148,13 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Roster_Ambiguous" xml:space="preserve"><value>The personal modifier {0} is duplicated or inconsistent. No change was made.</value></data>
   <data name="Roster_BadCounter" xml:space="preserve"><value>The hero’s next effect number is invalid or already in use.</value></data>
   <data name="Roster_Unchanged" xml:space="preserve"><value>Change at least one value to preview your edits.</value></data>
+  <data name="QuirkCheck_Missing" xml:space="preserve"><value>No definition found for this trait.</value></data>
+  <data name="QuirkCheck_Definition" xml:space="preserve"><value>Cannot identify the active trait definition.</value></data>
+  <data name="QuirkCheck_Polarity" xml:space="preserve"><value>Cannot tell if this trait is positive or negative.</value></data>
+  <data name="QuirkCheck_Buff" xml:space="preserve"><value>Cannot verify the required buff.</value></data>
+  <data name="QuirkCheck_Hp" xml:space="preserve"><value>Cannot verify the effect on max HP.</value></data>
+  <data name="QuirkCheck_Target" xml:space="preserve"><value>Cannot verify the evolution target.</value></data>
+  <data name="QuirkCheck_Evolution" xml:space="preserve"><value>Cannot verify the evolution conditions.</value></data>
   <data name="Roster_UnknownQuirk" xml:space="preserve"><value>Cannot check this combination because the active content does not define {0}.</value></data>
   <data name="Roster_SelectOne" xml:space="preserve"><value>Choose one replacement.</value></data>
   <data name="Roster_SelectDifferent" xml:space="preserve"><value>Choose a different entry of the same type.</value></data>

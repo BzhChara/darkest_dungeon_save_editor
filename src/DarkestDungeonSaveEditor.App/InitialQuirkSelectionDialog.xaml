@@ -125,7 +125,13 @@
                         <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_038}" Binding="{Binding WriteStatus}" Width="92" MinWidth="84" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                         <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_039}" Binding="{Binding MaxHpSummary}" Width="110" MinWidth="108" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
                         <DataGridTextColumn Header="{local:Text BattleEncounterSelectionDialog_029}" Binding="{Binding Source}" Width="1.2*" MinWidth="135" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
-                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_040}" Binding="{Binding UnavailableReason}" Width="1.8*" MinWidth="252" IsReadOnly="True" ElementStyle="{StaticResource DataGridTextElementStyle}" />
+                        <DataGridTextColumn Header="{local:Text InitialQuirkSelectionDialog_040}" Binding="{Binding UnavailableReason}" Width="1.8*" MinWidth="252" IsReadOnly="True">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridTextElementStyle}">
+                                    <Setter Property="ToolTip" Value="{Binding RestrictionTooltip}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
             </DataGrid>
 

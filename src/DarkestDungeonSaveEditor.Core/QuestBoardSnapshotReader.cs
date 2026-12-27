@@ -87,7 +87,7 @@ public static partial class QuestBoardSnapshotReader
             var objectives = goalIds.Select(goalId =>
             {
                 if (!goals.TryGetValue(HashSaved(goalId), out var goal))
-                    issues.Add($"Quest '{id}' has an unresolved goal definition: {goalId}.");
+                    issues.Add(EditorText.Format("QuestBoard_UnresolvedGoal", id, goalId));
                 else if (goal.Error is { } error) issues.Add(error);
                 else return DescribeGoal(goalId, goal, localization, monsterSharedHealth);
                 return new BilingualContentName(goalId, goalId);

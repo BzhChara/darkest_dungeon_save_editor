@@ -71,9 +71,11 @@ internal static partial class ContractSuite
         Assert(catalog.Templates.Where(item => !item.Quest.IsPlotQuest).All(item => item.Quest.Difficulty == 1),
             "An explicit zero difficulty override and an omitted override both retain generated difficulty, as in the native branch.");
         Assert(catalog.Templates.Single(item => item.Quest.Id == "invalid_board_plot").UnavailableReason.Length > 0,
-            "An unresolved type remains visible but unavailable.");
-        Assert(catalog.Templates.Single(item => item.Quest.Id == "missing_reward_plot").UnavailableReason.Contains("missing_reward"),
-            "A missing reward disables its own task with the specific dependency ID.");
+            "Keep the unresolved type in the catalog for diagnostics.");
+        var excluded = catalog.Templates.Single(item => item.Quest.Id == "missing_reward_plot");
+        Assert(excluded.UnavailableReason.Contains("missing_reward") &&
+               catalog.Issues.Contains(EditorText.Format("QuestBoard_ExcludedTemplate", excluded.Quest.Id, excluded.UnavailableReason)),
+            "A skipped template must log its quest and missing reward ID.");
         var ordinary = catalog.Templates.Single(item => !item.Quest.IsPlotQuest && item.Quest.Length == 1);
         Assert(ordinary.Quest.Difficulty == 1 && ordinary.Quest.GoalIds.SequenceEqual(new[] { "explore_all_rooms", "regional_goal" }),
             "Use levels across files and concatenate all and regional goals from the first matching type.");
@@ -198,8 +200,16 @@ internal static partial class ContractSuite
         var missingGoal = QuestBoardEditCatalog.Load(fixture.Content);
         Assert(missingGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason ==
                EditorText.Format("QuestBoard_MissingGoal", "regional_goal") &&
+               !missingGoal.Issues.Contains(EditorText.Format("QuestBoard_UnresolvedGoal", ordinary.Quest.Id, "regional_goal")) &&
                missingGoal.Templates.Single(item => item.Quest.Id == "locked_board_plot").UnavailableReason.Length == 0,
             "Object-shaped goals cannot replace a missing goal. Only dependent quests are unavailable.");
+        var savedQuest = BoardTestQuest("existing_quest");
+        savedQuest["goal_ids"] = new JsonArray("regional_goal");
+        var savedBoard = QuestBoardSnapshotReader.ReadData(fixture.Content, new JsonObject
+            { ["base_root"] = new JsonObject { ["quests"] = new JsonObject { ["0"] = savedQuest } } }, "", null);
+        Assert(savedBoard.Quests.Single().Objective == "regional_goal" &&
+               savedBoard.Issues.Contains(EditorText.Format("QuestBoard_UnresolvedGoal", "existing_quest", "regional_goal")),
+            "A quest already on the board keeps its missing objective ID and reports it separately from excluded candidates.");
         File.WriteAllText(typesFile, originalTypes, new System.Text.UTF8Encoding(true));
         WriteMultiMash(game, "campaign/quest/z_bad.quest.generation.json", """
             {"generation":{"type":{"available_quests_table":[{"dungeon":"weald","generated_quest_table":[[
@@ -890,9 +900,20 @@ internal static partial class ContractSuite
             board.SynchronizeProfile(snapshot, catalog, contentChanged: true);
             FlushLanguageBindings();
             Assert(((MenuItem)board.CreateRegionMenu().Items[0]).Items.Count ==
-                catalog.Regions.Count(region => catalog.Templates.Any(item => item.Quest.Dungeon == region.Id)),
-                "Empty-map creation reaches every region with templates, including currently hidden regions.");
+                catalog.Regions.Count(region => catalog.Templates.Any(item =>
+                    item.Quest.Dungeon == region.Id && item.UnavailableReason.Length == 0)),
+                "Empty-map creation reaches every region with verified templates, including currently hidden regions.");
             var first = board.Entries[0];
+            board.SynchronizeProfile(snapshot, catalog with
+            {
+                Templates = catalog.Templates.Select(t => t with { UnavailableReason = "Unresolved" }).ToArray()
+            }, contentChanged: false);
+            var blockedMenu = board.CreateTaskMenu(first.RegionId, first.Key);
+            Assert(((MenuItem)board.CreateRegionMenu().Items[0]) is { IsEnabled: false, Items.Count: 0 } &&
+                ((MenuItem)blockedMenu.Items[0]) is { IsEnabled: false, Items.Count: 0 } &&
+                ((MenuItem)blockedMenu.Items[1]).IsEnabled && board.Entries.Count == snapshot.Quests.Count,
+                "Excluding every template disables creation and replacement without hiding or locking saved quests.");
+            board.SynchronizeProfile(snapshot, catalog, contentChanged: false);
             var remove = (MenuItem)board.CreateTaskMenu(first.RegionId, first.Key).Items[1];
             remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert(requests.Single() == new QuestBoardEditRequest(QuestBoardEditKind.Delete, snapshot.SourceSha256, first.Quest.SaveKey),
@@ -912,6 +933,8 @@ internal static partial class ContractSuite
                     try
                     {
                         var grid = (DataGrid)dialog.FindName("ChoiceGrid");
+                        Assert(grid.Items.Cast<QuestBoardPreviewDialog.Row>().All(row => row.Template.UnavailableReason.Length == 0),
+                            "Neither add nor replace may offer an unverified template.");
                         grid.SelectedIndex = 0;
                     if (changeSnapshot)
                         board.SynchronizeProfile(snapshot with { SourceSha256 = "changed" }, catalog, contentChanged: false);

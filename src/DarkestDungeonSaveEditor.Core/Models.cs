@@ -234,6 +234,18 @@ public enum HeroInitialQuirkWriteStatus
 internal sealed record QuirkIssue(string Key, string? Value = null, string? SourceId = null,
     IReadOnlyList<QuirkIssue>? Causes = null)
 {
+    // The picker shows a short reason. Keep the specific IDs and fields for the tooltip and errors.
+    public string SummaryKey => Key switch
+    {
+        "HeroClassCatalog_QuirkDefinitions_001" => "QuirkCheck_Definition",
+        "HeroClassCatalog_QuirkDefinitions_002" => "QuirkCheck_Target",
+        "HeroClassCatalog_QuirkDefinitions_004" => "QuirkCheck_Polarity",
+        "HeroClassCatalog_QuirkDefinitions_005" or "HeroClassCatalog_QuirkDefinitions_006" or
+            "HeroClassCatalog_QuirkDefinitions_007" => "QuirkCheck_Buff",
+        "HeroClassCatalog_QuirkDefinitions_008" => "QuirkCheck_Hp",
+        _ => "QuirkCheck_Evolution"
+    };
+
     public override string ToString() => Value == null ? EditorText.Get(Key) :
         EditorText.Format(Key, Value, Causes == null ? SourceId : string.Join(EditorText.Get("Text_FieldSeparator"), Causes));
 }
@@ -256,6 +268,10 @@ public sealed record HeroInitialQuirkDefinition(
 {
     private readonly string _writeStatusReason = WriteStatusReason;
     internal IReadOnlyList<QuirkIssue> ValidationErrors { get; init; } = [];
+    internal string? VerificationKey => ValidationErrors.FirstOrDefault()?.SummaryKey;
+    public string VerificationWarning => VerificationKey is { } key ? EditorText.Get(key) : string.Empty;
+    public bool UnverifiedMaxHp => ValidationErrors.Any(issue =>
+        issue.SummaryKey is "QuirkCheck_Definition" or "QuirkCheck_Buff" or "QuirkCheck_Hp");
     internal string BlockingReason => ValidationErrors.Count == 0
         ? _writeStatusReason : string.Join(EditorText.Get("Text_FieldSeparator"), ValidationErrors);
     public string WriteStatusReason

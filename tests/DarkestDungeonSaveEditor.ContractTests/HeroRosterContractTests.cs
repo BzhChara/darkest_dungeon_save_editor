@@ -129,9 +129,10 @@ internal static partial class ContractSuite
         foreach (var id in new[] { "stage2", "no_timer" })
             Assert((string)Row(view.PositiveQuirks, id).ToolTip == name + "\n" + EditorText.Format("Content_Id", id),
                 "Do not invent a countdown for a final stage or a missing counter.");
-        Assert((string)Row(view.PositiveQuirks, "untranslated").ToolTip == EditorText.Format("Content_Id", "untranslated") &&
+        Assert((string)Row(view.PositiveQuirks, "untranslated").ToolTip ==
+            EditorText.Format("Content_Id", "untranslated") + "\n⚠ " + EditorText.Get("QuirkCheck_Missing") &&
             new[] { pos, neg }.All(row => (string)((MenuItem)row.ContextMenu.Items[2]).Header == EditorText.Get("Roster_Unlock")),
-            "Show an unknown ID once and use the same unlock action for both polarities.");
+            "Show the unknown ID once with its warning and keep the unlock action for both polarities.");
         VerifyRosterQuirkLabels(roster, name);
         var labels = new[] { view.Attributes, view.Resistances }.SelectMany(grid => grid.Children.OfType<Panel>())
             .SelectMany(row => row.Children.OfType<DockPanel>()).Select(cell => cell.Children.OfType<TextBlock>().Last().Text);

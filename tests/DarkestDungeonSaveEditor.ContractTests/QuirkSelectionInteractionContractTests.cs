@@ -195,7 +195,9 @@ internal static partial class ContractSuite
     {
         var state = new ProfileCatalogState(content, "", new Dictionary<string, string?>(), DateTime.UtcNow)
         {
-            Roster = [new RosterEntry("1", "Test", hero.Id, 0, 0, 0, 0, 0, null, "", [], [], [])]
+            Roster = [new RosterEntry("1", "Test", hero.Id, 0, 0, 0, 0, 0, null, "", [], [], []),
+                new RosterEntry("2", "Existing", hero.Id, 0, 0, 0, 0, 0, null, "",
+                    [("ui_missing", false, 3), ("removed_trait", false, null), ("steady", false, null)], [], [])]
         };
         var roster = HeroRoster.Load(new CatalogBuild(), state, catalog, []);
         var original = EditorText.Culture.Name;
@@ -210,7 +212,12 @@ internal static partial class ContractSuite
                 var blocked = catalog.InitialQuirks.Single(q => q.Id == "context_unverified_singleton");
                 using var coach = new QuirkDialogSession(catalog, hero, 0, []);
                 using var sheet = new QuirkDialogSession(new InitialQuirkSelectionDialog(
-                    new(roster, roster.Heroes.Single(), false, null), "Test", []));
+                    new(roster, roster.Heroes.Single(h => h.Id == "1"), false, null), "Test", []));
+                var saved = roster.Heroes.Single(h => h.Id == "2").Quirks.ToDictionary(q => q.Id);
+                Assert(RosterPresentation.QuirkTooltip(saved["ui_missing"]).Contains(EditorText.Get("QuirkCheck_Buff")) &&
+                    RosterPresentation.QuirkTooltip(saved["removed_trait"]).Contains(EditorText.Get("QuirkCheck_Missing")) &&
+                    !RosterPresentation.QuirkTooltip(saved["steady"]).Contains("⚠"),
+                    "Only unverified saved traits need localized tooltip warnings.");
                 foreach (var picker in new[] { coach, sheet })
                 {
                     picker.AssertVisibleOrder("steady", "tough", "context_special", "fragile", "context_roster_limited");
@@ -218,8 +225,11 @@ internal static partial class ContractSuite
                         $"Expected the current compact singleton warning in {language}: {picker.Describe("context_special")}");
                     var reason = picker.Reason(blocked.Id);
                     Assert(!picker.Box(blocked.Id).IsEnabled && reason.Contains(compact) && !reason.Contains(detailed) &&
-                        reason.Contains(EditorText.Format("HeroClassCatalog_QuirkDefinitions_008", "MAXHP_CONDITIONAL")),
-                        $"The blocked row must keep the localized HP error and short singleton warning: {reason}");
+                        reason.Contains(EditorText.Get("QuirkCheck_Hp")) && !reason.Contains("MAXHP_CONDITIONAL") &&
+                        picker.Tooltip(blocked.Id).Contains(EditorText.Format("HeroClassCatalog_QuirkDefinitions_008", "MAXHP_CONDITIONAL")) &&
+                        picker.Reason("ui_missing") == EditorText.Get("QuirkCheck_Buff") && !picker.Box("ui_missing").IsEnabled &&
+                        picker.Tooltip("ui_missing").Contains("ui_no_such_buff"),
+                        $"The blocked row needs a short localized reason and a detailed tooltip: {reason}");
                 }
                 Assert(blocked.WriteStatusReason.Contains(detailed), "Keep full localized details outside the picker.");
                 AssertInitialQuirkSelectionRejected(catalog, hero, [blocked.Id], blocked.WriteStatusReason);
@@ -241,6 +251,7 @@ internal static partial class ContractSuite
         private object Row(string id) => ((IEnumerable)typeof(InitialQuirkSelectionDialog).GetField("_rows", Private)!.GetValue(Window)!)
             .Cast<object>().Single(row => (string)row.GetType().GetProperty("Id")!.GetValue(row)! == id);
         public string Reason(string id) => (string)Row(id).GetType().GetProperty("UnavailableReason")!.GetValue(Row(id))!;
+        public string Tooltip(string id) => (string)Row(id).GetType().GetProperty("RestrictionTooltip")!.GetValue(Row(id))!;
         public string HpSummary(string id) => (string)Row(id).GetType().GetProperty("MaxHpSummary")!.GetValue(Row(id))!;
         public string Describe(string id) => $"{id}: control={Box(id).IsEnabled}, row={Row(id).GetType().GetProperty("IsSelectable")!.GetValue(Row(id))}, reason={Reason(id)}";
         public string Validation => ((TextBlock)Window.FindName("ValidationTextBlock")).Text;

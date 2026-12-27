@@ -5,6 +5,8 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public sealed record RosterQuirk(string Id, BilingualContentName Name, bool? Positive, bool Disease, bool Locked)
 {
+    internal string? VerificationKey { get; init; }
+    public string VerificationWarning => VerificationKey is { } key ? EditorText.Get(key) : string.Empty;
     public int? EvolutionRemaining { get; internal init; }
     public HeroQuirkEvolutionDurationType? EvolutionDurationType { get; internal init; }
 }
@@ -215,7 +217,10 @@ public sealed class HeroRoster
                 else missingData = true;
                 quirks.Add(new(id, trait?.LocalizedName ?? BilingualContentName.Empty,
                     trait?.IsPositive, trait?.IsDisease == true, locked)
-                    { EvolutionRemaining = remaining, EvolutionDurationType = trait?.Evolution?.DurationType });
+                    {
+                        EvolutionRemaining = remaining, EvolutionDurationType = trait?.Evolution?.DurationType,
+                        VerificationKey = trait is null ? "QuirkCheck_Missing" : trait.VerificationKey
+                    });
             }
             var trinketModifiers = new List<RosterModifier>();
             var members = new Dictionary<uint, HashSet<uint>>();

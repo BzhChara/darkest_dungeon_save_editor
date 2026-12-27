@@ -27,11 +27,12 @@ internal static partial class ContractSuite
                 codec, Path.Combine(root, "resolve"));
             ActiveContentResolver.RequireResolvedSources(content);
             native = QuestBoardEditCatalog.Load(content);
-            Assert(native.Templates.Count > 0, "Native catalog must contain actual quest templates.");
+            var candidates = native.Templates.Where(item => item.UnavailableReason.Length == 0).ToArray();
+            Assert(candidates.Length > 0, "Native catalog must contain selectable quest templates.");
             File.WriteAllText(Path.Combine(root, "native-catalog.json"), JsonSerializer.Serialize(native, new JsonSerializerOptions { WriteIndented = true }));
-            var unresolved = native.Templates.Where(item => item.Quest.Category is null).Select(item => item.Quest.Id + ":" + item.Quest.Type).ToArray();
+            var unresolved = candidates.Where(item => item.Quest.Category is null).Select(item => item.Quest.Id + ":" + item.Quest.Type).ToArray();
             Assert(unresolved.Length == 0, "Review unclassified installed templates: " + string.Join(", ", unresolved));
-            foreach (var group in native.Templates.GroupBy(item => (item.Quest.Type, item.Quest.Category)))
+            foreach (var group in candidates.GroupBy(item => (item.Quest.Type, item.Quest.Category)))
                 Console.WriteLine($"{group.Key.Type} -> {group.Key.Category}: {group.Count()}");
             Assert(ProfileFilesHash(nativeProfile).OrderBy(pair => pair.Key).SequenceEqual(hashes.OrderBy(pair => pair.Key)),
                 "Reading classifications must leave the original profile unchanged.");
@@ -130,8 +131,10 @@ internal static partial class ContractSuite
         }
         Assert(snapshot.Quests[^1].Category is null && document.ToJsonString() == before,
             "Unresolved display has no invented classification; reading must not mutate any saved quest.");
-        return new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
-            quest.Id == "unresolved" ? "Unresolved fixture goal" : "")).ToArray(), snapshot.ImagePaths, snapshot.Issues)
+        var unavailable = snapshot.Quests[0] with { Id = "excluded", Difficulty = 7 };
+        return new([.. snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
+            quest.Id == "unresolved" ? "Unresolved fixture goal" : "")),
+            new("excluded", unavailable, "Unresolved reward")], snapshot.ImagePaths, snapshot.Issues)
         { Regions = snapshot.Regions };
     }
 
@@ -168,13 +171,15 @@ internal static partial class ContractSuite
                 {
                     var menu = board.CreateTaskMenu(region.Key, null);
                     var groups = ((MenuItem)menu.Items[0]).Items.OfType<MenuItem>().ToArray();
-                    Assert(groups.Length > 0, "Each populated region must expose picker menus.");
-                    var expected = region.GroupBy(item => (item.Quest.Category, Native: item.Quest.Category is null ? item.Quest.Type : "")).ToArray();
+                    var available = region.Where(item => item.UnavailableReason.Length == 0).ToArray();
+                    Assert(((MenuItem)menu.Items[0]).IsEnabled == (available.Length > 0),
+                        "Creation requires at least one verified template.");
+                    var expected = available.GroupBy(item => (item.Quest.Category, Native: item.Quest.Category is null ? item.Quest.Type : "")).ToArray();
                     Assert(groups.Length == expected.Length, "A region has one menu per semantic group, not per Mod type.");
                     foreach (var group in groups)
                     {
                         var category = group.Tag as QuestBoardCategory?;
-                        var expectedRows = region.Where(item => category is not null ? item.Quest.Category == category :
+                        var expectedRows = available.Where(item => category is not null ? item.Quest.Category == category :
                             item.Quest.Category is null && ((string)group.Header).StartsWith(item.Quest.Type + " (", StringComparison.Ordinal)).ToArray();
                         Assert((string)group.Header == (category is { } known ? QuestBoardPreviewData.CategoryName(known) : expectedRows[0].Quest.Type) + $" ({expectedRows.Length})",
                             "The category's displayed count includes every compatible template.");
@@ -193,7 +198,9 @@ internal static partial class ContractSuite
                                 var confirm = (Button)dialog.FindName("ConfirmButton");
                                 var peer = new DataGridAutomationPeer(grid);
                                 var seen = new HashSet<string>();
-                                foreach (var level in expectedRows.Select(item => item.Quest.Difficulty).Distinct())
+                                var expectedLevels = expectedRows.Select(item => item.Quest.Difficulty).Distinct().ToArray();
+                                Assert(levels.Items.Count == expectedLevels.Length, "Excluded templates must not add difficulty options.");
+                                foreach (var level in expectedLevels)
                                 {
                                     levels.SelectedValue = level;
                                     foreach (var row in grid.Items.Cast<QuestBoardPreviewDialog.Row>())
@@ -208,8 +215,7 @@ internal static partial class ContractSuite
                                 filter.Text = "no-such-task-filter";
                                 Assert(grid.Items.Count == 0 && !confirm.IsEnabled, "Empty filters disable selection.");
                                 filter.Text = "";
-                                var target = expectedRows.FirstOrDefault(item => item.UnavailableReason.Length == 0);
-                                if (target is null) { dialog.Close(); return; }
+                                var target = expectedRows.First();
                                 levels.SelectedValue = target.Quest.Difficulty;
                                 grid.SelectedItem = grid.Items.Cast<QuestBoardPreviewDialog.Row>().Single(row => row.Template.Key == target.Key);
                                 Assert(confirm.IsEnabled, "Known Mod goals remain available after regrouping.");

@@ -113,13 +113,13 @@ internal sealed partial class TownEventInitializer
             var display = new JsonObject();
             display["id"] = Text(entry.Definition, "id");
             display["is_plot_quest"] = isPlotQuest;
-            // Invalid definitions stay inspectable, but these display fallbacks
-            // are never used by the initializer or written to a save.
             display["type"] = ReadDefinitionId(template["type"]) ?? "";
             display["dungeon"] = ReadDefinitionId(template["dungeon"]) ?? "";
             display["difficulty"] = JsonSupport.ReadInt(template, "difficulty") ?? 0;
             display["length"] = JsonSupport.ReadInt(template, "length") ?? 0;
-            display["goal_ids"] = StringArray((template["goal_ids"] as JsonArray ?? []).Select(ReadDefinitionId).OfType<string>());
+            // Rejected candidates already have a reason. Only build objective text for selectable templates.
+            display["goal_ids"] = errors.ContainsKey(entry.Key) ? new JsonArray()
+                : StringArray((template["goal_ids"] as JsonArray ?? []).Select(ReadDefinitionId).OfType<string>());
             // Rewards are rolled only in a guarded preview, never while browsing.
             display["completion_reward"] = new JsonObject();
             board[entry.Key] = display;
@@ -127,9 +127,11 @@ internal sealed partial class TownEventInitializer
         var document = new JsonObject { ["base_root"] = new JsonObject { ["quests"] = board } };
         var snapshot = QuestBoardSnapshotReader.ReadData(content, document, "", null, resources, _rewardDefinitions);
         if (resources is null) snapshot = QuestBoardArtwork.Refresh(content.Sources, snapshot, null).Board;
-        return new(snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
-            errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray(), snapshot.ImagePaths,
-            snapshot.Issues.Concat(_questIssues).ToArray())
+        var entries = snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
+            errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray();
+        var excluded = entries.Where(item => item.UnavailableReason.Length > 0)
+            .Select(item => EditorText.Format("QuestBoard_ExcludedTemplate", item.Quest.Id, item.UnavailableReason));
+        return new(entries, snapshot.ImagePaths, snapshot.Issues.Concat(_questIssues).Concat(excluded).ToArray())
         { Regions = snapshot.Regions };
     }
 

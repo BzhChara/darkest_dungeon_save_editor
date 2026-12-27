@@ -18,8 +18,10 @@ public partial class QuestBoardPreview
         return _assets.SetResolvedImages(images, invalidateCache);
     }
 
+    // Region menus, category counts and both pickers must use the same set.
     private QuestBoardTemplate[] EditChoices(string regionId) =>
-        _editCatalog?.Templates.Where(item => item.Quest.Dungeon == regionId).ToArray() ?? [];
+        _editCatalog?.Templates.Where(item => item.Quest.Dungeon == regionId && item.UnavailableReason.Length == 0)
+            .ToArray() ?? [];
 
     internal void SynchronizeProfile(QuestBoardSnapshot? snapshot, QuestBoardEditCatalog? catalog, bool contentChanged)
     {
