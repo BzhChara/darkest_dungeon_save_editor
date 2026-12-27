@@ -30,7 +30,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         if (!File.Exists(mapPath) || !File.Exists(raidPath))
         {
             throw new FileNotFoundException(
-                "The selected profile does not currently contain both persist.map.json and persist.raid.json.");
+                EditorText.Get("MapLog_Pair"));
         }
 
         var temporaryDirectory = Path.Combine(
@@ -51,7 +51,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             if (!ComputeSha256(mapPath).Equals(mapSha256, StringComparison.OrdinalIgnoreCase) ||
                 !ComputeSha256(raidPath).Equals(raidSha256, StringComparison.OrdinalIgnoreCase))
             {
-                throw new IOException("Map or raid save changed while the paired snapshot was being captured.");
+                throw new IOException(EditorText.Get("MapLog_PairChanged"));
             }
             var decodedMapPath = Path.Combine(temporaryDirectory, MapFileName);
             var decodedRaidPath = Path.Combine(temporaryDirectory, RaidFileName);
@@ -104,7 +104,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         var raidInstance = raidRoot["raid_instance"] as JsonObject;
         if (raidInstance is null)
         {
-            AddStructuralIssue("The raid save has no raid_instance object.");
+            AddStructuralIssue(EditorText.Get("MapLog_Instance"));
         }
 
         var areaHashes = new Dictionary<int, string>();
@@ -113,7 +113,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         {
             if (staticAreaEntry.Value is not JsonObject staticArea)
             {
-                AddStructuralIssue($"Static map area {staticAreaEntry.Key} is not an object.");
+                AddStructuralIssue(EditorText.Format("MapLog_Area", staticAreaEntry.Key));
                 continue;
             }
 
@@ -121,23 +121,23 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             var areaHash = ReadInt(staticArea, "id", 0);
             if (areaHash == 0)
             {
-                AddStructuralIssue($"Static map area {areaId} has no valid id hash.");
+                AddStructuralIssue(EditorText.Format("MapLog_Id", areaId));
             }
             else if (!areaHashes.TryAdd(areaHash, areaId))
             {
                 AddStructuralIssue(
-                    $"Map area hash {areaHash} is shared by {areaHashes[areaHash]} and {areaId}.");
+                    EditorText.Format("MapLog_AreaHash", areaHash, areaHashes[areaHash], areaId));
             }
 
             var areaKind = ResolveAreaKind(areaId, ReadInt(staticArea, "kind", -1));
             if (areaKind == BattleMapAreaKind.Unknown)
             {
-                AddStructuralIssue($"Static map area {areaId} has an unknown kind.");
+                AddStructuralIssue(EditorText.Format("MapLog_Kind", areaId));
             }
             var dynamicArea = dynamicAreas[areaId] as JsonObject;
             if (dynamicArea is null)
             {
-                AddStructuralIssue($"Dynamic map area {areaId} is missing.");
+                AddStructuralIssue(EditorText.Format("MapLog_NoArea", areaId));
             }
 
             var rawAreaKnowledge = ReadInt(dynamicArea, "knowledge", 0);
@@ -145,7 +145,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             var dynamicTiles = dynamicArea?["tiles"] as JsonObject;
             if (staticTiles is null)
             {
-                AddStructuralIssue($"Static map area {areaId} has no tiles object.");
+                AddStructuralIssue(EditorText.Format("MapLog_NoTiles", areaId));
                 continue;
             }
 
@@ -155,7 +155,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
                 if (staticTileEntry.Value is not JsonObject staticTile)
                 {
                     AddStructuralIssue(
-                        $"Static map tile {areaId}.{staticTileEntry.Key} is not an object.");
+                        EditorText.Format("MapLog_Tile", areaId, staticTileEntry.Key));
                     continue;
                 }
 
@@ -163,7 +163,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
                 if (position.Count < 2)
                 {
                     AddStructuralIssue(
-                        $"Static map tile {areaId}.{staticTileEntry.Key} has no two-value mappos.");
+                        EditorText.Format("MapLog_TilePosition", areaId, staticTileEntry.Key));
                     continue;
                 }
 
@@ -171,7 +171,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
                 if (dynamicTile is null)
                 {
                     AddStructuralIssue(
-                        $"Dynamic map tile {areaId}.{staticTileEntry.Key} is missing.");
+                        EditorText.Format("MapLog_NoTile", areaId, staticTileEntry.Key));
                 }
 
                 var rawKnowledge = ReadInt(dynamicTile, "knowledge", rawAreaKnowledge);
@@ -198,7 +198,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             if (dynamicTiles is not null && dynamicTiles.Count != tiles.Count)
             {
                 AddStructuralIssue(
-                    $"Map area {areaId} has {tiles.Count} readable static tiles and {dynamicTiles.Count} dynamic tiles.");
+                    EditorText.Format("MapLog_Counts", areaId, tiles.Count, dynamicTiles.Count));
             }
 
             areas.Add(new BattleMapAreaSnapshot(
@@ -223,21 +223,20 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             issues);
         if (!partyAreaHash.HasValue || partyAreaHash.Value == 0 || partyAreaId is null)
         {
-            AddStructuralIssue("The raid party area does not belong to the captured map topology.");
+            AddStructuralIssue(EditorText.Get("MapLog_PartyArea"));
         }
         if (!partyTileIndex.HasValue)
         {
-            AddStructuralIssue("The raid party tile does not belong to the captured party area.");
+            AddStructuralIssue(EditorText.Get("MapLog_PartyTile"));
         }
         if (areas.Count == 0 || areas.All(area => area.Tiles.Count == 0))
         {
-            AddStructuralIssue("The captured map has no readable topology.");
+            AddStructuralIssue(EditorText.Get("MapLog_NoMap"));
         }
         if (structuralIssues.Count > 0)
         {
             throw new InvalidDataException(
-                "The map and raid snapshot is incomplete or inconsistent: " +
-                string.Join(" | ", structuralIssues.Distinct(StringComparer.Ordinal)));
+                EditorText.Format("MapLog_Inconsistent", string.Join(" | ", structuralIssues.Distinct(StringComparer.Ordinal))));
         }
 
         return new BattleMapSnapshot(
@@ -278,7 +277,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
     {
         if (partyAreaId is null || !savedAreaTile.HasValue)
         {
-            issues.Add("The raid party location could not be resolved to a map tile.");
+            issues.Add(EditorText.Get("MapLog_Party"));
             return null;
         }
 
@@ -286,7 +285,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
             candidate.AreaId.Equals(partyAreaId, StringComparison.Ordinal));
         if (area is null || area.Tiles.Count == 0)
         {
-            issues.Add($"The raid party area {partyAreaId} has no readable map tiles.");
+            issues.Add(EditorText.Format("MapLog_PartyEmpty", partyAreaId));
             return null;
         }
 
@@ -303,7 +302,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         if (savedAreaTile.Value < 0 || savedAreaTile.Value >= area.Tiles.Count)
         {
             issues.Add(
-                $"The raid party reports areatile={savedAreaTile.Value} in {partyAreaId}, outside its tile count.");
+                EditorText.Format("MapLog_OutOfRange", savedAreaTile.Value, partyAreaId));
             return null;
         }
 
@@ -391,7 +390,7 @@ public sealed class BattleMapSnapshotReader(DsonSaveCodec codec)
         if (!sourceHashBefore.Equals(copyHash, StringComparison.OrdinalIgnoreCase) ||
             !sourceHashAfter.Equals(copyHash, StringComparison.OrdinalIgnoreCase))
         {
-            throw new IOException($"Save file changed while it was being copied: {sourcePath}");
+            throw new IOException(EditorText.Format("MapLog_CopyChanged", sourcePath));
         }
 
         return copyHash;

@@ -23,7 +23,7 @@ internal static class QuestCompletionSaveEditor
             // Other quests can contain ill-formed escaped strings. Only a
             // selected goal can block this edit.
             try { return ReadFields(node); }
-            catch (InvalidOperationException error) { return new("", "", null, 0, "", "", error.Message); }
+            catch (InvalidOperationException error) { return new("", "", null, 0, "", "", EditorText.JsonReadError(error)); }
         }
 
         private static Goal ReadFields(JsonElement node)
@@ -32,7 +32,8 @@ internal static class QuestCompletionSaveEditor
             var type = NativeJsonReader.ReadCString(node, "type");
             NativeJsonReader.TryGetProperty(node, "data", out var data);
             var target = QuestBoardSnapshotReader.ReadGoalTarget(id, type, data);
-            return new(id, type, target.Count, target.Percentage, target.ItemType, target.ItemId, target.ItemError);
+            if (target.DefinitionIssue is { } issue) return new("", "", null, 0, "", "", issue.Message);
+            return new(id, type, target.Count, target.Percentage, target.ItemType, target.ItemId, target.ItemIssue?.Message);
         }
 
         internal int RequireAmount() => Amount ?? throw new InvalidDataException(EditorText.Format("QuestBoard_InvalidGoalAmount", Id));

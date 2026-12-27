@@ -2379,7 +2379,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Curios.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Curios_003">
-    <value>Native map resource hash collision: {0}</value>
+    <value>Map resource hash collision: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Curios.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_PropLibrary_001">
@@ -2435,7 +2435,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_002">
-    <value>Native hash collision in map resources: {0}</value>
+    <value>Map resource hash collision: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_003">
@@ -5356,8 +5356,37 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Trinket_ListHeroes" xml:space="preserve"><value>Could not list the hero classes required by trinkets in '{0}'. {1}</value></data>
   <data name="Trinket_HeroSources" xml:space="preserve"><value>The hero class list is incomplete. Some trinket requirements could not be verified.</value></data>
   <data name="Trinket_StorageExceeded" xml:space="preserve"><value>Adding {0} trinket(s) would exceed the active storage capacity: {1} + {0} &gt; {2}.</value></data>
+  <data name="MapLog_TrapRead" xml:space="preserve"><value>Could not read trap effects from '{0}'. {1}</value></data>
+  <data name="MapLog_TrapCurio" xml:space="preserve"><value>Could not verify which traps and curios were loaded. {0}</value></data>
+  <data name="MapLog_TrapConflict" xml:space="preserve"><value>Multiple trap IDs have the same hash.</value></data>
+  <data name="MapLog_TrapEffects" xml:space="preserve"><value>Invalid effect list for trap '{0}'.</value></data>
+  <data name="MapLog_PropConflict" xml:space="preserve"><value>Room objects with conflicting hashes ({0}): {1}</value></data>
   <data name="Save_MissingObject" xml:space="preserve"><value>Required save object is missing: {0}</value></data>
   <data name="Save_ExpectedObject" xml:space="preserve"><value>Expected a JSON object: {0}</value></data>
+  <data name="QuestLog_MissingField" xml:space="preserve"><value>Quest field '{0}' is missing.</value></data>
+  <data name="QuestLog_Integer" xml:space="preserve"><value>Quest field '{0}' is not an integer.</value></data>
+  <data name="QuestLog_Array" xml:space="preserve"><value>Quest field '{0}' is not an array.</value></data>
+  <data name="QuestLog_Entry" xml:space="preserve"><value>Invalid quest {0} entry.</value></data>
+  <data name="MapLog_Pair" xml:space="preserve"><value>The selected profile does not currently contain both persist.map.json and persist.raid.json.</value></data>
+  <data name="MapLog_PairChanged" xml:space="preserve"><value>Map or raid save changed while the paired snapshot was being captured.</value></data>
+  <data name="MapLog_Instance" xml:space="preserve"><value>The raid save has no raid_instance object.</value></data>
+  <data name="MapLog_Area" xml:space="preserve"><value>Static map area {0} is not an object.</value></data>
+  <data name="MapLog_Id" xml:space="preserve"><value>Static map area {0} has no valid id hash.</value></data>
+  <data name="MapLog_AreaHash" xml:space="preserve"><value>Map area hash {0} is shared by {1} and {2}.</value></data>
+  <data name="MapLog_Kind" xml:space="preserve"><value>Static map area {0} has an unknown kind.</value></data>
+  <data name="MapLog_NoArea" xml:space="preserve"><value>Dynamic map area {0} is missing.</value></data>
+  <data name="MapLog_NoTiles" xml:space="preserve"><value>Static map area {0} has no tiles object.</value></data>
+  <data name="MapLog_Tile" xml:space="preserve"><value>Static map tile {0}.{1} is not an object.</value></data>
+  <data name="MapLog_TilePosition" xml:space="preserve"><value>Static map tile {0}.{1} has no two-value mappos.</value></data>
+  <data name="MapLog_NoTile" xml:space="preserve"><value>Dynamic map tile {0}.{1} is missing.</value></data>
+  <data name="MapLog_Counts" xml:space="preserve"><value>Map area {0} has {1} readable static tiles and {2} dynamic tiles.</value></data>
+  <data name="MapLog_PartyArea" xml:space="preserve"><value>The raid party area does not belong to the captured map topology.</value></data>
+  <data name="MapLog_PartyTile" xml:space="preserve"><value>The raid party tile does not belong to the captured party area.</value></data>
+  <data name="MapLog_NoMap" xml:space="preserve"><value>The captured map has no readable topology.</value></data>
+  <data name="MapLog_Party" xml:space="preserve"><value>The raid party location could not be resolved to a map tile.</value></data>
+  <data name="MapLog_PartyEmpty" xml:space="preserve"><value>The raid party area {0} has no readable map tiles.</value></data>
+  <data name="MapLog_OutOfRange" xml:space="preserve"><value>The raid party reports areatile={0} in {1}, outside its tile count.</value></data>
+  <data name="MapLog_Inconsistent" xml:space="preserve"><value>The map and raid snapshot is incomplete or inconsistent: {0}</value></data>
   <data name="ItemUsage_FileRead" xml:space="preserve"><value>Could not read the item reference file '{0}'. {1}</value></data>
   <data name="Encounter_BossRead" xml:space="preserve"><value>Could not read the monster definition in '{0}' to identify bosses. {1}</value></data>
   <data name="ItemUsage_ListEffects" xml:space="preserve"><value>Could not scan '{0}' for loot effects. {1}</value></data>
@@ -5368,7 +5397,12 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Discovery_MissingSource" xml:space="preserve"><value>Content folder not found: {0}</value></data>
   <data name="Discovery_OutsideSource" xml:space="preserve"><value>Skipped a path outside the content folder: {0}</value></data>
   <data name="Discovery_AmbiguousFile" xml:space="preserve"><value>Skipped '{0}' because several files have the same priority: {1}</value></data>
+  <data name="MapLog_PropDefaults" xml:space="preserve"><value>The default room prop settings in '{0}' are invalid.</value></data>
+  <data name="MapLog_PropRecords" xml:space="preserve"><value>The room prop list in '{0}' is invalid.</value></data>
+  <data name="QuestLog_SaveEntry" xml:space="preserve"><value>Invalid saved quest entry '{0}'.</value></data>
+  <data name="MapLog_CopyChanged" xml:space="preserve"><value>Save file changed while it was being copied: {0}</value></data>
   <data name="SaveLog_EntryIndex" xml:space="preserve"><value>Invalid save entry index: {0}.</value></data>
   <data name="Language_InvalidPreference" xml:space="preserve"><value>The language setting in language.json is missing or unsupported.</value></data>
+  <data name="QuestBoard_InvalidGoalText" xml:space="preserve"><value>Quest objective {0} contains text with invalid encoding.</value></data>
   <data name="Resource_FileInUsePath" xml:space="preserve"><value>The file '{0}' is in use.</value></data>
 </root>

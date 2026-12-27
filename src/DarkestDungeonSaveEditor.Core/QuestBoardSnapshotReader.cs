@@ -26,7 +26,7 @@ public static partial class QuestBoardSnapshotReader
         var issues = new List<string>();
         var board = JsonSupport.RequireObject(document, "base_root", "quests");
         var entries = board.Select(pair => (Key: pair.Key, Value: pair.Value as JsonObject
-            ?? throw new InvalidDataException($"Invalid quest entry: {pair.Key}."))).ToArray();
+            ?? throw new InvalidDataException(EditorText.Format("QuestLog_SaveEntry", pair.Key)))).ToArray();
         var cache = shared ?? new ResourceCache();
         var resourceIssues = cache.Issues.ToList();
         var resources = new QuestBoardResources(content, resourceIssues);
@@ -137,14 +137,14 @@ public static partial class QuestBoardSnapshotReader
             RequiredText(quest, "dungeon") }.Concat(SavedStrings(quest, "goal_ids")));
 
     private static string RequiredText(JsonObject node, string name) => node[name]?.GetValue<string>()
-        ?? throw new InvalidDataException($"Quest field '{name}' is missing.");
+        ?? throw new InvalidDataException(EditorText.Format("QuestLog_MissingField", name));
     private static int RequiredInt(JsonObject node, string name) => JsonSupport.ReadInt(node, name)
-        ?? throw new InvalidDataException($"Quest field '{name}' is not an integer.");
+        ?? throw new InvalidDataException(EditorText.Format("QuestLog_Integer", name));
     private static bool RequiredBool(JsonObject node, string name) => node[name]?.GetValue<bool>()
-        ?? throw new InvalidDataException($"Quest field '{name}' is missing.");
+        ?? throw new InvalidDataException(EditorText.Format("QuestLog_MissingField", name));
     private static string[] SavedStrings(JsonObject node, string name) => node[name] is JsonArray list
-        ? list.Select(value => value?.GetValue<string>() ?? throw new InvalidDataException($"Invalid quest {name} entry.")).ToArray()
-        : throw new InvalidDataException($"Quest field '{name}' is not an array.");
+        ? list.Select(value => value?.GetValue<string>() ?? throw new InvalidDataException(EditorText.Format("QuestLog_Entry", name))).ToArray()
+        : throw new InvalidDataException(EditorText.Format("QuestLog_Array", name));
     private static uint HashSaved(string id) => NativeInventoryIdentity.HashSavedField(id);
     private static string Text(JsonElement node, string name) => NativeJsonReader.ReadCString(node, name);
     private static JsonElement Child(JsonElement node, string name) => NativeJsonReader.TryGetProperty(node, name, out var child) ? child : default;

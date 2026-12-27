@@ -55,30 +55,36 @@ public static partial class QuestBoardSnapshotReader
 
     private static bool SupportsPercentage(string type) => type is "explore_room" or "battle_room" or "battle";
 
+    // A board can start using a cached goal after a language switch.
+    internal sealed record GoalIssue(string Key, string Id)
+    {
+        internal string Message => EditorText.Format(Key, Id);
+    }
+
     internal readonly record struct GoalTarget(int? Count, float Percentage,
-        string ItemType = "", string ItemId = "", string? ItemError = null);
+        string ItemType = "", string ItemId = "", GoalIssue? DefinitionIssue = null, GoalIssue? ItemIssue = null);
 
     internal static GoalTarget ReadGoalTarget(string id, string type, JsonElement data)
     {
-        if (string.IsNullOrWhiteSpace(type))
-            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalType", id));
+        GoalTarget Invalid(string key) => new(null, 0, DefinitionIssue: new(key, id));
+        if (string.IsNullOrWhiteSpace(type)) return Invalid("QuestBoard_InvalidGoalType");
         var usesPercentage = SupportsPercentage(type);
         if (!usesPercentage && type is not ("kill_monster" or "activate" or "encounter_monster"
             or "deaths_door" or "trait_applied" or "gather")) return new(null, 0);
 
         var item = Child(data, "item");
         if (type == "gather" && item.ValueKind != JsonValueKind.Object)
-            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalItem", id));
+            return Invalid("QuestBoard_InvalidGoalItem");
         var count = 0;
         var hasCount = NativeJsonReader.TryGetProperty(type == "gather" ? item : data, "amount", out var value);
         if ((!hasCount && !usesPercentage) ||
             (hasCount && (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out count) || count < 0)))
-            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalAmount", id));
+            return Invalid("QuestBoard_InvalidGoalAmount");
         if (type == "gather")
         {
             var itemType = Text(item, "type");
             if (string.IsNullOrWhiteSpace(itemType) || Child(item, "id").ValueKind != JsonValueKind.String)
-                throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalItem", id));
+                return Invalid("QuestBoard_InvalidGoalItem");
             var itemId = Text(item, "id");
             // Item::LoadFromJsonValue copies each field into a 64-byte C buffer.
             // A split UTF-8 character must not turn into a different, shorter ID.
@@ -90,7 +96,7 @@ public static partial class QuestBoardSnapshotReader
             }
             catch (System.Text.DecoderFallbackException)
             {
-                return new(count, 0, ItemError: EditorText.Format("QuestBoard_TruncatedGoalItem", id));
+                return new(count, 0, ItemIssue: new("QuestBoard_TruncatedGoalItem", id));
             }
         }
 
@@ -98,7 +104,7 @@ public static partial class QuestBoardSnapshotReader
         // multiplies by the room/battle percentage (0x140583BDE, 0x140584399).
         var percentage = NativeJsonReader.ReadFloat(data, "percentage") ?? 0;
         if (usesPercentage && count == 0 && percentage is not (> 0 and <= 1))
-            throw new InvalidOperationException(EditorText.Format("QuestBoard_InvalidGoalPercentage", id));
+            return Invalid("QuestBoard_InvalidGoalPercentage");
         return new(count, (float)percentage);
     }
 
@@ -166,9 +172,11 @@ public static partial class QuestBoardSnapshotReader
 
     internal sealed record BoardGoal(string Type, double Amount, double Percentage, string ItemType, string ItemId, string Curio,
         string[] Monsters, bool HasQuestItem, int Firewood, bool RandomSurvival,
-        string? DefinitionError = null, string? ItemError = null)
+        GoalIssue? DefinitionIssue = null, GoalIssue? ItemIssue = null)
     {
-        public string? Error => DefinitionError ?? ItemError;
+        internal static BoardGoal Invalid(GoalIssue issue) => new("", 0, 0, "", "", "", [], false, 0, false, issue);
+        public string? DefinitionError => DefinitionIssue?.Message;
+        public string? Error => DefinitionError ?? ItemIssue?.Message;
     }
     internal sealed record PlotDefinition(string Dungeon, bool DisableFirewood, int Firewood);
 
@@ -317,7 +325,7 @@ public static partial class QuestBoardSnapshotReader
         internal static BoardGoal ReadBoardGoal(JsonElement goal)
         {
             try { return ReadBoardFields(goal); }
-            catch (InvalidOperationException error) { return new("", 0, 0, "", "", "", [], false, 0, false, error.Message); }
+            catch (InvalidOperationException) { return BoardGoal.Invalid(new("QuestBoard_InvalidGoalText", DefinitionId(goal))); }
         }
 
         private static BoardGoal ReadBoardFields(JsonElement goal)
@@ -325,24 +333,28 @@ public static partial class QuestBoardSnapshotReader
             var type = DefinitionId(goal, "type");
             var data = Child(goal, "data");
             var target = ReadGoalTarget(DefinitionId(goal), type, data);
+            if (target.DefinitionIssue is { } issue) return BoardGoal.Invalid(issue);
             var amount = target.Count ?? NativeJsonReader.ReadFloat(data, "amount") ?? 0;
             var starting = NativeJsonReader.Array(goal, "starting_items");
             string[] monsters = [];
             if (NativeJsonReader.TryGetProperty(data, "monster_class_ids", out var ids))
             {
-                InvalidOperationException InvalidIds() => new(EditorText.Format("QuestBoard_InvalidMonsterIds", DefinitionId(goal)));
-                if (ids.ValueKind != JsonValueKind.Array) throw InvalidIds();
-                monsters = ids.EnumerateArray().Select(value =>
+                BoardGoal InvalidIds() => BoardGoal.Invalid(new("QuestBoard_InvalidMonsterIds", DefinitionId(goal)));
+                if (ids.ValueKind != JsonValueKind.Array) return InvalidIds();
+                monsters = new string[ids.GetArrayLength()];
+                var index = 0;
+                foreach (var value in ids.EnumerateArray())
                 {
-                    if (value.ValueKind != JsonValueKind.String) throw InvalidIds();
+                    if (value.ValueKind != JsonValueKind.String) return InvalidIds();
                     var id = NativeJsonReader.CString(value.GetString()!);
-                    return string.IsNullOrWhiteSpace(id) ? throw InvalidIds() : id;
-                }).ToArray();
+                    if (string.IsNullOrWhiteSpace(id)) return InvalidIds();
+                    monsters[index++] = id;
+                }
             }
             return new(type, amount, target.Percentage,
                 target.ItemType, target.ItemId, Text(data, "curio_name"), monsters,
                 starting.Any(entry => HashSaved(Text(entry, "type")) == NativeResourceIdentity.HashCString("quest_item") && ItemAmount(entry) > 0),
-                ExtraFirewood(starting), type == "survival" && ItemAmount(data) == 0, ItemError: target.ItemError);
+                ExtraFirewood(starting), type == "survival" && ItemAmount(data) == 0, ItemIssue: target.ItemIssue);
         }
 
         internal Dictionary<uint, PlotDefinition> ReadPlots()

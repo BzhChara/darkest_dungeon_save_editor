@@ -2379,7 +2379,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Curios.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Curios_003">
-    <value>地图资源原生 hash collision：{0}</value>
+    <value>地图资源的哈希冲突：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Curios.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_PropLibrary_001">
@@ -2435,7 +2435,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_002">
-    <value>地图资源存在原生 hash collision：{0}</value>
+    <value>地图资源的哈希冲突：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.Resources.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_Resources_003">
@@ -5356,8 +5356,37 @@
   <data name="Trinket_ListHeroes" xml:space="preserve"><value>无法在「{0}」中查找饰品所需的英雄职业。{1}</value></data>
   <data name="Trinket_HeroSources" xml:space="preserve"><value>英雄职业列表不完整，无法确认部分饰品所需的职业是否存在。</value></data>
   <data name="Trinket_StorageExceeded" xml:space="preserve"><value>新增 {0} 件饰品将超出仓库容量（{1} + {0} &gt; {2}）。</value></data>
+  <data name="MapLog_TrapRead" xml:space="preserve"><value>无法读取陷阱效果文件「{0}」。{1}</value></data>
+  <data name="MapLog_TrapCurio" xml:space="preserve"><value>无法确认已加载的陷阱和奇物。{0}</value></data>
+  <data name="MapLog_TrapConflict" xml:space="preserve"><value>多个陷阱的标识哈希冲突。</value></data>
+  <data name="MapLog_TrapEffects" xml:space="preserve"><value>陷阱「{0}」的效果列表无效。</value></data>
+  <data name="MapLog_PropConflict" xml:space="preserve"><value>以下房间物件的哈希冲突（{0}）：{1}。</value></data>
   <data name="Save_MissingObject" xml:space="preserve"><value>存档缺少必要的对象「{0}」。</value></data>
   <data name="Save_ExpectedObject" xml:space="preserve"><value>「{0}」的 JSON 根节点应为对象。</value></data>
+  <data name="QuestLog_MissingField" xml:space="preserve"><value>任务缺少字段「{0}」。</value></data>
+  <data name="QuestLog_Integer" xml:space="preserve"><value>任务字段「{0}」应为整数。</value></data>
+  <data name="QuestLog_Array" xml:space="preserve"><value>任务字段「{0}」应为数组。</value></data>
+  <data name="QuestLog_Entry" xml:space="preserve"><value>任务字段「{0}」中有无效条目。</value></data>
+  <data name="MapLog_Pair" xml:space="preserve"><value>当前存档缺少 persist.map.json 或 persist.raid.json。</value></data>
+  <data name="MapLog_PairChanged" xml:space="preserve"><value>读取过程中地图或远征存档发生了变化。</value></data>
+  <data name="MapLog_Instance" xml:space="preserve"><value>远征存档缺少 raid_instance 对象。</value></data>
+  <data name="MapLog_Area" xml:space="preserve"><value>静态地图区域「{0}」应为对象。</value></data>
+  <data name="MapLog_Id" xml:space="preserve"><value>静态地图区域「{0}」的 ID 哈希无效。</value></data>
+  <data name="MapLog_AreaHash" xml:space="preserve"><value>地图区域「{1}」和「{2}」的哈希相同（{0}）。</value></data>
+  <data name="MapLog_Kind" xml:space="preserve"><value>无法识别静态地图区域「{0}」的类型。</value></data>
+  <data name="MapLog_NoArea" xml:space="preserve"><value>缺少动态地图区域「{0}」。</value></data>
+  <data name="MapLog_NoTiles" xml:space="preserve"><value>静态地图区域「{0}」缺少 tiles 对象。</value></data>
+  <data name="MapLog_Tile" xml:space="preserve"><value>静态地图格子「{0}.{1}」应为对象。</value></data>
+  <data name="MapLog_TilePosition" xml:space="preserve"><value>静态地图格子「{0}.{1}」缺少包含两个坐标的 mappos。</value></data>
+  <data name="MapLog_NoTile" xml:space="preserve"><value>缺少动态地图格子「{0}.{1}」。</value></data>
+  <data name="MapLog_Counts" xml:space="preserve"><value>地图区域「{0}」中有 {1} 个可读取的静态格子和 {2} 个动态格子。</value></data>
+  <data name="MapLog_PartyArea" xml:space="preserve"><value>当前地图中找不到远征队所在的区域。</value></data>
+  <data name="MapLog_PartyTile" xml:space="preserve"><value>当前区域中找不到远征队所在的格子。</value></data>
+  <data name="MapLog_NoMap" xml:space="preserve"><value>无法读取地图结构。</value></data>
+  <data name="MapLog_Party" xml:space="preserve"><value>无法确定远征队所在的地图格子。</value></data>
+  <data name="MapLog_PartyEmpty" xml:space="preserve"><value>远征队所在的区域「{0}」没有可读取的格子。</value></data>
+  <data name="MapLog_OutOfRange" xml:space="preserve"><value>远征队的位置 areatile={0} 超出了区域「{1}」的格子范围。</value></data>
+  <data name="MapLog_Inconsistent" xml:space="preserve"><value>地图和远征存档数据不完整或不一致。{0}</value></data>
   <data name="ItemUsage_FileRead" xml:space="preserve"><value>无法读取物品引用文件「{0}」。{1}</value></data>
   <data name="Encounter_BossRead" xml:space="preserve"><value>无法读取怪物定义文件「{0}」，无法判断是否为首领。{1}</value></data>
   <data name="ItemUsage_ListEffects" xml:space="preserve"><value>无法扫描「{0}」中的掉落效果文件。{1}</value></data>
@@ -5368,7 +5397,12 @@
   <data name="Discovery_MissingSource" xml:space="preserve"><value>找不到资源目录「{0}」。</value></data>
   <data name="Discovery_OutsideSource" xml:space="preserve"><value>路径超出了资源目录范围，已跳过「{0}」。</value></data>
   <data name="Discovery_AmbiguousFile" xml:space="preserve"><value>多个文件的优先级相同，无法确定「{0}」的生效文件，已跳过。相关文件：{1}</value></data>
+  <data name="MapLog_PropDefaults" xml:space="preserve"><value>「{0}」中的房间物件默认配置无效。</value></data>
+  <data name="MapLog_PropRecords" xml:space="preserve"><value>「{0}」中的房间物件列表无效。</value></data>
+  <data name="QuestLog_SaveEntry" xml:space="preserve"><value>存档中的任务记录「{0}」无效。</value></data>
+  <data name="MapLog_CopyChanged" xml:space="preserve"><value>复制存档时文件发生了变化：{0}</value></data>
   <data name="SaveLog_EntryIndex" xml:space="preserve"><value>存档中的记录编号「{0}」无效。</value></data>
   <data name="Language_InvalidPreference" xml:space="preserve"><value>language.json 中缺少语言选项，或所选语言不受支持。</value></data>
+  <data name="QuestBoard_InvalidGoalText" xml:space="preserve"><value>任务目标「{0}」中的文本编码无效。</value></data>
   <data name="Resource_FileInUsePath" xml:space="preserve"><value>文件「{0}」正被占用。</value></data>
 </root>

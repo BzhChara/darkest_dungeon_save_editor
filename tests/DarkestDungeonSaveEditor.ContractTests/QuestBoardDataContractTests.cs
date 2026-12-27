@@ -45,6 +45,9 @@ internal static partial class ContractSuite
           {"id":"two_battles","type":"battle_room","data":{"amount":2,"percentage":1}},
           {"id":"battle_pct","type":"battle","data":{"amount":0,"percentage":0.9}},
           {"id":"battle_pair","type":"battle","data":{"amount":2,"percentage":1}},
+          {"id":"bad_gather","type":"gather","data":{}},
+          {"id":"bad_monsters","type":"kill_monster","data":{"amount":1,"monster_class_ids":[false]}},
+          {"id":"split_item","type":"gather","data":{"item":{"amount":1,"type":"quest_item","id":"12345678901234567890123456789012345678901234567890123456789012甲"}}},
           {"id":"battle_single","type":"battle","data":{"amount":1,"percentage":0}}]}
         """);
         Write(game, "campaign/town/quest_select/quest_select.layout.darkest", """
@@ -260,6 +263,25 @@ internal static partial class ContractSuite
         Assert(recovered.Regions.Single(region => region.Id == "crypts").ProgressionLevel == 1 &&
                recovered.Issues.SequenceEqual(board.Issues),
             "Reusing region definitions must not retain a repaired progression error.");
+        // These goals were loaded in Chinese but have not appeared on the board yet.
+        var changed = document.DeepClone().AsObject();
+        changed["base_root"]!["quests"]!["0"]!["goal_ids"] = new JsonArray("bad_gather", "bad_monsters", "split_item");
+        var language = EditorText.Culture.Name;
+        try
+        {
+            EditorText.Initialize("en", EditorText.SystemCulture);
+            var shared = regionCache with { };
+            var refreshed = QuestBoardSnapshotReader.ReadData(content, changed, "new-goals", progression, shared);
+            Assert(ReferenceEquals(shared.Goals, regionCache.Goals) &&
+                   refreshed.Issues.Contains(EditorText.Format("QuestBoard_InvalidGoalItem", "bad_gather")) &&
+                   refreshed.Issues.Contains(EditorText.Format("QuestBoard_InvalidMonsterIds", "bad_monsters")) &&
+                   refreshed.Issues.Contains(EditorText.Format("QuestBoard_TruncatedGoalItem", "split_item")),
+                "A newly referenced cached goal must report its error in the current language.");
+        }
+        finally
+        {
+            EditorText.Initialize(language, EditorText.SystemCulture);
+        }
         Assert(QuestBoardSnapshotReader.Read(content, document, "no-progression").Regions
                 .Where(region => region.HasVisibleProgression).All(region => region.ProgressionLevel is null),
             "Unavailable progression data must not be presented as a known zero level.");

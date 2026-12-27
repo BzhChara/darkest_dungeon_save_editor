@@ -42,7 +42,7 @@ public static partial class BattleRoomAttachmentCatalog
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
                 // A partial library could revive an earlier object or miss a parent.
-                throw new InvalidDataException(EditorText.Format("BattleRoomAttachmentCatalog_Resources_001", file.Path, error.Message), error);
+                throw new InvalidDataException(EditorText.Format("BattleRoomAttachmentCatalog_Resources_001", file.Path, EditorText.ReadError(error)), error);
             }
         }
         return resources;

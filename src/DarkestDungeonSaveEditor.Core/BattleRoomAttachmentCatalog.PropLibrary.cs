@@ -72,10 +72,10 @@ public static partial class BattleRoomAttachmentCatalog
         if (validateReferenceStructure)
         {
             if (fileDefault.Rejection is not null || fileDefault.InvalidEffects)
-                throw new InvalidDataException($"Invalid prop defaults: {file.Path}");
+                throw new InvalidDataException(EditorText.Format("MapLog_PropDefaults", file.Path));
             if (NativeJsonReader.TryGetProperty(root, "props", out var props) &&
                 (props.ValueKind != JsonValueKind.Array || props.EnumerateArray().Any(value => value.ValueKind != JsonValueKind.Object)))
-                throw new InvalidDataException($"Invalid prop records: {file.Path}");
+                throw new InvalidDataException(EditorText.Format("MapLog_PropRecords", file.Path));
         }
         foreach (var prop in NativeJsonReader.Array(root, "props").Where(value => value.ValueKind == JsonValueKind.Object))
         {

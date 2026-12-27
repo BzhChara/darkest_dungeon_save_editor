@@ -208,10 +208,10 @@ public static partial class BattleRoomAttachmentCatalog
         foreach (var collision in collisions)
         {
             issues.Add(
-                $"Room attachment hash collision {collision.Key}: " +
-                string.Join(", ", collision.Select(item => item.Definition.Id)
-                    .Distinct(StringComparer.Ordinal)
-                    .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)));
+                EditorText.Format("MapLog_PropConflict", collision.Key,
+                    string.Join(", ", collision.Select(item => item.Definition.Id)
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(id => id, StringComparer.OrdinalIgnoreCase))));
         }
 
         var definitions = selected
