@@ -94,8 +94,12 @@ internal static partial class QuantityItemReferenceAnalyzer
         private void Read(EffectiveContentFile file, Action action)
         {
             try { action(); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or EncoderFallbackException or DecoderFallbackException)
-            { complete = false; graphIssues.Add($"Effect loot references could not be read: {file.Path}: {error.Message}"); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
+                or InvalidOperationException or EncoderFallbackException or DecoderFallbackException)
+            {
+                complete = false;
+                graphIssues.Add(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.JsonReadError(error)));
+            }
         }
 
         private Dictionary<uint, T> JsonLibrary<T>(string directory, Func<string, IReadOnlyList<string>, bool, bool> accepts,
@@ -136,12 +140,12 @@ internal static partial class QuantityItemReferenceAnalyzer
             var unverifiedLoot = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             static IEnumerable<string> Ids(JsonElement node, string key) => NativeJsonReader.Array(node, key)
                 .Where(value => value.ValueKind == JsonValueKind.String).Select(value => NativeJsonReader.CString(value.GetString()!));
-            var queue = new Queue<(bool Buff, uint Id, bool Combat, bool Verified)>();
-            void Buff(string id, bool verified = true) { if (id.Length > 0) queue.Enqueue((true, NativeResourceIdentity.HashCString(id), true, verified)); }
+            var queue = new Queue<(bool Buff, string Id, bool Combat, bool Verified)>();
+            void Buff(string id, bool verified = true) { if (id.Length > 0) queue.Enqueue((true, id, true, verified)); }
             void Reference(NativeEffectReferences.Reference reference, bool verified = true)
             {
                 if (reference.Id.Length > 0)
-                    queue.Enqueue((reference.Buff, NativeResourceIdentity.HashCString(reference.Id), reference.Buff || reference.Combat, verified));
+                    queue.Enqueue((reference.Buff, reference.Id, reference.Buff || reference.Combat, verified));
             }
             // Preserve the existing quantity policy when no effective gain_loot
             // participates. An unresolved Mod can invalidate an observed graph,
@@ -165,11 +169,10 @@ internal static partial class QuantityItemReferenceAnalyzer
             var obtainableQuirkActOuts = quirkGroups.Where(group => group.Count() == 1 || group.First().Random)
                 .Select(group => group.Key).ToHashSet();
             var townEvents = JsonLibrary("campaign/town_events", NativeResourceFileRules.IsTownEventFile, "events",
-                row => ReadReferences(NativeJsonReader.Array(row, "data")
+                row => NativeJsonReader.Array(row, "data")
                     .Where(entry => NativeResourceIdentity.HashCString(NativeJsonReader.ReadBoundedString(entry, "type", 63)) ==
                                     NativeResourceIdentity.HashCString("embark_party_buff"))
-                    .Select(entry => NativeJsonReader.ReadCString(entry, "string_data")))
-                    ?? throw new JsonException("Invalid town event Buff reference."),
+                    .Select(entry => NativeJsonReader.ReadCString(entry, "string_data")).ToArray(),
                 first: true, out var eventsComplete);
             var sources = new LootBuffSources(content, graphIssues);
             var trinkets = JsonLibrary("trinkets", NativeResourceFileRules.IsTrinketFile, "entries",
@@ -220,14 +223,20 @@ internal static partial class QuantityItemReferenceAnalyzer
             var visited = new HashSet<(bool Buff, uint Id, bool Combat, bool Verified)>();
             while (queue.TryDequeue(out var next))
             {
-                if (!visited.Add(next)) continue;
+                var hash = NativeResourceIdentity.HashCString(next.Id);
+                if (!visited.Add((next.Buff, hash, next.Combat, next.Verified))) continue;
                 if (next.Buff)
                 {
-                    if (buffs.TryGetValue(next.Id, out var buff))
-                        foreach (var reference in buff ?? throw new InvalidOperationException("Invalid Buff trigger."))
-                            Reference(reference, next.Verified);
+                    if (!buffs.TryGetValue(hash, out var buff)) continue;
+                    if (buff is null)
+                    {
+                        complete = false;
+                        graphIssues.Add(EditorText.Format("Inventory_InvalidBuffTrigger", next.Id));
+                        continue;
+                    }
+                    foreach (var reference in buff) Reference(reference, next.Verified);
                 }
-                else if (effects.TryGetValue(next.Id, out var effect))
+                else if (effects.TryGetValue(hash, out var effect))
                 {
                     if (next.Combat && effect.Loot.Length > 0)
                         AddEvidence(next.Verified ? foundLoot : unverifiedLoot, effect.Loot,

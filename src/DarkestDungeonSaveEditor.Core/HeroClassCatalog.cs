@@ -159,12 +159,12 @@ public static partial class HeroClassCatalog
                     verifiedBuffHashes.Add(NativeResourceIdentity.HashCString(buff.Id));
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
                 // An unreadable slot may redefine any earlier hash. Later whole
                 // definitions, including differently named aliases, can restore it.
                 verifiedBuffHashes.Clear();
-                issues.Add($"Failed to read buff definitions '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("Resource_ReadBuffs", file.Path, EditorText.JsonReadError(ex)));
             }
         }
         if (!buffOrderKnown || ActiveContentResolver.HasUnresolvedSources(activeContent) ||
@@ -234,10 +234,11 @@ public static partial class HeroClassCatalog
                     eventReads.RecordDefinition(eventGroup.EventId);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or EncoderFallbackException or DecoderFallbackException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                or InvalidOperationException or EncoderFallbackException or DecoderFallbackException)
             {
                 eventReads.RecordFailure();
-                issues.Add($"Failed to read town event definitions '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("TownEvent_ReadFile", file.Path, EditorText.JsonReadError(ex)));
             }
         }
 

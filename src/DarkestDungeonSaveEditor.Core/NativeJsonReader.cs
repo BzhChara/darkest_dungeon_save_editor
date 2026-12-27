@@ -28,11 +28,13 @@ internal static class NativeJsonReader
         return IsBlank(bytes) ? null : JsonDocument.Parse(bytes, DefinitionOptions);
     }
 
-    internal static string? ReadDefinitionLibraryText(string path)
+    internal static string? ReadDefinitionLibraryText(string path, bool requireUtf8)
     {
         var bytes = File.ReadAllBytes(path);
-        if (IsBlank(WithoutUtf8Bom(bytes))) return null;
-        // Keep File.ReadAllText's encoding detection for nonblank reference inputs.
+        var payload = WithoutUtf8Bom(bytes);
+        if (IsBlank(payload)) return null;
+        if (requireUtf8) return Utf8.GetString(payload.Span);
+        // Keep the existing encoding detection for loot and upgrade references.
         using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8);
         return reader.ReadToEnd();
     }

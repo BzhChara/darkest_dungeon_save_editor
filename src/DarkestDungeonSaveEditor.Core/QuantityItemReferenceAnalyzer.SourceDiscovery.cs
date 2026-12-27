@@ -117,7 +117,9 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (DsonSaveCodec.IsDson(file.File.Path)) continue;
                 if (file.IsLootFile || file.JsonKind is NativeReferenceJsonKind.TownEvents or NativeReferenceJsonKind.Upgrades)
                 {
-                    text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path);
+                    // A replacement character in an event ID would give later events false precedence.
+                    text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path,
+                        requireUtf8: file.JsonKind == NativeReferenceJsonKind.TownEvents);
                     if (text is null) continue;
                 }
                 else
@@ -130,7 +132,9 @@ internal static partial class QuantityItemReferenceAnalyzer
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
                 if (!ReferencePathCanAffectContext(file.MountedPath, context)) continue;
-                issues.Add($"Failed to read quantity-item reference file '{file.File.Path}': {ex.Message}");
+                issues.Add(ex is DecoderFallbackException && file.JsonKind == NativeReferenceJsonKind.TownEvents
+                    ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.Get("Resource_InvalidJsonText"))
+                    : $"Failed to read quantity-item reference file '{file.File.Path}': {ex.Message}");
                 text = null;
             }
             // A failed read still occupies a slot for first-match Loot and event consumers.

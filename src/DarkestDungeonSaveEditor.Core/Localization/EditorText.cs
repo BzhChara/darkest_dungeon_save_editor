@@ -21,6 +21,11 @@ public static class EditorText
 
     private const int SharingViolation = unchecked((int)0x80070020);
 
+    // JsonElement.GetString decodes lazily and reports invalid UTF-8 or unpaired escapes
+    // as InvalidOperationException even after the document has parsed successfully.
+    internal static string JsonReadError(Exception error) =>
+        error is InvalidOperationException ? Get("Resource_InvalidJsonText") : ReadError(error);
+
     // Callers supply the file path. JSON parser positions start at zero.
     internal static string ReadError(Exception error) => error switch
     {

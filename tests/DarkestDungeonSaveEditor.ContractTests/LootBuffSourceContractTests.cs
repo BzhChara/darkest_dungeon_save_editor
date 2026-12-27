@@ -122,6 +122,8 @@ internal static partial class ContractSuite
         const string empty = """{"id":"courage","overstress_type":"virtue","buff_ids":[]}""";
         File.WriteAllText(file, "{\"traits\":[" + active + "]}");
         f.Check(QuantityItemReferenceStatus.ConfirmedActive, "An assigned non-generated virtue still applies Buffs");
+        File.WriteAllText(f.Buffs, """{"buffs":[{"id":"trigger","attack_additional_effect_ids":["\ud800"]}]}""");
+        f.Check(QuantityItemReferenceStatus.AnalysisIncomplete, "Unreadable active triggers must not abort the raid catalog", globalIncomplete: true);
         File.WriteAllText(f.Buffs, """
         {"buffs":[{"id":"trigger","attack_additional_effect_ids":["\ud800"]},
           {"id":"unused","turn_start_additional_effect_ids":["\ud800"]},

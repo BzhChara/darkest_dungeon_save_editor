@@ -5256,7 +5256,10 @@
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>找不到文件夹。</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>没有读取权限。</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>JSON 根节点应为对象。</value></data>
+  <data name="Resource_InvalidJsonText" xml:space="preserve"><value>JSON 字符串编码有误。</value></data>
+  <data name="Inventory_InvalidBuffTrigger" xml:space="preserve"><value>无法读取 Buff「{0}」触发的效果，部分物品的用途无法确认。</value></data>
   <data name="Resource_UnresolvedFile" xml:space="preserve"><value>无法确定所需的资源文件「{0}」。</value></data>
+  <data name="Resource_ReadBuffs" xml:space="preserve"><value>无法读取 Buff 文件「{0}」。{1}</value></data>
   <data name="Resource_ReadFailed" xml:space="preserve"><value>无法读取资源文件「{0}」。{1}</value></data>
   <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>任务板布局文件「{0}」中的 {1} 无效。</value></data>
   <data name="QuestBoard_ReadResource" xml:space="preserve"><value>无法读取任务板资源。{1}&#xA;{0}</value></data>
@@ -5279,6 +5282,5 @@
   <data name="Trinket_InvalidEntries" xml:space="preserve"><value>饰品文件「{0}」缺少 entries 数组，或格式有误。</value></data>
   <data name="Trinket_ReadFile" xml:space="preserve"><value>无法读取饰品文件「{0}」。{1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>无法列出「{0}」中的饰品 Buff 文件。{1}</value></data>
-  <data name="Trinket_ReadBuffs" xml:space="preserve"><value>无法读取饰品 Buff 文件「{0}」。{1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>无法读取物品定义文件「{0}」。{1}</value></data>
 </root>

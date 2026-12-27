@@ -2,6 +2,7 @@ internal static partial class ContractSuite
 {
     private static async Task RunDefinitionReadCompletenessContractsAsync(string runRoot, DsonSaveCodec codec)
     {
+        VerifyMalformedDefinitionText(Path.Combine(runRoot, "definition-reads", "encoding"));
         foreach (var kind in new[] { "base", "local", "workshop" })
         {
             foreach (var upgrades in new[] { false, true })
@@ -10,6 +11,54 @@ internal static partial class ContractSuite
             foreach (var item in new[] { false, true })
                 await VerifyInventoryDefinitionReadCompletenessAsync(Path.Combine(runRoot, "definition-reads", kind,
                     item ? "items" : "trinkets"), kind, item, codec);
+        }
+    }
+
+    private static void VerifyMalformedDefinitionText(string root)
+    {
+        var mod = Path.Combine(root, "mod");
+        var content = QueryContent(root, [new("local", "Mod", "local", mod, 1000)]);
+        WriteMultiMash(mod, "trinkets/a.entries.trinkets.json", """
+            {"entries":[{"id":"needs_buff","buffs":["partial"]},{"id":"independent","buffs":["known"]}]}
+            """);
+        WriteMultiMash(mod, "shared/buffs/a.buffs.json", """{"buffs":[{"id":"known"}]}""");
+        WriteMultiMash(mod, "campaign/town_events/a.town_events.events.json", """{"events":[{"id":"first"}]}""");
+        WriteMultiMash(mod, "campaign/town_events/z.town_events.events.json", """{"events":[{"id":"last"}]}""");
+        // A gain_loot effect makes the raid inventory scan both libraries as well.
+        WriteMultiMash(mod, "effects/test.effects.darkest", """effect: .name "reward" .gain_loot "test" """);
+        WriteMultiMash(mod, "inventory/test.inventory.items.darkest", "inventory_item: .type supply .id food .base_stack_limit 1\n");
+        var raid = JsonNode.Parse("""{"base_root":{"party":{"inventory":{"items":{}}}}}""")!.AsObject();
+        var buffs = WriteMultiMash(mod, "shared/buffs/m.buffs.json", "");
+        var events = WriteMultiMash(mod, "campaign/town_events/m.town_events.events.json", "");
+        foreach (var badId in new byte[][] { [0xd6, 0xd0], @"\uD800"u8.ToArray() })
+        {
+            void BreakLibrary(string path, string field)
+            {
+                var json = System.Text.Encoding.UTF8.GetBytes($$"""{"{{field}}":[{"id":"partial"},{"id":"?"}]}""");
+                var mark = Array.IndexOf(json, (byte)'?');
+                File.WriteAllBytes(path, [.. json[..mark], .. badId, .. json[(mark + 1)..]]);
+            }
+            BreakLibrary(buffs, "buffs");
+            BreakLibrary(events, "events");
+            WriteFixtureManifest(mod);
+            var trinkets = TrinketCatalog.Load(content);
+            Assert(trinkets.Trinkets.Single(t => t.Id == "needs_buff").HasProviderConflict &&
+                   !trinkets.Trinkets.Single(t => t.Id == "independent").HasProviderConflict,
+                "A broken Buff file cannot verify a partial ID or disable a separately verified dependency.");
+            var town = TownEventCatalog.Load(content);
+            var reason = EditorText.Get("Resource_InvalidJsonText");
+            Assert(trinkets.Issues.Contains(EditorText.Format("Resource_ReadBuffs", buffs, reason)) &&
+                   town.Issues.Contains(EditorText.Format("TownEvent_ReadFile", events, reason)),
+                "The file path and string decoding error must be reported together.");
+            Assert(town.Events.All(e => e.Id != "partial") && !town.Events.Single(e => e.Id == "first").HasProviderConflict &&
+                   town.Events.Single(e => e.Id == "last").HasProviderConflict,
+                "A malformed event file must preserve earlier winners and block unverified later definitions.");
+            var heroes = HeroClassCatalog.Load(content);
+            var items = QuantityItemCatalog.LoadRaid(content, raid);
+            foreach (var file in new[] { buffs, events })
+                Assert(heroes.Issues.Any(issue => issue.Contains(file)) && items.Issues.Any(issue => issue.Contains(file)),
+                    $"Hero and raid analysis must report the unreadable definition file. {file}");
+            Assert(items.Items.Single().DisplayId == "food", "Independent raid items must remain available.");
         }
     }
 

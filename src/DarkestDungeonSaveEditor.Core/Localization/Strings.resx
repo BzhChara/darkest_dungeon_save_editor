@@ -5256,7 +5256,10 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>Folder not found.</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>Read access denied.</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>The JSON root must be an object.</value></data>
+  <data name="Resource_InvalidJsonText" xml:space="preserve"><value>Invalid JSON string encoding.</value></data>
+  <data name="Inventory_InvalidBuffTrigger" xml:space="preserve"><value>Could not read effects triggered by Buff '{0}'. Some item uses could not be verified.</value></data>
   <data name="Resource_UnresolvedFile" xml:space="preserve"><value>Could not resolve resource file '{0}'.</value></data>
+  <data name="Resource_ReadBuffs" xml:space="preserve"><value>Could not read Buff file '{0}'. {1}</value></data>
   <data name="Resource_ReadFailed" xml:space="preserve"><value>Could not read resource file '{0}'. {1}</value></data>
   <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>Invalid {1} in quest board layout file '{0}'.</value></data>
   <data name="QuestBoard_ReadResource" xml:space="preserve"><value>Could not read quest board resource. {1}&#xA;{0}</value></data>
@@ -5279,6 +5282,5 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Trinket_InvalidEntries" xml:space="preserve"><value>The entries array in trinket file '{0}' is missing or invalid.</value></data>
   <data name="Trinket_ReadFile" xml:space="preserve"><value>Could not read trinket file '{0}'. {1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>Could not list trinket Buff files in '{0}'. {1}</value></data>
-  <data name="Trinket_ReadBuffs" xml:space="preserve"><value>Could not read trinket Buff file '{0}'. {1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>Could not read item definition file '{0}'. {1}</value></data>
 </root>

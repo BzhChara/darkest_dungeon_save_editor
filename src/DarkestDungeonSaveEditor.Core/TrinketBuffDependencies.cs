@@ -40,21 +40,24 @@ internal sealed record TrinketBuffDependencies(
         var resolution = new ContentFileResolution(issues);
         var files = NativeContentFileResolver.Resolve(candidates, content.Sources, "Trinket Buff", resolution);
         var ids = new HashSet<uint>();
+        var fileIds = new List<uint>();
         foreach (var file in files)
         {
             try
             {
                 using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
                 if (document is null) continue;
-                var root = document.RootElement;
-                foreach (var buff in NativeJsonReader.Array(root, "buffs"))
+                // A later ID can fail to decode. Only publish IDs from a fully read file.
+                fileIds.Clear();
+                foreach (var buff in NativeJsonReader.Array(document.RootElement, "buffs"))
                     if (NativeJsonReader.TryGetProperty(buff, "id", out var id) && id.ValueKind == JsonValueKind.String)
-                        ids.Add(Loc2LocalizationReader.HashName(NativeJsonReader.CString(id.GetString()!)));
+                        fileIds.Add(Loc2LocalizationReader.HashName(NativeJsonReader.CString(id.GetString()!)));
+                ids.UnionWith(fileIds);
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
                 complete = false;
-                issues.Add(EditorText.Format("Trinket_ReadBuffs", file.Path, EditorText.ReadError(error)));
+                issues.Add(EditorText.Format("Resource_ReadBuffs", file.Path, EditorText.JsonReadError(error)));
             }
         }
         // Missing/failed effective files cannot establish absence. A shadowed

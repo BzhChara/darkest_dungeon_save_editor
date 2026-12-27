@@ -59,10 +59,11 @@ public static class TownEventCatalog
                     reads.RecordDefinition(definition.NativeId);
                 }
             }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                or JsonException or InvalidOperationException or ArgumentException)
             {
                 reads.RecordFailure();
-                issues.Add(EditorText.Format("TownEvent_ReadFile", file.Path, EditorText.ReadError(error)));
+                issues.Add(EditorText.Format("TownEvent_ReadFile", file.Path, EditorText.JsonReadError(error)));
             }
         }
 

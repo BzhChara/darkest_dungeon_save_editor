@@ -49,7 +49,7 @@ internal static partial class ContractSuite
             var original = File.ReadAllBytes(middle);
             var faults = new List<string> { "locked", "malformed" };
             if (kind is "local" or "workshop" or "dlc-mod") faults.Add("missing");
-            if (family == "event") faults.Add("decode-failure");
+            if (family == "event") faults.AddRange(["decode-failure", "invalid-utf8"]);
             foreach (var fault in faults)
             {
                 QuantityItemCatalogResult failed;
@@ -59,6 +59,12 @@ internal static partial class ContractSuite
                     if (fault == "malformed") File.WriteAllText(middle, "{ broken JSON");
                     if (fault == "decode-failure") File.WriteAllText(middle, Events(Event("partial", "nested"),
                         JsonSerializer.Serialize(new { id = "broken", data = new[] { new { type = new string('x', 62) + "中" } } })));
+                    if (fault == "invalid-utf8")
+                    {
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(Events(Event("partial", "nested"), Event("?")));
+                        bytes[Array.IndexOf(bytes, (byte)'?')] = 0xff;
+                        File.WriteAllBytes(middle, bytes);
+                    }
                     using var held = fault == "locked" ? await LockDefinitionFixtureAsync(middle) : null;
                     failed = Load();
                     Assert(failed.Items.Single(i => i.DisplayId == "early").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
@@ -70,7 +76,7 @@ internal static partial class ContractSuite
                     if (family == "loot")
                         Assert(failed.Items.Single(i => i.DisplayId == "nested").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete,
                             "An earlier readable child remains uncertain when its only parent is after a failed slot.");
-                    else if (fault == "decode-failure")
+                    else if (fault is "decode-failure" or "invalid-utf8")
                         Assert(failed.Items.Single(i => i.DisplayId == "nested").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete,
                             "A valid event before a string decode failure in the same file must not publish partial evidence.");
                     Assert(failed.Items.Single(i => i.DisplayId == "shadowed").ReferenceStatus != QuantityItemReferenceStatus.ConfirmedActive &&

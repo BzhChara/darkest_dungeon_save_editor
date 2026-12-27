@@ -73,7 +73,8 @@ internal static partial class ContractSuite
         heroes = HeroClassCatalog.Load(content);
         Assert(heroes.InitialQuirks.All(q => q.Id != "provider_quirk") &&
             heroes.InitialQuirks.Single(q => q.Id == "buff_reference").WriteStatus == HeroInitialQuirkWriteStatus.Unverified &&
-            heroes.Issues.Any(i => i.Contains("Failed to read buff")),
+            heroes.Issues.Contains(EditorText.Format("Resource_ReadBuffs", Path.GetFullPath(Path.Combine(high, buffPath)),
+                EditorText.Get("Resource_FileMissing"))),
             "Missing high quirk/Buff files must not restore low definitions or low HP values.");
         names = ContentLocalizationCatalog.Load(content, ["str_inventory_title_estateprobe_token"]);
         Assert(names.GetInventoryItemName("estate", "probe_token").English != "Low" &&
