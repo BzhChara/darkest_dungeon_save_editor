@@ -61,10 +61,15 @@ internal static partial class ContractSuite
                 Path.Combine(runRoot, "unused.persist.estate.json"),
                 "contract-user",
                 DateTime.UtcNow);
+            // EosNyx_TrinketC requires a class supplied by another Mod. Provide
+            // only that class in the fixture so all names still come from Eos_Nyx.
+            var dependencies = Path.Combine(runRoot, "eos-nyx-dependencies");
+            WriteMultiMash(dependencies, "heroes/Mesmer/Mesmer.info.darkest", "armour: .name test .hp 20\n");
             var probeSnapshot = new ActiveContentSnapshot(
                 probeProfile,
                 "base",
-                [new ActiveContentSource("local:loc2-probe", "LOC2 Probe", "local", fullProbeRoot, 0)],
+                [new ActiveContentSource("base", "Dependencies", "base", dependencies, 0),
+                 new ActiveContentSource("local:loc2-probe", "LOC2 Probe", "local", fullProbeRoot, 0)],
                 [],
                 runRoot,
                 string.Empty,
@@ -86,6 +91,7 @@ internal static partial class ContractSuite
                 probeCatalog.Trinkets.Single(item => item.Id == "EosNyx_Trinket1").LocalizedName ==
                     new BilingualContentName("血循环稳定戒指", "Ring of Circulation Stabilization"),
                 "The real LOC2 probe should resolve the known Eos_Nyx trinket name exactly.");
+            Console.WriteLine("PASS: Eos_Nyx LOC2 names for twelve trinkets with the Mesmer dependency fixture.");
         }
 
         var rurutiaProbeModRoot = Environment.GetEnvironmentVariable("DDSE_RURUTIA_LOC2_PROBE_MOD_ROOT");
@@ -132,6 +138,7 @@ internal static partial class ContractSuite
                 probeCatalog.Issues.All(issue =>
                     !issue.Contains("Failed to read localization", StringComparison.Ordinal)),
                 "The real Rurutia LOC2 files should not be rejected for cross-string colour controls.");
+            Console.WriteLine("PASS: Rurutia LOC2 names for nine Chinese and eight English trinkets.");
         }
 
     }
