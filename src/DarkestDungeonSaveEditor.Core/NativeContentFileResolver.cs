@@ -94,6 +94,8 @@ internal static class NativeContentFileResolver
     // OpenFile (0x140248040) tests the ORIGINAL request against each Mod's
     // case-sensitive manifest keys. Only physical directory devices use Windows
     // aliases. A DLC-prefixed Mod key cannot answer an unprefixed root request.
+    // The current x64 lookup (0x14024A000) continues past zero sizes. Keep this
+    // check here, after discovery: an enumerated Mod path already owns its slot.
     internal static IReadOnlyList<EffectiveContentFile> ResolveOpenedFiles(
         IReadOnlyList<ActiveContentSource> sources,
         IEnumerable<string> requests,
@@ -121,7 +123,8 @@ internal static class NativeContentFileResolver
         var manifests = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         bool CanOpen(ActiveContentSource source, string path)
         {
-            if (source.Kind is not ("local" or "workshop")) return File.Exists(Path.Combine(source.Directory, path));
+            if (source.Kind is not ("local" or "workshop"))
+                return new FileInfo(Path.Combine(source.Directory, path)) is { Exists: true, Length: > 0 };
             if (!manifests.TryGetValue(source.Id, out var keys))
             {
                 var manifest = Path.Combine(source.Directory, "modfiles.txt");
@@ -129,12 +132,21 @@ internal static class NativeContentFileResolver
                 var parsed = batch?.Read(manifest) ?? CatalogBuild.Current?.CheckedManifest(manifest);
                 var entries = parsed?.Entries ?? ModManifestFile.ReadEntries(manifest, raw =>
                     ModManifestPath.Extract(raw, "") is { } entry && manifestRequests.Contains(entry.Replace('\\', '/')) ? entry : null);
-                keys = entries.Select(entry => entry.RelativePath.Replace('\\', '/'))
-                    .Where(manifestRequests.Contains).ToHashSet(StringComparer.Ordinal);
+                keys = new(StringComparer.Ordinal);
+                foreach (var entry in entries)
+                {
+                    var key = entry.RelativePath.Replace('\\', '/');
+                    if (!manifestRequests.Contains(key)) continue;
+                    var size = ModManifestPath.SizeField(entry.RawLine);
+                    // For path-only rows, skip only a known empty file. A missing
+                    // listed winner still needs to reach its consumer for diagnosis.
+                    if (size.IsEmpty
+                        ? new FileInfo(Path.Combine(source.Directory, key)) is { Exists: true, Length: 0 }
+                        : !size.ContainsAnyExcept('0')) continue;
+                    keys.Add(key);
+                }
                 manifests.Add(source.Id, keys);
             }
-            // A listed missing winner must remain selected so its consumer
-            // reports the failure; do not silently revive lower definitions.
             return keys.Contains(path);
         }
         var result = new Dictionary<string, EffectiveContentFile>(StringComparer.Ordinal);

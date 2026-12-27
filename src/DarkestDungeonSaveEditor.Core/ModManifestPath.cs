@@ -8,21 +8,20 @@ internal static class ModManifestPath
         ArgumentNullException.ThrowIfNull(suffixes);
 
         var path = rawLine.Trim();
-        var lastFieldStart = path.Length;
-        while (lastFieldStart > 0 && !char.IsWhiteSpace(path[lastFieldStart - 1]))
-        {
-            lastFieldStart--;
-        }
-
-        // The uploader appends a byte count. An extension followed by a space
-        // may instead be part of a directory name, so never split at it.
-        if (lastFieldStart > 0 && path[lastFieldStart..].All(character => character is >= '0' and <= '9'))
-        {
-            path = path[..lastFieldStart].TrimEnd();
-        }
+        var size = SizeField(path);
+        if (!size.IsEmpty) path = path[..^size.Length].TrimEnd();
 
         return suffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             ? path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)
             : null;
+    }
+
+    // Only a trailing field of decimal digits is a size. Paths can contain spaces.
+    internal static ReadOnlySpan<char> SizeField(ReadOnlySpan<char> line)
+    {
+        line = line.Trim();
+        var start = line.Length;
+        while (start > 0 && !char.IsWhiteSpace(line[start - 1])) start--;
+        return start > 0 && !line[start..].ContainsAnyExceptInRange('0', '9') ? line[start..] : [];
     }
 }

@@ -11,9 +11,67 @@ internal static partial class ContractSuite
     {
         VerifyCanonicalRegionRequests(runRoot);
         VerifyCanonicalOpenCatalogs(runRoot);
+        VerifyEmptyOpenProviders(runRoot);
         VerifyEffectAndDistrictQueries(runRoot);
         VerifyEffectSlotOrder(runRoot);
         await VerifyCanonicalBattlePersistenceAsync(runRoot, codec);
+    }
+
+    private static void VerifyEmptyOpenProviders(string runRoot)
+    {
+        const string hero = "heroes/query/query.info.darkest";
+        const string roster = "campaign/roster/roster.variables.json";
+        const string image = "panels/icons_map/room_battle.png";
+        const string other = "panels/icons_map/room_boss.png";
+        foreach (var kind in new[] { "local", "workshop" })
+        {
+            var root = Path.Combine(runRoot, "empty-opens", kind);
+            var game = new ActiveContentSource("base", "Base", "base", Path.Combine(root, "base"), 0);
+            var dlc = new ActiveContentSource("dlc", "DLC", "dlc-feature", Path.Combine(root, "dlc"), 10);
+            var low = new ActiveContentSource("low", "Low", kind, Path.Combine(root, "low"), 1);
+            var high = new ActiveContentSource("high", "High", kind, Path.Combine(root, "high"), 0);
+            var content = QueryContent(root, [game, dlc, low, high]);
+            WriteMultiMash(game.Directory, hero, "armour: .name coat .hp 20\n");
+            WriteMultiMash(game.Directory, roster, RosterThresholds(10));
+            var baseImage = WriteMultiMash(game.Directory, image, "base");
+            WriteMultiMash(game.Directory, other, "");
+            WriteMultiMash(dlc.Directory, image, "");
+            WriteMultiMash(low.Directory, hero, "armour: .name coat .hp 55\n");
+            WriteFixtureManifest(low.Directory);
+            WriteMultiMash(high.Directory, hero, "");
+            WriteMultiMash(high.Directory, roster, "");
+            WriteMultiMash(high.Directory, image, "");
+            WriteMultiMash(high.Directory, other, "");
+            WriteFixtureManifest(high.Directory);
+            var manifest = Path.Combine(high.Directory, "modfiles.txt");
+            var build = new CatalogBuild();
+            var batch = build.StartCheck();
+            ProfileCatalogContentFingerprint.Capture(content.Sources, default, batch);
+            using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var images = BattleMapArtwork.Resolve(content.Sources, [], batch);
+                var heroes = build.LoadHeroes(content);
+                Assert(images[image] == baseImage && !images.ContainsKey(other) &&
+                       heroes.HeroClasses.Single().BaseHp == 55 && heroes.ResolveLevelThresholds[1] == 10,
+                    "Cached opens must skip empty providers for hero data, XP thresholds and artwork and omit all-empty artwork.");
+            }
+
+            // Declared sizes govern Mod opens. A path-only entry still requires the listed file.
+            File.WriteAllText(Path.Combine(high.Directory, image), "changed since upload");
+            File.WriteAllLines(manifest, [$"{image}\t000 ", hero, $"{other} 5"]);
+            var files = NativeContentFileResolver.ResolveOpenRequests(content.Sources,
+                [hero, image, other, ">" + other], "Open", []);
+            Assert(files[hero].Source == low && files[image].Source == game && files[other].Source == high &&
+                   !files.ContainsKey(">" + other),
+                "Direct requests must use explicit manifest sizes, physical sizes for path-only entries and respect Base-only opens.");
+            File.Delete(Path.Combine(high.Directory, hero));
+            Assert(NativeContentFileResolver.ResolveOpenRequests(content.Sources, [hero], "Open", [])[hero].Source == high,
+                "A missing listed file is not a zero-byte file.");
+            File.WriteAllText(manifest, "");
+            Assert(BattleMapArtwork.Resolve(content, [])[image] == baseImage,
+                "An empty manifest must not activate an unlisted nonempty file.");
+        }
+        Console.WriteLine("PASS: canonical zero-byte lookups, cached sizes, physical fallbacks and authoritative empty manifests.");
     }
 
     private static void VerifyCanonicalRegionRequests(string runRoot)

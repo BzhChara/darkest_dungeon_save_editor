@@ -208,11 +208,13 @@ Bridge table identity is `(exact dungeon ID, difficulty)`, with three independen
 
 The ordinary room-prop exclusion is the exact literal `arena`, not every case variant: native `strncmp` is used. The saved no-dungeon sentinel is handled as exact `none`; a case-distinct custom region is not silently treated as town. Internal source identifiers, local Mod-title mapping, language aliases and heuristic display categories are separate metadata; this review does not claim a newly verified native case rule for each of them. Validation and scope are recorded in the case-policy fix (archived record `case-policy-and-capacity-fixes-2026-09-14.md`).
 
-### 2.9 Empty definition libraries
+### 2.9 Empty files and definition libraries
 
-Select the effective file before reading its contents. In Buff, quirk, camping skill, trinket entry, town event, upgrade and loot libraries, a successfully read file with no data after an optional UTF-8 BOM and JSON whitespace (space, tab, CR, LF) contributes zero entries. It still masks a lower-priority file at the same path. Other files keep their definitions and their place in the load order.
+For a direct request such as `heroes/crusader/crusader.info.darkest`, a zero-byte entry lets the next eligible source supply the same path. Mod entries use the byte count in `modfiles.txt`. For path-only entries the editor skips a listed file only when it can verify that the file is empty. Physical game and DLC directories use file sizes on disk. An empty manifest supplies no Mod files.
 
-Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration files, saves and manifest validation are unchanged.
+For enumerated libraries, select the effective file before reading its contents. In Buff, quirk, camping skill, trinket entry, town event, upgrade and loot libraries, a successfully read file with no data after an optional UTF-8 BOM and JSON whitespace (space, tab, CR, LF) contributes zero entries. It still masks a lower-priority file at the same path. Other files keep their definitions and their place in the load order.
+
+Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration must still resolve to valid data. Save and manifest validation are unchanged.
 
 ### 2.10 File selection and catalog warnings
 

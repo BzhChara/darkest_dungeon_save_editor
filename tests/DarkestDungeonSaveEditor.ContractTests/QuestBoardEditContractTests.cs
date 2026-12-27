@@ -515,11 +515,15 @@ internal static partial class ContractSuite
         {
             var file = WriteMultiMash(content.Sources[0].Directory, regionFile, invalid);
             var picker = QuestBoardEditCatalog.Load(content);
-            Assert(picker.Templates.Any(t => t.Key == badPlotKey && t.UnavailableReason.Contains(file)) &&
+            // A zero-byte provider leaves the request unresolved. Malformed JSON
+            // is opened and diagnosed against its physical path.
+            var expected = invalid.Length == 0 ? EditorText.Format("Resource_UnresolvedFile", regionFile) : file;
+            var reason = picker.Templates.Single(t => t.Key == badPlotKey).UnavailableReason;
+            Assert(reason.Contains(expected, StringComparison.Ordinal) &&
                    picker.Templates.Any(t => t.Key == shortKey && t.UnavailableReason.Length == 0) &&
                    (await Preview(shortKey)).Preview.Result?.Dungeon == "weald" &&
-                   (await CaptureSaveFailureAsync(() => Preview(badPlotKey))).Message.Contains(file),
-                "An empty or malformed dungeon file must block only its own templates and direct previews.");
+                   (await CaptureSaveFailureAsync(() => Preview(badPlotKey))).Message.Contains(expected, StringComparison.Ordinal),
+                $"An empty or malformed dungeon file must block only its own templates and direct previews. {reason}");
         }
         File.WriteAllText(plotPath, original[plotPath]);
         var gather = JsonNode.Parse(original[typesPath])!.AsObject();
