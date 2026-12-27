@@ -95,71 +95,60 @@ public partial class MainWindow : Window
         {
             PreviewSummaryTextBlock.Text = string.Empty;
         }
-        if (PreviewWarningTextBlock is not null)
-        {
-            PreviewWarningTextBlock.Text = string.Empty;
-            PreviewWarningTextBlock.Visibility = Visibility.Collapsed;
-        }
-        UpdateHeroGenerationAvailability();
-        UpdateInventoryIdentityWarning();
-        UpdateEventAvailability();
+        UpdateCatalogAvailability();
     }
 
-    private static string FormatSelectionIssue(int count, string id, string reason) =>
-        count > 1 ? $"{id} · {reason}" : reason;
-
-    private string SelectedInventoryIdentityIssue => CatalogTabs?.SelectedIndex switch
+    private void UpdateCatalogAvailability()
     {
-        0 when ChosenItems.FirstOrDefault(d => d.SaveIdentityIssue.Length > 0) is { } item =>
-            FormatSelectionIssue(_itemKeys.Count, item.DisplayId, item.SaveIdentityIssue),
-        1 when ChosenTrinkets.FirstOrDefault(d => d.SaveIdentityIssue.Length > 0) is { } trinket =>
-            FormatSelectionIssue(_trinketIds.Count, trinket.Id, trinket.SaveIdentityIssue),
-        _ => string.Empty
-    };
+        if (CatalogTabs is null || PreviewButton is null || PreviewWarningTextBlock is null) return;
 
-    private void UpdateInventoryIdentityWarning()
-    {
-        if (PreviewWarningTextBlock is not null && SelectedInventoryIdentityIssue is { Length: > 0 } issue)
-        {
-            PreviewWarningTextBlock.Text = issue;
-            PreviewWarningTextBlock.Visibility = Visibility.Visible;
-        }
-    }
+        var tab = CatalogTabs.SelectedIndex;
+        var grid = CurrentCatalogGrid;
+        var selectedEvent = tab == EventTabIndex ? EventGrid?.SelectedItem as TownEventRow : null;
+        var count = grid is not null ? SelectedKeys(grid).Count : selectedEvent is null ? 0 : 1;
+        var row = count == 1 ? grid?.SelectedItem as CatalogRow ?? selectedEvent : null;
+        var townOnly = tab is EventTabIndex or HeroTabIndex && _quantitySaveContext != QuantityItemSaveContext.Town;
+        var restriction = count > 0 ? SelectionRestriction(selectedEvent, row is null) : string.Empty;
 
-    private string HeroSelectionIssue()
-    {
-        if (HeroLevelComboBox?.SelectedItem is not HeroLevelChoice level) return EditorText.Get("MainWindow_Presentation_001");
-        foreach (var hero in ChosenHeroes)
-        {
-            var availability = hero.GenerationAvailability.SingleOrDefault(a => a.ResolveLevel == level.ResolveLevel);
-            if (availability is not { CanGenerate: true })
-            {
-                var reason = availability?.UnavailableReason ?? EditorText.Get("MainWindow_RowModels_008");
-                return FormatSelectionIssue(_heroIds.Count, hero.Id, reason);
-            }
-        }
-        return string.Empty;
-    }
+        PreviewButton.IsEnabled = !IsBusy && _syncReady && !_gameRunning && _catalogProfileDirectory is not null &&
+            count > 0 && !townOnly && (tab != HeroTabIndex || _heroCatalog is not null) && restriction.Length == 0;
+        row?.SetRestriction(restriction);
 
-    private void UpdateHeroGenerationAvailability()
-    {
-        if (CatalogTabs?.SelectedIndex != HeroTabIndex || PreviewButton is null || PreviewWarningTextBlock is null)
-        {
+        // A prepared preview owns its warnings until the selection or input changes.
+        if (_preparedQuantityItemEdit is not null || _preparedTrinketEdit is not null || _preparedHeroEdit is not null)
             return;
-        }
 
-        var issue = HeroSelectionIssue();
-        PreviewButton.IsEnabled = CatalogTabs.IsEnabled && CanPreviewCurrentTab();
-        if (_quantitySaveContext != QuantityItemSaveContext.Town)
+        var warning = row is null ? restriction : string.Empty;
+        if (townOnly)
         {
-            PreviewWarningTextBlock.Text = EditorText.Get("TownOnlyOperation");
-            PreviewWarningTextBlock.Visibility = Visibility.Visible;
+            var townNotice = EditorText.Get("TownOnlyOperation");
+            warning = warning.Length == 0 ? townNotice : townNotice + Environment.NewLine + warning;
         }
-        else if (issue.Length > 0 && _heroIds.Count > 0)
+        else if (tab == EventTabIndex && restriction.Length == 0)
+            warning = EventPreviewWarning(selectedEvent);
+        if (PreviewWarningTextBlock.Text != warning) PreviewWarningScroll.ScrollToTop();
+        PreviewWarningTextBlock.Text = warning;
+        PreviewWarningTextBlock.Visibility = warning.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private string SelectionRestriction(TownEventRow? selectedEvent, bool includeIds)
+    {
+        if (selectedEvent is not null) return TownEventAvailability.UnavailableReason(selectedEvent.Definition);
+
+        // Multi-selection collapses details. The full selection also includes rows hidden by the filter.
+        IEnumerable<(string Id, string Reason)> entries = CatalogTabs.SelectedIndex switch
         {
-            PreviewWarningTextBlock.Text = issue;
-            PreviewWarningTextBlock.Visibility = Visibility.Visible;
-        }
+            0 => ChosenItems.Select(item => (item.DisplayId, item.GetPreviewRestriction(_catalogSnapshotReader?.CurrentSnapshot?.QuantityItems))),
+            1 => ChosenTrinkets.Select(trinket => (trinket.Id, trinket.GetPreviewRestriction(_trinketStorage))),
+            HeroTabIndex when _heroCatalog is { } catalog && HeroLevelComboBox?.SelectedItem is HeroLevelChoice level =>
+                ChosenHeroes.Select(hero => (hero.Id, StagecoachHeroCandidateFactory.GetPreviewRestriction(catalog, hero, level.ResolveLevel))),
+            HeroTabIndex => ChosenHeroes.Select(hero => (hero.Id, EditorText.Get("MainWindow_Presentation_001"))),
+            _ => []
+        };
+        if (!includeIds) return entries.FirstOrDefault().Reason ?? string.Empty;
+        return string.Join(Environment.NewLine, entries.Where(entry => entry.Reason.Length > 0)
+            .GroupBy(entry => entry.Reason, entry => entry.Id)
+            .Select(group => $"{string.Join(EditorText.Get("Text_ListSeparator"), group)} · {group.Key}"));
     }
 
     private void SetBusy(bool busy)
@@ -192,9 +181,7 @@ public partial class MainWindow : Window
             CatalogTabs.SelectedIndex == HeroTabIndex &&
             _heroCatalog is not null &&
             _heroIds.Count > 0;
-        PreviewButton.IsEnabled = !busy && CanPreviewCurrentTab();
-        UpdateInventoryIdentityWarning();
-        UpdateEventAvailability();
+        UpdateCatalogAvailability();
         ApplyButton.IsEnabled = !busy && _syncReady && !_gameRunning &&
             (_preparedQuantityItemEdit is not null ||
              _preparedTrinketEdit is not null ||
@@ -238,25 +225,6 @@ public partial class MainWindow : Window
             throw new InvalidOperationException(EditorText.Get("MainWindow_State_005"));
         }
         return selectedProfile;
-    }
-
-    private bool CanPreviewCurrentTab()
-    {
-        if (_catalogProfileDirectory is null || !_syncReady || IsBusy || _gameRunning)
-        {
-            return false;
-        }
-
-        return CatalogTabs.SelectedIndex switch
-        {
-            0 => _itemKeys.Count > 0 && SelectedInventoryIdentityIssue.Length == 0,
-            1 => _trinketIds.Count > 0 && SelectedInventoryIdentityIssue.Length == 0,
-            EventTabIndex => _quantitySaveContext == QuantityItemSaveContext.Town &&
-                EventGrid.SelectedItem is TownEventRow row && TownEventAvailability.UnavailableReason(row.Definition).Length == 0,
-            HeroTabIndex => _quantitySaveContext == QuantityItemSaveContext.Town && _heroCatalog is not null &&
-                 _heroIds.Count > 0 && HeroSelectionIssue().Length == 0,
-            _ => false
-        };
     }
 
     private void UpdateCatalogMode()
@@ -304,7 +272,6 @@ public partial class MainWindow : Window
             _heroIds.Count > 0;
         UpdateInitialQuirkSelectionSummary();
         UpdateEnabledState();
-        UpdateHeroGenerationAvailability();
     }
 
 }

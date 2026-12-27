@@ -99,6 +99,27 @@ public partial class MainWindow
         }
         InvalidatePreparedEdit();
         UpdateCatalogMode();
+        RevealSelectedRestriction(grid);
+    }
+
+    private void RevealSelectedRestriction(DataGrid grid)
+    {
+        if (_restoringCatalogSelection || !grid.IsVisible ||
+            grid.RowDetailsVisibilityMode == DataGridRowDetailsVisibilityMode.Collapsed ||
+            grid.SelectedItem is not CatalogRow { Restriction.Length: > 0 } item) return;
+
+        // The detail line expands below the cell after selection. Scroll only on user input,
+        // never when a row is recycled or the catalog restores its previous scroll position.
+        _ = grid.Dispatcher.InvokeAsync(() =>
+        {
+            if (grid.IsVisible && grid.SelectedItem == item && item.Restriction.Length > 0 &&
+                grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow { DetailsVisibility: Visibility.Visible } row)
+            {
+                // Long event descriptions can exceed the viewport. Target the bottom edge
+                // where the restriction ends instead of asking WPF to reveal the entire row.
+                row.BringIntoView(new Rect(0, Math.Max(0, row.ActualHeight - 1), 1, 1));
+            }
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void FillSingleItemAmount()

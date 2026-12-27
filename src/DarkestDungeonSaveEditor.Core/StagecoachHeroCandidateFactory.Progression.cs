@@ -8,6 +8,14 @@ public static partial class StagecoachHeroCandidateFactory
     private sealed class IncompleteCampingSkillsException(string id)
         : InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_Progression_001", id)) { }
 
+    // Keep the catalog diagnostic intact. Row details need a localizable reason even
+    // when the nested diagnostic was formatted before the user changed languages.
+    private sealed class IncompleteProgressionException(string message, string key, object target)
+        : InvalidOperationException(message)
+    {
+        public (string Key, object Target) Restriction { get; } = (key, target);
+    }
+
     internal static IReadOnlyList<HeroUpgradePurchase> BuildUpgradePurchases(
         HeroClassDefinition heroClass,
         int resolveLevel,
@@ -23,9 +31,10 @@ public static partial class StagecoachHeroCandidateFactory
         if (unsupportedTree is not null)
         {
             // An authored but unreadable winner is not a missing implicit tree.
-            throw new InvalidOperationException(
+            throw new IncompleteProgressionException(
                 EditorText.Format("StagecoachHeroCandidateFactory_Progression_002", heroClass.Id, unsupportedTree.Id,
-                    unsupportedTree.UnsupportedReason, unsupportedTree.SourcePath));
+                    unsupportedTree.UnsupportedReason, unsupportedTree.SourcePath),
+                "CatalogRestriction_UpgradeTree", unsupportedTree.Id);
         }
 
         var combatTrees = heroClass.UpgradeTrees
@@ -138,8 +147,9 @@ public static partial class StagecoachHeroCandidateFactory
             var reason = string.IsNullOrWhiteSpace(heroClass.ProgressionUnsupportedReason)
                 ? EditorText.Get("StagecoachHeroCandidateFactory_Progression_011")
                 : heroClass.ProgressionUnsupportedReason;
-            throw new InvalidOperationException(
-                EditorText.Format("StagecoachHeroCandidateFactory_Progression_012", heroClass.Id, resolveLevel, reason));
+            throw new IncompleteProgressionException(
+                EditorText.Format("StagecoachHeroCandidateFactory_Progression_012", heroClass.Id, resolveLevel, reason),
+                "CatalogRestriction_LevelProfile", resolveLevel);
         }
 
         var profile = matches[0];

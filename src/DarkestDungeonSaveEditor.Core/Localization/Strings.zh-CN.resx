@@ -4646,7 +4646,18 @@
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>事件所需的职业不可用：{0}。</value></data>
   <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>庄园货币表中没有登记 {0}，无法设置这项事件费用。</value></data>
   <data name="TownEvent_SkippedCurrency" xml:space="preserve"><value>庄园货币表中没有登记 {0}，游戏会跳过这笔奖励。应用后仍会更换事件并执行其他效果。</value></data>
-  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>无法完整读取庄园货币表，请检查目录加载记录。</value></data>
+  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>无法核实事件所需的货币定义，暂不可触发。</value></data>
+  <data name="CatalogRestriction_Item" xml:space="preserve"><value>无法确定实际生效的物品定义，暂不可修改。</value></data>
+  <data name="CatalogRestriction_EstateStorage" xml:space="preserve"><value>无法确定城镇物品容量，暂不可修改。</value></data>
+  <data name="CatalogRestriction_RaidStorage" xml:space="preserve"><value>无法确定副本背包容量，暂不可修改。</value></data>
+  <data name="CatalogRestriction_Trinket" xml:space="preserve"><value>无法确定实际生效的饰品定义，暂不可添加。</value></data>
+  <data name="CatalogRestriction_TrinketBuff" xml:space="preserve"><value>无法核实该饰品所需的 Buff，暂不可添加。</value></data>
+  <data name="CatalogRestriction_TrinketClass" xml:space="preserve"><value>无法核实该饰品所需的英雄职业，暂不可添加。</value></data>
+  <data name="CatalogRestriction_TrinketBuffAndClass" xml:space="preserve"><value>无法核实该饰品所需的 Buff 和英雄职业，暂不可添加。</value></data>
+  <data name="CatalogRestriction_TrinketStorage" xml:space="preserve"><value>无法确定饰品仓库容量，暂不可添加。</value></data>
+  <data name="CatalogRestriction_CampingSkills" xml:space="preserve"><value>露营技能定义不完整，暂不可招募。</value></data>
+  <data name="CatalogRestriction_LevelProfile" xml:space="preserve"><value>无法核实该职业的 {0} 级属性，暂不可招募。</value></data>
+  <data name="CatalogRestriction_UpgradeTree" xml:space="preserve"><value>无法核实「{0}」的升级条件，暂不可招募。</value></data>
   <data name="TownEvent_InvalidEffectField" xml:space="preserve"><value>事件 {0} 的效果字段 {1} 格式无效。请检查 {2}。</value></data>
   <data name="TownEvent_InvalidRecruitQuirks" xml:space="preserve"><value>职业 {0} 的初始怪癖数量范围无效。&#xA;{1}_min = {2}（{3}）&#xA;{1}_max = {4}（{5}）</value></data>
   <data name="TownEvent_MissingGeneration" xml:space="preserve"><value>职业 {0} 缺少 generation 配置。请检查 {1}。</value></data>

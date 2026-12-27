@@ -52,6 +52,7 @@ internal static partial class ContractSuite
             };
             Set("_allItems", items);
             Set("_allTrinkets", trinkets);
+            Set("_trinketStorage", new TrinketStorageDefinition(100, "base", "fixture", new("base", "base", "base", root, 0), ""));
             Set("_allHeroes", heroes);
             Set("_allEvents", new[] { "first", "second" }.Select(id => new TownEventDefinition(
                 id, [new("free_activity", "abbey", 1)], "base", "fixture", false)).ToArray());
@@ -138,10 +139,12 @@ internal static partial class ContractSuite
             var levels = (ComboBox)window.FindName("HeroLevelComboBox");
             levels.SelectedIndex = 1;
             var warning = (TextBlock)window.FindName("PreviewWarningTextBlock");
-            Assert(!preview.IsEnabled && warning.Visibility == Visibility.Visible && warning.Text == "Fixture level unavailable",
+            static string Restriction(DataGrid grid) =>
+                (string)grid.SelectedItem.GetType().GetProperty("Restriction")!.GetValue(grid.SelectedItem)!;
+            Assert(!preview.IsEnabled && warning.Visibility == Visibility.Collapsed && Restriction(grids[3]) == "Fixture level unavailable",
                 "A blocked level must disable hero generation and explain the reason.");
             levels.SelectedIndex = 0;
-            Assert(preview.IsEnabled, "An available level re-enables hero generation.");
+            Assert(preview.IsEnabled && Restriction(grids[3]).Length == 0, "An available level clears the inline warning and re-enables generation.");
             var choiceType = typeof(MainWindow).GetNestedType("HeroLevelChoice", BindingFlags.NonPublic)!;
             var first = Activator.CreateInstance(choiceType, [0, 0])!;
             var second = Activator.CreateInstance(choiceType, [1, 2])!;
@@ -223,7 +226,14 @@ internal static partial class ContractSuite
                 tabs.SelectedIndex = tab;
                 var grid = grids[tab];
                 grid.SelectedIndex = 1;
-                Assert(!preview.IsEnabled && warning.Text == reason, "Single selection keeps the original warning.");
+                Assert(!preview.IsEnabled && warning.Visibility == Visibility.Collapsed && Restriction(grid) == reason,
+                    "Single selection shows the original reason only in the row details.");
+                search.Text = "first";
+                Assert(!preview.IsEnabled && grid.SelectedItems.Count == 0 && warning.Visibility == Visibility.Visible &&
+                    warning.Text == $"{id} · {reason}", "A single hidden invalid target still needs a visible warning.");
+                search.Clear();
+                Assert(!preview.IsEnabled && warning.Visibility == Visibility.Collapsed && Restriction(grid) == reason,
+                    "Restoring the row moves the warning back to its details.");
                 grid.SelectAll();
                 search.Text = "first";
                 Assert(!preview.IsEnabled && grid.SelectedItems.Count == 1 && warning.Visibility == Visibility.Visible &&
@@ -234,6 +244,7 @@ internal static partial class ContractSuite
                     "Removing the invalid target must clear the warning and re-enable preview.");
             }
             Console.WriteLine("PASS: WPF item and trinket warnings identify hidden invalid targets and clear on removal.");
+            VerifyCatalogRestrictionDetails(window, root, grids, items[0], trinkets[0], heroes[0]);
             Console.WriteLine("PASS: WPF filtered ranges, Ctrl+Shift append, reverse sort, single-item amount, distinct read-only rows and single-event controls.");
         }
         finally { window.Close(); }
@@ -286,6 +297,152 @@ internal static partial class ContractSuite
             Console.WriteLine("PASS: repeated right-click/action browsing avoids full checks, immediate browse rejection blocks actions, and final map writes retain the full guard.");
         }
         finally { map.DismissProfileMenu(); host.Close(); }
+    }
+
+    private static void VerifyCatalogRestrictionDetails(MainWindow window, string root, DataGrid[] grids,
+        QuantityItemDefinition item, TrinketDefinition trinket, HeroClassDefinition hero)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Set(string name, object value) => typeof(MainWindow).GetField(name, flags)!.SetValue(window, value);
+        var tabs = (TabControl)window.FindName("CatalogTabs");
+        var preview = (Button)window.FindName("PreviewButton");
+        var footer = (TextBlock)window.FindName("PreviewWarningTextBlock");
+        var languageOptions = ((Button)window.FindName("LanguageButton")).ContextMenu.Items.OfType<MenuItem>();
+        var original = EditorText.Culture.Name;
+        void SelectLanguage(string language)
+        {
+            var option = languageOptions.Single(menu => menu.Tag as string == language);
+            option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, option));
+            FlushLanguageBindings();
+            window.UpdateLayout();
+        }
+
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = window.Top = -20000;
+        window.ShowActivated = window.ShowInTaskbar = false;
+        window.Width = 1120;
+        window.Height = 720;
+        window.Show();
+        foreach (var grid in grids) grid.UnselectAll();
+        var noStorage = new QuantityItemCatalogResult([], [], "fixture");
+        var estateItem = item with { StorageKind = QuantityItemStorageKind.EstateItems };
+        var wallet = item with { StorageKind = QuantityItemStorageKind.Wallet };
+        Assert(estateItem.GetPreviewRestriction(noStorage) == EditorText.Get("CatalogRestriction_EstateStorage") &&
+            item.GetPreviewRestriction(noStorage with { SaveContext = QuantityItemSaveContext.Raid }) == EditorText.Get("CatalogRestriction_RaidStorage") &&
+            trinket.GetPreviewRestriction(null) == EditorText.Get("CatalogRestriction_TrinketStorage") &&
+            wallet.GetPreviewRestriction(noStorage).Length == 0 && estateItem.GetPreviewRestriction(noStorage with { EstateCapacity = 10 }).Length == 0,
+            "Unknown storage only restricts entries that need it. An incomplete reference analysis alone must not block editing.");
+        Set("_allItems", new[] { item, item with { ItemId = "uncertain", HasProviderConflict = true } });
+        Set("_allTrinkets", new[] { trinket,
+            trinket with { Id = "needs_buff", HasProviderConflict = true, UnverifiedDependencyKey = "CatalogRestriction_TrinketBuff" },
+            trinket with { Id = "unknown", HasProviderConflict = true } });
+        Set("_allEvents", new TownEventDefinition[] {
+            new("reward", [new("bonus_currency", "missing", 2)], "base", "", false)
+                { Currencies = new Dictionary<uint, QuantityItemDefinition>() },
+            new("cost", [new("event_cost", "gold", 2)], "base", "", false)
+            {
+                LocalizedDescription = new(string.Concat(Enumerable.Repeat("用于测试换行的事件说明。", 15)),
+                    string.Concat(Enumerable.Repeat("A long event description for testing line wrapping. ", 9)))
+            } });
+        var blocked = hero with { Id = "camp", GenerationAvailability = [new(0, "Details") { IncompleteCampingSkills = true }] };
+        var conflict = hero with { Id = "conflict", HasProviderConflict = true };
+        var catalog = new HeroClassCatalogResult("base", [0], [hero, blocked, conflict], [], [], [], []);
+        conflict = conflict with { GenerationAvailability = StagecoachHeroCandidateFactory.GetGenerationAvailability(catalog, conflict) };
+        Set("_allHeroes", new[] { hero, blocked, conflict });
+        Set("_heroCatalog", catalog);
+        typeof(MainWindow).GetMethod("RefreshCatalogRowsPreservingInput", flags)!.Invoke(window, [false, true]);
+        var cases = new[] { "CatalogRestriction_Item", "CatalogRestriction_TrinketBuff",
+            "TownEvent_UnverifiedCurrencies", "CatalogRestriction_CampingSkills" };
+        try
+        {
+            for (var tab = 0; tab < grids.Length; tab++)
+            {
+                var grid = grids[tab];
+                TextBlock? Detail() => grid.ItemContainerGenerator.ContainerFromItem(grid.SelectedItem) is DataGridRow row
+                    ? FindDetail(row, "CatalogRestrictionText") : null;
+                tabs.SelectedIndex = tab;
+                SelectLanguage("en");
+                grid.SelectedIndex = 1;
+                foreach (var language in new[] { "en", "zh-CN" })
+                {
+                    SelectLanguage(language);
+                    RenderContractWindow(window, new Size(1120, 720), Path.Combine(root, $"restriction-{tab}-{language}.png"));
+                    var detail = Detail();
+                    Assert(!preview.IsEnabled && footer.Visibility == Visibility.Collapsed &&
+                        detail is { IsVisible: true, ActualHeight: > 0 } && detail.Text == "⚠ " + EditorText.Get(cases[tab]),
+                        $"{tab}/{language}: the disabled reason must be visible only under the selected row. Found '{detail?.Text}' / '{footer.Text}'.");
+                    var viewport = FindViewport(detail!);
+                    var bounds = detail!.TransformToAncestor(viewport).TransformBounds(new Rect(detail.RenderSize));
+                    Assert(bounds.Top >= -1 && bounds.Bottom <= viewport.ActualHeight + 1 &&
+                        bounds.Left >= -1 && bounds.Right <= viewport.ActualWidth + 1,
+                        $"{tab}/{language}: restriction at {bounds} clipped by {viewport.RenderSize}.");
+                }
+                grid.SelectedIndex = 0;
+                FlushLanguageBindings();
+                window.UpdateLayout();
+                Assert(preview.IsEnabled && Detail()?.Visibility == Visibility.Collapsed &&
+                    (tab == 2 ? footer.Text == EditorText.Format("TownEvent_SkippedCurrency", "missing") : footer.Visibility == Visibility.Collapsed),
+                    $"{tab}: an allowed row clears the restriction without suppressing a skipped reward.");
+                if (tab == 1)
+                {
+                    grid.SelectAll();
+                    var filter = (TextBox)window.FindName("SearchTextBox");
+                    filter.Text = "first";
+                    Assert(!preview.IsEnabled && grid.RowDetailsVisibilityMode == DataGridRowDetailsVisibilityMode.Collapsed &&
+                        footer.Text.Contains("needs_buff · " + EditorText.Get("CatalogRestriction_TrinketBuff")) &&
+                        footer.Text.Contains("unknown · " + EditorText.Get("CatalogRestriction_Trinket")),
+                        "Both filtered-out restrictions must remain visible with their own reasons.");
+                    filter.Clear();
+                    grid.UnselectAll();
+                }
+            }
+            grids[3].SelectedIndex = 2;
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                SelectLanguage(language);
+                var row = (DataGridRow)grids[3].ItemContainerGenerator.ContainerFromItem(grids[3].SelectedItem);
+                Assert(!preview.IsEnabled && FindDetail(row, "CatalogRestrictionText")?.Text ==
+                    "⚠ " + EditorText.Format("StagecoachHeroCandidateFactory_003", conflict.Id),
+                    "A preflight failure must follow a language switch without reloading the catalog.");
+            }
+            var noProfile = hero with
+            {
+                LevelProfiles = [],
+                ProgressionUnsupportedReason = EditorText.Get("HeroClassCatalog_Progression_004")
+            };
+            var badTree = hero with
+            {
+                UpgradeTrees = [new("first.armour", HeroUpgradeTreeKind.Armour, []) {
+                    UnsupportedReason = EditorText.Get("HeroClassCatalog_Progression_002") }]
+            };
+            var namedCatalog = catalog with { HeroNames = ["Fixture"] };
+            var casesToTranslate = new[] { noProfile, badTree }.Select(h => h with
+            {
+                GenerationAvailability = StagecoachHeroCandidateFactory.GetGenerationAvailability(namedCatalog, h)
+            }).ToArray();
+            foreach (var language in new[] { "en", "zh-CN" })
+            {
+                SelectLanguage(language);
+                var reasons = casesToTranslate.Select(h => StagecoachHeroCandidateFactory.GetPreviewRestriction(namedCatalog, h, 0));
+                Assert(reasons.SequenceEqual([EditorText.Format("CatalogRestriction_LevelProfile", 0),
+                    EditorText.Format("CatalogRestriction_UpgradeTree", "first.armour")]),
+                    "Nested upgrade and level diagnostics must not retain the catalog's original language.");
+            }
+
+            Set("_quantitySaveContext", QuantityItemSaveContext.Raid);
+            grids[3].SelectedIndex = 1;
+            grids[3].SelectedItems.Add(grids[3].Items[0]);
+            var restrictedId = "camp · " + EditorText.Get("CatalogRestriction_CampingSkills");
+            var town = EditorText.Get("TownOnlyOperation");
+            Assert(!preview.IsEnabled && footer.Text.Contains(town) && footer.Text.Contains(restrictedId),
+                "A raid notice must not hide a restricted class in a multi-selection.");
+            grids[3].SelectedItems.Remove(grids[3].Items[0]);
+            ((TextBox)window.FindName("SearchTextBox")).Text = "first";
+            Assert(!preview.IsEnabled && grids[3].SelectedItems.Count == 0 && footer.Text.Contains(town) && footer.Text.Contains(restrictedId),
+                "Filtering out a single restricted class must keep both the class and raid notice visible.");
+        }
+        finally { SelectLanguage(original); }
+        Console.WriteLine("PASS: English and Chinese row restrictions, optional reward warnings and filtered multi-selection.");
     }
 
     private static void VerifyCatalogFilters(MainWindow window, DataGrid[] grids, QuantityItemDefinition[] items)

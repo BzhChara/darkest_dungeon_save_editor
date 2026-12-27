@@ -6,6 +6,14 @@ using DarkestDungeonSaveEditor.App;
 
 internal static partial class ContractSuite
 {
+    private static TextBlock? FindDetail(DependencyObject parent, string name)
+    {
+        if (parent is TextBlock found && found.Name == name) return found;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            if (FindDetail(VisualTreeHelper.GetChild(parent, index), name) is { } descendant) return descendant;
+        return null;
+    }
+
     private static void VerifyTownEventRequirementUi(MainWindow window, string runRoot)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -40,13 +48,6 @@ internal static partial class ContractSuite
             option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, option));
             FlushLanguageBindings();
             window.UpdateLayout();
-        }
-        static TextBlock? FindDetail(DependencyObject parent, string name)
-        {
-            if (parent is TextBlock found && found.Name == name) return found;
-            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-                if (FindDetail(VisualTreeHelper.GetChild(parent, index), name) is { } descendant) return descendant;
-            return null;
         }
         TextBlock? SelectedDetail(string name = "EventTriggerConditionsText") =>
             grid.ItemContainerGenerator.ContainerFromItem(grid.SelectedItem) is DataGridRow row ? FindDetail(row, name) : null;

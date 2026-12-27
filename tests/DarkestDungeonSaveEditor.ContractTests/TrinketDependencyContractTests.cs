@@ -150,13 +150,15 @@ internal static partial class ContractSuite
                 var malformedBuff = DependencyTrinket(2, "buffs");
                 malformedBuff["buffs"] = new JsonArray(JsonValue.Create(7));
                 WriteDependencyEntries(resources, DependencyFirstPath, malformedBuff);
-                Assert(TrinketCatalog.Load(content).Trinkets.Single().HasProviderConflict,
-                    "A malformed Buff reference must retain the existing unresolved/read-only behavior.");
+                var unverified = TrinketCatalog.Load(content).Trinkets.Single();
+                Assert(unverified.HasProviderConflict &&
+                    unverified.GetPreviewRestriction(null) == EditorText.Get("CatalogRestriction_TrinketBuff"),
+                    "A malformed Buff reference must name the unverified dependency in the current language.");
                 WriteDependencyEntries(resources, DependencyFirstPath, DependencyTrinket(7, "buffs"), malformedBuff.DeepClone().AsObject());
                 var duplicate = TrinketCatalog.Load(content);
                 var notice = CatalogLogDiagnostics.Summarize([("trinkets", duplicate.Issues)])
                     .Single(entry => entry.Message.Contains("dependency_trinket")).Message;
-                Assert(duplicate.Trinkets.Single() is { QuestUses: 7, HasProviderConflict: false } &&
+                Assert(duplicate.Trinkets.Single() is { QuestUses: 7, HasProviderConflict: false, UnverifiedDependencyKey: null } &&
                        !notice.Contains("read-only") && !notice.Contains("只读"),
                     "A later candidate's unverified Buff does not make an earlier verified trinket read-only.");
             }
@@ -425,8 +427,16 @@ internal static partial class ContractSuite
             "Complete actor discovery can prove a required class absent and skip that entry.");
         var incomplete = content with { Sources = content.Sources.Append(new ActiveContentSource(
             "mode:missing", "Missing", "mode", Path.Combine(root, "unavailable"), 50)).ToArray() };
-        Assert(TrinketCatalog.Load(incomplete).Trinkets.Single() is { QuestUses: 2, HasProviderConflict: true },
+        var unknownClass = TrinketCatalog.Load(incomplete).Trinkets.Single();
+        Assert(unknownClass is { QuestUses: 2, HasProviderConflict: true } &&
+            unknownClass.GetPreviewRestriction(null) == EditorText.Get("CatalogRestriction_TrinketClass"),
             "An unavailable discovery source leaves an absent required class unknown, preserving the first trinket.");
+        var both = DependencyTrinket(2, "hero_class_requirements", "BE");
+        both["buffs"] = new JsonArray(JsonValue.Create(7));
+        WriteDependencyEntries(mod, DependencyFirstPath, both);
+        Assert(TrinketCatalog.Load(incomplete).Trinkets.Single().GetPreviewRestriction(null) ==
+            EditorText.Get("CatalogRestriction_TrinketBuffAndClass"), "Both unresolved dependencies must be named together.");
+        WriteDependencyEntries(mod, DependencyFirstPath, DependencyTrinket(2, "hero_class_requirements", "BE"));
         // Native actor registration depends on discovery, not successfully parsing
         // a canonical generation template. Even a listed missing info registers Az.
         File.AppendAllText(Path.Combine(mod, "modfiles.txt"), "heroes/Az/Az.info.darkest\n");

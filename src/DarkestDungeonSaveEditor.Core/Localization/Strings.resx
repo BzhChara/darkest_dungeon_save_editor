@@ -4646,7 +4646,18 @@ Backup directory:
   <data name="TownEvent_MissingHero" xml:space="preserve"><value>Event hero class is unavailable: {0}.</value></data>
   <data name="TownEvent_MissingCurrency" xml:space="preserve"><value>The estate has no currency registered as {0}. This event cost cannot be set.</value></data>
   <data name="TownEvent_SkippedCurrency" xml:space="preserve"><value>The estate has no currency registered as {0}, so the game skips this reward. Applying the change still replaces the event and runs its other effects.</value></data>
-  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>The estate currency definitions could not be fully read. Check the catalog log.</value></data>
+  <data name="TownEvent_UnverifiedCurrencies" xml:space="preserve"><value>Cannot trigger this event because its required currencies could not be verified.</value></data>
+  <data name="CatalogRestriction_Item" xml:space="preserve"><value>Cannot edit this item because its active definition is unclear.</value></data>
+  <data name="CatalogRestriction_EstateStorage" xml:space="preserve"><value>Cannot edit this item because the estate inventory capacity is unknown.</value></data>
+  <data name="CatalogRestriction_RaidStorage" xml:space="preserve"><value>Cannot edit this item because the raid inventory capacity is unknown.</value></data>
+  <data name="CatalogRestriction_Trinket" xml:space="preserve"><value>Cannot add this trinket because its active definition is unclear.</value></data>
+  <data name="CatalogRestriction_TrinketBuff" xml:space="preserve"><value>Cannot add this trinket because its required buffs could not be verified.</value></data>
+  <data name="CatalogRestriction_TrinketClass" xml:space="preserve"><value>Cannot add this trinket because its required hero classes could not be verified.</value></data>
+  <data name="CatalogRestriction_TrinketBuffAndClass" xml:space="preserve"><value>Cannot add this trinket because its required buffs and hero classes could not be verified.</value></data>
+  <data name="CatalogRestriction_TrinketStorage" xml:space="preserve"><value>Cannot add this trinket because the trinket storage capacity is unknown.</value></data>
+  <data name="CatalogRestriction_CampingSkills" xml:space="preserve"><value>Cannot recruit this hero because the camping skill definitions are incomplete.</value></data>
+  <data name="CatalogRestriction_LevelProfile" xml:space="preserve"><value>Cannot recruit this hero because the level {0} stats could not be verified.</value></data>
+  <data name="CatalogRestriction_UpgradeTree" xml:space="preserve"><value>Cannot recruit this hero because the upgrade requirements for “{0}” could not be verified.</value></data>
   <data name="TownEvent_InvalidEffectField" xml:space="preserve"><value>Event {0} has an invalid effect field {1}. Check {2}.</value></data>
   <data name="TownEvent_InvalidRecruitQuirks" xml:space="preserve"><value>Hero class {0} has an invalid starting quirk range.&#xA;{1}_min = {2} ({3})&#xA;{1}_max = {4} ({5})</value></data>
   <data name="TownEvent_MissingGeneration" xml:space="preserve"><value>Hero class {0} has no generation rules. Check {1}.</value></data>

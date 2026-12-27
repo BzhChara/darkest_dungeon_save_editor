@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     {
         ApplyFilter();
         UpdateSelectionSummary();
+        UpdateCatalogAvailability();
     }
 
     private void ShowUnusedItemsCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
         InvalidatePreparedEdit();
         ApplyFilter(itemsOnly: true);
         UpdateSelectionSummary();
+        UpdateCatalogAvailability();
     }
 
     private void ApplyFilter(bool itemsOnly = false)
@@ -96,8 +98,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HeroLevelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+    private void HeroLevelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
         InvalidatePreparedEdit();
+        RevealSelectedRestriction(HeroGrid);
+    }
 
     private readonly ProfileSelectionDialog _initialQuirkPicker = new();
 

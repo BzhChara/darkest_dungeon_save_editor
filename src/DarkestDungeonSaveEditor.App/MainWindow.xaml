@@ -16,6 +16,20 @@
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
+        <Style x:Key="CatalogDetailsStyle" TargetType="StackPanel">
+            <Setter Property="Width" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ScrollContentPresenter}}}" />
+        </Style>
+        <Style x:Key="CatalogRestrictionStyle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="12,0,12,8" />
+            <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Text" Value="{Binding Restriction, StringFormat='⚠ {0}'}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Restriction}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="LanguageMenuItemStyle" TargetType="MenuItem">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
             <Setter Property="Padding" Value="12,9" />
@@ -337,32 +351,35 @@
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <WrapPanel Margin="12,6,12,8">
-                                            <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource TextSecondaryBrush}">
-                                                <Run Text="{local:Text MainWindow_028}" /><Run Text="{Binding Location, Mode=OneWay}" />
-                                            </TextBlock>
-                                            <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource TextSecondaryBrush}">
-                                                <Run Text="{local:Text MainWindow_029}" /><Run Text="{Binding InventoryType, Mode=OneWay}" />
-                                            </TextBlock>
-                                            <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource TextSecondaryBrush}">
-                                                <Run Text="{local:Text MainWindow_030}" /><Run Text="{Binding StackSummary, Mode=OneWay}" />
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding ProvisionSummary}" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource TextSecondaryBrush}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Style.Triggers>
-                                                            <Trigger Property="Text" Value="">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </WrapPanel>
+                                        <StackPanel Style="{StaticResource CatalogDetailsStyle}">
+                                            <WrapPanel Margin="12,6,12,8">
+                                                <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{local:Text MainWindow_028}" /><Run Text="{Binding Location, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{local:Text MainWindow_029}" /><Run Text="{Binding InventoryType, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Margin="0,0,24,0" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{local:Text MainWindow_030}" /><Run Text="{Binding StackSummary, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding ProvisionSummary}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <Trigger Property="Text" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="CatalogRestrictionText" Style="{StaticResource CatalogRestrictionStyle}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                                 <DataGrid.Columns>
@@ -394,11 +411,14 @@
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <TextBlock Margin="12,6,12,8" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource TextSecondaryBrush}">
-                                            <Run Text="{local:Text MainWindow_034}" /><Run Text="{Binding Rarity, Mode=OneWay}" />
-                                            <Run Text="{local:Text MainWindow_035}" /><Run Text="{Binding LimitDisplay, Mode=OneWay}" />
-                                        </TextBlock>
+                                        <StackPanel Style="{StaticResource CatalogDetailsStyle}">
+                                            <TextBlock Margin="12,6,12,8" TextWrapping="Wrap"
+                                                       Foreground="{StaticResource TextSecondaryBrush}">
+                                                <Run Text="{local:Text MainWindow_034}" /><Run Text="{Binding Rarity, Mode=OneWay}" />
+                                                <Run Text="{local:Text MainWindow_035}" /><Run Text="{Binding LimitDisplay, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock x:Name="CatalogRestrictionText" Style="{StaticResource CatalogRestrictionStyle}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                                 <DataGrid.Columns>
@@ -426,7 +446,7 @@
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <Grid Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ScrollContentPresenter}}}">
+                                        <StackPanel Style="{StaticResource CatalogDetailsStyle}">
                                             <StackPanel Margin="12,6,12,8">
                                                 <TextBlock x:Name="EventDescriptionText" Text="{Binding Description, Mode=OneWay}"
                                                            TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -436,7 +456,8 @@
                                                     <Run Text="{local:Text TownEvent_RequirementsLabel}" /><Run Text="{Binding TriggerConditions, Mode=OneWay}" />
                                                 </TextBlock>
                                             </StackPanel>
-                                        </Grid>
+                                            <TextBlock x:Name="CatalogRestrictionText" Style="{StaticResource CatalogRestrictionStyle}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                                 <DataGrid.Columns>
@@ -466,14 +487,17 @@
                                       HeadersVisibility="Column">
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <WrapPanel Margin="12,6,12,8">
-                                            <TextBlock Margin="0,0,24,0" Foreground="{StaticResource TextSecondaryBrush}">
-                                                <Run Text="{local:Text MainWindow_038}" /><Run Text="{Binding GenerationMode, Mode=OneWay}" />
-                                            </TextBlock>
-                                            <TextBlock Foreground="{StaticResource TextSecondaryBrush}">
-                                                <Run Text="{local:Text MainWindow_039}" /><Run Text="{Binding QuirkRange, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </WrapPanel>
+                                        <StackPanel Style="{StaticResource CatalogDetailsStyle}">
+                                            <WrapPanel Margin="12,6,12,8">
+                                                <TextBlock Margin="0,0,24,0" Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{local:Text MainWindow_038}" /><Run Text="{Binding GenerationMode, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{local:Text MainWindow_039}" /><Run Text="{Binding QuirkRange, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="CatalogRestrictionText" Style="{StaticResource CatalogRestrictionStyle}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                                 <DataGrid.Columns>

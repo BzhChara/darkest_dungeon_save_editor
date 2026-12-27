@@ -62,7 +62,8 @@ public partial class MainWindow
         foreach (var row in _visibleHeroes) row.RefreshLanguage();
         foreach (var level in _heroLevelChoices) level.RefreshLanguage();
         UpdateCatalogMode();
-        UpdateInventoryIdentityWarning();
+        if (CatalogTabs.SelectedIndex == EventTabIndex) RevealSelectedRestriction(EventGrid);
+        else if (CurrentCatalogGrid is { } current) RevealSelectedRestriction(current);
         BattleMapPanel.RefreshLanguage();
         QuestBoardPanel.RefreshLanguage();
         RosterPanel.RefreshLanguage();

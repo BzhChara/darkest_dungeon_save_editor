@@ -342,6 +342,14 @@ public sealed record TrinketDefinition(
     public string OriginDungeon { get; init; } = string.Empty;
     public IReadOnlyList<string> TransformTargetIds { get; init; } = [];
     public string SaveIdentityIssue => NativeInventoryIdentity.GetSaveIssue("trinket", Id);
+    internal string? UnverifiedDependencyKey { get; init; }
+
+    public string GetPreviewRestriction(TrinketStorageDefinition? storage)
+    {
+        if (SaveIdentityIssue is { Length: > 0 } issue) return issue;
+        if (HasProviderConflict) return EditorText.Get(UnverifiedDependencyKey ?? "CatalogRestriction_Trinket");
+        return storage is null ? EditorText.Get("CatalogRestriction_TrinketStorage") : string.Empty;
+    }
 }
 
 public sealed record TrinketCatalogResult(
@@ -413,6 +421,21 @@ public sealed record QuantityItemDefinition(
     public string CatalogKey => CreateCatalogKey(StorageKind, PersistedType, PersistedId);
     internal string DefinitionKey => CreateCatalogKey(StorageKind, InventoryType, ItemId);
     public string SaveIdentityIssue => NativeInventoryIdentity.GetSaveIssue(PersistedType, PersistedId);
+
+    public string GetPreviewRestriction(QuantityItemCatalogResult? catalog)
+    {
+        if (SaveIdentityIssue is { Length: > 0 } issue) return issue;
+        if (HasProviderConflict) return EditorText.Get("CatalogRestriction_Item");
+        return StorageKind switch
+        {
+            QuantityItemStorageKind.EstateItems when catalog is { EstateCapacity: null } =>
+                EditorText.Get("CatalogRestriction_EstateStorage"),
+            QuantityItemStorageKind.RaidInventory when catalog is { RaidStorage: null } =>
+                EditorText.Get("CatalogRestriction_RaidStorage"),
+            _ => string.Empty
+        };
+    }
+
     // This is an editor key, not a game hash. Length-prefix the type so ':' in
     // an authored type or ID cannot make two different storage entries alias.
     internal static string CreateCatalogKey(QuantityItemStorageKind kind, string type, string id) =>

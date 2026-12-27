@@ -11,7 +11,7 @@ public partial class MainWindow
     private IReadOnlyList<TownEventDefinition> _allEvents = [];
     private PreparedTownEventEdit? _preparedTownEventEdit;
 
-    private sealed class TownEventRow(TownEventDefinition definition) : LocalizedRow
+    private sealed class TownEventRow(TownEventDefinition definition) : CatalogRow
     {
         public TownEventDefinition Definition { get; } = definition;
         public string Id => Definition.Id;
@@ -36,28 +36,22 @@ public partial class MainWindow
         if (_restoringCatalogSelection || CatalogTabs?.SelectedIndex != EventTabIndex) return;
         InvalidatePreparedEdit();
         UpdateEnabledState();
+        RevealSelectedRestriction(EventGrid);
     }
 
-    private void UpdateEventAvailability()
+    private string EventPreviewWarning(TownEventRow? selected)
     {
-        if (CatalogTabs?.SelectedIndex != EventTabIndex || PreviewWarningTextBlock is null) return;
-        var warning = _quantitySaveContext != QuantityItemSaveContext.Town ? EditorText.Get("TownOnlyOperation") :
-            EventGrid?.SelectedItem is TownEventRow row
-                ? TownEventAvailability.UnavailableReason(row.Definition) : string.Empty;
-        if (warning.Length == 0 && _preparedTownEventEdit is { } prepared)
-            warning = string.Join(Environment.NewLine, prepared.Preview.Warnings
+        if (_preparedTownEventEdit is { } prepared)
+            return string.Join(Environment.NewLine, prepared.Preview.Warnings
                 .Prepend(FormatExpiringOffers(prepared.Preview)).Where(line => line.Length > 0));
-        else if (warning.Length == 0 && EventGrid?.SelectedItem is TownEventRow selected)
-            warning = TownEventAvailability.RewardWarning(selected.Definition);
-        PreviewWarningTextBlock.Text = warning;
-        PreviewWarningTextBlock.Visibility = warning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return selected is null ? string.Empty : TownEventAvailability.RewardWarning(selected.Definition);
     }
 
     private void UpdateTownEventPreview()
     {
         if (_preparedTownEventEdit is not { } prepared) return;
         PreviewSummaryTextBlock.Text = FormatTownEventSummary(prepared.Preview, includeWarnings: false);
-        UpdateEventAvailability();
+        UpdateCatalogAvailability();
         PreviewSummaryScroll.ScrollToTop();
         PreviewWarningScroll.ScrollToTop();
     }

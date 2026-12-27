@@ -20,10 +20,22 @@ public partial class MainWindow : Window
     private abstract class LocalizedRow : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;
-        public void RefreshLanguage() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        protected void NotifyChanged(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+        public void RefreshLanguage() => NotifyChanged(string.Empty);
     }
 
-    private sealed class ItemRow(QuantityItemDefinition definition) : LocalizedRow
+    private abstract class CatalogRow : LocalizedRow
+    {
+        public string Restriction { get; private set; } = string.Empty;
+        public void SetRestriction(string reason)
+        {
+            if (Restriction == reason) return;
+            Restriction = reason;
+            NotifyChanged(nameof(Restriction));
+        }
+    }
+
+    private sealed class ItemRow(QuantityItemDefinition definition) : CatalogRow
     {
         public QuantityItemDefinition Definition { get; } = definition;
         public string Id => Definition.DisplayId;
@@ -61,7 +73,7 @@ public partial class MainWindow : Window
         public string DisplayName => EditorText.ContentName(Definition.LocalizedName, Definition.DisplayId);
     }
 
-    private sealed class TrinketRow(TrinketDefinition definition) : LocalizedRow
+    private sealed class TrinketRow(TrinketDefinition definition) : CatalogRow
     {
         public TrinketDefinition Definition { get; } = definition;
         public string Id => Definition.Id;
@@ -83,7 +95,7 @@ public partial class MainWindow : Window
         public string DisplayName => EditorText.Format("MainWindow_RowModels_007", ResolveLevel, ResolveXp);
     }
 
-    private sealed class HeroRow(HeroClassDefinition definition) : LocalizedRow
+    private sealed class HeroRow(HeroClassDefinition definition) : CatalogRow
     {
         public HeroClassDefinition Definition { get; } = definition;
         public string Id => Definition.Id;

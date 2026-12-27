@@ -86,7 +86,8 @@ public static class TrinketCatalog
             .Select(group =>
             {
                 var winner = MergeDefinitions(group.ToArray());
-                if (!reads.IsVerified(group.Key)) return winner with { HasProviderConflict = true, Source = "unresolved" };
+                if (!reads.IsVerified(group.Key))
+                    return winner with { HasProviderConflict = true, Source = "unresolved", UnverifiedDependencyKey = null };
                 if (!winner.HasProviderConflict && NativeResourceIdentity.DescribeHashResolution(
                         group, winner, item => item.Id, item => item.SourcePath, "Catalog_TrinketHashResolution") is { } notice)
                     issues.Add(notice);
@@ -194,6 +195,13 @@ public static class TrinketCatalog
                     unresolvedDependencies,
                     sourcesFor(id))
                 {
+                    UnverifiedDependencyKey = (unresolvedBuffs, unresolvedHeroes) switch
+                    {
+                        (true, true) => "CatalogRestriction_TrinketBuffAndClass",
+                        (true, false) => "CatalogRestriction_TrinketBuff",
+                        (false, true) => "CatalogRestriction_TrinketClass",
+                        _ => null
+                    },
                     QuestUses = questUses,
                     SetId = ReadSetId(entry),
                     BuffIds = buffRequirements.Where(value => value.ValueKind == JsonValueKind.String)
