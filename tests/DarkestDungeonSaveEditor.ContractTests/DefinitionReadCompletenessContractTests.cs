@@ -3,6 +3,7 @@ internal static partial class ContractSuite
     private static async Task RunDefinitionReadCompletenessContractsAsync(string runRoot, DsonSaveCodec codec)
     {
         VerifyMalformedDefinitionText(Path.Combine(runRoot, "definition-reads", "encoding"));
+        VerifyShadowedQuirkText(Path.Combine(runRoot, "definition-reads", "shadowed-quirk"));
         foreach (var kind in new[] { "base", "local", "workshop" })
         {
             foreach (var upgrades in new[] { false, true })
@@ -12,6 +13,25 @@ internal static partial class ContractSuite
                 await VerifyInventoryDefinitionReadCompletenessAsync(Path.Combine(runRoot, "definition-reads", kind,
                     item ? "items" : "trinkets"), kind, item, codec);
         }
+    }
+
+    private static void WriteInvalidUtf8(string path, string json)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        bytes[Array.IndexOf(bytes, (byte)'?')] = 0xff;
+        File.WriteAllBytes(path, bytes);
+    }
+
+    private static void VerifyShadowedQuirkText(string root)
+    {
+        var f = QuirkRuleContent(root, "local");
+        WriteMultiMash(Path.Combine(root, "baseline"), "shared/quirk/a.quirk_library.json",
+            """{"quirks":[{"id":"p0","buffs":["\uD800"]}]}""");
+        var heroes = HeroClassCatalog.Load(f.Content);
+        var quirk = heroes.InitialQuirks.Single(q => q.Id == "p0");
+        Assert(quirk.IsPositive == true && quirk.AllSources.Count == 1,
+            "An unreadable lower provider cannot discard the effective quirk or claim origin.");
+        GenerateQuirkRuleHero(heroes, "p0");
     }
 
     private static void VerifyMalformedDefinitionText(string root)
@@ -111,6 +131,10 @@ internal static partial class ContractSuite
         try
         {
             if (failure == "missing") File.Delete(path);
+            else if (failure == "quirk-text")
+                WriteInvalidUtf8(path, """{"quirks":[{"id":"partial"},{"id":"other","buffs":["?"]}]}""");
+            else if (failure == "camping-text")
+                File.WriteAllText(path, """{"skills":[{"id":"partial","hero_classes":["progression"]},{"id":"extra","effects":[{"type":"buff","sub_type":"\uD800"}]}]}""");
             else File.WriteAllText(path, "{ incomplete JSON");
             await check();
         }
@@ -137,11 +161,18 @@ internal static partial class ContractSuite
         Assert(generated.Preview.CurrentHp == (upgrades ? 40 : 30), "Initial complete resources establish a healthy preview.");
         var prepared = await service.PrepareStagecoachHeroEditAsync(f.Content.Profile, generated, initial, f.Content);
         File.WriteAllText(last, updatedText);
-        foreach (var failure in kind == "base" ? new[] { "locked", "malformed" } : new[] { "locked", "malformed", "missing" })
+        var failures = new List<string> { "locked", "malformed" };
+        if (kind != "base") failures.Add("missing");
+        if (!upgrades) failures.Add("quirk-text");
+        foreach (var failure in failures)
         {
             await WithFailedDefinitionAsync(last, failure, async () =>
             {
                 var partial = HeroClassCatalog.Load(f.Content);
+                if (failure == "quirk-text")
+                    Assert(partial.InitialQuirks.All(q => q.Id != "partial") &&
+                           partial.Issues.Any(issue => issue.Contains(last) && issue.Contains(EditorText.Get("Resource_InvalidJsonText"))),
+                        "A failed quirk file must be identified without retaining partially read declarations.");
                 Assert(await CaptureSaveFailureAsync(() =>
                 {
                     _ = upgrades ? GenerateProgressionHero(partial) : GenerateQuirkRuleHero(partial, "other");

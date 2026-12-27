@@ -51,9 +51,10 @@ internal sealed record EffectiveContentFile(
                 providers.Add((provider.SourceId, readKeys(provider).ToHashSet(StringComparer.Ordinal)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                or System.Text.DecoderFallbackException or System.Text.Json.JsonException)
+                or System.Text.DecoderFallbackException or System.Text.Json.JsonException or InvalidOperationException)
             {
-                // An unreadable override cannot establish the origin of a definition.
+                // JSON strings may fail during enumeration. An unreadable lower provider
+                // cannot establish origin and must not invalidate the effective file.
             }
         }
 

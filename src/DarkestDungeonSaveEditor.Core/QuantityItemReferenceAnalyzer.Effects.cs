@@ -13,7 +13,7 @@ internal static partial class QuantityItemReferenceAnalyzer
     }
 
     private sealed record LootTrinket(Extracted<SetMember?> Member, string[] Buffs, NativeEffectReferences.Reference[] Triggers);
-    private sealed record LootQuirk(uint Id, bool Random, string[]? Buffs);
+    private sealed record LootQuirk(uint Id, bool Random, string[]? Buffs, string Path);
 
     // Escaped strings can fail at GetString, even in syntactically valid JSON.
     // Only selected definitions should surface a malformed reference.
@@ -103,7 +103,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         }
 
         private Dictionary<uint, T> JsonLibrary<T>(string directory, Func<string, IReadOnlyList<string>, bool, bool> accepts,
-            string arrayName, Func<JsonElement, T> extract, bool first, out bool libraryComplete,
+            string arrayName, Func<JsonElement, string, T> extract, bool first, out bool libraryComplete,
             Func<JsonElement, bool>? admitted = null, List<T>? declarations = null)
         {
             var priorComplete = complete;
@@ -123,7 +123,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     if (admitted is not null && !admitted(entry)) continue;
                     var hash = NativeResourceIdentity.HashCString(id);
                     if (first && entries.ContainsKey(hash)) continue;
-                    var definition = extract(entry);
+                    var definition = extract(entry, file.Path);
                     declarations?.Add(definition);
                     entries[hash] = definition;
                 }
@@ -136,6 +136,14 @@ internal static partial class QuantityItemReferenceAnalyzer
         internal bool ResolveLoot(Dictionary<string, List<string>> lootRoots,
             Dictionary<string, List<string>> uncertainRoots, List<string> issues)
         {
+            T[] SelectedReferences<T>(T[]? references, string path)
+            {
+                if (references is not null) return references;
+                complete = false;
+                graphIssues.Add(EditorText.Format("Resource_ReadFailed", path, EditorText.Get("Resource_InvalidJsonText")));
+                return [];
+            }
+
             var foundLoot = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             var unverifiedLoot = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             static IEnumerable<string> Ids(JsonElement node, string key) => NativeJsonReader.Array(node, key)
@@ -152,16 +160,16 @@ internal static partial class QuantityItemReferenceAnalyzer
             // but must not change unrelated legacy-only catalogs.
             complete &= !ActiveContentResolver.HasUnresolvedSources(content);
             var buffs = JsonLibrary("shared/buffs", NativeResourceFileRules.IsBuffFile, "buffs",
-                entry => ReadReferences(NativeEffectReferences.BuffTriggers(entry)), first: false, out var buffsComplete);
+                (entry, _) => ReadReferences(NativeEffectReferences.BuffTriggers(entry)), first: false, out var buffsComplete);
             var sharedComplete = complete;
             var heroes = TrinketHeroDependencies.Load(content, graphIssues);
             complete &= heroes.IsComplete;
             var quirkDeclarations = new List<LootQuirk>();
             _ = JsonLibrary("shared/quirk", NativeResourceFileRules.IsQuirkFile, "quirks",
-                entry => new LootQuirk(NativeResourceIdentity.HashCString(NativeJsonReader.ReadCString(entry, "id")),
+                (entry, path) => new LootQuirk(NativeResourceIdentity.HashCString(NativeJsonReader.ReadCString(entry, "id")),
                     NativeJsonReader.TryGetProperty(entry, "random_chance", out var chance) &&
                     chance.ValueKind == JsonValueKind.Number && chance.TryGetSingle(out var value) && value > 0 && float.IsFinite(value),
-                    ReadReferences(Ids(entry, "buffs"))), first: false,
+                    ReadReferences(Ids(entry, "buffs")), path), first: false,
                 out var quirksComplete, declarations: quirkDeclarations);
             var quirkGroups = quirkDeclarations.GroupBy(entry => entry.Id).ToArray();
             // Random acquisition returns the actual definition pointer. ID-based
@@ -169,14 +177,14 @@ internal static partial class QuantityItemReferenceAnalyzer
             var obtainableQuirkActOuts = quirkGroups.Where(group => group.Count() == 1 || group.First().Random)
                 .Select(group => group.Key).ToHashSet();
             var townEvents = JsonLibrary("campaign/town_events", NativeResourceFileRules.IsTownEventFile, "events",
-                row => NativeJsonReader.Array(row, "data")
+                (row, _) => NativeJsonReader.Array(row, "data")
                     .Where(entry => NativeResourceIdentity.HashCString(NativeJsonReader.ReadBoundedString(entry, "type", 63)) ==
                                     NativeResourceIdentity.HashCString("embark_party_buff"))
                     .Select(entry => NativeJsonReader.ReadCString(entry, "string_data")).ToArray(),
                 first: true, out var eventsComplete);
             var sources = new LootBuffSources(content, graphIssues);
             var trinkets = JsonLibrary("trinkets", NativeResourceFileRules.IsTrinketFile, "entries",
-                entry => new LootTrinket(sources.ReadMember(entry),
+                (entry, _) => new LootTrinket(sources.ReadMember(entry),
                     Ids(entry, "buffs").ToArray(), NativeEffectReferences.TrinketTriggers(entry).ToArray()), first: true, out var trinketsComplete, entry =>
             {
                 // Native admission precedes first-ID selection. A discarded earlier
@@ -189,7 +197,8 @@ internal static partial class QuantityItemReferenceAnalyzer
             });
             var availableCamping = new HashSet<uint>();
             var camping = JsonLibrary("raid/camping", NativeResourceFileRules.IsCampingSkillFile, "skills",
-                skill => ReadReferences(NativeEffectReferences.Camping(skill)), first: true, out var campingComplete, skill =>
+                (skill, path) => (Path: path, References: ReadReferences(NativeEffectReferences.Camping(skill))),
+                first: true, out var campingComplete, skill =>
             {
                 // Each declaration grants class access, but runtime lookup uses the
                 // first stored skill record (the same rule as HeroClassCatalog).
@@ -201,7 +210,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             graphIssues.AddRange(ActorIssues);
             foreach (var (link, verified) in Actors) Reference(link, verified);
             foreach (var entry in quirkGroups.SelectMany(group => group.Where(quirk => quirk.Random).Append(group.Last())))
-                foreach (var id in entry.Buffs ?? throw new InvalidOperationException("Invalid quirk Buff reference.")) Buff(id, quirksComplete);
+                foreach (var id in SelectedReferences(entry.Buffs, entry.Path)) Buff(id, quirksComplete);
             foreach (var ids in townEvents.Values)
                 foreach (var id in ids) Buff(id, eventsComplete);
             foreach (var entry in trinkets.Values)
@@ -214,10 +223,10 @@ internal static partial class QuantityItemReferenceAnalyzer
             // own certainty; shared Effect/Buff provider failures still affect all.
             var sourcesComplete = sources.Read(this, heroes, trinkets, trinketsComplete, Buff);
             sourcesComplete &= sources.ReadRuntime(this, heroes, obtainableQuirkActOuts, quirksComplete, buffs, Reference);
-            foreach (var (id, references) in camping)
+            foreach (var (id, skill) in camping)
             {
                 if (!availableCamping.Contains(id)) continue;
-                foreach (var reference in references ?? throw new InvalidOperationException("Invalid camping reference."))
+                foreach (var reference in SelectedReferences(skill.References, skill.Path))
                     Reference(reference, campingComplete && heroes.IsComplete);
             }
             var visited = new HashSet<(bool Buff, uint Id, bool Combat, bool Verified)>();

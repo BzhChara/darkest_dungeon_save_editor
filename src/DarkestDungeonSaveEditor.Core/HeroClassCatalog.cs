@@ -141,10 +141,10 @@ public static partial class HeroClassCatalog
                     quirkReads.RecordDefinition(NativeResourceIdentity.HashCString(quirk.Id));
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
                 quirkReads.RecordFailure();
-                issues.Add($"Failed to read quirk definitions '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.JsonReadError(ex)));
             }
         }
 
@@ -192,10 +192,10 @@ public static partial class HeroClassCatalog
                     campingReads.RecordDefinition(skill.Id);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
                 campingReads.RecordFailure();
-                issues.Add($"Failed to read camping skill definitions '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.JsonReadError(ex)));
             }
         }
 

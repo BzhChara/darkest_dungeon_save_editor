@@ -43,12 +43,37 @@ internal static partial class ContractSuite
         {
             VerifyDeathDoorLootSources(Path.Combine(root, kind, "death-door"), kind);
             VerifyTraitLootSources(Path.Combine(root, kind, "traits"), kind);
+            VerifyHeroLootReferenceText(Path.Combine(root, kind, "hero-refs"), kind);
             VerifyDistrictLootSources(Path.Combine(root, kind, "districts"), kind);
             VerifyTrinketSetLootSources(Path.Combine(root, kind, "sets"), kind);
             VerifyLootSourceCompleteness(Path.Combine(root, kind, "completeness"), kind);
         }
         VerifyLootSourceProviderRules(Path.Combine(root, "providers"));
         VerifyShadowedManifestWarnings(Path.Combine(root, "shadowed-manifest"));
+    }
+
+    private static void VerifyHeroLootReferenceText(string root, string kind)
+    {
+        var f = new LootSourceFixture(root, kind);
+        var quirks = f.Write("shared/quirk/test.quirk_library.json", """{"quirks":[]}""");
+        const string broken = """{"id":"q","buffs":["trigger","\uD800"]}""";
+        const string valid = """{"id":"q","buffs":["trigger"]}""";
+        File.WriteAllText(quirks, $$"""{"quirks":[{{broken}}]}""");
+        f.Check(QuantityItemReferenceStatus.AnalysisIncomplete, "A broken quirk cannot publish part of its Buff list", true);
+        File.WriteAllText(quirks, $$"""{"quirks":[{{broken}},{{valid}}]}""");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "A later nonrandom quirk replaces the broken reference");
+        File.WriteAllText(quirks, $$"""{"quirks":[{{valid}}]}""");
+
+        var camping = f.Write("raid/camping/test.camping_skills.json", """{"skills":[]}""");
+        const string skill = """{"id":"rest","hero_classes":["selection"],"effects":[{"type":"buff","sub_type":"?"}]}""";
+        WriteInvalidUtf8(camping, $$"""{"skills":[{{skill}}]}""");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "The independent quirk remains effective with a broken camp skill", true);
+        File.WriteAllText(quirks, """{"quirks":[]}""");
+        f.Check(QuantityItemReferenceStatus.AnalysisIncomplete, "An unreadable camp skill cannot prove item use or absence", true);
+        WriteInvalidUtf8(camping, $$"""{"skills":[{{skill.Replace("selection", "missing")}}]}""");
+        f.Check(QuantityItemReferenceStatus.SuspectedUnused, "A skill without an available class cannot affect loot");
+        WriteInvalidUtf8(camping, $$"""{"skills":[{{skill.Replace("?", "trigger")}},{{skill}}]}""");
+        f.Check(QuantityItemReferenceStatus.ConfirmedActive, "The first camping skill wins despite a later broken duplicate");
     }
 
     private static void VerifyShadowedManifestWarnings(string root)

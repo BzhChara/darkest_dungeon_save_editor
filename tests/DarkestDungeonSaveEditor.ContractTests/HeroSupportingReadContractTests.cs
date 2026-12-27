@@ -124,11 +124,16 @@ internal static partial class ContractSuite
             generated.UpgradePurchases.Any(p => p.TreeId == "progression.rest"), "Zero equipped camping skills still unlock the complete available pool.");
         var prepared = await service.PrepareStagecoachHeroEditAsync(f.Content.Profile, generated, initial, f.Content);
         File.WriteAllText(last, SupportingCamping("extra"));
-        foreach (var failure in kind == "base" ? new[] { "locked", "malformed" } : new[] { "locked", "malformed", "missing" })
+        var failures = new List<string> { "locked", "malformed", "camping-text" };
+        if (kind != "base") failures.Add("missing");
+        foreach (var failure in failures)
         {
             await WithFailedDefinitionAsync(last, failure, async () =>
             {
                 var partial = HeroClassCatalog.Load(f.Content);
+                if (failure == "camping-text")
+                    Assert(partial.Issues.Any(issue => issue.Contains(last) && issue.Contains(EditorText.Get("Resource_InvalidJsonText"))),
+                        "The unreadable camping reference must be reported with its file.");
                 var hero = partial.HeroClasses.Single(h => h.Id == "progression");
                 Assert(hero.ClassCampingSkillIds.SequenceEqual(new[] { "rest" }) && !hero.CampingSkillsComplete,
                     "Unchanged visible skill IDs cannot prove that the entire unlock pool is complete.");
