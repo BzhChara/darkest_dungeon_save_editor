@@ -34,7 +34,7 @@ internal static partial class ContractSuite
                 var current = HeroClassCatalog.Load(f.Content);
                 var staleCommit = await CaptureSaveFailureAsync(() => service.CommitAsync(prepared));
                 var stalePrepare = await CaptureSaveFailureAsync(() => service.PrepareStagecoachHeroEditAsync(profile, generated, before, f.Content));
-                Assert(staleCommit.Message.Contains("templates changed", StringComparison.Ordinal) && stalePrepare.Message.Contains("templates changed", StringComparison.Ordinal),
+                Assert(staleCommit.Message == EditorText.Get("Stagecoach_PreviewChanged") && stalePrepare.Message == EditorText.Get("Stagecoach_CatalogChanged"),
                     "Existing content guards reject changed quirk flags and limits.");
                 var failure = await CaptureSaveFailureAsync(() => service.PrepareStagecoachHeroEditAsync(profile, generated, current, f.Content));
                 Assert(failure is InvalidOperationException && failure.Message.Contains("最多", StringComparison.Ordinal),

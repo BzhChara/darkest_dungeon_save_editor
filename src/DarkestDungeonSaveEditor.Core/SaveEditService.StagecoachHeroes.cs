@@ -59,9 +59,7 @@ public sealed partial class SaveEditService
                 expectedCatalogSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active hero, quirk, level, or upgrade templates changed after the catalog was loaded; " +
-                "reload the content catalog.");
+            throw new InvalidOperationException(EditorText.Get("Stagecoach_CatalogChanged"));
         }
 
         foreach (var candidate in candidates)
@@ -271,9 +269,7 @@ public sealed partial class SaveEditService
                 contentGuard.HeroCatalogSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active hero, quirk, level, or upgrade templates changed after the hero preview; " +
-                "prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Get("Stagecoach_PreviewChanged"));
         }
     }
 
@@ -330,14 +326,37 @@ public sealed partial class SaveEditService
 
     private static string ComputeHeroCatalogSha256(HeroClassCatalogResult catalog)
     {
+        // Source labels and restriction messages may be translated at load time
+        // or on display. Compare their underlying sources, rules and outcomes.
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
             catalog.GameMode,
             catalog.ResolveLevelThresholds,
-            catalog.HeroClasses,
-            Equipment = catalog.HeroClasses.Select(hero => new { hero.Id, hero.Equipment }),
+            HeroClasses = catalog.HeroClasses.Select(hero => new
+            {
+                hero.Id, hero.Source, hero.SourcePath, hero.AllSources, hero.HasProviderConflict, hero.LocalizedName,
+                hero.CanSelectCombatSkills, hero.SelectedCombatSkillsMax, hero.Generation, hero.BaseHp,
+                hero.LevelProfiles, hero.Equipment, hero.ColourVariationCount,
+                hero.CombatSkillIds, hero.SingleLevelCombatSkillIds, hero.GuaranteedCombatSkillIds,
+                hero.CombatSkillSelection, hero.CombatSkillLevels, hero.ClassCampingSkillIds,
+                hero.SharedCampingSkillIds, hero.CampingSkillsComplete, hero.IncompatibleInitialQuirkIds,
+                hero.RecruitEvents, hero.RuntimeQuirkSignals,
+                ProgressionSupported = string.IsNullOrWhiteSpace(hero.ProgressionUnsupportedReason),
+                UpgradeTrees = hero.UpgradeTrees.Select(tree => new
+                {
+                    tree.Id, tree.Kind, tree.Source, tree.SourcePath, tree.Requirements,
+                    Supported = string.IsNullOrWhiteSpace(tree.UnsupportedReason)
+                }),
+                GenerationAvailability = hero.GenerationAvailability.Select(level => new { level.ResolveLevel, level.CanGenerate })
+            }),
             catalog.RecruitEvents,
-            catalog.InitialQuirks,
+            InitialQuirks = catalog.InitialQuirks.Select(quirk => new
+            {
+                quirk.Id, quirk.Source, quirk.SourcePath, quirk.AllSources, quirk.LocalizedName,
+                quirk.Kind, quirk.IsPositive, quirk.RandomChance, quirk.IsDisease, quirk.Evolution,
+                quirk.IncompatibleQuirkIds, quirk.MaxHpModifiers, quirk.IsNaturalRandomEligible,
+                quirk.WriteStatus, quirk.DefinitionLimit, quirk.ValidationErrors, quirk.UnverifiedMaxHp
+            }),
             catalog.InitialQuirkLimits,
             catalog.HeroNames
         }, JsonSupport.SerializerOptions);

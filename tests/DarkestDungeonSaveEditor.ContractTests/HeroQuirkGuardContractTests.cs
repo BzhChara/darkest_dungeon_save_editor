@@ -36,10 +36,10 @@ internal static partial class ContractSuite
                originalManifest.SequenceEqual(File.ReadAllBytes(Path.Combine(f.Source, "modfiles.txt"))),
             "Rule-only changes refresh with identical size/timestamp/manifest.");
         var staleCommit = await CaptureSaveFailureAsync(async () => { await service.CommitAsync(prepared); });
-        Assert(staleCommit is InvalidOperationException && staleCommit.Message.Contains("templates changed", StringComparison.Ordinal),
+        Assert(staleCommit is InvalidOperationException && staleCommit.Message == EditorText.Get("Stagecoach_PreviewChanged"),
             $"Changed quirk limits reject the actual prepared commit; got {staleCommit}");
         var staleCatalog = await CaptureSaveFailureAsync(async () => { await service.PrepareStagecoachHeroEditAsync(profile, generated, catalog, f.Content); });
-        Assert(staleCatalog is InvalidOperationException && staleCatalog.Message.Contains("templates changed", StringComparison.Ordinal),
+        Assert(staleCatalog is InvalidOperationException && staleCatalog.Message == EditorText.Get("Stagecoach_CatalogChanged"),
             "A stale catalog also fails before preparing new save files.");
         var reboundCandidate = await CaptureSaveFailureAsync(async () => { await service.PrepareStagecoachHeroEditAsync(profile, generated, refreshed, f.Content); });
         Assert(reboundCandidate is InvalidOperationException && reboundCandidate.Message.Contains("最多", StringComparison.Ordinal),
@@ -78,6 +78,13 @@ internal static partial class ContractSuite
         // Meaning-preserving evolution edits refresh discovery without invalidating
         // an otherwise unchanged candidate. This also exercises a successful commit.
         File.WriteAllText(f.Quirks, QuirkEvolutionLibrary(""));
+        // An unrelated class has a localized restriction stored in the loaded catalog.
+        WriteMultiMash(f.Source, "heroes/other/other.info.darkest",
+            File.ReadAllText(Path.Combine(root, "baseline", "heroes", "progression", "progression.info.darkest")));
+        WriteMultiMash(f.Source, "heroes/other/other_A/skin.png", "fixture");
+        var otherTree = WriteMultiMash(f.Source, "upgrades/other.upgrades.json",
+            UpgradeTrees(UpgradeTree("other.attack", UpgradeReq("10", 1))));
+        WriteFixtureManifest(f.Source);
         var beforeNote = HeroClassCatalog.Load(f.Content);
         var neutral = GenerateQuirkRuleHero(beforeNote, "p0");
         var neutralPrepared = await service.PrepareStagecoachHeroEditAsync(profile, neutral, beforeNote, f.Content);
@@ -87,7 +94,32 @@ internal static partial class ContractSuite
         File.WriteAllText(f.Quirks, QuirkEvolutionLibrary("\"evolution_note\":\"ignored\",\"evolution_causes_death\":false,\"evolution_class_id\":\"\""));
         Assert(Fingerprint(HeroClassCatalog.Load(f.Content)) == beforeHash,
             "Default/ignored evolution fields must not make a semantically stale preview.");
-        await service.CommitAsync(neutralPrepared);
+        var originalLanguage = EditorText.Culture;
+        var system = EditorText.SystemCulture;
+        try
+        {
+            EditorText.Initialize("en", system);
+            var translated = HeroClassCatalog.Load(f.Content);
+            static string Reason(HeroClassCatalogResult result) => result.HeroClasses.Single(h => h.Id == "other")
+                .UpgradeTrees.Single(t => t.Id == "other.attack").UnsupportedReason;
+            Assert(Reason(beforeNote).Length > 0 && Reason(beforeNote) != Reason(translated) &&
+                   Fingerprint(beforeNote) == beforeHash && Fingerprint(translated) == beforeHash,
+                "A translated restriction or source label must not change the stagecoach preview guard.");
+            var crossLanguage = await service.PrepareStagecoachHeroEditAsync(profile, neutral, beforeNote, f.Content);
+            var originalTree = File.ReadAllText(otherTree);
+            File.WriteAllText(otherTree, UpgradeTrees(UpgradeTree("other.attack", UpgradeReq("1", 1))));
+            var changed = await CaptureSaveFailureAsync(() => service.CommitAsync(crossLanguage));
+            Assert(changed.Message == EditorText.Get("Stagecoach_PreviewChanged") &&
+                   originals.All(p => ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist." + p.Key + ".json")) == p.Value),
+                "An actual upgrade change must still reject the preview before any save is modified.");
+            File.WriteAllText(otherTree, originalTree);
+            await service.CommitAsync(neutralPrepared);
+        }
+        finally
+        {
+            EditorText.Initialize(originalLanguage.Name, system);
+        }
+        Console.WriteLine("PASS: language-independent stagecoach preview, changed upgrade rejection and cross-language commit.");
         var committed = Path.Combine(root, "town.committed.json");
         await codec.DecodeAsync(Path.Combine(profile.ProfileDirectory, "persist.town.json"), committed);
         var hero = JsonNode.Parse(File.ReadAllText(committed))!["base_root"]!["buildings"]!["stage_coach"]!["store"]!["hero_recruit"]!["generated"]!["950"]!;

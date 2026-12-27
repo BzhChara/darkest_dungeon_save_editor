@@ -5432,6 +5432,8 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="QuestLog_SaveEntry" xml:space="preserve"><value>Invalid saved quest entry '{0}'.</value></data>
   <data name="MapLog_CopyChanged" xml:space="preserve"><value>Save file changed while it was being copied: {0}</value></data>
   <data name="SaveLog_EntryIndex" xml:space="preserve"><value>Invalid save entry index: {0}.</value></data>
+  <data name="Stagecoach_CatalogChanged" xml:space="preserve"><value>Hero classes, quirks, levels or upgrades have changed. Reload the save.</value></data>
+  <data name="Stagecoach_PreviewChanged" xml:space="preserve"><value>Hero classes, quirks, levels or upgrades have changed. Prepare a new preview.</value></data>
   <data name="Language_InvalidPreference" xml:space="preserve"><value>The language setting in language.json is missing or unsupported.</value></data>
   <data name="QuestBoard_InvalidGoalText" xml:space="preserve"><value>Quest objective {0} contains text with invalid encoding.</value></data>
   <data name="Resource_FileInUsePath" xml:space="preserve"><value>The file '{0}' is in use.</value></data>

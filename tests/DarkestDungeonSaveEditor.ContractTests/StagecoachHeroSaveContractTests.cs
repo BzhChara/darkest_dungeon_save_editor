@@ -418,7 +418,7 @@ internal static partial class ContractSuite
                 _ = await stagecoachService.CommitAsync(preparedStagecoach);
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains(
-                "templates changed after the hero preview",
+                EditorText.Get("Stagecoach_PreviewChanged"),
                 StringComparison.Ordinal))
             {
                 staleHeroTemplateCommitBlocked = true;
@@ -507,7 +507,7 @@ internal static partial class ContractSuite
         {
             var failure = await CaptureSaveFailureAsync(() => stagecoachService.CommitAsync(preparedStagecoach));
             Assert(publishedFiles.SequenceEqual(["persist.upgrades.json", "persist.roster.json", "persist.town.json"]) &&
-                failure.GetBaseException().Message.Contains("templates changed after the hero preview", StringComparison.Ordinal),
+                failure.GetBaseException().Message.Contains(EditorText.Get("Stagecoach_PreviewChanged"), StringComparison.Ordinal),
                 "Only the closing catalog check should observe a definition change after the first replacement.");
             foreach (var file in new[] { preparedStagecoach.UpgradesFile, preparedStagecoach.RosterFile, preparedStagecoach.TownFile })
                 Assert(File.ReadAllBytes(file.TargetPath).SequenceEqual(File.ReadAllBytes(file.SourceCopyPath)),

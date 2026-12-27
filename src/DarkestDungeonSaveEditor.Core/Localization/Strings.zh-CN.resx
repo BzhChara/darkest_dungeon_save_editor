@@ -5432,6 +5432,8 @@
   <data name="QuestLog_SaveEntry" xml:space="preserve"><value>存档中的任务记录「{0}」无效。</value></data>
   <data name="MapLog_CopyChanged" xml:space="preserve"><value>复制存档时文件发生了变化：{0}</value></data>
   <data name="SaveLog_EntryIndex" xml:space="preserve"><value>存档中的记录编号「{0}」无效。</value></data>
+  <data name="Stagecoach_CatalogChanged" xml:space="preserve"><value>英雄职业、怪癖、等级或升级配置已变化，请重新载入存档。</value></data>
+  <data name="Stagecoach_PreviewChanged" xml:space="preserve"><value>英雄职业、怪癖、等级或升级配置已变化，请重新生成预览。</value></data>
   <data name="Language_InvalidPreference" xml:space="preserve"><value>language.json 中缺少语言选项，或所选语言不受支持。</value></data>
   <data name="QuestBoard_InvalidGoalText" xml:space="preserve"><value>任务目标「{0}」中的文本编码无效。</value></data>
   <data name="Resource_FileInUsePath" xml:space="preserve"><value>文件「{0}」正被占用。</value></data>
