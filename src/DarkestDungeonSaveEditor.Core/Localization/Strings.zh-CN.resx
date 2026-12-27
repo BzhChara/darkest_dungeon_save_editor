@@ -2562,6 +2562,27 @@
     <value>读取范围[{0}]：{1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
+  <data name="CatalogLogDiagnostics_TrinketBuff" xml:space="preserve">
+    <value>无法核实饰品「{0}」这条定义所需的 Buff。文件：{1}</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketHero" xml:space="preserve">
+    <value>无法核实饰品「{0}」这条定义的职业要求。文件：{1}</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketBuffs" xml:space="preserve">
+    <value>有 {0} 条饰品定义的 Buff 无法核实。</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketHeroes" xml:space="preserve">
+    <value>有 {0} 条饰品定义的职业要求无法核实。</value>
+  </data>
+  <data name="CatalogLogDiagnostics_SkippedTrinkets" xml:space="preserve">
+    <value>跳过 {0} 条饰品定义。{1}。</value>
+  </data>
+  <data name="CatalogLogDiagnostics_CampingSkills" xml:space="preserve">
+    <value>露营技能定义不完整，马车无法招募 {0} 个职业。</value>
+  </data>
+  <data name="CatalogLogDiagnostics_QuestTrinkets" xml:space="preserve">
+    <value>有 {0} 个任务奖励饰品 ID 无法解析。</value>
+  </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_005">
     <value>存档中的 Mod 记录共 {0} 条（已解析 {1} 条，格式无效 {2} 条），</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>

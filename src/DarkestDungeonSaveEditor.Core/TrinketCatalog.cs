@@ -53,7 +53,7 @@ public static class TrinketCatalog
         return new TrinketCatalogResult(
             merged,
             storageCatalog.Storage,
-            issues.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+            issues.Distinct(StringComparer.Ordinal).ToArray());
     }
 
     // Saved rewards use the same admission and first-ID rules, but need neither
@@ -142,16 +142,12 @@ public static class TrinketCatalog
                     .ToArray();
                 if (heroStates.Contains(false))
                 {
-                    var reasons = new List<string>();
                     var missingHeroes = heroRequirements
                         .Where((value, index) => value.ValueKind == JsonValueKind.String && heroStates[index] == false)
-                        .Select(value => value.GetString()!).Distinct(StringComparer.Ordinal).ToArray();
-                    if (missingHeroes.Length > 0)
-                        reasons.Add(EditorText.Format("TrinketCatalog_MissingHeroClasses",
-                            string.Join(", ", missingHeroes.Select(value => $"'{value}'"))));
-                    if (heroRequirements.Any(value => value.ValueKind != JsonValueKind.String))
-                        reasons.Add(EditorText.Get("TrinketCatalog_InvalidHeroRequirements"));
-                    issues.Add(EditorText.Format("TrinketCatalog_IgnoredDefinition", id, string.Join("; ", reasons), path));
+                        .Select(value => value.GetString()!);
+                    var code = heroRequirements.Any(value => value.ValueKind != JsonValueKind.String)
+                        ? CatalogIssueCode.InvalidTrinketHero : CatalogIssueCode.MissingTrinketHero;
+                    issues.Add(CatalogIssueCode.TrinketDependency(code, path, id, missingHeroes));
                     continue;
                 }
 
@@ -165,17 +161,16 @@ public static class TrinketCatalog
                 if (buffStates.Contains(false))
                 {
                     var missingBuffs = buffRequirements.Where((_, index) => buffStates[index] == false)
-                        .Select(value => value.GetString()!).Distinct(StringComparer.Ordinal);
-                    issues.Add(EditorText.Format("TrinketCatalog_IgnoredDefinition", id,
-                        EditorText.Format("TrinketCatalog_MissingBuffs", string.Join(", ", missingBuffs.Select(value => $"'{value}'"))), path));
+                        .Select(value => value.GetString()!);
+                    issues.Add(CatalogIssueCode.TrinketDependency(CatalogIssueCode.MissingTrinketBuff, path, id, missingBuffs));
                     continue;
                 }
                 var unresolvedBuffs = buffStates.Contains(null);
                 if (unresolvedBuffs)
-                    issues.Add($"Trinket '{id}' Buff dependencies could not be verified and are read-only: {path}");
+                    issues.Add(CatalogIssueCode.TrinketDependency(CatalogIssueCode.TrinketBuff, path, id));
                 var unresolvedHeroes = heroStates.Contains(null);
                 if (unresolvedHeroes)
-                    issues.Add($"Trinket '{id}' hero dependencies could not be verified and are read-only: {path}");
+                    issues.Add(CatalogIssueCode.TrinketDependency(CatalogIssueCode.TrinketHero, path, id));
                 var unresolvedDependencies = unresolvedBuffs || unresolvedHeroes;
 
                 var statefulFields = StatefulFieldNames

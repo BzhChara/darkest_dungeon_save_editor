@@ -219,9 +219,13 @@ internal static partial class ContractSuite
                 .SequenceEqual([("lost_class", 1, ""), ("lost_buff", 2, ""), ("nul_stone", 1, "common")]) &&
             unresolved.Quests[0].Rewards.Last().IconPath.EndsWith("inv_trinket+nul_stone.png", StringComparison.Ordinal) &&
             new[] { "lost_class", "lost_buff" }.All(id =>
-                unresolved.Issues.Contains(EditorText.Format("QuestBoard_MissingTrinket", id))) &&
+                unresolved.Issues.Contains(CatalogIssueCode.QuestTrinket + id)) &&
             unavailable.ToJsonString() == before,
             "Both reward lists keep unknown IDs and amounts without borrowing rarity from rejected definitions.");
+        Assert(CatalogLogDiagnostics.Summarize([("board", unresolved.Issues)]).Any(entry =>
+                entry.Message.Contains(EditorText.Format("CatalogLogDiagnostics_QuestTrinkets", 2)) &&
+                entry.FileMessage.Contains("lost_class") && entry.FileMessage.Contains("lost_buff")),
+            "Unresolved rewards keep their saved IDs together under one warning in the log file.");
         Assert(board.ImagePaths[icon] == Path.Combine(mod, icon.Replace('/', Path.DirectorySeparatorChar)) &&
                board.ImagePaths[plotIcon] == Path.Combine(dlc, plotIcon.Replace('/', Path.DirectorySeparatorChar)) &&
                board.Quests[1].IconPath == plotIcon,

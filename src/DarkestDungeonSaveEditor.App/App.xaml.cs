@@ -133,7 +133,7 @@ internal static class CrashDiagnostics
         {
             foreach (var entry in batch.Drain())
             {
-                RecordStatus(entry.Message, entry.Level);
+                RecordStatus(entry.FileMessage, entry.Level);
             }
         }
         catch (Exception ex)

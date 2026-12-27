@@ -111,7 +111,8 @@ internal static partial class ContractSuite
                     WriteDependencyEntries(resources, DependencyFirstPath,
                         DependencyTrinket(2, field, "Az", "BE", "missing_a", "missing_b", "missing_a"));
                     var catalog = TrinketCatalog.Load(content);
-                    var message = catalog.Issues.Single(value => value.Contains("'dependency_trinket'", StringComparison.Ordinal));
+                    var message = CatalogLogDiagnostics.Summarize([("trinkets", catalog.Issues)])
+                        .Single(entry => entry.Message.Contains("'dependency_trinket'", StringComparison.Ordinal)).Message;
                     var dependencyName = field == "buffs" ? "Buff" : language == "en" ? "hero classes" : "职业";
                     Assert(catalog.Trinkets.Count == 0 &&
                            message.Contains(dependencyName, StringComparison.Ordinal) &&
@@ -120,6 +121,22 @@ internal static partial class ContractSuite
                            !message.Contains("'Az'", StringComparison.Ordinal) && !message.Contains("'BE'", StringComparison.Ordinal) &&
                            message.Contains(Path.GetFullPath(Path.Combine(resources, DependencyFirstPath)), StringComparison.Ordinal),
                         "Missing-dependency logs must name only absent IDs, deduplicate them, retain the definition path, and respect native hash aliases in both languages.");
+
+                    var separator = EditorText.Get("Text_ListSeparator");
+                    var second = DependencyTrinket(2, field, "missing_b", "missing_a");
+                    second["id"] = "a" + separator + "b";
+                    var different = DependencyTrinket(2, field, "missing_a");
+                    different["id"] = "other";
+                    WriteDependencyEntries(resources, DependencyFirstPath,
+                        DependencyTrinket(2, field, "missing_a", "missing_b", "missing_a"), second, different);
+                    var skipped = TrinketCatalog.Load(content);
+                    var reports = CatalogLogDiagnostics.Summarize([("trinkets", skipped.Issues)])
+                        .Where(entry => entry.Message.Contains("'missing_a'")).ToArray();
+                    Assert(skipped.Trinkets.Count == 0 && reports.Length == 2 &&
+                           reports.Any(entry => entry.Message.Contains("'missing_b'") && entry.Message.Contains("2") &&
+                               entry.FileDetails!.Contains("\"a" + separator + "b\"") && entry.FileDetails.Contains("dependency_trinket")) &&
+                           reports.Any(entry => entry.Message.Contains("'other'") && !entry.Message.Contains("'missing_b'")),
+                        "Only identical missing dependency sets should merge. Quote IDs containing the localized separator.");
                 }
 
                 // Invalid JSON field values test parser diagnostics, not a native event or Mod behavior.
@@ -127,14 +144,21 @@ internal static partial class ContractSuite
                 malformed["hero_class_requirements"] = new JsonArray(JsonValue.Create(7));
                 WriteDependencyEntries(resources, DependencyFirstPath, malformed);
                 var invalidHero = TrinketCatalog.Load(content);
-                Assert(invalidHero.Trinkets.Count == 0 && invalidHero.Issues.Any(value =>
-                    value.Contains(language == "en" ? "contains non-string entries" : "包含非字符串值", StringComparison.Ordinal)),
+                Assert(invalidHero.Trinkets.Count == 0 && CatalogLogDiagnostics.Summarize([("trinkets", invalidHero.Issues)]).Any(entry =>
+                    entry.Message.Contains(language == "en" ? "contains non-string entries" : "包含非字符串值", StringComparison.Ordinal)),
                     "A non-string hero requirement must report malformed data rather than invent a missing class ID.");
                 var malformedBuff = DependencyTrinket(2, "buffs");
                 malformedBuff["buffs"] = new JsonArray(JsonValue.Create(7));
                 WriteDependencyEntries(resources, DependencyFirstPath, malformedBuff);
                 Assert(TrinketCatalog.Load(content).Trinkets.Single().HasProviderConflict,
                     "A malformed Buff reference must retain the existing unresolved/read-only behavior.");
+                WriteDependencyEntries(resources, DependencyFirstPath, DependencyTrinket(7, "buffs"), malformedBuff.DeepClone().AsObject());
+                var duplicate = TrinketCatalog.Load(content);
+                var notice = CatalogLogDiagnostics.Summarize([("trinkets", duplicate.Issues)])
+                    .Single(entry => entry.Message.Contains("dependency_trinket")).Message;
+                Assert(duplicate.Trinkets.Single() is { QuestUses: 7, HasProviderConflict: false } &&
+                       !notice.Contains("read-only") && !notice.Contains("只读"),
+                    "A later candidate's unverified Buff does not make an earlier verified trinket read-only.");
             }
         }
         finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
@@ -226,6 +250,11 @@ internal static partial class ContractSuite
         Assert(Selected() is { QuestUses: 2, HasProviderConflict: false }, "An independent unreadable file cannot erase a Buff proven present in an effective file.");
         WriteMultiMash(high, DependencyBuffPath, "{\"buffs\":[]}");
         Assert(Selected() is { QuestUses: 2, HasProviderConflict: true }, "A missing hash cannot be certified absent in an incomplete Buff table.");
+        var partial = TrinketCatalog.Load(content);
+        Assert(CatalogLogDiagnostics.Summarize([("trinkets", partial.Issues)]).Any(entry =>
+                entry.Message.Contains("dependency_trinket") && entry.Message.Contains("Buff") &&
+                entry.Message.Contains(Path.GetFileName(DependencyFirstPath)) && entry.FileMessage == entry.Message),
+            "A single unknown dependency must still name the trinket and definition file in the window.");
         WriteMultiMash(high, "modfiles.txt", DependencyBuffPath);
         Assert(Selected().QuestUses == 7, "Unlisted physical files must not participate in dependency resolution.");
         WriteMultiMash(high, DependencyBuffPath, """{"buffs":[{"id":"BE"}],"buffs":[]}""");
@@ -374,7 +403,8 @@ internal static partial class ContractSuite
                     var noisyLogs = CatalogLogDiagnostics.Summarize([
                         ("sources", sourceIssues),
                         ("trinkets", Enumerable.Range(0, 40).Select(index =>
-                            $"Trinket 'item_{index}' Buff dependencies could not be verified and are read-only: file.json").ToArray())
+                            CatalogIssueCode.TrinketDependency(CatalogIssueCode.TrinketBuff, "file.json", $"item_{index}")).ToArray()),
+                        ("other", Enumerable.Range(0, 40).Select(index => $"Other warning {index}").ToArray())
                     ]);
                     Assert(names.All(name => noisyLogs.Take(30).Any(entry => entry.Message.Contains(name, StringComparison.Ordinal))),
                         "Missing-source names must remain in the UI's first 30 diagnostics ahead of cascading dependency warnings in both languages.");

@@ -5,6 +5,9 @@ namespace DarkestDungeonSaveEditor.Core;
 
 public static partial class StagecoachHeroCandidateFactory
 {
+    private sealed class IncompleteCampingSkillsException(string id)
+        : InvalidOperationException(EditorText.Format("StagecoachHeroCandidateFactory_Progression_001", id)) { }
+
     internal static IReadOnlyList<HeroUpgradePurchase> BuildUpgradePurchases(
         HeroClassDefinition heroClass,
         int resolveLevel,
@@ -13,8 +16,7 @@ public static partial class StagecoachHeroCandidateFactory
         // Generation unlocks all applicable camping skills, even when none
         // are equipped. A readable subset cannot prove that complete plan.
         if (!heroClass.CampingSkillsComplete)
-            throw new InvalidOperationException(
-                EditorText.Format("StagecoachHeroCandidateFactory_Progression_001", heroClass.Id));
+            throw new IncompleteCampingSkillsException(heroClass.Id);
 
         var unsupportedTree = heroClass.UpgradeTrees.FirstOrDefault(tree =>
             !string.IsNullOrWhiteSpace(tree.UnsupportedReason));

@@ -12,10 +12,18 @@ public static partial class CatalogLogDiagnostics
         var missingPaths = batches.SelectMany(input => input.Issues).Select(ReadMissingFilePath)
             .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var groups = new Dictionary<string, LogGroup>(StringComparer.Ordinal);
+        var dependencies = new Dictionary<Dependency, HashSet<string>>();
         foreach (var (module, issues) in batches)
         {
             foreach (var raw in issues.Distinct(StringComparer.Ordinal))
             {
+                if (ReadDependency(raw) is { } dependency)
+                {
+                    if (!dependencies.TryGetValue(dependency, out var modules))
+                        dependencies.Add(dependency, modules = new(StringComparer.Ordinal));
+                    modules.Add(module);
+                    continue;
+                }
                 if (AddEncounterSlotNotice(raw, module, groups)) continue;
                 var parsed = DescribeFileAccess(raw, missingPaths) ?? Describe(raw);
                 if (!groups.TryGetValue(parsed.Key, out var group))
@@ -46,6 +54,7 @@ public static partial class CatalogLogDiagnostics
                 group.Message + FormatLocations(group) + EditorText.Get("CatalogLogDiagnostics_003") + string.Join(listSeparator, group.Modules.Order(StringComparer.Ordinal)) +
                 (group.Evidence.Count == 0 ? string.Empty : fieldSeparator + string.Join(fieldSeparator, group.Evidence.OrderBy(pair => pair.Key, StringComparer.Ordinal)
                     .Select(pair => EditorText.Format("CatalogLogDiagnostics_004", string.Join(listSeparator, pair.Value.Order(StringComparer.Ordinal)), pair.Key)))))))
+            .Concat(DependencyWarnings(dependencies, listSeparator).Select(entry => (IsSourceIssue: false, Entry: entry)))
             .OrderByDescending(item => item.Entry.Level)
             // The UI shows only the first 30 entries. Keep source failures ahead
             // of the per-item dependency warnings they can cause in either language.

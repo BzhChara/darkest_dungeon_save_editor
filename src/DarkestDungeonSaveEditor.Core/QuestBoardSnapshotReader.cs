@@ -104,7 +104,7 @@ public static partial class QuestBoardSnapshotReader
                         rewardId = trinket.Id;
                         rarity = trinket.Rarity;
                     }
-                    else issues.Add(EditorText.Format("QuestBoard_MissingTrinket", rewardId));
+                    else issues.Add(CatalogIssueCode.QuestTrinket + rewardId);
                 }
                 var icon = $"panels/icons_equip/{rewardType}/inv_{rewardType}+{rewardId}.png";
                 if (rewardType == "gold" && rewardId.Length == 0) icon = "panels/icons_equip/gold/inv_gold+_3.png";

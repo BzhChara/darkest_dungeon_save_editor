@@ -2562,6 +2562,27 @@ Backup directory:
     <value>Read scope [{0}]: {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
+  <data name="CatalogLogDiagnostics_TrinketBuff" xml:space="preserve">
+    <value>Could not verify the required Buffs in the definition of trinket '{0}'. File: {1}</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketHero" xml:space="preserve">
+    <value>Could not verify the required hero classes in the definition of trinket '{0}'. File: {1}</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketBuffs" xml:space="preserve">
+    <value>Could not verify the required Buffs for {0} trinket definitions.</value>
+  </data>
+  <data name="CatalogLogDiagnostics_TrinketHeroes" xml:space="preserve">
+    <value>Could not verify the required hero classes for {0} trinket definitions.</value>
+  </data>
+  <data name="CatalogLogDiagnostics_SkippedTrinkets" xml:space="preserve">
+    <value>Skipped {0} trinket definitions: {1}.</value>
+  </data>
+  <data name="CatalogLogDiagnostics_CampingSkills" xml:space="preserve">
+    <value>The stagecoach cannot recruit {0} classes because camping skill definitions are incomplete.</value>
+  </data>
+  <data name="CatalogLogDiagnostics_QuestTrinkets" xml:space="preserve">
+    <value>Could not resolve {0} quest reward trinket IDs.</value>
+  </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_005">
     <value>Mod records in the save: {0} (parsed: {1}, invalid: {2}).</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>

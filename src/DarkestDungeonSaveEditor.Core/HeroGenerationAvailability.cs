@@ -3,6 +3,7 @@ namespace DarkestDungeonSaveEditor.Core;
 public sealed record HeroGenerationAvailability(int ResolveLevel, string UnavailableReason)
 {
     public bool CanGenerate => string.IsNullOrEmpty(UnavailableReason);
+    internal bool IncompleteCampingSkills { get; init; }
 }
 
 public static partial class StagecoachHeroCandidateFactory
@@ -26,7 +27,10 @@ public static partial class StagecoachHeroCandidateFactory
                 }
                 catch (Exception error) when (error is InvalidOperationException or ArgumentException)
                 {
-                    return new HeroGenerationAvailability(level, error.Message);
+                    return new HeroGenerationAvailability(level, error.Message)
+                    {
+                        IncompleteCampingSkills = error is IncompleteCampingSkillsException
+                    };
                 }
             })
             .ToArray();

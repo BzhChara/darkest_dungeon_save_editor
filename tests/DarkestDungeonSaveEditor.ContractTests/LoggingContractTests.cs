@@ -1,3 +1,5 @@
+using DarkestDungeonSaveEditor.App;
+
 internal static partial class ContractSuite
 {
     public static async Task RunCatalogDiagnosticsOnlyAsync(string repositoryRoot)
@@ -81,8 +83,64 @@ internal static partial class ContractSuite
         VerifyAppliedEditLogContracts(content.Profile);
         VerifySessionLogContracts(runRoot);
         VerifyCatalogDiagnosticBatchContracts();
+        VerifyDependencyWarningGroups();
         VerifyFileIssueLogGrouping();
         VerifyEncounterLocationRanges();
+    }
+
+    private static void VerifyDependencyWarningGroups()
+    {
+        const string path = @"E:\mods\Faust\trinkets\items.json";
+        const string other = @"E:\mods\faust\trinkets\items.json";
+        const string reason = "Failed to read trinket Buff definitions 'broken.buffs.json': invalid JSON";
+        static string Buff(string file, string id) =>
+            CatalogIssueCode.TrinketDependency(CatalogIssueCode.TrinketBuff, file, id);
+        var common = Enumerable.Range(0, 1475).Select(i => Buff(path, $"id_{i}"))
+            .Append(Buff(path, "Faust")).Append(Buff(path, "faust")).Append(Buff(other, "Faust")).ToArray();
+        var batch = new CatalogDiagnosticBatch();
+        batch.Add("Board", [.. common, common[0], reason, CatalogIssueCode.QuestTrinket + "reward_one",
+            CatalogIssueCode.QuestTrinket + "reward_two"]);
+        batch.Add("Trinkets", [.. Enumerable.Reverse(common), reason, Buff(path, "lancer_father's_ring"),
+            CatalogIssueCode.TrinketDependency(CatalogIssueCode.TrinketHero, path, "Faust")]);
+        batch.Add("Heroes", [CatalogIssueCode.CampingSkills + "Faust", CatalogIssueCode.CampingSkills + "faust",
+            "Unrelated level restriction."]);
+        var previous = EditorText.Culture.Name;
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                var entries = batch.Summarize();
+                Assert(entries.Count == 7 && entries.All(e => e.Level == DiagnosticLogLevel.Warning &&
+                       !e.FileMessage.Contains("[DDSE:")) && entries.Any(e => e.Message.Contains(reason)) &&
+                       entries.Any(e => e.Message.Contains("Unrelated level restriction.")),
+                    "Only like dependencies in the same reporting scope should be grouped. Keep the actual failures.");
+                var buffs = entries.Single(e => e.Message.Contains(EditorText.Format("CatalogLogDiagnostics_TrinketBuffs", common.Length)));
+                Assert(buffs.Message.Contains("Trinkets") && buffs.Message.Contains("Board") &&
+                       !buffs.Message.Contains(path) && !buffs.Message.Contains("id_") &&
+                       buffs.FileDetails!.Split(Environment.NewLine).Length == 2 &&
+                       buffs.FileDetails.Contains(path + " · Faust" + EditorText.Get("Text_ListSeparator") + "faust") &&
+                       buffs.FileDetails.Contains(other + " · Faust") && buffs.FileDetails.Contains("id_1474"),
+                    "Keep exact paths, case-sensitive IDs and both reporting modules without printing the list in the UI.");
+                Assert(entries.Any(e => e.Message.Contains("lancer_father's_ring") && !e.Message.Contains("Board")) &&
+                       entries.Any(e => e.Message.Contains(EditorText.Format("CatalogLogDiagnostics_TrinketHero", "Faust", path))) &&
+                       entries.Any(e => e.Message.Contains(EditorText.Format("CatalogLogDiagnostics_CampingSkills", 2)) &&
+                           e.FileDetails!.Contains("Faust") && e.FileDetails.Contains("faust")) &&
+                       entries.Any(e => e.Message.Contains(EditorText.Format("CatalogLogDiagnostics_QuestTrinkets", 2)) &&
+                           e.FileDetails!.Contains("reward_one") && e.FileDetails.Contains("reward_two")),
+                    "Keep hero requirements, camping restrictions and reward IDs separate in both languages.");
+            }
+            var expected = batch.Summarize();
+            var log = CrashDiagnostics.LogFilePath;
+            var start = File.Exists(log) ? File.ReadAllText(log).Length : 0;
+            CrashDiagnostics.RecordCatalogDiagnostics(batch);
+            CrashDiagnostics.RecordCatalogDiagnostics(batch);
+            var written = File.ReadAllText(log)[start..];
+            Assert(written.Split("Details: ").Length == expected.Count + 1 &&
+                   expected.All(entry => written.Contains("Details: " + entry.FileMessage + Environment.NewLine)),
+                "The desktop log must write each warning exactly once with the full ID list, including on cleanup.");
+        }
+        finally { EditorText.Initialize(previous, EditorText.SystemCulture); }
     }
 
     private static void VerifyFileIssueLogGrouping()

@@ -132,6 +132,10 @@ internal static partial class ContractSuite
                 var hero = partial.HeroClasses.Single(h => h.Id == "progression");
                 Assert(hero.ClassCampingSkillIds.SequenceEqual(new[] { "rest" }) && !hero.CampingSkillsComplete,
                     "Unchanged visible skill IDs cannot prove that the entire unlock pool is complete.");
+                Assert(partial.Issues.Contains(CatalogIssueCode.CampingSkills + hero.Id) &&
+                       hero.GenerationAvailability.All(level => !level.CanGenerate &&
+                           level.UnavailableReason == EditorText.Format("StagecoachHeroCandidateFactory_Progression_001", hero.Id)),
+                    "The catalog can group the camping restriction while each level keeps its full explanation.");
                 var failureToGenerate = await CaptureSaveFailureAsync(() => { GenerateProgressionHero(partial); return Task.CompletedTask; });
                 Assert(failureToGenerate is InvalidOperationException && failureToGenerate.Message.Contains("露营技能定义读取不完整", StringComparison.Ordinal),
                     "Even zero requested camping skills must reject an incomplete unlock plan.");

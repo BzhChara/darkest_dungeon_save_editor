@@ -361,6 +361,11 @@ public static partial class HeroClassCatalog
             {
                 var levels = hero.GenerationAvailability.Where(level => level.CanGenerate)
                     .Select(level => level.ResolveLevel).ToArray();
+                if (levels.Length == 0 && firstFailure.IncompleteCampingSkills)
+                {
+                    issues.Add(CatalogIssueCode.CampingSkills + hero.Id);
+                    continue;
+                }
                 issues.Add(EditorText.Format("HeroClassCatalog_001", hero.Id) +
                            (levels.Length == 0 ? EditorText.Get("InitialQuirkSelectionDialog_016") : string.Join(",", levels)) +
                            EditorText.Format("HeroClassCatalog_002", firstFailure.UnavailableReason));

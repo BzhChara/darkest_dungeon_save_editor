@@ -43,6 +43,24 @@ internal static class CatalogIssueCode
     };
 
     internal const string EncounterSlots = "[DDSE:EncounterSlots]";
+    internal const string TrinketBuff = "[DDSE:TrinketBuff]";
+    internal const string TrinketHero = "[DDSE:TrinketHero]";
+    internal const string MissingTrinketBuff = "[DDSE:MissingTrinketBuff]";
+    internal const string MissingTrinketHero = "[DDSE:MissingTrinketHero]";
+    internal const string InvalidTrinketHero = "[DDSE:InvalidTrinketHero]";
+    internal const string CampingSkills = "[DDSE:CampingSkills]";
+    internal const string QuestTrinket = "[DDSE:QuestTrinket]";
+
+    // Compare the exact set of missing requirements independently of the Mod's list order.
+    // Windows paths cannot contain tabs. Keep the trinket ID last so it can contain any punctuation.
+    internal static string TrinketDependency(string code, string path, string id, IEnumerable<string>? missing = null)
+    {
+        var requirements = missing is null ? "" : string.Join(", ", missing.Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).Select(value => value.Any(char.IsControl)
+                ? System.Text.Json.JsonSerializer.Serialize(value) : $"'{value.Replace("'", "''")}'"));
+        return code + path + '\t' + requirements + '\t' + id;
+    }
+
     internal const string Record = ";record=";
     internal const string PartialLocalization = "[DDSE:PartialLocalization]'";
     internal const string TownRaidResidue = "[DDSE:TownRaidResidue]";
