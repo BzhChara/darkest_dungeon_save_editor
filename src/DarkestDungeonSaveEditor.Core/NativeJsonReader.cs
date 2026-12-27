@@ -24,16 +24,20 @@ internal static class NativeJsonReader
     // overlays first, so even an empty winner still masks its previous provider.
     internal static JsonDocument? OpenDefinitionLibrary(string path)
     {
-        var bytes = WithoutUtf8Bom(File.ReadAllBytes(path));
-        return IsBlank(bytes) ? null : JsonDocument.Parse(bytes, DefinitionOptions);
+        var bytes = ReadDefinitionLibraryBytes(path);
+        return bytes.IsEmpty ? null : ParseDefinition(bytes);
     }
 
-    internal static string? ReadDefinitionLibraryText(string path, bool requireUtf8)
+    internal static ReadOnlyMemory<byte> ReadDefinitionLibraryBytes(string path)
+    {
+        var bytes = WithoutUtf8Bom(File.ReadAllBytes(path));
+        return IsBlank(bytes) ? default : bytes;
+    }
+
+    internal static string? ReadDefinitionLibraryText(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        var payload = WithoutUtf8Bom(bytes);
-        if (IsBlank(payload)) return null;
-        if (requireUtf8) return Utf8.GetString(payload.Span);
+        if (IsBlank(WithoutUtf8Bom(bytes))) return null;
         // Keep the existing encoding detection for loot and upgrade references.
         using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8);
         return reader.ReadToEnd();
@@ -45,6 +49,7 @@ internal static class NativeJsonReader
     private static bool IsBlank(ReadOnlyMemory<byte> bytes) => bytes.Span.IndexOfAnyExcept(" \t\r\n"u8) < 0;
 
     internal static JsonDocument ParseDefinition(string text) => JsonDocument.Parse(text, DefinitionOptions);
+    internal static JsonDocument ParseDefinition(ReadOnlyMemory<byte> bytes) => JsonDocument.Parse(bytes, DefinitionOptions);
 
     internal static bool TryGetProperty(JsonElement node, string name, out JsonElement value)
     {

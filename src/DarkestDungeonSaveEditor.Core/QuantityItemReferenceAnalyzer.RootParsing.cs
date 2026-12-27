@@ -24,7 +24,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         var extension = Path.GetExtension(file.File.Path);
         if (file.JsonKind != NativeReferenceJsonKind.None)
         {
-            if (TryParseJson(file.Text, out var document) && document is not null)
+            if (TryParseJson(file, out var document) && document is not null)
             {
                 using (document)
                 {
@@ -33,11 +33,12 @@ internal static partial class QuantityItemReferenceAnalyzer
                         return VisitReferenceJson(document.RootElement, file, index, knownLootTables, saveContext,
                             activeEvidence, incompleteEvidence, uncertainLootEvidence, quests, eventIds, eventReads, issues);
                     }
-                    // JsonElement decodes escaped strings lazily. An unpaired
-                    // surrogate is reported by GetString as InvalidOperationException.
+                    // GetString reports malformed UTF-8 and unpaired escapes only when accessed.
                     catch (Exception error) when (error is DecoderFallbackException or EncoderFallbackException or InvalidOperationException)
                     {
-                        issues.Add($"Quantity-item JSON identity could not be parsed: {file.File.Path} ({error.Message})");
+                        issues.Add(file.JsonKind == NativeReferenceJsonKind.TownEvents
+                            ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.Get("Resource_InvalidJsonText"))
+                            : $"Quantity-item JSON identity could not be parsed: {file.File.Path} ({error.Message})");
                         return false;
                     }
                 }
@@ -48,13 +49,15 @@ internal static partial class QuantityItemReferenceAnalyzer
                 return true;
             }
 
+            // Malformed JSON can provide only uncertain matches, never a verified ID.
+            var text = file.Utf8Json.IsEmpty ? file.Text : Encoding.UTF8.GetString(file.Utf8Json.Span);
             _ = MarkExactIdentities(
-                file.Text,
+                text,
                 index,
                 incompleteEvidence,
                 EditorText.Format("QuantityItemReferenceAnalyzer_RootParsing_001", file.File.RelativePath));
             _ = MarkQuotedLootCodes(
-                file.Text,
+                text,
                 knownLootTables,
                 file.File.RelativePath,
                 uncertainLootEvidence);

@@ -17,7 +17,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         List<string> issues,
         bool selectionVerified)
     {
-        if (!TryParseJson(file.Text, out var document) || document is null)
+        if (!TryParseJson(file, out var document) || document is null)
         {
             MarkLootParseFallback(file, index, incompleteEvidence, issues);
             return false;

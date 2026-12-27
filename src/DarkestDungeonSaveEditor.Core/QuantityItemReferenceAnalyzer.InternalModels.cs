@@ -15,6 +15,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         bool IsCurioTypeFile)
     {
         public bool ReadFailed { get; init; }
+        public ReadOnlyMemory<byte> Utf8Json { get; init; }
     }
 
     private enum ReferenceReachability

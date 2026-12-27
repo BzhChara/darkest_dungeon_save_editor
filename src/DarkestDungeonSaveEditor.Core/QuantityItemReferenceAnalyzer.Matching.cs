@@ -49,11 +49,13 @@ internal static partial class QuantityItemReferenceAnalyzer
         return text.Contains($"\"{token}\"", StringComparison.Ordinal);
     }
 
-    private static bool TryParseJson(string text, out JsonDocument? document)
+    private static bool TryParseJson(ScannedContentFile file, out JsonDocument? document)
     {
         try
         {
-            document = NativeJsonReader.ParseDefinition(text);
+            document = file.Utf8Json.IsEmpty
+                ? NativeJsonReader.ParseDefinition(file.Text)
+                : NativeJsonReader.ParseDefinition(file.Utf8Json);
             return true;
         }
         catch (JsonException)

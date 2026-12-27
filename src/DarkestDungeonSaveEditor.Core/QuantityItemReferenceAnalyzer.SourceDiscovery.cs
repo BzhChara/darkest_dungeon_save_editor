@@ -112,14 +112,20 @@ internal static partial class QuantityItemReferenceAnalyzer
         foreach (var file in files)
         {
             string? text;
+            ReadOnlyMemory<byte> utf8Json = default;
             try
             {
                 if (DsonSaveCodec.IsDson(file.File.Path)) continue;
-                if (file.IsLootFile || file.JsonKind is NativeReferenceJsonKind.TownEvents or NativeReferenceJsonKind.Upgrades)
+                if (file.JsonKind == NativeReferenceJsonKind.TownEvents)
                 {
-                    // A replacement character in an event ID would give later events false precedence.
-                    text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path,
-                        requireUtf8: file.JsonKind == NativeReferenceJsonKind.TownEvents);
+                    // Like the event catalog, decode only consumed fields, never comments or unused values.
+                    utf8Json = NativeJsonReader.ReadDefinitionLibraryBytes(file.File.Path);
+                    if (utf8Json.IsEmpty) continue;
+                    text = string.Empty;
+                }
+                else if (file.IsLootFile || file.JsonKind == NativeReferenceJsonKind.Upgrades)
+                {
+                    text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path);
                     if (text is null) continue;
                 }
                 else
@@ -132,13 +138,13 @@ internal static partial class QuantityItemReferenceAnalyzer
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
                 if (!ReferencePathCanAffectContext(file.MountedPath, context)) continue;
-                issues.Add(ex is DecoderFallbackException && file.JsonKind == NativeReferenceJsonKind.TownEvents
-                    ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.Get("Resource_InvalidJsonText"))
+                issues.Add(file.JsonKind == NativeReferenceJsonKind.TownEvents
+                    ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.ReadError(ex))
                     : $"Failed to read quantity-item reference file '{file.File.Path}': {ex.Message}");
                 text = null;
             }
             // A failed read still occupies a slot for first-match Loot and event consumers.
-            yield return text is null ? file with { ReadFailed = true } : file with { Text = text };
+            yield return text is null ? file with { ReadFailed = true } : file with { Text = text, Utf8Json = utf8Json };
         }
     }
 

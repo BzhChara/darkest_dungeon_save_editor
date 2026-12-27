@@ -47,9 +47,24 @@ internal static partial class ContractSuite
                 healthy.Items.Single(i => i.DisplayId == "shadowed").IsHiddenByDefault,
                 $"{kind}/{family}: invalid ordered reference fixture.");
             var original = File.ReadAllBytes(middle);
+            if (family == "event")
+            {
+                var valid = Events(Event("middle", "nested"));
+                foreach (var ignored in new[] { "/* ? */", "\"note\":\"?\"," })
+                {
+                    WriteInvalidUtf8(middle, valid.Insert(1, ignored));
+                    var result = Load();
+                    Assert(result.Items.Single(i => i.DisplayId == "nested").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+                           result.Items.Single(i => i.DisplayId == "late").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
+                           result.Items.Single(i => i.DisplayId == "shadowed").IsHiddenByDefault &&
+                           !result.Issues.Any(issue => issue.Contains(middle)),
+                        $"{kind}: unused bytes must not invalidate current or later event references or expose unused items.");
+                }
+                File.WriteAllBytes(middle, original);
+            }
             var faults = new List<string> { "locked", "malformed" };
             if (kind is "local" or "workshop" or "dlc-mod") faults.Add("missing");
-            if (family == "event") faults.AddRange(["decode-failure", "invalid-utf8"]);
+            if (family == "event") faults.AddRange(["decode-failure", "invalid-utf8", "invalid-currency"]);
             foreach (var fault in faults)
             {
                 QuantityItemCatalogResult failed;
@@ -60,11 +75,9 @@ internal static partial class ContractSuite
                     if (fault == "decode-failure") File.WriteAllText(middle, Events(Event("partial", "nested"),
                         JsonSerializer.Serialize(new { id = "broken", data = new[] { new { type = new string('x', 62) + "中" } } })));
                     if (fault == "invalid-utf8")
-                    {
-                        var bytes = System.Text.Encoding.UTF8.GetBytes(Events(Event("partial", "nested"), Event("?")));
-                        bytes[Array.IndexOf(bytes, (byte)'?')] = 0xff;
-                        File.WriteAllBytes(middle, bytes);
-                    }
+                        WriteInvalidUtf8(middle, Events(Event("partial", "nested"), Event("?")));
+                    if (fault == "invalid-currency")
+                        WriteInvalidUtf8(middle, Events(Event("partial", "nested"), Event("broken", "?")));
                     using var held = fault == "locked" ? await LockDefinitionFixtureAsync(middle) : null;
                     failed = Load();
                     Assert(failed.Items.Single(i => i.DisplayId == "early").ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive &&
@@ -76,7 +89,7 @@ internal static partial class ContractSuite
                     if (family == "loot")
                         Assert(failed.Items.Single(i => i.DisplayId == "nested").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete,
                             "An earlier readable child remains uncertain when its only parent is after a failed slot.");
-                    else if (fault is "decode-failure" or "invalid-utf8")
+                    else if (fault is "decode-failure" or "invalid-utf8" or "invalid-currency")
                         Assert(failed.Items.Single(i => i.DisplayId == "nested").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete,
                             "A valid event before a string decode failure in the same file must not publish partial evidence.");
                     Assert(failed.Items.Single(i => i.DisplayId == "shadowed").ReferenceStatus != QuantityItemReferenceStatus.ConfirmedActive &&

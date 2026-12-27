@@ -15,7 +15,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         foreach (var file in files)
         {
             if (file.ReadFailed) { identitiesComplete = false; continue; }
-            if (!TryParseJson(file.Text, out var document) || document is null)
+            if (!TryParseJson(file, out var document) || document is null)
             {
                 identitiesComplete = false;
                 MarkExactIdentities(file.Text, index, incompleteEvidence, EditorText.Format("QuantityItemReferenceAnalyzer_Upgrades_001", file.File.RelativePath));
