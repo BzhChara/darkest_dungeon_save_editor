@@ -492,6 +492,26 @@ internal static partial class ContractSuite
         var badPlotKey = baseline.Templates.Single(t => t.Quest.Id == "locked_board_plot").Key;
         Task<PreparedQuestBoardEdit> Preview(string key) => service.PrepareQuestBoardEditAsync(content.Profile,
             new(QuestBoardEditKind.Create, questHash, TemplateKey: key), content);
+        var regional = JsonNode.Parse(original[plotPath])!.AsObject();
+        regional["plot_quests"]![0]!["quest"]!["dungeon"] = "isolated";
+        JsonSupport.WriteObject(plotPath, regional);
+        const string regionFile = "dungeons/isolated/isolated.dungeon.json";
+        var originalCulture = EditorText.Culture;
+        try
+        {
+            foreach (var language in new[] { "en", "zh-CN" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                var missingRegion = QuestBoardEditCatalog.Load(content);
+                var reason = missingRegion.Templates.Single(t => t.Key == badPlotKey).UnavailableReason;
+                Assert(reason.Contains(regionFile) && !reason.Contains("event", StringComparison.OrdinalIgnoreCase) &&
+                       !reason.Contains("事件") && missingRegion.Issues.Contains(
+                           EditorText.Format("QuestBoard_ExcludedTemplate", "locked_board_plot", reason)),
+                    $"The quest picker must identify the missing region without referring to an event. {reason}");
+            }
+        }
+        finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
+        File.WriteAllText(plotPath, original[plotPath]);
         var gather = JsonNode.Parse(original[typesPath])!.AsObject();
         var gatherItem = new JsonObject { ["type"] = "quest_item", ["id"] = new string('g', 63) + "suffix", ["amount"] = 1 };
         gather["goals"]![1]!["type"] = "gather";

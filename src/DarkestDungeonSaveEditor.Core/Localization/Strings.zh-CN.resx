@@ -5256,6 +5256,7 @@
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>找不到文件夹。</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>没有读取权限。</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>JSON 根节点应为对象。</value></data>
+  <data name="Resource_UnresolvedFile" xml:space="preserve"><value>无法确定所需的资源文件「{0}」。</value></data>
   <data name="Resource_ReadFailed" xml:space="preserve"><value>无法读取资源文件「{0}」。{1}</value></data>
   <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>任务板布局文件「{0}」中的 {1} 无效。</value></data>
   <data name="QuestBoard_ReadResource" xml:space="preserve"><value>无法读取任务板资源。{1}&#xA;{0}</value></data>
@@ -5271,7 +5272,6 @@
   <data name="QuestBoard_InvalidAwardCategory" xml:space="preserve"><value>任务奖励中的饰品类别无效。</value></data>
   <data name="QuestBoard_InvalidTrinketChance" xml:space="preserve"><value>任务奖励中的饰品概率无效。</value></data>
   <data name="QuestBoard_InvalidTrinketChanceSum" xml:space="preserve"><value>任务奖励中的饰品概率总和无效。</value></data>
-  <data name="TownEvent_DependencyUnavailable" xml:space="preserve"><value>无法确定事件所需的资源文件「{0}」。</value></data>
   <data name="TownEvent_EventsNotArray" xml:space="preserve"><value>缺少 events 数组，或格式有误。</value></data>
   <data name="TownEvent_ReadFile" xml:space="preserve"><value>无法读取城镇事件文件「{0}」。{1}</value></data>
   <data name="TownEvent_InvalidCurrencies" xml:space="preserve"><value>currencies 应为数组。</value></data>

@@ -5256,6 +5256,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>Folder not found.</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>Read access denied.</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>The JSON root must be an object.</value></data>
+  <data name="Resource_UnresolvedFile" xml:space="preserve"><value>Could not resolve resource file '{0}'.</value></data>
   <data name="Resource_ReadFailed" xml:space="preserve"><value>Could not read resource file '{0}'. {1}</value></data>
   <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>Invalid {1} in quest board layout file '{0}'.</value></data>
   <data name="QuestBoard_ReadResource" xml:space="preserve"><value>Could not read quest board resource. {1}&#xA;{0}</value></data>
@@ -5271,7 +5272,6 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="QuestBoard_InvalidAwardCategory" xml:space="preserve"><value>Invalid trinket category in quest rewards.</value></data>
   <data name="QuestBoard_InvalidTrinketChance" xml:space="preserve"><value>Invalid trinket chance in quest rewards.</value></data>
   <data name="QuestBoard_InvalidTrinketChanceSum" xml:space="preserve"><value>Invalid total trinket chance in quest rewards.</value></data>
-  <data name="TownEvent_DependencyUnavailable" xml:space="preserve"><value>Could not resolve event resource '{0}'.</value></data>
   <data name="TownEvent_EventsNotArray" xml:space="preserve"><value>The events array is missing or invalid.</value></data>
   <data name="TownEvent_ReadFile" xml:space="preserve"><value>Could not read town event file '{0}'. {1}</value></data>
   <data name="TownEvent_InvalidCurrencies" xml:space="preserve"><value>The currencies field must be an array.</value></data>
