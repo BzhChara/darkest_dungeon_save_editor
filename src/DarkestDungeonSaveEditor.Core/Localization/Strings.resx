@@ -3754,7 +3754,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.RootParsing.cs</comment>
   </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_RootParsing_006">
-    <value>Combined curio loot code exceeds the native buffer; references cannot be verified.</value>
+    <value>The combined loot codes exceed the game's 63-byte limit.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.RootParsing.cs</comment>
   </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_Upgrades_001">
@@ -5279,8 +5279,20 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Trinket_ReadFile" xml:space="preserve"><value>Could not read trinket file '{0}'. {1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>Could not list trinket Buff files in '{0}'. {1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>Could not read item definition file '{0}'. {1}</value></data>
+  <data name="ItemUsage_CurioRead" xml:space="preserve"><value>Could not read item references in curio file '{0}'. {1}</value></data>
+  <data name="ItemUsage_JsonId" xml:space="preserve"><value>Could not read item identifiers in '{0}'. {1}</value></data>
+  <data name="ItemUsage_JsonRead" xml:space="preserve"><value>Could not parse JSON file '{0}' while checking item usage.</value></data>
+  <data name="ItemUsage_Text" xml:space="preserve"><value>Some item references in '{0}' could not be verified.</value></data>
+  <data name="ItemUsage_LootRead" xml:space="preserve"><value>Could not parse loot table '{0}' while checking item usage.</value></data>
   <data name="ItemUsage_Actors" xml:space="preserve"><value>Could not list hero and monster files that reference items in '{0}'. {1}</value></data>
   <data name="ItemUsage_List" xml:space="preserve"><value>Could not list files that reference items in '{0}'. {1}</value></data>
+  <data name="ItemUsage_EventId" xml:space="preserve"><value>A town event in '{0}' has no valid ID. Some item uses could not be verified.</value></data>
+  <data name="ItemUsage_EventConflict" xml:space="preserve"><value>Town events '{0}' and '{1}' share an ID hash. Some item uses could not be verified.</value></data>
+  <data name="ItemUsage_UpgradeRead" xml:space="preserve"><value>Could not parse upgrade file '{0}' while checking item usage.</value></data>
+  <data name="ItemUsage_NoTrees" xml:space="preserve"><value>Upgrade file '{0}' has no valid trees array.</value></data>
+  <data name="ItemUsage_TreeIdRead" xml:space="preserve"><value>Could not read the upgrade tree ID in '{0}'. {1}</value></data>
+  <data name="ItemUsage_TreeId" xml:space="preserve"><value>An upgrade tree in '{0}' has no valid ID. Some item uses could not be verified.</value></data>
+  <data name="ItemUsage_UpgradeIncomplete" xml:space="preserve"><value>Could not verify all item references for upgrade tree '{0}' ({1}). {2}</value></data>
   <data name="Resource_XmlPosition" xml:space="preserve"><value>Invalid XML or character encoding at line {0}, column {1}.</value></data>
   <data name="Resource_InvalidXml" xml:space="preserve"><value>Invalid XML format or character encoding.</value></data>
   <data name="Localization_Short" xml:space="preserve"><value>{0} file '{1}' is too short for its header and bucket table.</value></data>
@@ -5301,11 +5313,54 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Localization_StringBounds" xml:space="preserve"><value>{0} '{1}' string {2} points outside the string data.</value></data>
   <data name="Localization_StringEmpty" xml:space="preserve"><value>{0} '{1}' string {2} has no NUL terminator.</value></data>
   <data name="Localization_StringEnd" xml:space="preserve"><value>{0} '{1}' string {2} is not NUL-terminated.</value></data>
+  <data name="ItemUsage_EffectSource" xml:space="preserve"><value>Could not verify the source of an effect that grants loot. {0}</value></data>
+  <data name="ItemUsage_Set" xml:space="preserve"><value>Some trinket or hero definitions needed to check sets are unavailable.</value></data>
+  <data name="ItemUsage_District" xml:space="preserve"><value>Some hero definitions needed to check district rewards are unavailable.</value></data>
+  <data name="ItemUsage_BuildingName" xml:space="preserve"><value>A district building has no name.</value></data>
+  <data name="ItemUsage_DistrictTags" xml:space="preserve"><value>Some hero tags used by districts have no matching class definition.</value></data>
+  <data name="ItemUsage_ActOut" xml:space="preserve"><value>Some hero definitions needed to check act-out restrictions are unavailable.</value></data>
+  <data name="ItemUsage_ItemId" xml:space="preserve"><value>Invalid item type or ID.</value></data>
+  <data name="ItemUsage_Callbacks" xml:space="preserve"><value>Some item or torch settings needed to check item effects are unavailable.</value></data>
+  <data name="ItemUsage_ItemLoot" xml:space="preserve"><value>Some item definitions needed to check loot sources are unavailable.</value></data>
+  <data name="ItemUsage_Replacements" xml:space="preserve"><value>Some item or torch settings needed to check item replacements are unavailable.</value></data>
+  <data name="ItemUsage_Flashback" xml:space="preserve"><value>Some hero definitions needed to check flashback requirements are unavailable.</value></data>
+  <data name="ItemUsage_Quirk" xml:space="preserve"><value>Some quirk definitions needed to check act-outs are unavailable.</value></data>
+  <data name="ItemUsage_TorchKey" xml:space="preserve"><value>Empty torch setting key.</value></data>
+  <data name="ItemUsage_TorchSequence" xml:space="preserve"><value>Invalid torch effect sequence.</value></data>
+  <data name="ItemUsage_TorchEffect" xml:space="preserve"><value>Invalid torch effect sequence element.</value></data>
+  <data name="ItemUsage_CurioItem" xml:space="preserve"><value>Some item definitions needed to check curio interactions are unavailable.</value></data>
+  <data name="ItemUsage_CurioWeight" xml:space="preserve"><value>Invalid curio result weight.</value></data>
+  <data name="ItemUsage_CurioEffectWeight" xml:space="preserve"><value>Invalid curio effect weight.</value></data>
+  <data name="ItemUsage_ActorEffects" xml:space="preserve"><value>Could not read hero or monster effect references in '{0}'. {1}</value></data>
+  <data name="ItemUsage_MissingArray" xml:space="preserve"><value>Missing {0} array.</value></data>
+  <data name="ItemUsage_InvalidArray" xml:space="preserve"><value>Invalid {0} array.</value></data>
+  <data name="ItemUsage_MissingString" xml:space="preserve"><value>Missing {0} string.</value></data>
+  <data name="ItemUsage_InvalidString" xml:space="preserve"><value>Invalid {0} string.</value></data>
+  <data name="ItemUsage_InvalidElement" xml:space="preserve"><value>Invalid {0} element.</value></data>
+  <data name="ItemUsage_EmptyId" xml:space="preserve"><value>An entry in {0} has an empty ID.</value></data>
+  <data name="ItemUsage_MissingObject" xml:space="preserve"><value>Missing {0} object.</value></data>
+  <data name="ItemUsage_InvalidObject" xml:space="preserve"><value>Invalid {0} object.</value></data>
+  <data name="ItemUsage_InvalidRecord" xml:space="preserve"><value>Invalid {0} record.</value></data>
+  <data name="ItemUsage_InvalidNumber" xml:space="preserve"><value>Invalid {0} number.</value></data>
   <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>Hero skin source directory not found: {0}</value></data>
+  <data name="Inventory_NoSource" xml:space="preserve"><value>Inventory config content source is missing: {0}</value></data>
+  <data name="Inventory_TypeCollision" xml:space="preserve"><value>Inventory types '{0}' and '{1}' have the same hash. Capacity is unknown. File: {2}.</value></data>
+  <data name="Inventory_ConfigRead" xml:space="preserve"><value>Could not read inventory settings in '{0}'. {1}</value></data>
+  <data name="Inventory_NoSlots" xml:space="preserve"><value>No valid max_slots setting was found for '{0}'. Capacity editing is unavailable.</value></data>
+  <data name="Inventory_InvalidSlots" xml:space="preserve"><value>The last max_slots setting for '{0}' is not a valid positive integer. Capacity editing is unavailable. File: {1}.</value></data>
+  <data name="Inventory_KeyConflict" xml:space="preserve"><value>These inventory entries have conflicting hashes and cannot be selected: {0}</value></data>
+  <data name="Inventory_ItemIssue" xml:space="preserve"><value>Item '{0}' ({1}): {2}</value></data>
+  <data name="Inventory_Priority" xml:space="preserve"><value>Could not verify the file priority for item '{0}'.</value></data>
+  <data name="Trinket_IdentityIssue" xml:space="preserve"><value>Trinket '{0}' ({1}): {2}</value></data>
+  <data name="Trinket_BuffSources" xml:space="preserve"><value>Some enabled Mods could not be resolved. Not all trinket Buff sources could be verified.</value></data>
+  <data name="Trinket_ListHeroes" xml:space="preserve"><value>Could not list the hero classes required by trinkets in '{0}'. {1}</value></data>
+  <data name="Trinket_HeroSources" xml:space="preserve"><value>The hero class list is incomplete. Some trinket requirements could not be verified.</value></data>
+  <data name="Trinket_StorageExceeded" xml:space="preserve"><value>Adding {0} trinket(s) would exceed the active storage capacity: {1} + {0} &gt; {2}.</value></data>
   <data name="Save_MissingObject" xml:space="preserve"><value>Required save object is missing: {0}</value></data>
   <data name="Save_ExpectedObject" xml:space="preserve"><value>Expected a JSON object: {0}</value></data>
   <data name="ItemUsage_FileRead" xml:space="preserve"><value>Could not read the item reference file '{0}'. {1}</value></data>
   <data name="Encounter_BossRead" xml:space="preserve"><value>Could not read the monster definition in '{0}' to identify bosses. {1}</value></data>
+  <data name="ItemUsage_ListEffects" xml:space="preserve"><value>Could not scan '{0}' for loot effects. {1}</value></data>
   <data name="Resource_PatternTimeout" xml:space="preserve"><value>Text matching timed out.</value></data>
   <data name="Resource_Encoding" xml:space="preserve"><value>The text does not match the expected character encoding.</value></data>
   <data name="Discovery_OutsideManifest" xml:space="preserve"><value>Ignored an entry in the Mod manifest that points outside the Mod folder: {0}</value></data>

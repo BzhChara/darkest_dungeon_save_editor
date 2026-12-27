@@ -85,7 +85,7 @@ internal static partial class ContractSuite
                 activeCatalog.Storage,
                 activeContent);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("exceed the active storage capacity", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message.Contains("超出仓库容量", StringComparison.Ordinal))
         {
             storageCapacityBlocked = true;
         }

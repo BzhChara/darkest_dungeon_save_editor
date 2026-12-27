@@ -38,7 +38,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                resolution.Fail($"{label} discovery failed: {source.Directory}: {error.Message}");
+                resolution.Fail(EditorText.Format("ItemUsage_ListEffects", source.Directory, EditorText.ReadError(error)));
             }
         }
         return candidates;
@@ -115,7 +115,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (document is null) return;
                 var root = document.RootElement;
                 if (!NativeJsonReader.TryGetProperty(root, arrayName, out var array) || array.ValueKind != JsonValueKind.Array)
-                    throw new JsonException($"Missing {arrayName} array.");
+                    throw new JsonException(EditorText.Format("ItemUsage_MissingArray", arrayName));
                 foreach (var entry in array.EnumerateArray())
                 {
                     var id = NativeJsonReader.ReadCString(entry, "id");

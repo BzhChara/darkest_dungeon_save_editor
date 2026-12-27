@@ -3754,7 +3754,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.RootParsing.cs</comment>
   </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_RootParsing_006">
-    <value>奇物掉落代码合并后超过原生缓冲区，无法确认引用。</value>
+    <value>合并后的掉落代码超过了游戏的 63 字节上限。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemReferenceAnalyzer.RootParsing.cs</comment>
   </data>
   <data xml:space="preserve" name="QuantityItemReferenceAnalyzer_Upgrades_001">
@@ -5279,8 +5279,20 @@
   <data name="Trinket_ReadFile" xml:space="preserve"><value>无法读取饰品文件「{0}」。{1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>无法列出「{0}」中的饰品 Buff 文件。{1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>无法读取物品定义文件「{0}」。{1}</value></data>
+  <data name="ItemUsage_CurioRead" xml:space="preserve"><value>无法解析奇物文件「{0}」中的物品引用。{1}</value></data>
+  <data name="ItemUsage_JsonId" xml:space="preserve"><value>无法读取「{0}」中的物品标识。{1}</value></data>
+  <data name="ItemUsage_JsonRead" xml:space="preserve"><value>分析物品用途时无法解析 JSON 文件「{0}」。</value></data>
+  <data name="ItemUsage_Text" xml:space="preserve"><value>无法确认「{0}」中的部分物品引用。</value></data>
+  <data name="ItemUsage_LootRead" xml:space="preserve"><value>分析物品用途时无法解析掉落表「{0}」。</value></data>
   <data name="ItemUsage_Actors" xml:space="preserve"><value>无法在「{0}」中查找引用物品的英雄和怪物文件。{1}</value></data>
   <data name="ItemUsage_List" xml:space="preserve"><value>无法在「{0}」中查找引用物品的文件。{1}</value></data>
+  <data name="ItemUsage_EventId" xml:space="preserve"><value>「{0}」中的城镇事件缺少有效 ID，部分物品用途无法确认。</value></data>
+  <data name="ItemUsage_EventConflict" xml:space="preserve"><value>城镇事件「{0}」和「{1}」的 ID 哈希相同，部分物品用途无法确认。</value></data>
+  <data name="ItemUsage_UpgradeRead" xml:space="preserve"><value>分析物品用途时无法解析升级文件「{0}」。</value></data>
+  <data name="ItemUsage_NoTrees" xml:space="preserve"><value>升级文件「{0}」缺少有效的 trees 数组。</value></data>
+  <data name="ItemUsage_TreeIdRead" xml:space="preserve"><value>无法读取「{0}」中的升级树 ID。{1}</value></data>
+  <data name="ItemUsage_TreeId" xml:space="preserve"><value>「{0}」中的升级树缺少有效 ID，部分物品用途无法确认。</value></data>
+  <data name="ItemUsage_UpgradeIncomplete" xml:space="preserve"><value>无法确认升级树「{0}」引用的全部物品（{1}）。{2}</value></data>
   <data name="Resource_XmlPosition" xml:space="preserve"><value>XML 格式或字符编码有误，位置在第 {0} 行第 {1} 列。</value></data>
   <data name="Resource_InvalidXml" xml:space="preserve"><value>XML 格式或字符编码有误。</value></data>
   <data name="Localization_Short" xml:space="preserve"><value>{0} 文件「{1}」过短，无法读取完整的文件头和索引桶表。</value></data>
@@ -5301,11 +5313,54 @@
   <data name="Localization_StringBounds" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本指向的位置超出了文本数据范围。</value></data>
   <data name="Localization_StringEmpty" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本缺少 NUL 结束符。</value></data>
   <data name="Localization_StringEnd" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本未以 NUL 结尾。</value></data>
+  <data name="ItemUsage_EffectSource" xml:space="preserve"><value>无法确认掉落效果的来源。{0}</value></data>
+  <data name="ItemUsage_Set" xml:space="preserve"><value>缺少核对套装所需的饰品或英雄定义。</value></data>
+  <data name="ItemUsage_District" xml:space="preserve"><value>缺少核对建筑奖励所需的英雄定义。</value></data>
+  <data name="ItemUsage_BuildingName" xml:space="preserve"><value>建筑名称为空。</value></data>
+  <data name="ItemUsage_DistrictTags" xml:space="preserve"><value>建筑所用的英雄标签缺少对应的职业定义。</value></data>
+  <data name="ItemUsage_ActOut" xml:space="preserve"><value>缺少核对失控行为职业限制所需的英雄定义。</value></data>
+  <data name="ItemUsage_ItemId" xml:space="preserve"><value>物品类型或 ID 无效。</value></data>
+  <data name="ItemUsage_Callbacks" xml:space="preserve"><value>缺少核对物品效果所需的物品或火把配置。</value></data>
+  <data name="ItemUsage_ItemLoot" xml:space="preserve"><value>缺少核对掉落来源所需的物品定义。</value></data>
+  <data name="ItemUsage_Replacements" xml:space="preserve"><value>缺少核对物品替换效果所需的物品或火把配置。</value></data>
+  <data name="ItemUsage_Flashback" xml:space="preserve"><value>缺少核对回忆战斗触发条件所需的英雄定义。</value></data>
+  <data name="ItemUsage_Quirk" xml:space="preserve"><value>缺少核对怪癖触发行为所需的怪癖定义。</value></data>
+  <data name="ItemUsage_TorchKey" xml:space="preserve"><value>火把配置的键名为空。</value></data>
+  <data name="ItemUsage_TorchSequence" xml:space="preserve"><value>火把效果序列无效。</value></data>
+  <data name="ItemUsage_TorchEffect" xml:space="preserve"><value>火把效果序列中有无效条目。</value></data>
+  <data name="ItemUsage_CurioItem" xml:space="preserve"><value>缺少核对奇物互动所需的物品定义。</value></data>
+  <data name="ItemUsage_CurioWeight" xml:space="preserve"><value>奇物互动结果的权重无效。</value></data>
+  <data name="ItemUsage_CurioEffectWeight" xml:space="preserve"><value>奇物互动效果的权重无效。</value></data>
+  <data name="ItemUsage_ActorEffects" xml:space="preserve"><value>无法读取「{0}」中英雄或怪物引用的效果。{1}</value></data>
+  <data name="ItemUsage_MissingArray" xml:space="preserve"><value>缺少 {0} 数组。</value></data>
+  <data name="ItemUsage_InvalidArray" xml:space="preserve"><value>{0} 数组无效。</value></data>
+  <data name="ItemUsage_MissingString" xml:space="preserve"><value>缺少 {0} 字符串。</value></data>
+  <data name="ItemUsage_InvalidString" xml:space="preserve"><value>{0} 字符串无效。</value></data>
+  <data name="ItemUsage_InvalidElement" xml:space="preserve"><value>{0} 中有无效元素。</value></data>
+  <data name="ItemUsage_EmptyId" xml:space="preserve"><value>{0} 中有条目的 ID 为空。</value></data>
+  <data name="ItemUsage_MissingObject" xml:space="preserve"><value>缺少 {0} 对象。</value></data>
+  <data name="ItemUsage_InvalidObject" xml:space="preserve"><value>{0} 对象无效。</value></data>
+  <data name="ItemUsage_InvalidRecord" xml:space="preserve"><value>{0} 记录无效。</value></data>
+  <data name="ItemUsage_InvalidNumber" xml:space="preserve"><value>{0} 的数值无效。</value></data>
   <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>找不到英雄皮肤目录「{0}」。</value></data>
+  <data name="Inventory_NoSource" xml:space="preserve"><value>找不到物品栏配置目录「{0}」。</value></data>
+  <data name="Inventory_TypeCollision" xml:space="preserve"><value>物品栏类型「{0}」与「{1}」的哈希冲突，无法确定容量。文件：{2}。</value></data>
+  <data name="Inventory_ConfigRead" xml:space="preserve"><value>无法读取物品栏配置「{0}」。{1}</value></data>
+  <data name="Inventory_NoSlots" xml:space="preserve"><value>未找到「{0}」的有效 max_slots 配置，无法修改容量。</value></data>
+  <data name="Inventory_InvalidSlots" xml:space="preserve"><value>「{0}」最后生效的 max_slots 不是有效正整数，无法修改容量。文件：{1}。</value></data>
+  <data name="Inventory_KeyConflict" xml:space="preserve"><value>以下物品的标识哈希冲突，暂不可选：{0}。</value></data>
+  <data name="Inventory_ItemIssue" xml:space="preserve"><value>物品「{0}」（{1}）：{2}</value></data>
+  <data name="Inventory_Priority" xml:space="preserve"><value>无法确定物品「{0}」的文件加载优先级。</value></data>
+  <data name="Trinket_IdentityIssue" xml:space="preserve"><value>饰品「{0}」（{1}）：{2}</value></data>
+  <data name="Trinket_BuffSources" xml:space="preserve"><value>部分已启用的 Mod 无法识别，无法确认全部饰品 Buff 来源。</value></data>
+  <data name="Trinket_ListHeroes" xml:space="preserve"><value>无法在「{0}」中查找饰品所需的英雄职业。{1}</value></data>
+  <data name="Trinket_HeroSources" xml:space="preserve"><value>英雄职业列表不完整，无法确认部分饰品所需的职业是否存在。</value></data>
+  <data name="Trinket_StorageExceeded" xml:space="preserve"><value>新增 {0} 件饰品将超出仓库容量（{1} + {0} &gt; {2}）。</value></data>
   <data name="Save_MissingObject" xml:space="preserve"><value>存档缺少必要的对象「{0}」。</value></data>
   <data name="Save_ExpectedObject" xml:space="preserve"><value>「{0}」的 JSON 根节点应为对象。</value></data>
   <data name="ItemUsage_FileRead" xml:space="preserve"><value>无法读取物品引用文件「{0}」。{1}</value></data>
   <data name="Encounter_BossRead" xml:space="preserve"><value>无法读取怪物定义文件「{0}」，无法判断是否为首领。{1}</value></data>
+  <data name="ItemUsage_ListEffects" xml:space="preserve"><value>无法扫描「{0}」中的掉落效果文件。{1}</value></data>
   <data name="Resource_PatternTimeout" xml:space="preserve"><value>文本匹配超时。</value></data>
   <data name="Resource_Encoding" xml:space="preserve"><value>文本编码与预期不符。</value></data>
   <data name="Discovery_OutsideManifest" xml:space="preserve"><value>Mod 清单中的路径超出了该 Mod 的目录范围，已跳过此项：{0}</value></data>

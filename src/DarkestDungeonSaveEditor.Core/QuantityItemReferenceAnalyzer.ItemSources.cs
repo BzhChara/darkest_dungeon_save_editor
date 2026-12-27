@@ -29,7 +29,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                         // 0x4D3C46/0x4D3CB8 hash a separate 512-byte buffer.
                         var type = Bound(NativeDarkestReader.ReadString(body, ".type") ?? "", 511);
                         var id = Bound(NativeDarkestReader.ReadString(body, ".id") ?? "", 511);
-                        if (type.Length == 0 || id.Length == 0) { Incomplete("Invalid inventory item identity."); continue; }
+                        if (type.Length == 0 || id.Length == 0) { Incomplete(EditorText.Get("ItemUsage_ItemId")); continue; }
                         var key = (NativeResourceIdentity.HashCString(type), NativeResourceIdentity.HashCString(id));
                         // HeroUseItem (0x429870) selects the FIRST type/id match.
                         if (useItems.ContainsKey(key)) continue;
@@ -38,14 +38,14 @@ internal static partial class QuantityItemReferenceAnalyzer
                     }
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or EncoderFallbackException or DecoderFallbackException)
-                { Incomplete($"{file.Path}: {error.Message}"); }
+                { Incomplete(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.JsonReadError(error))); }
             }
             itemsComplete = failures == prior;
         }
 
         private void ReadItemEffects(Action<NativeEffectReferences.Reference> add)
         {
-            if (!itemsComplete || !torchComplete) Incomplete("Item callbacks have an incomplete inventory/torch dependency.");
+            if (!itemsComplete || !torchComplete) Incomplete(EditorText.Get("ItemUsage_Callbacks"));
             foreach (var item in useItems.Values)
             {
                 // Food, journals, quest items and other inventory classes have
@@ -117,13 +117,13 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             var type = Text(entry, typeKey, bytes, required: true);
             var id = Text(entry, idKey, bytes, required: true);
-            if (!itemsComplete) Incomplete("Item-dependent loot source has an incomplete inventory library.");
+            if (!itemsComplete) Incomplete(EditorText.Get("ItemUsage_ItemLoot"));
             return useItems.ContainsKey((NativeResourceIdentity.HashCString(type), NativeResourceIdentity.HashCString(id)));
         }
 
         private void ReadInventoryReplacements(Action<NativeEffectReferences.Reference> add)
         {
-            if (!itemsComplete || !torchComplete) Incomplete("Item replacement callbacks have an incomplete inventory/torch dependency.");
+            if (!itemsComplete || !torchComplete) Incomplete(EditorText.Get("ItemUsage_Replacements"));
             var buildings = Districts(building =>
             {
                 var effects = new List<(NativeEffectReferences.Reference Effect, bool Verified)>();

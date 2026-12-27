@@ -49,7 +49,7 @@ internal static partial class ContractSuite
                NativeInventoryIdentity.HashSavedField(prefix + "中") == NativeInventoryIdentity.HashSavedField(prefix + "主") &&
                NativeInventoryIdentity.HashSavedField(prefix + "中") != NativeInventoryIdentity.HashSavedField(prefix) &&
                InventorySystemConfigCatalog.ReadCapacity(content.Sources, "raid\0ignored", collisions) is null &&
-               collisions.Count == 2 && collisions.All(issue => issue.Contains("collides", StringComparison.Ordinal)) &&
+               collisions.Count == 2 && collisions.All(issue => issue.Contains("哈希冲突", StringComparison.Ordinal)) &&
                NativeInventoryIdentity.HashSavedField("raid\0ignored") == NativeInventoryIdentity.HashSavedField("raid"),
             "Hash the first 63 bytes up to NUL, even a partial UTF-8 character, while rejecting distinct config names that collide.");
 

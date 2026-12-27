@@ -114,7 +114,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             index,
             incompleteEvidence,
             EditorText.Format("QuantityItemReferenceAnalyzer_LootParsing_001", file.File.RelativePath));
-        issues.Add($"Quantity-item reference scan could not parse active loot file: {file.File.Path}");
+        issues.Add(EditorText.Format("ItemUsage_LootRead", file.File.Path));
     }
 
     private static bool? ReadLootWeight(JsonElement entry)

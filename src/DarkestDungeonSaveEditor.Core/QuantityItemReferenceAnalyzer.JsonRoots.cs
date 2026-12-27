@@ -109,7 +109,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     if (id.Length == 0)
                     {
                         complete = false;
-                        issues.Add($"Town event has no usable ID; item-reference analysis is incomplete: {path}");
+                        issues.Add(EditorText.Format("ItemUsage_EventId", path));
                         continue;
                     }
                     var hash = Loc2LocalizationReader.HashName(id);
@@ -118,7 +118,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                         if (eventIds[hash] != id)
                         {
                             complete = false;
-                            issues.Add($"Town event IDs share a native hash; item-reference analysis is incomplete: {eventIds[hash]} / {id}");
+                            issues.Add(EditorText.Format("ItemUsage_EventConflict", eventIds[hash], id));
                         }
                         continue;
                     }

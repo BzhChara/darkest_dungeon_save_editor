@@ -1,3 +1,4 @@
+using System.Globalization;
 using DarkestDungeonSaveEditor.App;
 
 internal static partial class ContractSuite
@@ -80,12 +81,127 @@ internal static partial class ContractSuite
             "Startup identity must distinguish the executable assembly and Core builds even when their public version is unchanged.");
 
         VerifyLocalizationLogEvidence(content, runRoot);
+        VerifyBilingualCatalogWarnings(content, runRoot);
         VerifyAppliedEditLogContracts(content.Profile);
         VerifySessionLogContracts(runRoot);
         VerifyCatalogDiagnosticBatchContracts();
         VerifyDependencyWarningGroups();
         VerifyFileIssueLogGrouping();
         VerifyEncounterLocationRanges();
+    }
+
+    private static void VerifyBilingualCatalogWarnings(ActiveContentSnapshot content, string runRoot)
+    {
+        var root = Path.Combine(runRoot, "bilingual-logging");
+        var csv = WriteMultiMash(root, "curios/test_curio_type_library.csv",
+            QueryTypeCsv.Replace("query_loot,1", "FARMPLUS_LOOT_1,5", StringComparison.Ordinal));
+        WriteMultiMash(root, "inventory/a.inventory.items.darkest",
+            "inventory_item: .type estate .id test_unused .base_stack_limit 2 .estate_can_be_provision false\n");
+        WriteMultiMash(root, "inventory/a.inventory.system_configs.darkest", QueryCapacity(8));
+        var xml = WriteMultiMash(root, "localization/bad.string_table.xml", "<root>\n</oops>");
+        var loc2 = WriteMultiMash(root, "localization/probe_english.loc2", "bad");
+        WriteFixtureManifest(root);
+        var isolated = content with { Sources = [new ActiveContentSource("local:logging", "logging", "local", root, 0)] };
+        var missing = Path.Combine(root, "monsters", "missing (test).info.darkest");
+        var absent = Path.Combine(root, "missing-source");
+        var discovery = new List<string>();
+        ContentFileDiscovery.ReportMissing(missing, "Actor discovery file", discovery);
+        ContentFileDiscovery.Enumerate(isolated.Sources[0] with { Directory = absent }, [], discovery,
+            "Actor discovery", new ContentFileRule("monsters", "*.darkest"));
+        Assert(discovery.Select(CatalogIssueCode.DiscoveryKey).SequenceEqual([
+                $"Actor discovery file listed by Mod is missing: {missing}",
+                $"Actor discovery content source is missing: {absent}"]),
+            "Localized discovery failures must retain the original fingerprint inputs.");
+        var original = EditorText.Culture;
+        var system = EditorText.SystemCulture;
+        var ui = CultureInfo.CurrentUICulture;
+        var defaultUi = CultureInfo.DefaultThreadCurrentUICulture;
+        IReadOnlyList<string>? cachedItems = null, cachedNames = null;
+        var settings = WriteMultiMash(runRoot, "bilingual-settings/language.json", "{}");
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                EditorText.Initialize(language, system);
+                var zh = language == "zh-CN";
+                var raid = JsonNode.Parse("""{"base_root":{"party":{"inventory":{"items":{}}}}}""")!.AsObject();
+                var items = QuantityItemCatalog.LoadRaid(isolated, raid);
+                var names = ReadLocalizationProbe(isolated, ["hero_class_name_log_probe"]);
+                var monster = CatalogIssueCode.FileReadIssue(missing,
+                    EditorText.Format("Encounter_BossRead", missing, EditorText.ReadError(new FileNotFoundException())));
+                Assert(!CatalogIssueCode.DiscoveryMessage(monster).Contains("[DDSE:", StringComparison.Ordinal),
+                    "A nested monster read failure must not expose internal codes.");
+                var logs = CatalogLogDiagnostics.Summarize([
+                    (zh ? "物品" : "Items", items.Issues),
+                    (zh ? "姓名" : "Names", names.Issues),
+                    (zh ? "来源" : "Sources", discovery),
+                    (zh ? "战斗" : "Battle", new[] { monster })
+                ]);
+                void Check(string path, string text, string detail)
+                {
+                    var entry = logs.Single(e => e.FileMessage.Contains(path, StringComparison.OrdinalIgnoreCase));
+                    var message = entry.FileMessage;
+                    Assert(entry.Level == DiagnosticLogLevel.Warning && message.Contains(text, StringComparison.Ordinal) &&
+                           message.Contains(detail, StringComparison.Ordinal) &&
+                           !message.Contains(zh ? "。；" : ".;", StringComparison.Ordinal) &&
+                           !message.Contains("[DDSE:", StringComparison.Ordinal) &&
+                           (zh || !message.Replace(path, "", StringComparison.OrdinalIgnoreCase)
+                               .Any(ch => ch is >= '\u4e00' and <= '\u9fff')),
+                        $"Expected a localized {language} warning with path and reason: {message}");
+                }
+                Check(csv, zh ? "无法解析奇物文件" : "Could not read item references in curio file", zh ? "63 字节" : "63-byte");
+                Check(xml, zh ? "第 2 行" : "line 2", zh ? "第 3 列" : "column 3");
+                Check(loc2, "LOC2", zh ? "过短" : "too short");
+                Check(missing, zh ? "Mod 清单列出的文件不存在" : "Mod manifest does not exist", zh ? "首领" : "bosses");
+                Check(absent, zh ? "找不到资源目录" : "Content folder not found", zh ? "来源" : "Sources");
+                Assert(EditorLanguageSettings.Load(settings, out var reason) == "system" &&
+                       reason == EditorText.Get("Language_InvalidPreference"), "The startup log must localize invalid language settings.");
+                using (File.Open(csv, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    try
+                    {
+                        ProfileCatalogContentFingerprint.HashFile(csv);
+                        throw new InvalidOperationException("A locked file must fail the resource check.");
+                    }
+                    catch (IOException locked)
+                    {
+                        Assert(locked.InnerException is IOException &&
+                               EditorText.StatusError(locked) == EditorText.Format("Resource_FileInUsePath", csv) &&
+                               EditorText.ReadError(locked.InnerException) == EditorText.Get("Resource_FileInUse"),
+                            "The status must keep the locked file's path and the log must retain the original error.");
+                    }
+                }
+                var jsonError = new System.Text.Json.JsonException("Bad JSON", "$", 1, 2);
+                var detailed = EditorText.Format("Resource_ReadFailed", "town.events.json", EditorText.ReadError(jsonError));
+                var wrapped = new System.Text.Json.JsonException(detailed, "$", 1, 2, jsonError);
+                Assert(EditorText.StatusError(wrapped) == detailed && detailed.Contains("town.events.json", StringComparison.Ordinal),
+                    "A resource error that already includes the file and position must keep both.");
+                var item = items.Items.Single(i => i.ItemId == "test_unused");
+                Assert(item.ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete && !item.IsHiddenByDefault,
+                    "The language must not change the impact of an unreadable curio on item references.");
+                if (cachedItems is not null && cachedNames is not null)
+                {
+                    var refresh = new CatalogDiagnosticBatch();
+                    refresh.Add("Items", cachedItems, cachedItems);
+                    refresh.Add("Quest board", [.. cachedNames, .. names.Issues], cachedNames);
+                    var appended = refresh.Drain();
+                    Assert(appended.Count(e => e.FileMessage.Contains(xml, StringComparison.OrdinalIgnoreCase)) == 1 &&
+                           appended.Any(e => e.FileMessage.Contains("line 2, column 3", StringComparison.Ordinal)) &&
+                           appended.All(e => !e.FileMessage.Contains(csv, StringComparison.OrdinalIgnoreCase) &&
+                               !e.FileMessage.Contains("第 2 行", StringComparison.Ordinal)),
+                        "Cached warnings must not be reissued in the previous language or obscure fresh diagnostics.");
+                }
+                cachedItems = items.Issues;
+                cachedNames = names.Issues;
+            }
+        }
+        finally
+        {
+            EditorText.Initialize(original.Name, system);
+            CultureInfo.CurrentUICulture = ui;
+            CultureInfo.DefaultThreadCurrentUICulture = defaultUi;
+        }
+        Console.WriteLine("PASS: bilingual curio, XML and LOC2 log messages and unchanged reference classification.");
     }
 
     private static void VerifyDependencyWarningGroups()

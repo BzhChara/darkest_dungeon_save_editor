@@ -24,7 +24,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (CurioError is not null) return;
                 try { ReadCurios(file); }
                 catch (Exception error) when (error is InvalidDataException or DecoderFallbackException or EncoderFallbackException)
-                { CurioError = error.Message; }
+                { CurioError = EditorText.ReadError(error); }
                 return;
             }
 
@@ -43,7 +43,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     try { Tags.Add(NativeResourceIdentity.HashCString(NativeJsonReader.BoundedCString(
                         NativeDarkestReader.ReadString(body, ".id") ?? "", 63))); }
                     catch (Exception error) when (error is EncoderFallbackException or DecoderFallbackException)
-                    { TagIssues.Add(error.Message); Tags.Add(0); }
+                    { TagIssues.Add(EditorText.ReadError(error)); Tags.Add(0); }
                 }
                 if (!readEffects) continue;
                 try
@@ -53,7 +53,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 }
                 catch (Exception error) when (error is IOException or EncoderFallbackException or DecoderFallbackException)
                 {
-                    ActorIssues.Add($"Actor Effect references could not be read: {path}: {error.Message}");
+                    ActorIssues.Add(EditorText.Format("ItemUsage_ActorEffects", path, EditorText.ReadError(error)));
                     readEffects = false;
                 }
             }
@@ -65,7 +65,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             foreach (var block in NativeCurioCsvReader.TypeBlocks(rows))
             {
                 if (block.Count == 0 || block[0].Count < 3 || block[0].Fields[2].Length == 0)
-                    throw new InvalidDataException("Invalid curio type block.");
+                    throw new InvalidDataException(EditorText.Get("QuantityItemReferenceAnalyzer_RootParsing_003"));
                 var itemSection = false;
                 foreach (var row in block)
                 {

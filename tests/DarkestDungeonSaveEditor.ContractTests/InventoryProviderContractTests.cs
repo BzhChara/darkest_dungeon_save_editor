@@ -97,7 +97,7 @@ internal static partial class ContractSuite
         if (kind != "base") WriteFixtureManifest(sourceRoot);
         var collision = QuantityItemCatalog.Load(f.Content, f.Estate);
         var collidedWallet = collision.Items.Single(i => i.StorageKind == QuantityItemStorageKind.Wallet && i.PersistedType == "gold");
-        Assert(collidedWallet.HasProviderConflict && collision.Issues.Any(i => i.Contains("native hashes")),
+        Assert(collidedWallet.HasProviderConflict && collision.Issues.Any(i => i.Contains("标识哈希冲突")),
             "Wallet aggregation must not hide a genuine native definition hash collision.");
         var beforeRejection = ComputeSha256(f.Content.Profile.EstateSavePath);
         await RejectProviderEditAsync(() => f.Service.PrepareQuantityItemEditAsync(f.Content.Profile, collidedWallet, 50, f.Content));

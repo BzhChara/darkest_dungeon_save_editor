@@ -47,7 +47,7 @@ public static class TrinketCatalog
             .OrderBy(definition => definition.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         foreach (var definition in merged.Where(item => item.SaveIdentityIssue.Length > 0))
-            issues.Add($"Trinket '{definition.Id}' ({definition.SourcePath}): {definition.SaveIdentityIssue}");
+            issues.Add(EditorText.Format("Trinket_IdentityIssue", definition.Id, definition.SourcePath, definition.SaveIdentityIssue));
         var storageCatalog = TrinketStorageCatalog.Load(activeContent);
         issues.AddRange(storageCatalog.Issues);
         return new TrinketCatalogResult(

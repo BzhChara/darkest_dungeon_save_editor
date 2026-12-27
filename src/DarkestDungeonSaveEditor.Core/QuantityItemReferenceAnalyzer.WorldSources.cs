@@ -16,20 +16,20 @@ internal static partial class QuantityItemReferenceAnalyzer
                     var split = item.IndexOf('#');
                     var type = split < 0 ? "supply" : item[(split + 1)..];
                     var id = split < 0 ? item : item[..split];
-                    if (!itemsComplete) Incomplete("Curio item interaction has an incomplete inventory library.");
+                    if (!itemsComplete) Incomplete(EditorText.Get("ItemUsage_CurioItem"));
                     if (!useItems.ContainsKey((NativeResourceIdentity.HashCString(type), NativeResourceIdentity.HashCString(id)))) continue;
                 }
                 else
                 {
                     var weight = NativeDarkestReader.ReadIntPrefix(row.Weight)
-                        ?? throw new InvalidDataException("Invalid curio result weight.");
+                        ?? throw new InvalidDataException(EditorText.Get("ItemUsage_CurioWeight"));
                     if (weight == 0) continue;
                 }
                 // Effect results are three independent weighted alternatives.
                 foreach (var (effect, rawWeight) in row.Choices)
                 {
                     var weight = rawWeight.Length == 0 ? 1 : NativeDarkestReader.ReadIntPrefix(rawWeight);
-                    if (weight is null) { Incomplete("Invalid curio Effect weight."); continue; }
+                    if (weight is null) { Incomplete(EditorText.Get("ItemUsage_CurioEffectWeight")); continue; }
                     if (weight <= 0) continue;
                     add(new(Bound(effect, 63), Combat: false));
                 }

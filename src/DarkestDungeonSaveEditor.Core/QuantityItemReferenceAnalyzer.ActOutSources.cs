@@ -25,7 +25,7 @@ internal static partial class QuantityItemReferenceAnalyzer
 
         private void ReadActOuts(JsonElement owner, TrinketHeroDependencies heroes, Action<NativeEffectReferences.Reference> add)
         {
-            if (!heroes.IsComplete) Incomplete("Act-out hero restrictions have an incomplete class library.");
+            if (!heroes.IsComplete) Incomplete(EditorText.Get("ItemUsage_ActOut"));
             foreach (var entry in Objects(owner, "combat_start_turn_act_outs"))
             {
                 if (Number(entry, "chance") <= 0) continue;

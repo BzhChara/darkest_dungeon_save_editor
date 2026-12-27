@@ -79,8 +79,8 @@ internal static partial class ContractSuite
         var invalidCapacityCatalog = TrinketStorageCatalog.Load(invalidCapacityContent);
         Assert(
             invalidCapacityCatalog.Storage is null &&
-            invalidCapacityCatalog.Issues.Any(issue =>
-                issue.Contains("instead of falling back", StringComparison.Ordinal)),
+            invalidCapacityCatalog.Issues.Contains(EditorText.Format("Inventory_InvalidSlots", "trinket_storage",
+                Path.Combine(invalidCapacityInventoryRoot, "broken.inventory.system_configs.darkest")), StringComparer.OrdinalIgnoreCase),
             "An invalid final storage assignment must fail closed instead of falling back to an earlier capacity value.");
         var duplicateCapacityCatalog = LoadStorageCapacityProbe(
             activeContent,

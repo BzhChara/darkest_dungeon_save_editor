@@ -38,7 +38,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     {
                         issues.Add(file.JsonKind == NativeReferenceJsonKind.TownEvents
                             ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.Get("Resource_InvalidJsonText"))
-                            : $"Quantity-item JSON identity could not be parsed: {file.File.Path} ({error.Message})");
+                            : EditorText.Format("ItemUsage_JsonId", file.File.Path, EditorText.JsonReadError(error)));
                         return false;
                     }
                 }
@@ -61,7 +61,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 knownLootTables,
                 file.File.RelativePath,
                 uncertainLootEvidence);
-            issues.Add($"Quantity-item reference scan could not parse active JSON file: {file.File.Path}");
+            issues.Add(EditorText.Format("ItemUsage_JsonRead", file.File.Path));
             return false;
         }
 
@@ -83,7 +83,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 try { ParseCsvRoot(file, index, activeEvidence, rootLootEvidence); }
                 catch (Exception error) when (error is InvalidDataException or DecoderFallbackException or EncoderFallbackException)
                 {
-                    issues.Add($"Quantity-item curio references could not be parsed: {file.File.Path} ({error.Message})");
+                    issues.Add(EditorText.Format("ItemUsage_CurioRead", file.File.Path, EditorText.ReadError(error)));
                     return false;
                 }
             }
@@ -142,7 +142,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (NativeDarkestReader.ReadString(body, field) is { Length: > 0 } itemId)
                     UncertainItems(index.ResolveIdentity(itemId));
         }
-        if (unverified) issues.Add($"Quantity-item references remain unverified in a text structure: {file.File.RelativePath}");
+        if (unverified) issues.Add(EditorText.Format("ItemUsage_Text", file.File.RelativePath));
     }
 
     private static void ParseCsvRoot(

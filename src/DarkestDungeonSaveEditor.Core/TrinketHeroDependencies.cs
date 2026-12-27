@@ -24,10 +24,10 @@ internal sealed record TrinketHeroDependencies(IReadOnlySet<uint> Ids, bool IsCo
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 complete = false;
-                issues.Add($"Failed to discover trinket hero dependencies '{source.Directory}': {error.Message}");
+                issues.Add(EditorText.Format("Trinket_ListHeroes", source.Directory, EditorText.ReadError(error)));
             }
         }
-        if (!complete) issues.Add("Trinket hero provider discovery is incomplete; missing references could not be verified.");
+        if (!complete) issues.Add(EditorText.Get("Trinket_HeroSources"));
         return new(ids, complete);
     }
 }

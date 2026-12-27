@@ -19,7 +19,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             {
                 identitiesComplete = false;
                 MarkExactIdentities(file.Text, index, incompleteEvidence, EditorText.Format("QuantityItemReferenceAnalyzer_Upgrades_001", file.File.RelativePath));
-                issues.Add($"Quantity-item reference scan could not parse active upgrade JSON file: {file.File.Path}");
+                issues.Add(EditorText.Format("ItemUsage_UpgradeRead", file.File.Path));
                 continue;
             }
             using (document)
@@ -28,7 +28,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     nodes.ValueKind != JsonValueKind.Array)
                 {
                     identitiesComplete = false;
-                    issues.Add($"Upgrade definition is missing its trees array: {file.File.Path}");
+                    issues.Add(EditorText.Format("ItemUsage_NoTrees", file.File.Path));
                     continue;
                 }
                 foreach (var node in nodes.EnumerateArray())
@@ -38,13 +38,13 @@ internal static partial class QuantityItemReferenceAnalyzer
                     catch (InvalidOperationException error)
                     {
                         identitiesComplete = false;
-                        issues.Add($"Upgrade tree ID could not be decoded: {file.File.Path} ({error.Message})");
+                        issues.Add(EditorText.Format("ItemUsage_TreeIdRead", file.File.Path, EditorText.JsonReadError(error)));
                         continue;
                     }
                     if (id.Length == 0)
                     {
                         identitiesComplete = false;
-                        issues.Add($"Upgrade tree has no usable ID; item-reference analysis is incomplete: {file.File.Path}");
+                        issues.Add(EditorText.Format("ItemUsage_TreeId", file.File.Path));
                         continue;
                     }
                     var hash = Loc2LocalizationReader.HashName(id);
@@ -62,7 +62,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                         var raw = node.GetRawText();
                         var uncertain = index.Identities.Where(item => ContainsQuotedToken(raw, item.Identity))
                             .SelectMany(item => item.CatalogKeys).ToArray();
-                        trees[hash] = (id, path, keys, uncertain, error.Message);
+                        trees[hash] = (id, path, keys, uncertain, EditorText.JsonReadError(error));
                     }
                 }
             }
@@ -77,7 +77,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             if (tree.Error is null) continue;
             complete = false;
             MarkResolved(tree.Uncertain, incompleteEvidence, EditorText.Format("QuantityItemReferenceAnalyzer_Upgrades_002", tree.Path));
-            issues.Add($"Quantity-item upgrade references are incomplete for '{tree.Id}' ({tree.Path}): {tree.Error}");
+            issues.Add(EditorText.Format("ItemUsage_UpgradeIncomplete", tree.Id, tree.Path, tree.Error));
         }
         return complete;
     }

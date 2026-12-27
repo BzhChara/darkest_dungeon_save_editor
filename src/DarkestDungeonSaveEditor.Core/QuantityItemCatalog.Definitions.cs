@@ -44,7 +44,7 @@ public static partial class QuantityItemCatalog
         var collisionKeys = NativeResourceIdentity.FindCollisions(definitions.Values.SelectMany(group => group),
             item => item.DefinitionKey, item => (Loc2LocalizationReader.HashName(NativeJsonReader.CString(item.InventoryType)),
                 Loc2LocalizationReader.HashName(NativeJsonReader.CString(item.ItemId))));
-        if (collisionKeys.Count > 0) issues.Add("Inventory keys share native hashes and cannot be selected safely: " + string.Join(", ", collisionKeys));
+        if (collisionKeys.Count > 0) issues.Add(EditorText.Format("Inventory_KeyConflict", string.Join(", ", collisionKeys)));
         var selected = definitions.Values
             .Select(group => MergeDefinitions(group, issues))
             .Select(definition => collisionKeys.Contains(definition.DefinitionKey) || !reads.IsVerified(definition.DefinitionKey)
@@ -59,7 +59,7 @@ public static partial class QuantityItemCatalog
             .OrderBy(definition => definition.DisplayId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         foreach (var definition in merged.Where(item => item.SaveIdentityIssue.Length > 0))
-            issues.Add($"Quantity item '{definition.DisplayId}' ({definition.SourcePath}): {definition.SaveIdentityIssue}");
+            issues.Add(EditorText.Format("Inventory_ItemIssue", definition.DisplayId, definition.SourcePath, definition.SaveIdentityIssue));
         return merged;
     }
 
@@ -252,7 +252,7 @@ public static partial class QuantityItemCatalog
         var winner = candidates[0];
         var conflict = candidates.Any(candidate => candidate.HasProviderConflict);
         if (conflict)
-            issues.Add($"Quantity item '{winner.DisplayId}' has an unverified file provider priority.");
+            issues.Add(EditorText.Format("Inventory_Priority", winner.DisplayId));
         return winner with
         {
             HasProviderConflict = conflict,

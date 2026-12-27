@@ -53,12 +53,12 @@ internal static partial class QuantityItemReferenceAnalyzer
             });
             Source(add =>
             {
-                if (!trinketsComplete || !heroes.IsComplete) Incomplete("Set admission has incomplete trinket/hero dependencies.");
+                if (!trinketsComplete || !heroes.IsComplete) Incomplete(EditorText.Get("ItemUsage_Set"));
                 ReadSets(heroes, trinkets, add);
             });
             Source(add =>
             {
-                if (!heroes.IsComplete) Incomplete("District rewards have incomplete hero dependencies.");
+                if (!heroes.IsComplete) Incomplete(EditorText.Get("ItemUsage_District"));
                 ReadDistricts(raid, heroes, add);
             });
             return failures == 0;
@@ -86,7 +86,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (pendingIssues is not null) { pendingIssues.Add(reason); return; }
             failures++;
-            issues.Add("Effect loot sources could not be verified: " + CatalogIssueCode.DiscoveryMessage(reason));
+            issues.Add(EditorText.Format("ItemUsage_EffectSource", CatalogIssueCode.DiscoveryMessage(reason)));
         }
 
         private IEnumerable<JsonElement> Documents(string directory,
@@ -97,12 +97,12 @@ internal static partial class QuantityItemReferenceAnalyzer
                 JsonDocument? document;
                 try { document = NativeJsonReader.OpenDefinition(file.Path, allowEmpty); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-                { Incomplete($"{file.Path}: {error.Message}"); continue; }
+                { Incomplete(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.JsonReadError(error))); continue; }
                 if (document is null) continue;
                 using (document)
                 {
                     if (document.RootElement.ValueKind != JsonValueKind.Object)
-                    { Incomplete($"{file.Path}: Expected an object."); continue; }
+                    { Incomplete(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.Get("Resource_InvalidRoot"))); continue; }
                     yield return document.RootElement;
                 }
             }
@@ -124,11 +124,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (!NativeJsonReader.TryGetProperty(node, key, out var value))
             {
-                if (required) Incomplete($"Missing {key} array.");
+                if (required) Incomplete(EditorText.Format("ItemUsage_MissingArray", key));
                 return [];
             }
             if (value.ValueKind == JsonValueKind.Array) return value.EnumerateArray();
-            Incomplete($"Invalid {key} array.");
+            Incomplete(EditorText.Format("ItemUsage_InvalidArray", key));
             return [];
         }
 
@@ -136,11 +136,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (!NativeJsonReader.TryGetProperty(node, key, out var value))
             {
-                if (required) Incomplete($"Missing {key} string.");
+                if (required) Incomplete(EditorText.Format("ItemUsage_MissingString", key));
                 return "";
             }
             if (value.ValueKind == JsonValueKind.String) return String(value, bytes);
-            Incomplete($"Invalid {key} string.");
+            Incomplete(EditorText.Format("ItemUsage_InvalidString", key));
             return "";
         }
 
@@ -148,7 +148,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             try { return bytes is { } limit ? NativeJsonReader.BoundedCString(text, limit) : NativeJsonReader.CString(text); }
             catch (Exception error) when (error is EncoderFallbackException or DecoderFallbackException)
-            { Incomplete(error.Message); return ""; }
+            { Incomplete(EditorText.JsonReadError(error)); return ""; }
         }
 
         private string String(JsonElement value, int? bytes)
@@ -156,14 +156,14 @@ internal static partial class QuantityItemReferenceAnalyzer
             // JsonDocument can retain an escaped unpaired surrogate; decoding
             // that string fails later than parsing the document itself.
             try { return Bound(value.GetString()!, bytes); }
-            catch (InvalidOperationException error) { Incomplete(error.Message); return ""; }
+            catch (InvalidOperationException error) { Incomplete(EditorText.JsonReadError(error)); return ""; }
         }
 
         private IEnumerable<string> Strings(JsonElement node, string key, int? bytes = null)
         {
             foreach (var value in Array(node, key))
             {
-                if (value.ValueKind != JsonValueKind.String) { Incomplete($"Invalid {key} element."); continue; }
+                if (value.ValueKind != JsonValueKind.String) { Incomplete(EditorText.Format("ItemUsage_InvalidElement", key)); continue; }
                 yield return String(value, bytes);
             }
         }
@@ -179,7 +179,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 {
                     var id = Text(entry, "id", idBytes, required: true);
                     if (id.Length > 0) result[NativeResourceIdentity.HashCString(id)] = Extract(() => extract(entry));
-                    else Incomplete($"Empty {array} identity.");
+                    else Incomplete(EditorText.Format("ItemUsage_EmptyId", array));
                 }
             return result;
         }
@@ -239,7 +239,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     // clears the previous runtime payload before replacing it.
                     var name = Text(building, "name", 127, required: true);
                     if (name.Length > 0 || !rejectEmptyName) buildings[name] = Extract(() => extract(building));
-                    else Incomplete("Empty district building name.");
+                    else Incomplete(EditorText.Get("ItemUsage_BuildingName"));
                 }
             }
             return buildings.Values.Select(Use);
@@ -261,7 +261,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                     var applicable = heroes.Ids.Count > 0 && (required.Length == 0 || required.Any(raid.Tags.Contains));
                     if (!applicable)
                     {
-                        if (!heroes.Ids.IsSubsetOf(raid.HeroIds)) Incomplete("District hero tags have missing canonical definitions.");
+                        if (!heroes.Ids.IsSubsetOf(raid.HeroIds)) Incomplete(EditorText.Get("ItemUsage_DistrictTags"));
                         continue;
                     }
                     ids.AddRange(Strings(entry, "buff_list", 63));

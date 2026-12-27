@@ -52,8 +52,7 @@ public static class TrinketSaveEditor
         var requested = (long)copies * definitions.Count;
         if (items.Count + requested > storageCapacity)
             throw new InvalidOperationException(
-                $"Adding {requested} trinket(s) would exceed the active storage capacity: " +
-                $"{items.Count} + {requested} > {storageCapacity}.");
+                EditorText.Format("Trinket_StorageExceeded", requested, items.Count, storageCapacity));
 
         var counts = CountHeldCopies(updated, storageCapacity);
         var changes = new List<TrinketChange>(definitions.Count);

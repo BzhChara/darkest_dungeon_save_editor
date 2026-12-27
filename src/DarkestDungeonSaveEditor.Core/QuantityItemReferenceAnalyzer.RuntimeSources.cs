@@ -22,13 +22,13 @@ internal static partial class QuantityItemReferenceAnalyzer
                 try { read(found.Add); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
                     InvalidDataException or EncoderFallbackException or DecoderFallbackException)
-                { Incomplete(error.Message); }
+                { Incomplete(EditorText.StatusError(error)); }
                 foreach (var entry in found) reference(entry, prior == failures);
             }
             Source(ReadItemUse);
             Source(add =>
             {
-                if (!heroes.IsComplete) Incomplete("Flashback admission has incomplete hero dependencies.");
+                if (!heroes.IsComplete) Incomplete(EditorText.Get("ItemUsage_Flashback"));
                 ReadFlashbacks(heroes, add);
             });
             Source(ReadTorch);
@@ -40,7 +40,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             Source(add => ReadTraitActOuts(heroes, add));
             Source(add =>
             {
-                if (!quirksComplete) Incomplete("Quirk act-outs have an incomplete quirk library.");
+                if (!quirksComplete) Incomplete(EditorText.Get("ItemUsage_Quirk"));
                 ReadQuirkActOuts(obtainableQuirkActOuts, heroes, add);
             });
             Source(add => ReadCurioEffects(raid, add));
@@ -53,11 +53,11 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (!NativeJsonReader.TryGetProperty(node, key, out var value))
             {
-                if (required) Incomplete($"Missing {key} object.");
+                if (required) Incomplete(EditorText.Format("ItemUsage_MissingObject", key));
                 return default;
             }
             if (value.ValueKind == JsonValueKind.Object) return value;
-            Incomplete($"Invalid {key} object.");
+            Incomplete(EditorText.Format("ItemUsage_InvalidObject", key));
             return default;
         }
 
@@ -65,7 +65,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             foreach (var entry in Array(node, key, required))
             {
-                if (entry.ValueKind != JsonValueKind.Object) { Incomplete($"Invalid {key} record."); continue; }
+                if (entry.ValueKind != JsonValueKind.Object) { Incomplete(EditorText.Format("ItemUsage_InvalidRecord", key)); continue; }
                 yield return entry;
             }
         }
@@ -74,7 +74,7 @@ internal static partial class QuantityItemReferenceAnalyzer
         {
             if (!NativeJsonReader.TryGetProperty(node, key, out var value)) return fallback;
             if (value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out var result) && float.IsFinite(result)) return result;
-            Incomplete($"Invalid {key} number.");
+            Incomplete(EditorText.Format("ItemUsage_InvalidNumber", key));
             return fallback;
         }
 
@@ -101,7 +101,7 @@ internal static partial class QuantityItemReferenceAnalyzer
                 foreach (var entry in Objects(document, "torch_settings_data_table"))
                 {
                     var key = Text(entry, "key", 511, required: true);
-                    if (key.Length == 0) { Incomplete("Empty torch setting key."); continue; }
+                    if (key.Length == 0) { Incomplete(EditorText.Get("ItemUsage_TorchKey")); continue; }
                     var data = Object(entry, "data", required: true);
                     settings[NativeResourceIdentity.HashCString(key)] = Extract(() => ReadSetting(data));
                 }
@@ -145,12 +145,12 @@ internal static partial class QuantityItemReferenceAnalyzer
                     foreach (var id in normal) collect(new(id));
                     foreach (var sequence in Array(entry, "sequential_effect_list"))
                     {
-                        if (sequence.ValueKind != JsonValueKind.Array) { Incomplete("Invalid torch effect sequence."); continue; }
+                        if (sequence.ValueKind != JsonValueKind.Array) { Incomplete(EditorText.Get("ItemUsage_TorchSequence")); continue; }
                         var ids = new List<string>();
                         sequences.Add(ids);
                         foreach (var value in sequence.EnumerateArray())
                         {
-                            if (value.ValueKind != JsonValueKind.String) { Incomplete("Invalid torch effect sequence element."); continue; }
+                            if (value.ValueKind != JsonValueKind.String) { Incomplete(EditorText.Get("ItemUsage_TorchEffect")); continue; }
                             var id = String(value, 127);
                             ids.Add(id);
                         }

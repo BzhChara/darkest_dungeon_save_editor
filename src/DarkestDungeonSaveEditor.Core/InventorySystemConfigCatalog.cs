@@ -21,7 +21,7 @@ internal static class InventorySystemConfigCatalog
         {
             if (!Directory.Exists(source.Directory))
             {
-                issues.Add($"Inventory config content source is missing: {source.Directory}");
+                issues.Add(EditorText.Format("Inventory_NoSource", source.Directory));
                 unresolved = true;
                 continue;
             }
@@ -54,7 +54,7 @@ internal static class InventorySystemConfigCatalog
                     if (HashType(declaredType) != targetHash) continue;
                     if (!declaredType.Equals(type, StringComparison.Ordinal))
                     {
-                        issues.Add($"Inventory type '{declaredType}' collides with native type '{type}'; capacity is unresolved: {file.Path}");
+                        issues.Add(EditorText.Format("Inventory_TypeCollision", declaredType, type, file.Path));
                         unresolved = true;
                         continue;
                     }
@@ -73,7 +73,7 @@ internal static class InventorySystemConfigCatalog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
-                issues.Add($"Failed to read inventory system config '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("Inventory_ConfigRead", file.Path, EditorText.ReadError(ex)));
                 unresolved = true;
             }
         }
@@ -82,8 +82,8 @@ internal static class InventorySystemConfigCatalog
         if (capacity is null)
         {
             issues.Add(lastAssignmentPath.Length == 0
-                ? $"No active positive {type} max_slots assignment was found; capacity editing is disabled."
-                : $"The final {type} max_slots assignment is invalid or non-positive; capacity editing is disabled instead of falling back to an earlier value: {lastAssignmentPath}");
+                ? EditorText.Format("Inventory_NoSlots", type)
+                : EditorText.Format("Inventory_InvalidSlots", type, lastAssignmentPath));
             return null;
         }
         return capacity with { UseStackLimits = useStackLimits };

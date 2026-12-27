@@ -173,9 +173,8 @@ internal static partial class ContractSuite
                 ReferenceStatus: QuantityItemReferenceStatus.AnalysisIncomplete,
                 IsHiddenByDefault: false
             } &&
-            malformedReferenceCatalog.Issues.Any(issue =>
-                issue.Contains("could not parse active JSON file", StringComparison.OrdinalIgnoreCase) &&
-                issue.Contains("malformed_reference.town_events.events.json", StringComparison.OrdinalIgnoreCase)),
+            malformedReferenceCatalog.Issues.Contains(
+                EditorText.Format("ItemUsage_JsonRead", malformedReferencePath), StringComparer.OrdinalIgnoreCase),
             "An unreadable active reference file must fail open: unresolved Mod items stay visible as analysis-incomplete.");
 
         var malformedLootPath = Path.Combine(localLootRoot, "malformed_reference.loot.json");
@@ -202,9 +201,8 @@ internal static partial class ContractSuite
                 ReferenceStatus: QuantityItemReferenceStatus.AnalysisIncomplete,
                 IsHiddenByDefault: false
             } &&
-            malformedLootCatalog.Issues.Any(issue =>
-                issue.Contains("could not parse active loot file", StringComparison.OrdinalIgnoreCase) &&
-                issue.Contains("malformed_reference.loot.json", StringComparison.OrdinalIgnoreCase)),
+            malformedLootCatalog.Issues.Contains(
+                EditorText.Format("ItemUsage_LootRead", malformedLootPath), StringComparer.OrdinalIgnoreCase),
             "An unreadable active loot graph must fail open instead of hiding items behind a lost nested-table edge.");
 
         var quantityReferenceManifestPath = Path.Combine(activeWorkshopRoot, "modfiles.txt");
@@ -628,9 +626,8 @@ internal static partial class ContractSuite
                 ReferenceStatus: QuantityItemReferenceStatus.AnalysisIncomplete,
                 IsHiddenByDefault: false
             } &&
-            raidWithMalformedMixedDistrictReference.Issues.Any(issue =>
-                issue.Contains("could not parse active JSON file", StringComparison.OrdinalIgnoreCase) &&
-                issue.Contains("quantity_reference.districts.json", StringComparison.OrdinalIgnoreCase)),
+            raidWithMalformedMixedDistrictReference.Issues.Contains(
+                EditorText.Format("ItemUsage_JsonRead", mixedDistrictReferencePath), StringComparer.OrdinalIgnoreCase),
             "An unreadable district JSON must fail open in raid mode because a town district can contain provision-target or inventory-replacement nodes.");
 
         var raidReferenceManifestBytes = File.ReadAllBytes(quantityReferenceManifestPath);
