@@ -59,7 +59,8 @@ internal sealed partial class TownEventInitializer
         var goals = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
         foreach (var file in ResourceFiles("campaign/quest", NativeReferenceJsonKind.QuestTypes))
         {
-            using var document = OpenResourceDocument(file.Path);
+            using var document = ReadResourceFile(file.Path, NativeJsonReader.OpenDefinitionLibrary);
+            if (document is null) continue;
             var root = document.RootElement;
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
                 throw new InvalidDataException(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.Get("Resource_InvalidRoot")));

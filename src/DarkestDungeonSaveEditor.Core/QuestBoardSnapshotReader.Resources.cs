@@ -250,13 +250,14 @@ public static partial class QuestBoardSnapshotReader
         private IReadOnlyList<EffectiveContentFile> Files(string directory, Func<string, bool, IReadOnlyList<string>, bool> accepts)
             => ContentFileDiscovery.ResolveFiles(content.Sources, new(directory, "*"), accepts, "Quest board", issues);
 
-        private void ReadJson(IEnumerable<EffectiveContentFile> files, Action<JsonElement> read)
+        private void ReadJson(IEnumerable<EffectiveContentFile> files, Action<JsonElement> read, bool allowEmpty = false)
         {
             foreach (var file in files)
             {
                 try
                 {
-                    using var document = NativeJsonReader.OpenDefinition(file.Path);
+                    using var document = NativeJsonReader.OpenDefinition(file.Path, allowEmpty);
+                    if (document is null) continue;
                     if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(EditorText.Get("Resource_InvalidRoot"));
                     read(document.RootElement);
                 }
@@ -272,7 +273,8 @@ public static partial class QuestBoardSnapshotReader
         {
             var directory = kind == NativeReferenceJsonKind.Provision ? "campaign/provision" : "campaign/quest";
             ReadJson(Files(directory, (path, mod, prefixes) =>
-                NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read);
+                NativeResourceFileRules.ReferenceJsonKind(path, mod ? prefixes : [], mod) == kind), read,
+                allowEmpty: kind == NativeReferenceJsonKind.QuestTypes);
         }
 
         private static string DefinitionId(JsonElement row, string field = "id")

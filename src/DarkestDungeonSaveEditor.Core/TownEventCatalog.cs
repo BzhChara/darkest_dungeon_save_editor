@@ -106,7 +106,8 @@ public static class TownEventCatalog
         {
             try
             {
-                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
+                if (document is null) continue;
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException(EditorText.Get("Resource_InvalidRoot"));
                 if (!NativeJsonReader.TryGetProperty(root, "currencies", out var rows)) continue;

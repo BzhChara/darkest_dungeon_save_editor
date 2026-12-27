@@ -20,6 +20,9 @@ internal static class NativeJsonReader
     internal static JsonDocument OpenDefinition(string path) =>
         JsonDocument.Parse(WithoutUtf8Bom(File.ReadAllBytes(path)), DefinitionOptions);
 
+    internal static JsonDocument? OpenDefinition(string path, bool allowEmpty) =>
+        allowEmpty ? OpenDefinitionLibrary(path) : OpenDefinition(path);
+
     // A successfully read blank library contributes no declarations. Resolve
     // overlays first, so even an empty winner still masks its previous provider.
     internal static JsonDocument? OpenDefinitionLibrary(string path)
@@ -38,7 +41,7 @@ internal static class NativeJsonReader
     {
         var bytes = File.ReadAllBytes(path);
         if (IsBlank(WithoutUtf8Bom(bytes))) return null;
-        // Keep the existing encoding detection for loot and upgrade references.
+        // Keep the existing encoding detection for text-based item references.
         using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8);
         return reader.ReadToEnd();
     }

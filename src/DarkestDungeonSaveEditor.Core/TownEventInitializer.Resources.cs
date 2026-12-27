@@ -47,9 +47,9 @@ internal sealed partial class TownEventInitializer
         return files;
     }
 
-    private static JsonDocument OpenResourceDocument(string path)
+    private static T ReadResourceFile<T>(string path, Func<string, T> read)
     {
-        try { return NativeJsonReader.OpenDefinition(path); }
+        try { return read(path); }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
             var message = EditorText.Format("Resource_ReadFailed", path, EditorText.ReadError(error));
@@ -66,7 +66,7 @@ internal sealed partial class TownEventInitializer
 
     private static JsonObject ReadResource(string path)
     {
-        using var document = OpenResourceDocument(path);
+        using var document = ReadResourceFile(path, NativeJsonReader.OpenDefinition);
         return FirstMembers(document.RootElement) as JsonObject
             ?? throw new InvalidDataException(EditorText.Format("Resource_ReadFailed", path, EditorText.Get("Resource_InvalidRoot")));
     }

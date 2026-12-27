@@ -123,7 +123,8 @@ internal static partial class QuantityItemReferenceAnalyzer
                     if (utf8Json.IsEmpty) continue;
                     text = string.Empty;
                 }
-                else if (file.IsLootFile || file.JsonKind == NativeReferenceJsonKind.Upgrades)
+                else if (file.IsLootFile || file.JsonKind is NativeReferenceJsonKind.Upgrades
+                         or NativeReferenceJsonKind.QuestTypes or NativeReferenceJsonKind.Estate)
                 {
                     text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path);
                     if (text is null) continue;

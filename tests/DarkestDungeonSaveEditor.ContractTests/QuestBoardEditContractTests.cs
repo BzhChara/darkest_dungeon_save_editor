@@ -432,6 +432,14 @@ internal static partial class ContractSuite
             }
         }
         finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
+
+        WriteMultiMash(present.Directory, file, "");
+        WriteFixtureManifest(present.Directory);
+        var empty = QuestBoardEditCatalog.Load(covered);
+        Assert(empty.Templates.Select(t => (t.Key, t.UnavailableReason)).SequenceEqual(
+                   baseline.Templates.Select(t => (t.Key, t.UnavailableReason))) &&
+               QuestBoardSnapshotReader.ReadGoalDefinitions(covered).Count == QuestBoardSnapshotReader.ReadGoalDefinitions(content).Count,
+            "An empty effective quest library contributes no templates or goals and keeps the absent file covered.");
     }
 
     private static async Task VerifyPlotQuestPresentationAsync(ActiveContentSnapshot content, string plotPath,

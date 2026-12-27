@@ -161,6 +161,10 @@ internal static partial class ContractSuite
             Assert(result.Items.Single(i => i.ItemId == "jc_token").ReferenceStatus == QuantityItemReferenceStatus.AnalysisIncomplete &&
                    result.Issues.Any(i => i.Contains("$.goals[].data")), "Unverified goal data must not certify a loot root.");
         }
+        var beforeEmpty = Load(Goals(gather), "");
+        foreach (var key in new[] { id, "jc_token" })
+            Assert(beforeEmpty.Items.Single(i => i.ItemId == key).ReferenceStatus == QuantityItemReferenceStatus.ConfirmedActive,
+                "An empty later quest file must preserve both the gather item and its additional loot.");
         var beforeFailure = Load(Goals(gather), "{");
         var afterFailure = Load("{", Goals(gather));
         foreach (var key in new[] { id, "jc_token" })
