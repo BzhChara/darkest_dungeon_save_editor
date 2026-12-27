@@ -48,7 +48,8 @@ public static class ProfileCatalogContentFingerprint
                 var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, definitions, issues, manifests)
                     .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues, manifest))
                     .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "heroes", issues, manifest))
-                    .Concat(BattleRoomAttachmentCatalog.EnumerateCanonicalPropFiles(source, prefixes, issues, manifest).Where(File.Exists))
+                    .Concat(BattleRoomAttachmentCatalog.EnumerateCanonicalPropFiles(
+                        source, prefixes, issues, manifest, forFingerprint: true).Where(File.Exists))
                     .Concat(new[] { manifestPath, Path.Combine(source.Directory, "project.xml"),
                         Path.Combine(source.Directory, ManagedBattleEncounterBridgeService.ManifestFileName) }.Where(File.Exists));
                 foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal))

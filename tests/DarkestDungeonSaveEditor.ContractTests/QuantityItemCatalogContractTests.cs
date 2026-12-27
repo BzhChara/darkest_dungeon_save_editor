@@ -439,9 +439,8 @@ internal static partial class ContractSuite
                 1,
                 conflictingRaidItemContent);
         }
-        catch (InvalidOperationException error) when (error.Message.Contains(
-            "unresolved definitions",
-            StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException error) when (error.Message ==
+            EditorText.Format("Inventory_ItemUnverified", conflictingRaidItem.DisplayId))
         {
             conflictingRaidItemBlocked = true;
         }

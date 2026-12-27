@@ -24,7 +24,8 @@ public static partial class BattleEncounterCatalog
             var manifestPath = Path.Combine(source.Directory, "modfiles.txt");
             var manifest = (source.Kind is "local" or "workshop") && Directory.Exists(source.Directory)
                 ? manifests.Read(manifestPath) : null;
-            var mashFiles = EnumerateMashFiles(source, prefixes, issues);
+            // Existing fingerprints include the original, language-independent discovery messages.
+            var mashFiles = EnumerateMashFiles(source, prefixes, issues, forFingerprint: true);
             var paths = NativeContentFileResolver.IncludeModeOverrides(source, sources, mashFiles, issues, manifests)
                 .Concat(EnumerateMonsterInfoFiles(source, prefixes, issues))
                 .Concat(NativeContentFileResolver.EnumerateActorOpenFiles(source, prefixes, "monsters", issues, manifest))

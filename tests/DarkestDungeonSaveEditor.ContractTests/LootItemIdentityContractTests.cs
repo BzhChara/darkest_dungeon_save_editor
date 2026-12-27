@@ -117,10 +117,9 @@ internal static partial class ContractSuite
                 "Definition conflicts with positive weights must report the actual uncertainty cause.");
             foreach (var item in conflicted)
             {
-                var refused = false;
-                try { await service.PrepareQuantityItemEditAsync(content.Profile, item, 5, content); }
-                catch (InvalidOperationException error) when (error.Message.Contains("read-only", StringComparison.Ordinal)) { refused = true; }
-                Assert(refused, "Loot hash resolution must not bypass the definition-conflict write guard.");
+                var failure = await CaptureSaveFailureAsync(() => service.PrepareQuantityItemEditAsync(content.Profile, item, 5, content));
+                Assert(failure is InvalidOperationException && failure.Message == EditorText.Format("Inventory_ItemUnverified", item.DisplayId),
+                    "Loot hash resolution must not bypass the definition-conflict write guard.");
             }
             File.WriteAllText(loot, LootFile(LootTable("audit_root", LootItem("BE", "null"))));
             Assert(QuantityItemCatalog.LoadRaid(content, raid).Items.All(i => i.ReferenceStatus == uncertain &&

@@ -1959,7 +1959,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_027">
-    <value>当前遭遇表无法完整复核，请重新载入存档。</value>
+    <value>无法核实当前副本的遭遇表。{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_028">
@@ -2483,7 +2483,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_006">
-    <value>有效地图内容定义在选择后已经变化或无法读取，请重新载入存档：{0}</value>
+    <value>无法读取地图内容文件「{0}」。{1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_007">
@@ -3806,7 +3806,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_004">
-    <value>存档显示当前在副本中，但缺少背包数据。为避免改动小镇库存，请重新载入存档。</value>
+    <value>找不到副本背包文件「{0}」。请检查所选存档是否正确、文件是否齐全。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidInventorySaveEditor_001">
@@ -4109,11 +4109,11 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_002">
-    <value>职业 '{0}' 有未解析的重复定义，不能选择初始怪癖。</value>
+    <value>无法确定职业「{0}」的生效定义，暂不可选择初始怪癖。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_003">
-    <value>职业 '{0}' 有未解析的重复定义，不能生成候选。</value>
+    <value>无法确定职业「{0}」的生效定义，暂不可招募。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_004">
@@ -4683,6 +4683,26 @@
   <data name="Inventory_EstateUnavailable" xml:space="preserve"><value>无法确定城镇物品的容量（estate），请检查当前启用的库存配置。</value></data>
   <data name="Inventory_EstateFull" xml:space="preserve"><value>城镇物品的 {0} 个格子已全部占用，无法添加新物品。</value></data>
   <data name="Inventory_EstateChanged" xml:space="preserve"><value>城镇物品容量配置已变化，请重新生成预览。</value></data>
+  <data name="BattleEncounter_ReadFailed" xml:space="preserve"><value>无法读取遭遇文件「{0}」。{1}</value></data>
+  <data name="BattleEncounter_SourceMissing" xml:space="preserve"><value>找不到遭遇资源目录「{0}」。</value></data>
+  <data name="BattleEncounter_ScanFailed" xml:space="preserve"><value>无法扫描遭遇资源目录「{0}」。{1}</value></data>
+  <data name="BattleMap_ManifestReadFailed" xml:space="preserve"><value>无法读取 Mod 清单「{0}」。{1}</value></data>
+  <data name="BattleMap_SourceMissing" xml:space="preserve"><value>找不到地图资源目录「{0}」。</value></data>
+  <data name="BattleMap_ScanFailed" xml:space="preserve"><value>无法扫描地图资源目录「{0}」。{1}</value></data>
+  <data name="BattleMap_ContentUnverified" xml:space="preserve"><value>无法核实当前副本的地图内容。{0}</value></data>
+  <data name="Inventory_ItemUnverified" xml:space="preserve"><value>无法确定物品「{0}」的生效定义，暂不可修改。</value></data>
+  <data name="Inventory_ItemChanged" xml:space="preserve"><value>物品「{0}」的定义已变化，请重新载入存档。</value></data>
+  <data name="Inventory_ItemChangedAfterPreview" xml:space="preserve"><value>物品「{0}」的定义已变化，请重新生成预览。</value></data>
+  <data name="Inventory_ItemNowDefined" xml:space="preserve"><value>物品「{0}」已有对应定义，请重新载入存档。</value></data>
+  <data name="Inventory_ItemNowDefinedAfterPreview" xml:space="preserve"><value>物品「{0}」已有对应定义，请重新生成预览。</value></data>
+  <data name="Inventory_TrinketUnverified" xml:space="preserve"><value>无法确定饰品「{0}」的生效定义，暂不可添加。</value></data>
+  <data name="Inventory_TrinketChanged" xml:space="preserve"><value>饰品「{0}」的定义已变化，请重新载入存档。</value></data>
+  <data name="Inventory_TrinketChangedAfterPreview" xml:space="preserve"><value>饰品「{0}」的定义已变化，请重新生成预览。</value></data>
+  <data name="Inventory_DefinitionFileMissing" xml:space="preserve"><value>找不到定义文件「{0}」，暂时无法核实所选条目。</value></data>
+  <data name="Inventory_DefinitionFileChanged" xml:space="preserve"><value>定义文件「{0}」已变化，请重新生成预览。</value></data>
+  <data name="Inventory_RaidChanged" xml:space="preserve"><value>副本背包容量配置已变化，请重新生成预览。</value></data>
+  <data name="Inventory_TrinketStorageChanged" xml:space="preserve"><value>饰品仓库容量配置已变化，请重新载入存档。</value></data>
+  <data name="Inventory_TrinketStorageChangedAfterPreview" xml:space="preserve"><value>饰品仓库容量配置已变化，请重新生成预览。</value></data>
   <data name="Inventory_InvalidSlot" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。有效格号为 0 至 {2}，不能带前导零。请检查存档和当前启用的库存容量配置。</value></data>
   <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>存档中 {0} 的格号“{1}”无效。格号应为不带前导零的非负整数。</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>死亡候选仍佩戴饰品，无法验证复活生命值。</value></data>
@@ -5232,6 +5252,7 @@
   <data name="Text_WithDetail" xml:space="preserve"><value>{0}（{1}）</value></data>
   <data name="Resource_JsonPosition" xml:space="preserve"><value>JSON 格式有误，位置在第 {0} 行第 {1} 个字节。</value></data>
   <data name="Resource_FileMissing" xml:space="preserve"><value>找不到文件。</value></data>
+  <data name="Resource_FileInUse" xml:space="preserve"><value>文件正被占用。</value></data>
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>找不到文件夹。</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>没有读取权限。</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>JSON 根节点应为对象。</value></data>

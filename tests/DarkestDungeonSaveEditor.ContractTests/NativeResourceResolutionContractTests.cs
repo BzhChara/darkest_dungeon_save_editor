@@ -186,10 +186,10 @@ internal static partial class ContractSuite
             "Colliding monster hashes must defer index calculations instead of using independent string-keyed sizes.");
         var locations = new SaveEditorLocations(directory, Path.Combine(directory, "workspaces"), Path.Combine(directory, "backups"));
         var service = new SaveEditService(codec, locations);
-        var itemRejected = false;
-        try { await service.PrepareQuantityItemEditAsync(content.Profile, items.Single(item => item.ItemId == "BE"), 3, snapshot); }
-        catch (InvalidOperationException error) when (error.Message.Contains("unresolved definitions", StringComparison.Ordinal)) { itemRejected = true; }
-        Assert(itemRejected && !Directory.Exists(locations.BackupDirectory),
+        var conflict = items.Single(item => item.ItemId == "BE");
+        var rejection = await CaptureSaveFailureAsync(() => service.PrepareQuantityItemEditAsync(content.Profile, conflict, 3, snapshot));
+        Assert(rejection is InvalidOperationException && rejection.Message == EditorText.Format("Inventory_ItemUnverified", conflict.DisplayId)
+            && !Directory.Exists(locations.BackupDirectory),
             "Unresolved quantity-item collisions remain rejected by the real preview service before any save mutation or backup.");
     }
 }

@@ -71,6 +71,9 @@ internal static partial class ContractSuite
                    EditorText.ResolveCulture("en", CultureInfo.GetCultureInfo("zh-CN")).Name == "en" &&
                    EditorText.ResolveCulture("zh-CN", CultureInfo.GetCultureInfo("en-US")).Name == "zh-CN",
                 "Explicit language wins; Chinese system languages use Simplified Chinese; unsupported languages fall back to English.");
+            var absent = new ActiveContentSource("probe", "Probe", "base", Path.Combine(runRoot, "absent"), 0);
+            string? encounterFingerprint = null;
+            string? profileFingerprint = null;
             foreach (var (language, values) in new[] { ("en", english), ("zh-CN", chinese) })
             {
                 EditorText.Initialize(language, originalSystem);
@@ -80,6 +83,21 @@ internal static partial class ContractSuite
                         $"Compiled resource {key} must resolve in {language} (allowing Windows resource newline normalization).");
                 Assert(Task.Run(() => EditorText.Get("MainWindow_001")).GetAwaiter().GetResult() == values["MainWindow_001"],
                     "Asynchronous work must resolve the same UI language.");
+                var reload = language == "en" ? "reload" : "重新载入";
+                foreach (var key in new[] { "Inventory_ItemUnverified", "Inventory_TrinketUnverified",
+                    "CatalogRestriction_RaidStorage", "CatalogRestriction_TrinketStorage", "Inventory_EstateUnavailable",
+                    "BattleEncounterCatalog_027", "BattleRoomAttachmentCatalog_006", "ProfileGameState_004" })
+                    Assert(!EditorText.Get(key).Contains(reload, StringComparison.OrdinalIgnoreCase),
+                        $"{key} must not ask users to reload when a prerequisite is missing.");
+                foreach (var key in new[] { "StagecoachHeroCandidateFactory_002", "StagecoachHeroCandidateFactory_003" })
+                    Assert(!EditorText.Get(key).Contains(language == "en" ? "duplicate" : "重复", StringComparison.OrdinalIgnoreCase),
+                        "A class hash collision alone cannot establish duplicate definitions.");
+                var fingerprint = BattleEncounterCatalog.CaptureContentFingerprint([absent]);
+                encounterFingerprint ??= fingerprint;
+                Assert(fingerprint == encounterFingerprint, "Localized discovery failures must not change encounter fingerprints.");
+                var profileHash = ProfileCatalogContentFingerprint.Capture([absent]);
+                profileFingerprint ??= profileHash;
+                Assert(profileHash == profileFingerprint, "Localized discovery failures must not change profile fingerprints.");
                 Assert(EditorText.ContentName(new BilingualContentName("中文", "English"), "item_id") ==
                        (language == "en" ? "English" : "中文") &&
                        EditorText.ContentName(new BilingualContentName("", "English"), "item_id") == "English" &&

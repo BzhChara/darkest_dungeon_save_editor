@@ -334,8 +334,8 @@ public static partial class BattleEncounterCatalog
                 issues, checkOnly: true)
             .Select(file => CaptureMashFingerprint(file, issues))
             .ToArray();
-        if (issues.Count > 0 ||
-            !currentFiles.SequenceEqual(guard.EffectiveFiles) ||
+        RequireVerifiedTable(issues);
+        if (!currentFiles.SequenceEqual(guard.EffectiveFiles) ||
             !ComputeTableFingerprint(currentFiles).Equals(
                 guard.Fingerprint,
                 StringComparison.OrdinalIgnoreCase))
@@ -470,13 +470,15 @@ public static partial class BattleEncounterCatalog
             .SelectMany(file => ParseFile(file, guard.ActiveSources, guard, issues,
                 reportNativeAdjustments: false, onlyMashType: mashType))
             .ToArray();
-        if (issues.Count > 0)
-        {
-            throw new InvalidOperationException(
-                EditorText.Get("BattleEncounterCatalog_027"));
-        }
-
+        RequireVerifiedTable(issues);
         return parsed;
+    }
+
+    private static void RequireVerifiedTable(List<string> issues)
+    {
+        if (issues.Count > 0)
+            throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_027",
+                CatalogIssueCode.DiscoveryMessage(issues[0])));
     }
 
     internal static bool SameEncounterIdentity(
@@ -561,7 +563,7 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            issues.Add($"Encounter mash could not be read: {file.Path} ({ex.Message})");
+            issues.Add(EditorText.Format("BattleEncounter_ReadFailed", file.Path, EditorText.ReadError(ex)));
             foreach (var type in new[] { 0, 1, 2 }) unparsedTypes?.Add(type);
             yield break;
         }
@@ -631,7 +633,7 @@ public static partial class BattleEncounterCatalog
         try { hash = file.Document.Sha256; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Encounter mash could not be read: {file.Path} ({error.Message})");
+            issues.Add(EditorText.Format("BattleEncounter_ReadFailed", file.Path, EditorText.ReadError(error)));
         }
         return new(file.Source.Id, Path.GetFullPath(file.Path), file.RelativePath, hash);
     }

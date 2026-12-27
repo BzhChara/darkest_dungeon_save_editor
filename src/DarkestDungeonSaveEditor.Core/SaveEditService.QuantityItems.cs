@@ -29,8 +29,7 @@ public sealed partial class SaveEditService
             if (!ids.Add(NativeQuantityItemIdentity.FromDefinition(item)))
                 throw new InvalidOperationException(EditorText.Format("MultiSelection_Duplicate", item.DisplayId));
             if (item.HasProviderConflict)
-                throw new InvalidOperationException(
-                    $"Quantity item '{item.DisplayId}' has unresolved definitions and is read-only; review the catalog diagnostics.");
+                throw new InvalidOperationException(EditorText.Format("Inventory_ItemUnverified", item.DisplayId));
         }
 
         ValidateProfile(profile);
@@ -58,11 +57,9 @@ public sealed partial class SaveEditService
         ValidateManifestFingerprints(
             manifestFingerprints,
             "after the quantity-item catalog was loaded; reload the content catalog");
-        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, "after the catalog was loaded; reload the content catalog");
+        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, afterPreview: false);
         if (needsStorage && storage is null)
-            throw new InvalidOperationException(raid
-                ? "The active expedition inventory capacity could not be resolved; reload the content catalog and review its diagnostics."
-                : EditorText.Get("Inventory_EstateUnavailable"));
+            throw new InvalidOperationException(QuantityStorageUnavailable(saveContext));
 
         var definitionFiles = CaptureDefinitionFiles(items.Where(item => !item.IsSaveOnly).Select(item => item.SourcePath));
         var targetSavePath = saveContext == QuantityItemSaveContext.Raid
@@ -204,12 +201,11 @@ public sealed partial class SaveEditService
     {
         var raidExists = File.Exists(profile.RaidSavePath);
         if (saveContext == QuantityItemSaveContext.Raid && !raidExists)
-        {
-            throw new InvalidOperationException(
-                EditorText.Get("SaveEditService_QuantityItems_002"));
-        }
-
+            throw new InvalidOperationException(EditorText.Format("ProfileGameState_004", profile.RaidSavePath));
     }
+
+    private static string QuantityStorageUnavailable(QuantityItemSaveContext context) =>
+        EditorText.Get(context == QuantityItemSaveContext.Raid ? "CatalogRestriction_RaidStorage" : "Inventory_EstateUnavailable");
 
     private static (IReadOnlyList<QuantityItemDefinition> Definitions, EffectiveInventoryCapacity? Storage,
         IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadQuantityItemInputs(
@@ -257,8 +253,9 @@ public sealed partial class SaveEditService
             prepared.ContentGuard.SaveContext, needsStorage, readFailures, prepared.ContentGuard.ManifestFingerprints);
         if (needsStorage)
         {
-            if (currentStorage is null ||
-                currentStorage.MaxSlots != prepared.ContentGuard.InventoryCapacity ||
+            if (currentStorage is null)
+                throw new InvalidOperationException(QuantityStorageUnavailable(prepared.ContentGuard.SaveContext));
+            if (currentStorage.MaxSlots != prepared.ContentGuard.InventoryCapacity ||
                 !Path.GetFullPath(currentStorage.SourcePath).Equals(
                     Path.GetFullPath(prepared.ContentGuard.StorageSourcePath),
                     StringComparison.OrdinalIgnoreCase) ||
@@ -268,37 +265,42 @@ public sealed partial class SaveEditService
             {
                 throw new InvalidOperationException(prepared.ContentGuard.SaveContext == QuantityItemSaveContext.Town
                     ? EditorText.Get("Inventory_EstateChanged")
-                    : "The active expedition inventory capacity changed after preview; prepare a new preview.");
+                    : EditorText.Get("Inventory_RaidChanged"));
             }
         }
 
-        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, "after preview; prepare a new preview");
-        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles, "quantity-item");
+        ValidateQuantityDefinitions(items, currentDefinitions, readFailures, afterPreview: true);
+        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles);
     }
 
     private static void ValidateQuantityDefinitions(
         IReadOnlyList<QuantityItemDefinition> items, IReadOnlyList<QuantityItemDefinition> definitions,
-        IReadOnlyList<string> readFailures, string context)
+        IReadOnlyList<string> readFailures, bool afterPreview)
     {
         var byKey = definitions.ToLookup(d => d.CatalogKey, StringComparer.Ordinal);
-        HashSet<NativeQuantityItemIdentity>? defined = null;
+        ILookup<NativeQuantityItemIdentity, QuantityItemDefinition>? byIdentity = null;
         foreach (var item in items)
         {
             NativeInventoryIdentity.RequireWritable(item.SaveIdentityIssue);
             if (item.IsSaveOnly)
             {
                 RequireCompleteSaveOnlyDefinitions(readFailures);
-                defined ??= definitions.Select(NativeQuantityItemIdentity.FromDefinition).ToHashSet();
-                if (defined.Contains(NativeQuantityItemIdentity.FromDefinition(item)))
-                    throw new InvalidOperationException(
-                        $"The selected save-only item gained an active content definition {context}. {item.DisplayId}");
+                byIdentity ??= definitions.ToLookup(NativeQuantityItemIdentity.FromDefinition);
+                var matches = byIdentity[NativeQuantityItemIdentity.FromDefinition(item)];
+                if (matches.Any(definition => definition.HasProviderConflict))
+                    throw new InvalidOperationException(EditorText.Format("Inventory_ItemUnverified", item.DisplayId));
+                if (matches.Any())
+                    throw new InvalidOperationException(EditorText.Format(afterPreview
+                        ? "Inventory_ItemNowDefinedAfterPreview" : "Inventory_ItemNowDefined", item.DisplayId));
                 continue;
             }
 
             var current = byKey[item.CatalogKey].SingleOrDefault();
-            if (current is null || current.HasProviderConflict || !QuantityItemDefinitionMatches(current, item))
-                throw new InvalidOperationException(
-                    $"The selected quantity-item definition changed {context}. {item.DisplayId}");
+            if (current is null || current.HasProviderConflict)
+                throw new InvalidOperationException(EditorText.Format("Inventory_ItemUnverified", item.DisplayId));
+            if (!QuantityItemDefinitionMatches(current, item))
+                throw new InvalidOperationException(EditorText.Format(afterPreview
+                    ? "Inventory_ItemChangedAfterPreview" : "Inventory_ItemChanged", item.DisplayId));
         }
     }
 

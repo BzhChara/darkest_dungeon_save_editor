@@ -23,6 +23,7 @@ internal static partial class ContractSuite
         foreach (var scene in new[] { "estate", "raid" })
             await VerifyQuantityRefreshIssuesAsync(Path.Combine(root, scene, "warnings"), scene, codec);
         await VerifyTownItemCapacityAsync(Path.Combine(root, "town-capacity"), codec);
+        await VerifyQuantityRecheckMessagesAsync(Path.Combine(root, "recheck"), codec);
         await VerifyNativeWalletCapAsync(Path.Combine(root, "wallet-cap"), codec);
         await VerifySharedWalletAliasBalanceAsync(Path.Combine(root, "wallet-alias-definitions"), codec);
         await VerifyQuantityProvenanceAsync(Path.Combine(root, "provenance"), codec);
@@ -86,6 +87,31 @@ internal static partial class ContractSuite
     private static QuantityItemCatalogResult LoadQuantityNative(QuantityNativeFixture f, string scene) =>
         scene == "raid" ? QuantityItemCatalog.LoadRaid(f.Content, f.Save) : QuantityItemCatalog.Load(f.Content, f.Save);
 
+    private static async Task VerifyQuantityRecheckMessagesAsync(string root, DsonSaveCodec codec)
+    {
+        const string original = "inventory_item: .type supply .id Az .base_stack_limit 10\n";
+        var f = await BuildQuantityNativeFixtureAsync(root, "raid", original, QuantityNativeSave("raid"), codec);
+        var item = LoadQuantityNative(f, "raid").Items.Single(i => i.ItemId == "Az");
+        var profile = f.Content.Profile;
+        var before = ComputeSha256(profile.RaidSavePath);
+        Task<PreparedQuantityItemEdit> Preview() => f.Service.PrepareQuantityItemEditAsync(profile, item, 1, f.Content);
+        var prepared = await Preview();
+        foreach (var (definitions, verified) in new[] {
+            ("", false),
+            (original + "inventory_item: .type supply .id BE .base_stack_limit 3\n", false),
+            (original.Replace("10", "9"), true) })
+        {
+            File.WriteAllText(f.DefinitionPath, definitions);
+            var selection = await CaptureSaveFailureAsync(Preview);
+            var commit = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(prepared));
+            Assert(selection is InvalidOperationException && commit is InvalidOperationException &&
+                selection.Message == EditorText.Format(verified ? "Inventory_ItemChanged" : "Inventory_ItemUnverified", item.DisplayId) &&
+                commit.Message == EditorText.Format(verified ? "Inventory_ItemChangedAfterPreview" : "Inventory_ItemUnverified", item.DisplayId) &&
+                ComputeSha256(profile.RaidSavePath) == before && !Directory.Exists(Path.Combine(root, "backups")),
+                $"Missing, colliding and changed items must be distinguished before backup. {selection.Message} / {commit.Message}");
+        }
+    }
+
     private static async Task VerifyTownItemCapacityAsync(string root, DsonSaveCodec codec)
     {
         const string scene = "estate";
@@ -129,7 +155,10 @@ internal static partial class ContractSuite
             ComputeSha256(profile.EstateSavePath) == original, "Changing town capacity must invalidate a pending insertion.");
         File.WriteAllText(path, config + "0");
         var missing = await CaptureSaveFailureAsync(() => f.Service.PrepareQuantityItemEditAsync(profile, token, 7, f.Content));
-        Assert(missing is InvalidOperationException && missing.Message == EditorText.Get("Inventory_EstateUnavailable"),
+        var missingAtCommit = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(pending));
+        Assert(missing is InvalidOperationException && missing.Message == EditorText.Get("Inventory_EstateUnavailable") &&
+            missingAtCommit is InvalidOperationException && missingAtCommit.Message == missing.Message &&
+            ComputeSha256(profile.EstateSavePath) == original && !Directory.Exists(Path.Combine(root, "backups")),
             "A missing positive estate capacity must not permit an unbounded insertion.");
 
         File.WriteAllText(path, config + "2");
@@ -263,18 +292,22 @@ internal static partial class ContractSuite
         Assert(prepared.Preview is { ExistingAmount: 5, TargetAmount: 1, MatchingEntries: 2 },
             "Save-only reductions count every native-equivalent entry.");
         File.WriteAllText(f.DefinitionPath, $"inventory_item: .type {type} .id BE .base_stack_limit 10\n");
-        await ExpectQuantityDefinitionRebindAsync(() =>
+        var previewError = await CaptureSaveFailureAsync(() =>
             f.Service.PrepareQuantityItemEditAsync(f.Content.Profile, selected, 1, f.Content));
-        await ExpectQuantityDefinitionRebindAsync(() => f.Service.CommitAsync(prepared));
+        var commitError = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(prepared));
+        Assert(previewError is InvalidOperationException && commitError is InvalidOperationException &&
+            previewError.Message == EditorText.Format("Inventory_ItemNowDefined", selected.DisplayId) &&
+            commitError.Message == EditorText.Format("Inventory_ItemNowDefinedAfterPreview", selected.DisplayId),
+            "A newly active definition requires reloading the selection or regenerating its preview.");
+        File.AppendAllText(f.DefinitionPath, $"inventory_item: .type {type} .id Az .base_stack_limit 2\n");
+        var conflict = await CaptureSaveFailureAsync(() =>
+            f.Service.PrepareQuantityItemEditAsync(f.Content.Profile, selected, 1, f.Content));
+        var conflictAtCommit = await CaptureSaveFailureAsync(() => f.Service.CommitAsync(prepared));
+        Assert(conflict is InvalidOperationException && conflictAtCommit is InvalidOperationException &&
+            conflict.Message == EditorText.Format("Inventory_ItemUnverified", selected.DisplayId) &&
+            conflictAtCommit.Message == conflict.Message && !Directory.Exists(Path.Combine(root, "backups")),
+            $"Colliding definitions do not confirm a new provider for a save-only {scene} item. Got {conflict.Message}");
         Console.WriteLine($"PASS: quantity {scene} save-only aliases, duplicate totals and native-identity rebind guards.");
-    }
-
-    private static async Task ExpectQuantityDefinitionRebindAsync(Func<Task> action)
-    {
-        try { await action(); }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("gained an active content definition", StringComparison.Ordinal))
-        { return; }
-        throw new InvalidOperationException("A save-only selection must be invalidated when a native-equivalent definition appears.");
     }
 
     private static async Task VerifyNativeWalletCapAsync(string root, DsonSaveCodec codec)

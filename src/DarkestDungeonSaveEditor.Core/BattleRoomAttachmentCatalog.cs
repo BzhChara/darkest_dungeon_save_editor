@@ -288,8 +288,10 @@ public static partial class BattleRoomAttachmentCatalog
                 guard.Fingerprint,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                EditorText.Get("BattleRoomAttachmentCatalog_005"));
+            var failure = issues.FirstOrDefault(issue => CatalogIssueCode.Code(issue) == CatalogIssueCode.RoomPropSourceFailure);
+            throw new InvalidOperationException(failure is not null
+                ? EditorText.Format("BattleMap_ContentUnverified", CatalogIssueCode.DiscoveryMessage(failure))
+                : EditorText.Get("BattleRoomAttachmentCatalog_005"));
         }
     }
 
@@ -299,7 +301,7 @@ public static partial class BattleRoomAttachmentCatalog
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
-                EditorText.Format("BattleRoomAttachmentCatalog_006", path), error);
+                EditorText.Format("BattleRoomAttachmentCatalog_006", path, EditorText.ReadError(error)), error);
         }
     }
 
@@ -443,8 +445,9 @@ public static partial class BattleRoomAttachmentCatalog
     }
 
     internal static IReadOnlyList<string> EnumerateCanonicalPropFiles(ActiveContentSource source,
-        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, ParsedModManifest? manifest = null) =>
-        EnumeratePropFiles(source, enabledDlcPrefixes, issues, manifest: manifest)
+        IReadOnlyList<string> enabledDlcPrefixes, List<string> issues, ParsedModManifest? manifest = null,
+        bool forFingerprint = false) =>
+        EnumeratePropFiles(source, enabledDlcPrefixes, issues, manifest: manifest, forFingerprint: forFingerprint)
             .Where(path => IsCanonicalPropPath(source, path, enabledDlcPrefixes)).ToArray();
 
     private static bool IsCanonicalPropPath(ActiveContentSource source, string path,
@@ -471,11 +474,15 @@ public static partial class BattleRoomAttachmentCatalog
         string pattern = "*.props.darkest",
         string extension = ".props.darkest",
         Func<string, bool>? eligible = null,
-        ParsedModManifest? manifest = null)
+        ParsedModManifest? manifest = null,
+        bool forFingerprint = false)
     {
+        // The profile fingerprint includes discovery messages and must not depend on the UI language.
         if (!Directory.Exists(source.Directory))
         {
-            issues.Add($"Room prop content source is missing: {source.Directory}");
+            issues.Add(forFingerprint
+                ? $"Room prop content source is missing: {source.Directory}"
+                : CatalogIssueCode.RoomPropSourceFailure + EditorText.Format("BattleMap_SourceMissing", source.Directory));
             return [];
         }
 
@@ -490,7 +497,10 @@ public static partial class BattleRoomAttachmentCatalog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                issues.Add($"Room prop Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
+                var path = Path.Combine(source.Directory, "modfiles.txt");
+                issues.Add(forFingerprint
+                    ? $"Room prop Mod manifest could not be read: {path} ({ex.Message})"
+                    : CatalogIssueCode.RoomPropSourceFailure + EditorText.Format("BattleMap_ManifestReadFailed", path, EditorText.ReadError(ex)));
                 return [];
             }
         }
@@ -510,7 +520,9 @@ public static partial class BattleRoomAttachmentCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Room prop content source could not be scanned: {source.Directory} ({ex.Message})");
+            issues.Add(forFingerprint
+                ? $"Room prop content source could not be scanned: {source.Directory} ({ex.Message})"
+                : CatalogIssueCode.RoomPropSourceFailure + EditorText.Format("BattleMap_ScanFailed", source.Directory, EditorText.ReadError(ex)));
             return [];
         }
     }
@@ -531,7 +543,7 @@ public static partial class BattleRoomAttachmentCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Room prop file could not be read: {file.Path} ({ex.Message})");
+            issues.Add(EditorText.Format("BattleRoomAttachmentCatalog_006", file.Path, EditorText.ReadError(ex)));
             yield break;
         }
         catch (DecoderFallbackException)

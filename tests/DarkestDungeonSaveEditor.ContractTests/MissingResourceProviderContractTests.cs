@@ -80,7 +80,9 @@ internal static partial class ContractSuite
             names.Issues.Any(i => i.Contains("Failed to read localization")),
             "Missing high localization must not silently present the shadowed low label.");
         var unavailable = BattleEncounterCatalog.Load(content, map);
-        Assert(unavailable.DirectEncounters.Count == 0 && unavailable.Issues.Any(i => i.Contains("could not be read")),
+        var unreadable = EditorText.Format("BattleEncounter_ReadFailed", battles.DirectEncounters.Single().SourcePath,
+            EditorText.Get("Resource_FileMissing"));
+        Assert(unavailable.DirectEncounters.Count == 0 && unavailable.Issues.Contains(unreadable),
             "A missing effective mash keeps an unavailable catalog instead of loading the low formation.");
         ExpectMissingProviderRejection(() => BattleEncounterCatalog.ResolveAppendTarget(unavailable, 0));
         ExpectMissingProviderRejection(() => BattleEncounterCatalog.ValidateDirectEncounter(battles.DirectEncounters.Single()));

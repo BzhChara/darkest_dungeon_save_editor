@@ -186,7 +186,7 @@ internal static partial class ContractSuite
         // A spelling which was never defined must not borrow a differently cased provider.
         var rejected = false;
         try { await service.PrepareTrinketEditAsync(profile, upperTrinket with { Id = "Ni_Case" }, 1, trinkets.Storage, snapshot); }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("definition changed", StringComparison.Ordinal)) { rejected = true; }
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Format("Inventory_TrinketUnverified", "Ni_Case")) { rejected = true; }
         Assert(rejected, "A wrong-case trinket request must be rejected before writing.");
 
         File.WriteAllText(gameDecoded, """{"base_root":{"inraid":true,"raiddungeon":"weald"}}""");

@@ -19,6 +19,8 @@ public static class EditorText
 
     public static string Get(string key) => Get(key, Culture);
 
+    private const int SharingViolation = unchecked((int)0x80070020);
+
     // Callers supply the file path. JSON parser positions start at zero.
     internal static string ReadError(Exception error) => error switch
     {
@@ -27,6 +29,7 @@ public static class EditorText
         FileNotFoundException => Get("Resource_FileMissing"),
         DirectoryNotFoundException => Get("Resource_DirectoryMissing"),
         UnauthorizedAccessException => Get("Resource_AccessDenied"),
+        IOException { HResult: SharingViolation } => Get("Resource_FileInUse"),
         _ => error.Message
     };
 

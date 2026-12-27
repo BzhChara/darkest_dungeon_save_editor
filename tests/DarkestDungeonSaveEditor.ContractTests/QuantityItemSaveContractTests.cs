@@ -82,9 +82,8 @@ internal static partial class ContractSuite
         {
             _ = await quantityService.CommitAsync(preparedQuantity);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "quantity-item definition changed after preview",
-            StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException ex) when (ex.Message ==
+            EditorText.Format("Inventory_DefinitionFileChanged", catalogModEssence.SourcePath))
         {
             staleQuantityDefinitionBlocked = true;
         }
@@ -211,45 +210,36 @@ internal static partial class ContractSuite
 
         var raidStoragePath = autoRaidCatalog.RaidStorage!.SourcePath;
         var raidStorageBytes = File.ReadAllBytes(raidStoragePath);
-        File.AppendAllText(raidStoragePath, Environment.NewLine + "// stale raid capacity", new UTF8Encoding(false));
-        var staleRaidCapacityBlocked = false;
         try
         {
-            _ = await quantityService.CommitAsync(preparedRaidQuantity);
-        }
-        catch (InvalidOperationException error) when (error.Message.Contains(
-            "inventory capacity changed after preview",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            staleRaidCapacityBlocked = true;
+            File.AppendAllText(raidStoragePath, Environment.NewLine + "// stale raid capacity", new UTF8Encoding(false));
+            var changed = await CaptureSaveFailureAsync(() => quantityService.CommitAsync(preparedRaidQuantity));
+            Assert(changed is InvalidOperationException && changed.Message == EditorText.Get("Inventory_RaidChanged"),
+                "A changed raid inventory file requires a new preview.");
+            File.WriteAllText(raidStoragePath, "inventory_system_config: .type raid .max_slots 0");
+            var missing = await CaptureSaveFailureAsync(() => quantityService.CommitAsync(preparedRaidQuantity));
+            Assert(missing is InvalidOperationException && missing.Message == EditorText.Get("CatalogRestriction_RaidStorage") &&
+                ComputeSha256(quantityRaidPath).Equals(preparedRaidQuantity.OriginalSha256, StringComparison.OrdinalIgnoreCase),
+                "Unresolved raid capacity blocks the same edit without claiming that a new preview fixes it.");
         }
         finally
         {
             File.WriteAllBytes(raidStoragePath, raidStorageBytes);
         }
 
-        Assert(
-            staleRaidCapacityBlocked,
-            "A raid capacity configuration change after preview must block commit before touching the live inventory.");
         var parkedRaidPath = Path.Combine(quantityProfileRoot, "persist.raid.contract-parked");
         File.Move(quantityRaidPath, parkedRaidPath);
-        var endedRaidBlocked = false;
         try
         {
-            _ = await quantityService.CommitAsync(preparedRaidQuantity);
-        }
-        catch (InvalidOperationException error) when (error.Message.Contains("已不在副本", StringComparison.Ordinal))
-        {
-            endedRaidBlocked = true;
+            var missing = await CaptureSaveFailureAsync(() => quantityService.CommitAsync(preparedRaidQuantity));
+            Assert(missing is InvalidOperationException && missing.Message == EditorText.Format("ProfileGameState_004", quantityRaidPath),
+                "A missing backpack alone cannot prove that the expedition ended.");
         }
         finally
         {
             File.Move(parkedRaidPath, quantityRaidPath);
         }
 
-        Assert(
-            endedRaidBlocked,
-            "If the expedition ends after preview, the prepared raid edit must be rejected instead of being redirected to town storage.");
         var raidQuantityCommit = await quantityService.CommitAsync(preparedRaidQuantity);
         Assert(
             Path.GetFileName(raidQuantityCommit.TargetPath) == "persist.raid.json" &&
@@ -347,7 +337,8 @@ internal static partial class ContractSuite
             }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
             {
-                invalidSceneBlocked = true;
+                invalidSceneBlocked = invalidState != "missing-raid" ||
+                    error.Message == EditorText.Format("ProfileGameState_004", quantityRaidPath);
             }
             finally
             {

@@ -34,11 +34,13 @@ internal static class CatalogIssueCode
 
     internal const string MissingContent = "[DDSE:MissingContent]";
     internal const string EncounterSourceFailure = "[DDSE:EncounterSourceFailure]";
+    internal const string RoomPropSourceFailure = "[DDSE:RoomPropSourceFailure]";
 
     internal static string DiscoveryMessage(string issue) => Code(issue) switch
     {
         MissingContent => issue[MissingContent.Length..],
         EncounterSourceFailure => issue[EncounterSourceFailure.Length..],
+        RoomPropSourceFailure => issue[RoomPropSourceFailure.Length..],
         _ => issue
     };
 

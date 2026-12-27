@@ -295,9 +295,13 @@ internal static partial class ContractSuite
             var prepared = await service.PreparePlaceContentAsync(profile, snapshot, "rooC", "tile0", roomCurio);
             var previous = File.ReadAllText(path);
             File.Delete(path);
+            // Physical discovery drops a deleted file. A manifest still requests its missing CSV.
+            var reason = path == dlcCurioPaths.Props || path == dlcCurioPaths.Types
+                ? EditorText.Format("BattleRoomAttachmentCatalog_006", Path.GetFullPath(path), EditorText.Get("Resource_FileMissing"))
+                : EditorText.Get("BattleRoomAttachmentCatalog_005");
             await AssertMapContentRejectedAsync(() => service.PreparePlaceContentAsync(
-                profile, snapshot, "rooC", "tile0", roomCurio), "变化");
-            await AssertMapContentRejectedAsync(() => service.CommitAsync(prepared), "变化");
+                profile, snapshot, "rooC", "tile0", roomCurio), reason);
+            await AssertMapContentRejectedAsync(() => service.CommitAsync(prepared), reason);
             Assert(ComputeSha256(mapPath).Equals(snapshot.MapSha256, StringComparison.OrdinalIgnoreCase),
                 "Deleting any effective curio CSV must invalidate both prepare and commit without changing the save.");
             File.WriteAllText(path, previous, new UTF8Encoding(false));

@@ -28,7 +28,7 @@ internal sealed record ProfileGameState(bool InRaid, RaidSaveLocation Location)
         var inRaid = IsInRaid(game);
         var location = RaidSaveLocation.FromGame(directory, game);
         if (inRaid && !File.Exists(location.RaidPath))
-            throw new InvalidOperationException(EditorText.Get("ProfileGameState_004"));
+            throw new InvalidOperationException(EditorText.Format("ProfileGameState_004", location.RaidPath));
         return new(inRaid, location);
     }
 

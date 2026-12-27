@@ -32,10 +32,7 @@ public sealed partial class SaveEditService
         }
 
         if (expectedStorage is null)
-        {
-            throw new InvalidOperationException(
-                "The active trinket storage capacity could not be resolved; preview and commit are disabled.");
-        }
+            throw new InvalidOperationException(EditorText.Get("CatalogRestriction_TrinketStorage"));
 
         if (activeContent is null)
         {
@@ -47,16 +44,11 @@ public sealed partial class SaveEditService
         var (currentCatalog, manifestFingerprints) = ReadCatalogInputs(activeContent, TrinketCatalog.Load);
         ValidateManifestFingerprints(manifestFingerprints, "after the catalog was loaded; reload the content catalog");
         var currentStorage = currentCatalog.Storage
-            ?? throw new InvalidOperationException(
-                "The active trinket storage capacity could not be resolved; preview and commit are disabled.");
+            ?? throw new InvalidOperationException(EditorText.Get("CatalogRestriction_TrinketStorage"));
         if (!StorageDefinitionMatches(currentStorage, expectedStorage))
-        {
-            throw new InvalidOperationException(
-                "The active trinket storage configuration changed after the catalog was loaded; reload the content catalog.");
-        }
+            throw new InvalidOperationException(EditorText.Get("Inventory_TrinketStorageChanged"));
 
-        ValidateTrinketDefinitions(trinkets, currentCatalog.Trinkets, activeContent,
-            "after the catalog was loaded; reload the content catalog");
+        ValidateTrinketDefinitions(trinkets, currentCatalog.Trinkets, activeContent, afterPreview: false);
         var definitionFiles = CaptureDefinitionFiles(trinkets.Select(trinket => trinket.SourcePath));
 
         var originalHash = ComputeSha256(profile.EstateSavePath);
@@ -182,9 +174,9 @@ public sealed partial class SaveEditService
             prepared.ContentGuard.SourceGameSha256) { Resolution = prepared.ContentGuard.Resolution };
         var (currentCatalog, _) = ReadCatalogInputs(currentSnapshot, TrinketCatalog.Load,
             prepared.ContentGuard.ManifestFingerprints);
-        var currentStorage = currentCatalog.Storage;
-        if (currentStorage is null ||
-            currentStorage.MaxSlots != prepared.ContentGuard.StorageCapacity ||
+        var currentStorage = currentCatalog.Storage
+            ?? throw new InvalidOperationException(EditorText.Get("CatalogRestriction_TrinketStorage"));
+        if (currentStorage.MaxSlots != prepared.ContentGuard.StorageCapacity ||
             !currentStorage.Source.Equals(prepared.ContentGuard.StorageSource, StringComparison.OrdinalIgnoreCase) ||
             !Path.GetFullPath(currentStorage.SourcePath).Equals(
                 Path.GetFullPath(prepared.ContentGuard.StorageSourcePath),
@@ -193,26 +185,29 @@ public sealed partial class SaveEditService
                 prepared.ContentGuard.StorageSourceSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active trinket storage configuration changed after preview; prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Get("Inventory_TrinketStorageChangedAfterPreview"));
         }
 
 
         ValidateTrinketDefinitions(prepared.Changes.Select(c => c.Trinket), currentCatalog.Trinkets,
-            currentSnapshot, "after preview; prepare a new preview");
-        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles, "trinket");
+            currentSnapshot, afterPreview: true);
+        ValidateDefinitionFiles(prepared.ContentGuard.DefinitionFiles);
     }
 
     private static void ValidateTrinketDefinitions(IEnumerable<TrinketDefinition> selected,
-        IEnumerable<TrinketDefinition> definitions, ActiveContentSnapshot content, string context)
+        IEnumerable<TrinketDefinition> definitions, ActiveContentSnapshot content, bool afterPreview)
     {
         var byId = definitions.ToLookup(t => t.Id, StringComparer.Ordinal);
         foreach (var trinket in selected)
         {
             var current = byId[trinket.Id].SingleOrDefault();
-            if (current is not null) RequireVerifiedTrinket(current, content);
-            if (current is null || current.SaveIdentityIssue.Length > 0 || !TrinketDefinitionMatches(current, trinket))
-                throw new InvalidOperationException($"The selected trinket definition changed {context}. {trinket.Id}");
+            if (current is null)
+                throw new InvalidOperationException(EditorText.Format("Inventory_TrinketUnverified", trinket.Id));
+            RequireVerifiedTrinket(current, content);
+            NativeInventoryIdentity.RequireWritable(current.SaveIdentityIssue);
+            if (!TrinketDefinitionMatches(current, trinket))
+                throw new InvalidOperationException(EditorText.Format(afterPreview
+                    ? "Inventory_TrinketChangedAfterPreview" : "Inventory_TrinketChanged", trinket.Id));
         }
     }
 

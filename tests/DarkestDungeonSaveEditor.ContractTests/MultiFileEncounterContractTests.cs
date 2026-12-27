@@ -71,6 +71,18 @@ internal static partial class ContractSuite
             "Native order must retain first-provider slots through overrides, recurse deepest first, and append each Mod's distinct files after lower priority sources.");
         foreach (var row in catalog.DirectEncounters) BattleEncounterCatalog.ValidateDirectEncounter(row);
 
+        var lockedPath = catalog.TableGuard.EffectiveFiles[0].Path;
+        using (File.Open(lockedPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var guardError = CaptureSaveFailure(() => BattleEncounterCatalog.ValidateGuard(catalog.TableGuard));
+            var parseError = CaptureSaveFailure(() => BattleEncounterCatalog.ParseGuardedFiles(catalog.TableGuard));
+            Assert(guardError is InvalidOperationException && parseError is InvalidOperationException &&
+                guardError.Message == EditorText.Format("BattleEncounterCatalog_027",
+                    EditorText.Format("BattleEncounter_ReadFailed", lockedPath, EditorText.Get("Resource_FileInUse"))) &&
+                parseError.Message == guardError.Message, "Both encounter checks must identify the unreadable file.");
+        }
+        BattleEncounterCatalog.ValidateGuard(catalog.TableGuard);
+
         // An added shadowed file changes the original slot, even though no winning bytes change.
         var shadowPath = WriteMultiMash(game, lastPath, "hall: .chance 1 .types overwritten\n");
         var shadowFailure = await CaptureSaveFailureAsync(() =>
@@ -78,7 +90,7 @@ internal static partial class ContractSuite
             BattleEncounterCatalog.ValidateGuard(catalog.TableGuard);
             return Task.CompletedTask;
         });
-        Assert(shadowFailure is InvalidOperationException,
+        Assert(shadowFailure is InvalidOperationException && shadowFailure.Message == EditorText.Get("BattleEncounterCatalog_016"),
             "Ordered fingerprints must detect slot changes caused only by a newly shadowed provider.");
         File.Delete(shadowPath);
         File.WriteAllLines(Path.Combine(low, "modfiles.txt"), [nestedPath + " 1", zPath + " 1", aPath + " 1"]);

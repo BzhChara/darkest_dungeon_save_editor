@@ -72,17 +72,20 @@ public static partial class BattleEncounterCatalog
     private static IReadOnlyList<string> EnumerateMashFiles(
         ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes,
-        List<string> issues)
+        List<string> issues,
+        bool forFingerprint = false)
     {
         if (!Directory.Exists(source.Directory))
         {
-            issues.Add(CatalogIssueCode.EncounterSourceFailure + $"Encounter content source is missing: {source.Directory}");
+            issues.Add(CatalogIssueCode.EncounterSourceFailure + (forFingerprint
+                ? $"Encounter content source is missing: {source.Directory}"
+                : EditorText.Format("BattleEncounter_SourceMissing", source.Directory)));
             return [];
         }
 
         if (source.Kind is "workshop" or "local")
         {
-            return EnumerateManifestMashFiles(source, enabledDlcPrefixes, issues);
+            return EnumerateManifestMashFiles(source, enabledDlcPrefixes, issues, forFingerprint);
         }
 
         try
@@ -97,8 +100,9 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add(CatalogIssueCode.EncounterSourceFailure +
-                $"Encounter content source could not be scanned: {source.Directory} ({ex.Message})");
+            issues.Add(CatalogIssueCode.EncounterSourceFailure + (forFingerprint
+                ? $"Encounter content source could not be scanned: {source.Directory} ({ex.Message})"
+                : EditorText.Format("BattleEncounter_ScanFailed", source.Directory, EditorText.ReadError(ex))));
             return [];
         }
     }
@@ -106,7 +110,8 @@ public static partial class BattleEncounterCatalog
     private static IReadOnlyList<string> EnumerateManifestMashFiles(
         ActiveContentSource source,
         IReadOnlyList<string> enabledDlcPrefixes,
-        List<string> issues)
+        List<string> issues,
+        bool forFingerprint)
     {
         // Unlike a Windows directory scan, virtual dungeon names are case-sensitive.
         bool IsMash(string path) =>
@@ -121,8 +126,10 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add(CatalogIssueCode.EncounterSourceFailure +
-                $"Encounter Mod manifest could not be read: {Path.Combine(source.Directory, "modfiles.txt")} ({ex.Message})");
+            var path = Path.Combine(source.Directory, "modfiles.txt");
+            issues.Add(CatalogIssueCode.EncounterSourceFailure + (forFingerprint
+                ? $"Encounter Mod manifest could not be read: {path} ({ex.Message})"
+                : EditorText.Format("BattleMap_ManifestReadFailed", path, EditorText.ReadError(ex))));
             return [];
         }
     }

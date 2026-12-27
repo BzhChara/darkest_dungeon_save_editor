@@ -32,6 +32,21 @@ internal static partial class ContractSuite
                 """);
             WriteFixtureManifest(mod);
             var content = QueryContent(root, [new("base", "Base", "base", baseline, 0), new("mod", "Mod", kind, mod, 0)]);
+            var low = Path.Combine(root, "shadowed");
+            WriteMultiMash(low, "modfiles.txt", "dungeons/Cove/Cove.props.darkest 1\n");
+            var shadowed = BattleRoomAttachmentCatalog.Load(content with
+            {
+                Sources = [.. content.Sources, new("low", "Low", kind, low, 1)]
+            });
+            Assert(shadowed.Issues.Any(i => i.Contains(low)), "The overridden Mod must produce a missing file warning.");
+            BattleRoomAttachmentCatalog.ValidateGuard(shadowed.Guard);
+            var winner = Path.Combine(mod, "dungeons", "Cove", "Cove.props.darkest");
+            var original = File.ReadAllText(winner);
+            File.AppendAllText(winner, "\n");
+            var changed = CaptureSaveFailure(() => BattleRoomAttachmentCatalog.ValidateGuard(shadowed.Guard));
+            Assert(changed is InvalidOperationException && changed.Message == EditorText.Get("BattleRoomAttachmentCatalog_005"),
+                $"A shadowed file warning must not take the place of a changed effective file. Got {changed.Message}");
+            File.WriteAllText(winner, original);
             var catalog = BattleRoomAttachmentCatalog.Load(content);
             Assert(catalog.GetCandidates(BattleRoomAttachmentKind.Trap, "cove").Select(row => row.Id).ToHashSet().SetEquals(["base_trap", "shared"]) &&
                    catalog.GetCandidates(BattleRoomAttachmentKind.Trap, "Cove").Select(row => row.Id).ToHashSet().SetEquals(["mod_trap", "shared"]),
@@ -79,6 +94,14 @@ internal static partial class ContractSuite
             var catalog = BattleRoomAttachmentCatalog.Load(QueryContent(root, sources), "MistyGrove");
             var selected = catalog.GetRegionalCandidates(BattleRoomAttachmentKind.Trap, "MistyGrove").Single();
             Assert(selected.Id == "alias_trap" && selected.OriginDungeonId == "MistyGrove", "Physical directory aliases must preserve the actual custom region ID.");
+            using (File.Open(selected.SourcePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var failure = CaptureSaveFailure(() => BattleRoomAttachmentCatalog.ValidateGuard(selected.CatalogGuard));
+                Assert(failure is InvalidOperationException { InnerException: IOException } &&
+                    failure.Message.Equals(EditorText.Format("BattleRoomAttachmentCatalog_006",
+                        selected.SourcePath, EditorText.Get("Resource_FileInUse")), StringComparison.OrdinalIgnoreCase),
+                    $"An unreadable map definition must report its path and cause. Got {failure.Message}");
+            }
             BattleRoomAttachmentCatalog.ValidateDefinition(selected);
             WriteMultiMash(source, "dungeons/arena/arena.props.darkest", "traps: .chance 1 .types alias_trap\n");
             foreach (var request in new[] { "arena", "ARENA" })

@@ -43,7 +43,7 @@ internal static partial class ContractSuite
                 expectedStorage: null,
                 activeContent);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("capacity could not be resolved", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Get("CatalogRestriction_TrinketStorage"))
         {
             unknownStorageCapacityBlocked = true;
         }
@@ -63,9 +63,7 @@ internal static partial class ContractSuite
                 activeCatalog.Storage,
                 invalidCapacityContent);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "capacity could not be resolved",
-            StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Get("CatalogRestriction_TrinketStorage"))
         {
             invalidHighestPriorityCapacityBlocked = true;
         }
@@ -162,9 +160,8 @@ internal static partial class ContractSuite
         {
             _ = await service.CommitAsync(modDefinitionPrepared);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "selected trinket definition changed after preview",
-            StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException ex) when (ex.Message ==
+            EditorText.Format("Inventory_TrinketUnverified", activeWorkshopTrinket.Id))
         {
             missingSelectedModDefinitionBlocked = true;
         }
@@ -204,6 +201,11 @@ internal static partial class ContractSuite
         File.WriteAllBytes(activeWorkshopManifestPath, originalActiveWorkshopManifestBytes);
 
         var originalStorageConfigBytes = File.ReadAllBytes(activeCatalog.Storage!.SourcePath);
+        File.WriteAllText(activeCatalog.Storage.SourcePath, "inventory_system_config: .type trinket_storage .max_slots 0");
+        var missingStorage = await CaptureSaveFailureAsync(() => service.CommitAsync(prepared));
+        Assert(missingStorage is InvalidOperationException && missingStorage.Message == EditorText.Get("CatalogRestriction_TrinketStorage") &&
+               !Directory.Exists(locations.BackupDirectory),
+            "An invalid capacity must give the same restriction at preview and commit, before backup.");
         File.WriteAllText(
             activeCatalog.Storage.SourcePath,
             """inventory_system_config: .type "trinket_storage" .max_slots 2""",
@@ -213,9 +215,7 @@ internal static partial class ContractSuite
         {
             _ = await service.CommitAsync(prepared);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "storage configuration changed after preview",
-            StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Get("Inventory_TrinketStorageChangedAfterPreview"))
         {
             staleStorageConfigurationBlocked = true;
         }

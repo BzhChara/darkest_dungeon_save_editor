@@ -305,10 +305,10 @@ internal static partial class ContractSuite
         var pinned = await service.PrepareTrinketEditAsync(profile, zero, 1, trinkets.Storage, content);
         var before = ComputeSha256(profile.EstateSavePath);
         WriteMultiMash(contentRoot, definitionsPath, trinketJson.Replace("\"quest_uses\":0", "\"quest_uses\":1", StringComparison.Ordinal));
-        var staleRejected = false;
-        try { await service.CommitAsync(pinned); }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("changed", StringComparison.OrdinalIgnoreCase)) { staleRejected = true; }
-        Assert(staleRejected && ComputeSha256(profile.EstateSavePath) == before,
+        var staleCounter = await CaptureSaveFailureAsync(() => service.CommitAsync(pinned));
+        Assert(staleCounter is InvalidOperationException &&
+            staleCounter.Message == EditorText.Format("Inventory_TrinketChangedAfterPreview", zero.Id) &&
+            ComputeSha256(profile.EstateSavePath) == before,
             "Counter/default support must not weaken definition-change guards or overwrite a guarded save.");
         WriteMultiMash(contentRoot, definitionsPath, trinketJson);
 

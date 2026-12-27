@@ -1959,7 +1959,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_027">
-    <value>The encounter table cannot be fully reverified. Reload the save.</value>
+    <value>Cannot verify the encounter table for this expedition. {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_028">
@@ -2483,7 +2483,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_006">
-    <value>Effective map content definitions changed or became unreadable after selection. Reload the save: {0}</value>
+    <value>Cannot read the map content file '{0}'. {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleRoomAttachmentCatalog.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleRoomAttachmentCatalog_007">
@@ -3806,7 +3806,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="ProfileGameState_004">
-    <value>The save indicates an expedition, but inventory data is missing. Reload the save. Town inventory editing is disabled.</value>
+    <value>The raid inventory file '{0}' is missing. Check that you selected the right save and that all its files are present.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/QuantityItemSaveScene.cs</comment>
   </data>
   <data xml:space="preserve" name="RaidInventorySaveEditor_001">
@@ -4109,11 +4109,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_002">
-    <value>Class '{0}' has unresolved duplicate definitions. Initial quirks cannot be selected.</value>
+    <value>Cannot select initial quirks because the active definition of class '{0}' could not be verified.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_003">
-    <value>Class '{0}' has unresolved duplicate definitions. A candidate cannot be generated.</value>
+    <value>Cannot recruit this hero because the active definition of class '{0}' could not be verified.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_004">
@@ -4683,6 +4683,26 @@ Backup directory:
   <data name="Inventory_EstateUnavailable" xml:space="preserve"><value>Cannot determine the town item capacity (estate). Check the active inventory settings.</value></data>
   <data name="Inventory_EstateFull" xml:space="preserve"><value>All {0} town item slots are occupied. Cannot add another item.</value></data>
   <data name="Inventory_EstateChanged" xml:space="preserve"><value>The town item capacity configuration changed. Generate a new preview.</value></data>
+  <data name="BattleEncounter_ReadFailed" xml:space="preserve"><value>Cannot read the encounter file '{0}'. {1}</value></data>
+  <data name="BattleEncounter_SourceMissing" xml:space="preserve"><value>The encounter folder '{0}' is missing.</value></data>
+  <data name="BattleEncounter_ScanFailed" xml:space="preserve"><value>Cannot scan the encounter folder '{0}'. {1}</value></data>
+  <data name="BattleMap_ManifestReadFailed" xml:space="preserve"><value>Cannot read the Mod manifest '{0}'. {1}</value></data>
+  <data name="BattleMap_SourceMissing" xml:space="preserve"><value>The map content folder '{0}' is missing.</value></data>
+  <data name="BattleMap_ScanFailed" xml:space="preserve"><value>Cannot scan the map content folder '{0}'. {1}</value></data>
+  <data name="BattleMap_ContentUnverified" xml:space="preserve"><value>Cannot verify the map content for this expedition. {0}</value></data>
+  <data name="Inventory_ItemUnverified" xml:space="preserve"><value>Cannot edit item '{0}' because its active definition could not be verified.</value></data>
+  <data name="Inventory_ItemChanged" xml:space="preserve"><value>The definition of item '{0}' has changed. Reload the save.</value></data>
+  <data name="Inventory_ItemChangedAfterPreview" xml:space="preserve"><value>The definition of item '{0}' has changed. Generate a new preview.</value></data>
+  <data name="Inventory_ItemNowDefined" xml:space="preserve"><value>Item '{0}' now has an active definition. Reload the save.</value></data>
+  <data name="Inventory_ItemNowDefinedAfterPreview" xml:space="preserve"><value>Item '{0}' now has an active definition. Generate a new preview.</value></data>
+  <data name="Inventory_TrinketUnverified" xml:space="preserve"><value>Cannot add trinket '{0}' because its active definition could not be verified.</value></data>
+  <data name="Inventory_TrinketChanged" xml:space="preserve"><value>The definition of trinket '{0}' has changed. Reload the save.</value></data>
+  <data name="Inventory_TrinketChangedAfterPreview" xml:space="preserve"><value>The definition of trinket '{0}' has changed. Generate a new preview.</value></data>
+  <data name="Inventory_DefinitionFileMissing" xml:space="preserve"><value>Cannot verify the selection because the definition file '{0}' is missing.</value></data>
+  <data name="Inventory_DefinitionFileChanged" xml:space="preserve"><value>The definition file '{0}' has changed. Generate a new preview.</value></data>
+  <data name="Inventory_RaidChanged" xml:space="preserve"><value>The raid inventory capacity settings have changed. Generate a new preview.</value></data>
+  <data name="Inventory_TrinketStorageChanged" xml:space="preserve"><value>The trinket storage capacity settings have changed. Reload the save.</value></data>
+  <data name="Inventory_TrinketStorageChangedAfterPreview" xml:space="preserve"><value>The trinket storage capacity settings have changed. Generate a new preview.</value></data>
   <data name="Inventory_InvalidSlot" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Valid slots range from 0 to {2} without leading zeros. Check the save and the active inventory capacity settings.</value></data>
   <data name="Inventory_InvalidSlotFormat" xml:space="preserve"><value>Invalid slot '{1}' in {0}. Use a nonnegative integer without leading zeros.</value></data>
   <data name="TownEvent_RevivalTrinkets" xml:space="preserve"><value>A dead candidate still has equipped trinkets; revival HP cannot be verified.</value></data>
@@ -5232,6 +5252,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Text_WithDetail" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="Resource_JsonPosition" xml:space="preserve"><value>Invalid JSON at line {0}, byte {1}.</value></data>
   <data name="Resource_FileMissing" xml:space="preserve"><value>File not found.</value></data>
+  <data name="Resource_FileInUse" xml:space="preserve"><value>The file is in use.</value></data>
   <data name="Resource_DirectoryMissing" xml:space="preserve"><value>Folder not found.</value></data>
   <data name="Resource_AccessDenied" xml:space="preserve"><value>Read access denied.</value></data>
   <data name="Resource_InvalidRoot" xml:space="preserve"><value>The JSON root must be an object.</value></data>
