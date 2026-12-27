@@ -108,7 +108,8 @@ internal sealed partial class TownEventInitializer
                 isPlotQuest = IsPlotQuest(template);
                 ValidateQuestTemplate(entry.Definition, checkGatherItems: true);
             }
-            catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+                or InvalidDataException or InvalidOperationException or ArgumentException)
             { errors[entry.Key] = error.Message; }
             var display = new JsonObject();
             display["id"] = Text(entry.Definition, "id");

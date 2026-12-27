@@ -511,6 +511,16 @@ internal static partial class ContractSuite
             }
         }
         finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
+        foreach (var invalid in new[] { "", "{" })
+        {
+            var file = WriteMultiMash(content.Sources[0].Directory, regionFile, invalid);
+            var picker = QuestBoardEditCatalog.Load(content);
+            Assert(picker.Templates.Any(t => t.Key == badPlotKey && t.UnavailableReason.Contains(file)) &&
+                   picker.Templates.Any(t => t.Key == shortKey && t.UnavailableReason.Length == 0) &&
+                   (await Preview(shortKey)).Preview.Result?.Dungeon == "weald" &&
+                   (await CaptureSaveFailureAsync(() => Preview(badPlotKey))).Message.Contains(file),
+                "An empty or malformed dungeon file must block only its own templates and direct previews.");
+        }
         File.WriteAllText(plotPath, original[plotPath]);
         var gather = JsonNode.Parse(original[typesPath])!.AsObject();
         var gatherItem = new JsonObject { ["type"] = "quest_item", ["id"] = new string('g', 63) + "suffix", ["amount"] = 1 };
