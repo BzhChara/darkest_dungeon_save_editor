@@ -149,24 +149,28 @@ internal static partial class ContractSuite
         const string unreadable = @"E:\fixture\monsters\locked.art.darkest";
         const string mash = @"E:\fixture\dungeons\cove\cove.2.mash.darkest";
         var missing = $"Actor discovery file listed by Mod is missing: {path}";
-        var quantity = $"Failed to read quantity-item reference file '{path.ToLowerInvariant()}': not found";
-        var boss = $"Monster definition could not be read for boss classification: {path} (not found)";
+        static string Quantity(string file, string reason) => CatalogIssueCode.FileReadIssue(file,
+            EditorText.Format("ItemUsage_FileRead", file, reason));
+        var quantity = Quantity(path.ToLowerInvariant(), "文件未找到");
+        var boss = CatalogIssueCode.FileReadIssue(path, EditorText.Format("Encounter_BossRead", path, "文件未找到"));
         var slot = CatalogIssueCode.FormatEncounterSlots(mash, 7, 3);
         var raw = new[] { missing, quantity, boss, slot };
         var before = raw.ToArray();
         var logs = CatalogLogDiagnostics.Summarize([
             ("物品", raw),
             ("战斗遭遇", new[] { boss, slot, CatalogIssueCode.FormatEncounterSlots(mash.ToLowerInvariant(), 7, 4),
-                $"Failed to read quantity-item reference file '{unreadable}': permission denied",
-                $"Failed to read quantity-item reference file '{unreadable}': sharing violation",
+                Quantity(unreadable, "访问被拒绝"), Quantity(unreadable, "文件正被占用"),
                 CatalogIssueCode.EncounterSlots + "malformed" })
         ]);
         var access = logs.Single(entry => entry.Message.Contains("Mod 清单列出的文件不存在", StringComparison.Ordinal));
         var slots = logs.Single(entry => entry.Level == DiagnosticLogLevel.Information);
         Assert(logs.Count == 5 && access.Level == DiagnosticLogLevel.Warning &&
-               access.Message.Contains(missing, StringComparison.Ordinal) &&
-               access.Message.Contains(quantity, StringComparison.Ordinal) &&
-               access.Message.Contains(boss, StringComparison.Ordinal) &&
+               access.Message.Contains(path, StringComparison.OrdinalIgnoreCase) &&
+               access.Message.Contains("物品引用文件", StringComparison.Ordinal) &&
+               access.Message.Contains("首领", StringComparison.Ordinal) &&
+               access.Message.Contains("文件未找到", StringComparison.Ordinal) &&
+               !access.Message.Contains("listed by", StringComparison.Ordinal) &&
+               !access.Message.Contains("[DDSE:", StringComparison.Ordinal) &&
                access.Message.Contains("物品", StringComparison.Ordinal) &&
                access.Message.Contains("战斗遭遇", StringComparison.Ordinal) && raw.SequenceEqual(before),
             "A missing file and dependent failures must be grouped across modules/case variants while retaining every reason and original issue.");
@@ -178,7 +182,9 @@ internal static partial class ContractSuite
                    entry.Message.Contains(CatalogIssueCode.EncounterSlots + "malformed", StringComparison.Ordinal)),
             "Slot notices must retain distinct logical records, and unconfirmed read failures or malformed diagnostics must not disappear into a missing-file group.");
         var fresh = CatalogLogDiagnostics.Summarize([("战斗遭遇", new[] { boss })]);
-        Assert(fresh.Count == 1 && fresh[0].Message.Contains(boss, StringComparison.Ordinal) &&
+        Assert(fresh.Count == 1 && fresh[0].Message.Contains("首领", StringComparison.Ordinal) &&
+               fresh[0].Message.Contains(path, StringComparison.Ordinal) &&
+               !fresh[0].Message.Contains("[DDSE:", StringComparison.Ordinal) &&
                !fresh[0].Message.Contains("Mod 清单列出的文件不存在", StringComparison.Ordinal),
             "Missing-file evidence from a prior summary must not leak into a later load.");
         Console.WriteLine("PASS: file-scoped diagnostic grouping, preserved reasons and informational slot notices.");

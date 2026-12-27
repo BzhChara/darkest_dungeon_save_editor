@@ -37,7 +37,7 @@ internal static class JsonSupport
             });
 
         return node as JsonObject
-            ?? throw new InvalidDataException($"Expected a JSON object: {path}");
+            ?? throw new InvalidDataException(EditorText.Format("Save_ExpectedObject", path));
     }
 
     internal static void WriteObject(string path, JsonObject value)
@@ -53,7 +53,7 @@ internal static class JsonSupport
         foreach (var segment in segments)
         {
             current = current[segment] as JsonObject
-                ?? throw new InvalidDataException($"Required save object is missing: {string.Join('.', segments)}");
+                ?? throw new InvalidDataException(EditorText.Format("Save_MissingObject", string.Join('.', segments)));
         }
 
         return current;
@@ -117,7 +117,7 @@ internal static class JsonSupport
             if (int.TryParse(key, styles, CultureInfo.InvariantCulture, out var index))
                 highest = Math.Max(highest, index);
             else if (requireNumeric)
-                throw new InvalidDataException($"Invalid save entry index: {key}.");
+                throw new InvalidDataException(EditorText.Format("SaveLog_EntryIndex", key));
         }
         return highest;
     }

@@ -127,7 +127,7 @@ internal static class ContentFileOverlay
             var relativePath = NormalizeRelativePath(candidate.Source, fullPath);
             if (relativePath is null)
             {
-                resolution.Fail($"Ignored {contentLabel} path outside its active content source: {fullPath}");
+                resolution.Fail(EditorText.Format("Discovery_OutsideSource", fullPath));
                 continue;
             }
 
@@ -157,9 +157,8 @@ internal static class ContentFileOverlay
                     .Skip(1)
                     .Any())
             {
-                resolution.Fail(
-                    $"{contentLabel} '{pair.Key}' has multiple providers at the same unverified priority and was ignored: " +
-                    string.Join(" | ", winners.Select(candidate => $"{candidate.Source.Id}:{candidate.Path}")));
+                resolution.Fail(EditorText.Format("Discovery_AmbiguousFile", pair.Key,
+                    string.Join(" | ", winners.Select(candidate => $"{candidate.Source.Id}:{candidate.Path}"))));
                 continue;
             }
 

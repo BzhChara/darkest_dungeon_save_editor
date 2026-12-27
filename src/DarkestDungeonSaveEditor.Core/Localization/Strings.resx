@@ -2539,11 +2539,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_FileIssues_004">
-    <value>File listed in the Mod manifest does not exist; file={0};</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
-  </data>
-  <data xml:space="preserve" name="CatalogLogDiagnostics_FileIssues_005">
-    <value> related read failures are grouped below</value>
+    <value>File listed in the Mod manifest does not exist: {0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_001">
@@ -2600,11 +2596,11 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_009">
-    <value>Localization file read failed; file={0}; reason={1};</value>
+    <value>Could not read localization file '{0}'. {1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_010">
-    <value> valid translations remain available; random hero names require XML</value>
+    <value> · Valid translations remain available. Random hero names require XML.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_011">
@@ -5283,4 +5279,41 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="Trinket_ReadFile" xml:space="preserve"><value>Could not read trinket file '{0}'. {1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>Could not list trinket Buff files in '{0}'. {1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>Could not read item definition file '{0}'. {1}</value></data>
+  <data name="ItemUsage_Actors" xml:space="preserve"><value>Could not list hero and monster files that reference items in '{0}'. {1}</value></data>
+  <data name="ItemUsage_List" xml:space="preserve"><value>Could not list files that reference items in '{0}'. {1}</value></data>
+  <data name="Resource_XmlPosition" xml:space="preserve"><value>Invalid XML or character encoding at line {0}, column {1}.</value></data>
+  <data name="Resource_InvalidXml" xml:space="preserve"><value>Invalid XML format or character encoding.</value></data>
+  <data name="Localization_Short" xml:space="preserve"><value>{0} file '{1}' is too short for its header and bucket table.</value></data>
+  <data name="Localization_Alignment" xml:space="preserve"><value>The table lengths in {0} file '{1}' do not match the record sizes.</value></data>
+  <data name="Localization_Range" xml:space="preserve"><value>Value range {2}+{3} exceeds the value table in {0} file '{1}'.</value></data>
+  <data name="Localization_DuplicateHash" xml:space="preserve"><value>Duplicate hash 0x{2:X8} in {0} file '{1}'.</value></data>
+  <data name="Localization_LocOffsets" xml:space="preserve"><value>LOC '{0}' has invalid table offsets {1}, {2}.</value></data>
+  <data name="Localization_LocOffset" xml:space="preserve"><value>LOC '{0}' table offset is too large: {1}.</value></data>
+  <data name="Localization_Loc2Offsets" xml:space="preserve"><value>Invalid offsets in LOC2 file '{0}' (group table {1}, value table {2}, string data {3}, file size {4}).</value></data>
+  <data name="Localization_Counts" xml:space="preserve"><value>LOC2 '{0}' has {1} hash records but {2} value groups.</value></data>
+  <data name="Localization_Group" xml:space="preserve"><value>LOC2 '{0}' hash group {1} is outside the group table.</value></data>
+  <data name="Localization_Tag" xml:space="preserve"><value>{0} '{1}' string {2} has a truncated compiled colour tag.</value></data>
+  <data name="Localization_ReadOffset" xml:space="preserve"><value>LOC2 read at offset {0} is outside the file.</value></data>
+  <data name="Localization_GroupTable" xml:space="preserve"><value>group table</value></data>
+  <data name="Localization_ValueTable" xml:space="preserve"><value>value table</value></data>
+  <data name="Localization_Data" xml:space="preserve"><value>string data</value></data>
+  <data name="Localization_Loc2Offset" xml:space="preserve"><value>LOC2 '{0}' {1} offset is too large: {2}.</value></data>
+  <data name="Localization_StringBounds" xml:space="preserve"><value>{0} '{1}' string {2} points outside the string data.</value></data>
+  <data name="Localization_StringEmpty" xml:space="preserve"><value>{0} '{1}' string {2} has no NUL terminator.</value></data>
+  <data name="Localization_StringEnd" xml:space="preserve"><value>{0} '{1}' string {2} is not NUL-terminated.</value></data>
+  <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>Hero skin source directory not found: {0}</value></data>
+  <data name="Save_MissingObject" xml:space="preserve"><value>Required save object is missing: {0}</value></data>
+  <data name="Save_ExpectedObject" xml:space="preserve"><value>Expected a JSON object: {0}</value></data>
+  <data name="ItemUsage_FileRead" xml:space="preserve"><value>Could not read the item reference file '{0}'. {1}</value></data>
+  <data name="Encounter_BossRead" xml:space="preserve"><value>Could not read the monster definition in '{0}' to identify bosses. {1}</value></data>
+  <data name="Resource_PatternTimeout" xml:space="preserve"><value>Text matching timed out.</value></data>
+  <data name="Resource_Encoding" xml:space="preserve"><value>The text does not match the expected character encoding.</value></data>
+  <data name="Discovery_OutsideManifest" xml:space="preserve"><value>Ignored an entry in the Mod manifest that points outside the Mod folder: {0}</value></data>
+  <data name="Discovery_AmbiguousRequest" xml:space="preserve"><value>Skipped '{0}' because several sources have the same priority.</value></data>
+  <data name="Discovery_MissingSource" xml:space="preserve"><value>Content folder not found: {0}</value></data>
+  <data name="Discovery_OutsideSource" xml:space="preserve"><value>Skipped a path outside the content folder: {0}</value></data>
+  <data name="Discovery_AmbiguousFile" xml:space="preserve"><value>Skipped '{0}' because several files have the same priority: {1}</value></data>
+  <data name="SaveLog_EntryIndex" xml:space="preserve"><value>Invalid save entry index: {0}.</value></data>
+  <data name="Language_InvalidPreference" xml:space="preserve"><value>The language setting in language.json is missing or unsupported.</value></data>
+  <data name="Resource_FileInUsePath" xml:space="preserve"><value>The file '{0}' is in use.</value></data>
 </root>

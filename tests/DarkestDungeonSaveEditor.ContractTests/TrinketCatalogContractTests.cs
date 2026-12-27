@@ -141,13 +141,15 @@ internal static partial class ContractSuite
         };
         var conflictingCapacityCatalog = TrinketStorageCatalog.Load(conflictingCapacityContent);
         var conflictingRaidCapacityCatalog = RaidInventoryStorageCatalog.Load(conflictingCapacityContent);
+        const string configName = "shared.inventory.system_configs.darkest";
+        var conflict = EditorText.Format("Discovery_AmbiguousFile", "inventory/" + configName,
+            $"local:capacity-conflict-a:{Path.Combine(conflictingCapacityInventoryRootA, configName)} | " +
+            $"local:capacity-conflict-b:{Path.Combine(conflictingCapacityInventoryRootB, configName)}");
         Assert(
             conflictingCapacityCatalog.Storage is null &&
             conflictingRaidCapacityCatalog.Storage is null &&
-            conflictingCapacityCatalog.Issues.Any(issue =>
-                issue.Contains("multiple providers", StringComparison.Ordinal)) &&
-            conflictingRaidCapacityCatalog.Issues.Any(issue =>
-                issue.Contains("multiple providers", StringComparison.Ordinal)),
+            conflictingCapacityCatalog.Issues.Contains(conflict, StringComparer.OrdinalIgnoreCase) &&
+            conflictingRaidCapacityCatalog.Issues.Contains(conflict, StringComparer.OrdinalIgnoreCase),
             "Same-priority town-storage or raid-capacity providers for one virtual path must fail closed instead of falling back to a lower-priority value.");
         var ordinary = activeCatalog.Trinkets.Single(item => item.Id == "focus_ring");
         var unlimited = activeCatalog.Trinkets.Single(item => item.Id == "unlimited_probe");

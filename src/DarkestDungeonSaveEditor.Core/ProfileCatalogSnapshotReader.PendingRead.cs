@@ -26,6 +26,8 @@ public sealed partial class ProfileCatalogSnapshotReader
         private ProfileCatalogSnapshotReader Owner => _owner ?? throw new ObjectDisposedException(nameof(PendingRead));
         private Inspection Check => _inspection ?? throw new InvalidOperationException();
         public QuantityItemSaveContext Scene => Check.Scene;
+        public IReadOnlyList<string>? CachedQuantityIssues =>
+            Check.ContentChanged ? null : Owner._quantityItems.CachedIssues(Scene);
 
         public async Task<ProfileCatalogState> InspectAsync(CatalogBuild build, bool refreshContent, CancellationToken token)
         {

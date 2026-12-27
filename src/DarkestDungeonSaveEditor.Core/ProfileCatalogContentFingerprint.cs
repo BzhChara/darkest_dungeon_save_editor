@@ -56,13 +56,13 @@ public static class ProfileCatalogContentFingerprint
                 {
                     if (state.IsExceptional) return;
                     cancellationToken.ThrowIfCancellationRequested();
-                    var digest = manifest is not null && path == manifestPath ? manifest.Sha256 : HashFile(path);
+                    var digest = manifest is not null && path == manifestPath ? manifest.Sha256 : HashFile(path) ?? "missing";
                     lines.Add($"{Path.GetFullPath(path)}|{digest}");
                 }
                 if (state.IsExceptional) return;
                 cancellationToken.ThrowIfCancellationRequested();
                 // Empty physical directories and virtual directories are also skin slots.
-                foreach (var path in HeroSkinDirectoryDiscovery.Enumerate(source, prefixes, issues, manifest))
+                foreach (var path in HeroSkinDirectoryDiscovery.Enumerate(source, prefixes, issues, manifest, forFingerprint: true))
                     lines.Add($"Hero skin directory: {Path.GetFullPath(path)}");
                 parts[index] = (lines, issues);
             });
@@ -83,15 +83,24 @@ public static class ProfileCatalogContentFingerprint
             foreach (var line in part.Lines) Add(line);
         }
         foreach (var issue in parts.SelectMany(part => part.Issues)
-                     .Select(CatalogIssueCode.DiscoveryMessage).Distinct().Order(StringComparer.Ordinal)) Add(issue);
+                     .Select(CatalogIssueCode.DiscoveryKey).Distinct().Order(StringComparer.Ordinal)) Add(issue);
         cancellationToken.ThrowIfCancellationRequested();
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    private static string HashFile(string path)
+    // Both resource and save checks know the path here. IOException alone does
+    // not expose it separately from the operating system's translated message.
+    internal static string? HashFile(string path)
     {
-        if (!File.Exists(path)) return "missing";
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        catch (IOException error) when (error.HResult == EditorText.SharingViolation)
+        {
+            throw new IOException(EditorText.Format("Resource_FileInUsePath", path), error);
+        }
     }
 }

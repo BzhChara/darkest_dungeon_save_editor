@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             CrashDiagnostics.RecordException("Initial quirks: selection dialog", ex);
-            AppendStatusSafely(EditorText.Format("MainWindow_CatalogInteraction_004", ex.Message), "Initial quirks: failure status", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("MainWindow_CatalogInteraction_004", EditorText.StatusError(ex)), "Initial quirks: failure status", DiagnosticLogLevel.Error);
         }
     }
 

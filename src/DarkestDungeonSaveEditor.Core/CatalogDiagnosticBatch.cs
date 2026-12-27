@@ -7,7 +7,7 @@ public sealed class CatalogDiagnosticBatch
     private readonly List<(string Module, IReadOnlyList<string> Issues)> _inputs = [];
     private bool _drained;
 
-    public void Add(string module, IReadOnlyList<string> issues)
+    public void Add(string module, IReadOnlyList<string> issues, IReadOnlyList<string>? cachedIssues = null)
     {
         lock (_gate)
         {
@@ -15,7 +15,12 @@ public sealed class CatalogDiagnosticBatch
             {
                 throw new InvalidOperationException("A completed diagnostic batch cannot accept another catalog.");
             }
-            _inputs.Add((module, issues.ToArray()));
+            // Cached explanations were logged when their catalog was loaded. They
+            // may be in a different language from the current operation.
+            var added = cachedIssues is { Count: > 0 }
+                ? issues.Except(cachedIssues, StringComparer.Ordinal).ToArray()
+                : issues.ToArray();
+            _inputs.Add((module, added));
         }
     }
 
@@ -26,10 +31,11 @@ public sealed class CatalogDiagnosticBatch
         return result;
     }
 
-    public async Task<T> CaptureAsync<T>(string module, Func<Task<T>> load, Func<T, IReadOnlyList<string>> getIssues)
+    public async Task<T> CaptureAsync<T>(string module, Func<Task<T>> load, Func<T, IReadOnlyList<string>> getIssues,
+        IReadOnlyList<string>? cachedIssues = null)
     {
         var result = await load().ConfigureAwait(false);
-        Add(module, getIssues(result));
+        Add(module, getIssues(result), cachedIssues);
         return result;
     }
 

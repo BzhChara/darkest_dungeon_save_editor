@@ -509,7 +509,7 @@ public static class ActiveContentResolver
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
             {
-                issues.Add(EditorText.Format("ActiveContentResolver_LocalProjectReadFailed", projectPath, ex.Message));
+                issues.Add(EditorText.Format("ActiveContentResolver_LocalProjectReadFailed", projectPath, EditorText.ReadError(ex)));
             }
         }
 

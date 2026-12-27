@@ -7,11 +7,13 @@ namespace DarkestDungeonSaveEditor.Core;
 internal static class HeroSkinDirectoryDiscovery
 {
     internal static IReadOnlyList<string> Enumerate(ActiveContentSource source,
-        IReadOnlyList<string> prefixes, List<string> issues, ParsedModManifest? snapshot = null)
+        IReadOnlyList<string> prefixes, List<string> issues, ParsedModManifest? snapshot = null, bool forFingerprint = false)
     {
         if (!Directory.Exists(source.Directory))
         {
-            issues.Add($"Hero skin source directory not found: {source.Directory}");
+            issues.Add(forFingerprint
+                ? $"Hero skin source directory not found: {source.Directory}"
+                : EditorText.Format("HeroLog_SkinDirectory", source.Directory));
             return [];
         }
 

@@ -8,8 +8,8 @@ public static partial class CatalogLogDiagnostics
     public static IReadOnlyList<DiagnosticLogEntry> Summarize(
         IEnumerable<(string Module, IReadOnlyList<string> Issues)> inputs)
     {
-        var batches = inputs.Select(input => (input.Module, Issues: input.Issues.Select(CatalogIssueCode.DiscoveryMessage).ToArray())).ToArray();
-        var missingPaths = batches.SelectMany(input => input.Issues).Select(ReadMissingFilePath)
+        var batches = inputs.ToArray();
+        var missingPaths = batches.SelectMany(input => input.Issues).Select(CatalogIssueCode.MissingFilePath)
             .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var groups = new Dictionary<string, LogGroup>(StringComparer.Ordinal);
         var dependencies = new Dictionary<Dependency, HashSet<string>>();
@@ -25,7 +25,7 @@ public static partial class CatalogLogDiagnostics
                     continue;
                 }
                 if (AddEncounterSlotNotice(raw, module, groups)) continue;
-                var parsed = DescribeFileAccess(raw, missingPaths) ?? Describe(raw);
+                var parsed = DescribeFileAccess(raw, missingPaths) ?? Describe(CatalogIssueCode.DiscoveryMessage(raw));
                 if (!groups.TryGetValue(parsed.Key, out var group))
                 {
                     group = new LogGroup(parsed.Level, parsed.Message)

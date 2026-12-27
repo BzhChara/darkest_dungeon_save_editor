@@ -52,7 +52,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             CrashDiagnostics.RecordException("QuestBoard: " + (committed ? "post-commit UI" : "edit"), error);
-            AppendStatusSafely(EditorText.Format("QuestBoard_EditFailed", error.Message), "QuestBoard: failed edit", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("QuestBoard_EditFailed", EditorText.StatusError(error)), "QuestBoard: failed edit", DiagnosticLogLevel.Error);
             ThemedDialog.ShowMessage(this, error.Message + (backupDirectory is null ? string.Empty :
                 Environment.NewLine + EditorText.Format("QuestBoard_Backup", backupDirectory)),
                 EditorText.Get("QuestBoard_WindowTitle"), ThemedDialogKind.Error);

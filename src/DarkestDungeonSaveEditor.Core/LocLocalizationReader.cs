@@ -24,7 +24,7 @@ internal static class LocLocalizationReader
         if (bytes.Length == 0) return CompiledLocalizationTable.Empty(path);
         if (bytes.Length < HashRecordOffset)
         {
-            throw new InvalidDataException($"LOC '{path}' is too short for its fixed header and bucket table.");
+            throw new InvalidDataException(EditorText.Format("Localization_Short", "LOC", path));
         }
 
         var valueTableOffset = ReadOffset(bytes, 0, path);
@@ -32,13 +32,13 @@ internal static class LocLocalizationReader
         if (valueTableOffset < HashRecordOffset || valueTableOffset > stringDataOffset ||
             stringDataOffset > bytes.Length)
         {
-            throw new InvalidDataException($"LOC '{path}' has invalid table offsets {valueTableOffset}, {stringDataOffset}.");
+            throw new InvalidDataException(EditorText.Format("Localization_LocOffsets", path, valueTableOffset, stringDataOffset));
         }
 
         if ((valueTableOffset - HashRecordOffset) % RecordSize != 0 ||
             (stringDataOffset - valueTableOffset) % RecordSize != 0)
         {
-            throw new InvalidDataException($"LOC '{path}' has misaligned table lengths.");
+            throw new InvalidDataException(EditorText.Format("Localization_Alignment", "LOC", path));
         }
 
         var valueCount = (stringDataOffset - valueTableOffset) / RecordSize;
@@ -65,12 +65,12 @@ internal static class LocLocalizationReader
             var first = ReadUInt32(bytes, offset + 8);
             if ((ulong)first + count > (ulong)valueCount)
             {
-                throw new InvalidDataException($"LOC '{path}' value range {first}+{count} is outside the value table.");
+                throw new InvalidDataException(EditorText.Format("Localization_Range", "LOC", path, first, count));
             }
 
             if (!groups.TryAdd(hash, new CompiledValueGroup((int)first, (int)count)) && hash != 0)
             {
-                throw new InvalidDataException($"LOC '{path}' contains duplicate hash records for 0x{hash:X8}.");
+                throw new InvalidDataException(EditorText.Format("Localization_DuplicateHash", "LOC", path, hash));
             }
         }
 
@@ -82,7 +82,7 @@ internal static class LocLocalizationReader
         var value = ReadUInt32(bytes, offset);
         if (value > int.MaxValue)
         {
-            throw new InvalidDataException($"LOC '{path}' table offset is too large: {value}.");
+            throw new InvalidDataException(EditorText.Format("Localization_LocOffset", path, value));
         }
 
         return (int)value;

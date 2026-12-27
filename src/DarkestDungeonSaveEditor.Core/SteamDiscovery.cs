@@ -70,7 +70,7 @@ public static partial class SteamDiscovery
             }
             catch (Exception ex)
             {
-                issues.Add(EditorText.Format("SteamDiscovery_LibrariesReadFailed", vdfPath, ex.Message));
+                issues.Add(EditorText.Format("SteamDiscovery_LibrariesReadFailed", vdfPath, EditorText.ReadError(ex)));
             }
         }
 
@@ -136,7 +136,7 @@ public static partial class SteamDiscovery
             }
             catch (Exception ex)
             {
-                issues.Add(EditorText.Format("SteamDiscovery_UserDataReadFailed", userdata, ex.Message));
+                issues.Add(EditorText.Format("SteamDiscovery_UserDataReadFailed", userdata, EditorText.ReadError(ex)));
             }
         }
 

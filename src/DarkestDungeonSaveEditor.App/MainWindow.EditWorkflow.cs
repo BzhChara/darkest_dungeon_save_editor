@@ -212,7 +212,7 @@ public partial class MainWindow : Window
         {
             CrashDiagnostics.RecordException("Save edit: preview", ex,
                 EditorText.Format("MainWindow_EditWorkflow_042", ProfileDirectoryTextBox.Text.Trim(), CatalogTabs.SelectedIndex));
-            AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_043", ex.Message), "Save edit: preview failure status", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("MainWindow_EditWorkflow_043", EditorText.StatusError(ex)), "Save edit: preview failure status", DiagnosticLogLevel.Error);
         }
     }
 
@@ -414,7 +414,7 @@ public partial class MainWindow : Window
         {
             var failureLabel = committed ? EditorText.Get("MainWindow_EditWorkflow_064") : EditorText.Get("MainWindow_EditWorkflow_065");
             CrashDiagnostics.RecordException("Save edit: " + (committed ? "post-commit UI" : "commit"), ex, operationDetails);
-            AppendStatusSafely(EditorText.Format("MainWindow_WriteError", failureLabel, ex.Message, operationDetails),
+            AppendStatusSafely(EditorText.Format("MainWindow_WriteError", failureLabel, EditorText.StatusError(ex), operationDetails),
                 "Save edit: failure diagnostics", DiagnosticLogLevel.Error);
             ThemedDialog.ShowMessage(this, ex.Message, failureLabel, ThemedDialogKind.Error);
             return null;

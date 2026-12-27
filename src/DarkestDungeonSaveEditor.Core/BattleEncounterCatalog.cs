@@ -170,7 +170,7 @@ public static partial class BattleEncounterCatalog
             .ToDictionary(
                 group => group.Key,
                 group => fileOrderIssue is not null
-                    ? EditorText.Format("BattleEncounterCatalog_005", fileOrderIssue)
+                    ? EditorText.Format("BattleEncounterCatalog_005", CatalogIssueCode.DiscoveryMessage(fileOrderIssue))
                     : unparsedTypes.Contains(group.Key)
                     ? EditorText.Get("BattleEncounterCatalog_006")
                     : HasProvenFileOrder(group.ToArray(), out var reason) &&

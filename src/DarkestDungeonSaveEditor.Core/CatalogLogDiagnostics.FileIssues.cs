@@ -57,42 +57,25 @@ public static partial class CatalogLogDiagnostics
             ? $"{start.Line}/{start.Record}" : $"{start.Line}/{start.Record}–{end.Line}/{end.Record}";
     }
 
-    private static string? ReadMissingFilePath(string raw)
-    {
-        foreach (var marker in new[] { " listed by Mod is missing: ", " listed by active Mod is missing: " })
-        {
-            var index = raw.IndexOf(marker, StringComparison.Ordinal);
-            if (index > 0 && index + marker.Length < raw.Length) return raw[(index + marker.Length)..];
-        }
-        return null;
-    }
-
     private static (string Key, DiagnosticLogLevel Level, string Message, string? Evidence)? DescribeFileAccess(
         string raw, IReadOnlySet<string> missingPaths)
     {
-        var path = ReadMissingFilePath(raw);
+        var path = CatalogIssueCode.MissingFilePath(raw);
+        string? evidence = null;
         if (path is null)
         {
-            const string quantityPrefix = "Failed to read quantity-item reference file '";
-            const string monsterPrefix = "Monster definition could not be read for boss classification: ";
-            if (raw.StartsWith(quantityPrefix, StringComparison.Ordinal))
-            {
-                var end = raw.IndexOf("': ", quantityPrefix.Length, StringComparison.Ordinal);
-                if (end > quantityPrefix.Length) path = raw[quantityPrefix.Length..end];
-            }
-            else if (raw.StartsWith(monsterPrefix, StringComparison.Ordinal))
-            {
-                // Match a reported missing path, not parentheses inside its filename.
-                path = missingPaths.OrderByDescending(candidate => candidate.Length).FirstOrDefault(candidate =>
-                    raw.AsSpan(monsterPrefix.Length).StartsWith(candidate + " (", StringComparison.OrdinalIgnoreCase));
-            }
-            if (path is null || !missingPaths.Contains(path)) return null;
+            const string prefix = CatalogIssueCode.FileReadFailure;
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            var end = raw.IndexOf('\t', prefix.Length);
+            if (end <= prefix.Length || end == raw.Length - 1) return null;
+            path = raw[prefix.Length..end];
+            evidence = Clean(raw[(end + 1)..]);
+            if (!missingPaths.Contains(path)) return (raw, DiagnosticLogLevel.Warning, evidence, null);
         }
 
         // Only an explicit missing-file report joins dependent read failures.
         // Keep every original reason/module; unrelated read errors stay separate.
         return ("missing-file\0" + path.ToUpperInvariant(), DiagnosticLogLevel.Warning,
-            EditorText.Format("CatalogLogDiagnostics_FileIssues_004", Clean(path)) +
-            EditorText.Get("CatalogLogDiagnostics_FileIssues_005"), Clean(raw));
+            EditorText.Format("CatalogLogDiagnostics_FileIssues_004", Clean(path)), evidence);
     }
 }

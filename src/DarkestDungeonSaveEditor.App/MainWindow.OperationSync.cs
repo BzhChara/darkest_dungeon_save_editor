@@ -114,7 +114,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             if (generation == _catalogGeneration)
-                AppendStatusSafely(error.Message, "Profile operation check", DiagnosticLogLevel.Warning);
+                AppendStatusSafely(EditorText.StatusError(error), "Profile operation check", DiagnosticLogLevel.Warning);
             return false;
         }
         finally

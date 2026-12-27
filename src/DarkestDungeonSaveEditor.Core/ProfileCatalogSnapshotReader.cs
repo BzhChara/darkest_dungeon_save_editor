@@ -234,12 +234,8 @@ public sealed partial class ProfileCatalogSnapshotReader
         return new Inspection(state, scene, checkContent, contentChanged, board);
     }
 
-    private static string? ReadHash(string path)
-    {
-        if (!File.Exists(path)) return null;
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-    }
+    private static string? ReadHash(string path) =>
+        ProfileCatalogContentFingerprint.HashFile(path)?.ToLowerInvariant();
 
     public static IReadOnlyDictionary<string, string?> CaptureHashes(SaveProfile profile) =>
         CaptureHashes(profile.ProfileDirectory, profile.RaidSaveRelativeDirectory);
@@ -258,9 +254,8 @@ public sealed partial class ProfileCatalogSnapshotReader
             if (other.RelativeDirectory.Equals(result["raid_save"], StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var path in new[] { other.MapPath, other.RaidPath })
             {
-                using var input = File.Exists(path) ? File.OpenRead(path) : null;
                 retained.Add(Path.GetRelativePath(profileDirectory, path) + "|" +
-                    (input is null ? "missing" : Convert.ToHexString(SHA256.HashData(input))));
+                    (ProfileCatalogContentFingerprint.HashFile(path) ?? "missing"));
             }
         }
         if (retained.Count != 0) result["retained_raids"] = string.Join('|', retained);

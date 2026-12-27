@@ -19,11 +19,11 @@ public static class EditorLanguageSettings
             using var stream = File.OpenRead(path);
             var settings = JsonSerializer.Deserialize<Settings>(stream);
             if (IsSupported(settings?.Language)) return settings!.Language;
-            error = "Unsupported or missing language preference.";
+            error = EditorText.Get("Language_InvalidPreference");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            error = ex.Message;
+            error = ex is JsonException { LineNumber: null } ? EditorText.Get("Language_InvalidPreference") : EditorText.ReadError(ex);
         }
         return "system";
     }

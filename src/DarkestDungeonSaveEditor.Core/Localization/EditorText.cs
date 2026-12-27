@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Resources;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace DarkestDungeonSaveEditor.Core;
 
@@ -19,22 +22,37 @@ public static class EditorText
 
     public static string Get(string key) => Get(key, Culture);
 
-    private const int SharingViolation = unchecked((int)0x80070020);
+    internal const int SharingViolation = unchecked((int)0x80070020);
 
     // JsonElement.GetString decodes lazily and reports invalid UTF-8 or unpaired escapes
     // as InvalidOperationException even after the document has parsed successfully.
     internal static string JsonReadError(Exception error) =>
         error is InvalidOperationException ? Get("Resource_InvalidJsonText") : ReadError(error);
 
-    // Callers supply the file path. JSON parser positions start at zero.
+    // Only collapse path errors when the caller already supplies the file name.
     internal static string ReadError(Exception error) => error switch
     {
-        JsonException { LineNumber: long line, BytePositionInLine: long offset } =>
-            Format("Resource_JsonPosition", line + 1, offset + 1),
         FileNotFoundException => Get("Resource_FileMissing"),
         DirectoryNotFoundException => Get("Resource_DirectoryMissing"),
         UnauthorizedAccessException => Get("Resource_AccessDenied"),
         IOException { HResult: SharingViolation } => Get("Resource_FileInUse"),
+        _ => DescribeError(error)
+    };
+
+    // Status messages can carry their own localized field, path and instructions.
+    // JSON counts from zero, XML from one.
+    public static string StatusError(Exception error) => error is JsonException { InnerException: JsonException }
+        ? error.Message // ReadResourceFile already includes the file path and formatted position.
+        : DescribeError(error);
+
+    private static string DescribeError(Exception error) => error switch
+    {
+        JsonException { LineNumber: long line, BytePositionInLine: long offset } =>
+            Format("Resource_JsonPosition", line + 1, offset + 1),
+        XmlException { LineNumber: > 0 } xml => Format("Resource_XmlPosition", xml.LineNumber, xml.LinePosition),
+        XmlException => Get("Resource_InvalidXml"),
+        DecoderFallbackException or EncoderFallbackException => Get("Resource_Encoding"),
+        RegexMatchTimeoutException => Get("Resource_PatternTimeout"),
         _ => error.Message
     };
 

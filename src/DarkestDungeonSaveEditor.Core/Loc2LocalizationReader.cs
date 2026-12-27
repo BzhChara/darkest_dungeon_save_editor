@@ -57,20 +57,19 @@ internal static class Loc2LocalizationReader
         if (bytes.Length < HashRecordOffset)
         {
             throw new InvalidDataException(
-                $"LOC2 '{path}' is too short for its fixed header and bucket table.");
+                EditorText.Format("Localization_Short", "LOC2", path));
         }
 
-        var groupTableOffset = ReadOffset(bytes, 0, path, "group table");
-        var valueTableOffset = ReadOffset(bytes, 4, path, "value table");
-        var stringDataOffset = ReadOffset(bytes, 8, path, "string data");
+        var groupTableOffset = ReadOffset(bytes, 0, path, "Localization_GroupTable");
+        var valueTableOffset = ReadOffset(bytes, 4, path, "Localization_ValueTable");
+        var stringDataOffset = ReadOffset(bytes, 8, path, "Localization_Data");
         if (groupTableOffset < HashRecordOffset ||
             groupTableOffset > valueTableOffset ||
             valueTableOffset > stringDataOffset ||
             stringDataOffset > bytes.Length)
         {
             throw new InvalidDataException(
-                $"LOC2 '{path}' has invalid table offsets " +
-                $"{groupTableOffset}, {valueTableOffset}, {stringDataOffset} for length {bytes.Length}.");
+                EditorText.Format("Localization_Loc2Offsets", path, groupTableOffset, valueTableOffset, stringDataOffset, bytes.Length));
         }
 
         var hashBytes = groupTableOffset - HashRecordOffset;
@@ -80,7 +79,7 @@ internal static class Loc2LocalizationReader
             groupBytes % GroupRecordSize != 0 ||
             valueBytes % ValueRecordSize != 0)
         {
-            throw new InvalidDataException($"LOC2 '{path}' has misaligned table lengths.");
+            throw new InvalidDataException(EditorText.Format("Localization_Alignment", "LOC2", path));
         }
 
         var hashRecordCount = hashBytes / HashRecordSize;
@@ -88,7 +87,7 @@ internal static class Loc2LocalizationReader
         if (hashRecordCount != groupRecordCount)
         {
             throw new InvalidDataException(
-                $"LOC2 '{path}' has {hashRecordCount} hash records but {groupRecordCount} value groups.");
+                EditorText.Format("Localization_Counts", path, hashRecordCount, groupRecordCount));
         }
 
         return new Loc2Layout(
@@ -114,7 +113,7 @@ internal static class Loc2LocalizationReader
             if ((ulong)firstValueIndex + valueCount > (ulong)layout.ValueRecordCount)
             {
                 throw new InvalidDataException(
-                    $"LOC2 '{path}' value range {firstValueIndex}+{valueCount} is outside the value table.");
+                    EditorText.Format("Localization_Range", "LOC2", path, firstValueIndex, valueCount));
             }
 
             groups[groupIndex] = new CompiledValueGroup((int)firstValueIndex, (int)valueCount);
@@ -129,13 +128,13 @@ internal static class Loc2LocalizationReader
             if (groupIndex >= layout.GroupRecordCount)
             {
                 throw new InvalidDataException(
-                    $"LOC2 '{path}' hash group {groupIndex} is outside the group table.");
+                    EditorText.Format("Localization_Group", path, groupIndex));
             }
 
             if (!groupByHash.TryAdd(hash, groups[groupIndex]) && hash != 0)
             {
                 throw new InvalidDataException(
-                    $"LOC2 '{path}' contains duplicate hash records for 0x{hash:X8}.");
+                    EditorText.Format("Localization_DuplicateHash", "LOC2", path, hash));
             }
         }
 
@@ -161,7 +160,7 @@ internal static class Loc2LocalizationReader
                 if (remaining.Length < compiledColourTagLength)
                 {
                     throw new InvalidDataException(
-                        $"{format} '{path}' string {valueIndex} has a truncated compiled colour tag.");
+                        EditorText.Format("Localization_Tag", format, path, valueIndex));
                 }
 
                 index += compiledColourTagLength;
@@ -181,12 +180,12 @@ internal static class Loc2LocalizationReader
         return StrictUtf8.GetString(filtered.ToArray());
     }
 
-    private static int ReadOffset(byte[] bytes, int offset, string path, string label)
+    private static int ReadOffset(byte[] bytes, int offset, string path, string labelKey)
     {
         var value = ReadUInt32(bytes, offset);
         if (value > int.MaxValue)
         {
-            throw new InvalidDataException($"LOC2 '{path}' {label} offset is too large: {value}.");
+            throw new InvalidDataException(EditorText.Format("Localization_Loc2Offset", path, EditorText.Get(labelKey), value));
         }
 
         return (int)value;
@@ -196,7 +195,7 @@ internal static class Loc2LocalizationReader
     {
         if (offset < 0 || offset > bytes.Length - sizeof(uint))
         {
-            throw new InvalidDataException($"LOC2 read at offset {offset} is outside the file.");
+            throw new InvalidDataException(EditorText.Format("Localization_ReadOffset", offset));
         }
 
         return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, sizeof(uint)));

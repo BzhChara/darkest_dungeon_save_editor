@@ -56,7 +56,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             CrashDiagnostics.RecordException("Discover: handled exception", ex);
-            AppendStatusSafely(EditorText.Format("MainWindow_Discovery_008", ex.Message), "Discover: failure status", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("MainWindow_Discovery_008", EditorText.StatusError(ex)), "Discover: failure status", DiagnosticLogLevel.Error);
         }
     }
 

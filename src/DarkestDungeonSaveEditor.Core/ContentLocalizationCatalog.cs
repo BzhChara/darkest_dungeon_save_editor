@@ -182,7 +182,7 @@ internal sealed class ContentLocalizationCatalog
                                             DecoderFallbackException or OverflowException)
             {
                 readBlocked |= ex is UnauthorizedAccessException or (IOException and not FileNotFoundException and not DirectoryNotFoundException);
-                readFailures.Add((file, ex.Message));
+                readFailures.Add((file, EditorText.ReadError(ex)));
             }
         }
 

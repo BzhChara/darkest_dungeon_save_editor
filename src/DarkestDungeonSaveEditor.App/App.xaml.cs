@@ -121,10 +121,11 @@ internal static class CrashDiagnostics
         WriteEntry(source, exception, details, DiagnosticLogLevel.Error);
     }
 
-    public static void RecordStatus(string message, DiagnosticLogLevel level = DiagnosticLogLevel.Information)
+    public static void RecordStatus(string message, DiagnosticLogLevel level = DiagnosticLogLevel.Information,
+        Exception? exception = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        WriteEntry("Status", null, message, level);
+        WriteEntry("Status", exception, message, level);
     }
 
     public static void RecordCatalogDiagnostics(CatalogDiagnosticBatch batch)

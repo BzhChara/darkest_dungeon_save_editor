@@ -296,7 +296,7 @@ internal sealed partial class TownEventInitializer
     {
         var issues = new List<string>();
         return InventorySystemConfigCatalog.ReadCapacity(content.Sources, type, issues)
-            ?? throw new InvalidDataException(EditorText.Format(errorKey, string.Join(" ", issues)));
+            ?? throw new InvalidDataException(EditorText.Format(errorKey, string.Join(" ", issues.Select(CatalogIssueCode.DiscoveryMessage))));
     }
 
     private void AddCompletionReward(JsonObject items, JsonObject item, Dictionary<(string Type, string Id), long> omitted)

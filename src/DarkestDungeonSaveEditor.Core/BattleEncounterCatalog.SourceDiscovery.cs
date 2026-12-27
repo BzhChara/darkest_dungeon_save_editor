@@ -194,7 +194,8 @@ public static partial class BattleEncounterCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            issues.Add($"Monster definition could not be read for boss classification: {path} ({ex.Message})");
+            issues.Add(CatalogIssueCode.FileReadIssue(path,
+                EditorText.Format("Encounter_BossRead", path, EditorText.ReadError(ex))));
             return (null, false);
         }
     }

@@ -37,7 +37,7 @@ internal static class ContentFileDiscovery
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
             {
-                resolution.Fail($"Ignored {label} manifest path outside its Mod directory: {entry.RawLine.Trim()}");
+                resolution.Fail(CatalogIssueCode.OutsideManifest + label + "\t" + entry.RawLine.Trim());
                 continue;
             }
             yield return (path, relative);
@@ -122,7 +122,7 @@ internal static class ContentFileDiscovery
     {
         if (!Directory.Exists(source.Directory))
         {
-            resolution.Fail(CatalogIssueCode.MissingContent + $"{label} content source is missing: {source.Directory}");
+            resolution.Fail(CatalogIssueCode.MissingContent + label + "\t" + source.Directory);
             return [];
         }
         var isMod = source.Kind is "workshop" or "local";

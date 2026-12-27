@@ -23,19 +23,19 @@ internal static class CompiledLocalizationValueReader
             var length = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(recordOffset + 4, 4));
             if ((ulong)offset + length > (ulong)(bytes.Length - stringDataOffset))
             {
-                throw new InvalidDataException($"{format} '{path}' string {index} points outside the string data.");
+                throw new InvalidDataException(EditorText.Format("Localization_StringBounds", format, path, index));
             }
 
             if (length == 0)
             {
-                throw new InvalidDataException($"{format} '{path}' string {index} has no NUL terminator.");
+                throw new InvalidDataException(EditorText.Format("Localization_StringEmpty", format, path, index));
             }
 
             var absoluteOffset = checked(stringDataOffset + (int)offset);
             var byteLength = checked((int)length);
             if (bytes[absoluteOffset + byteLength - 1] != 0)
             {
-                throw new InvalidDataException($"{format} '{path}' string {index} is not NUL-terminated.");
+                throw new InvalidDataException(EditorText.Format("Localization_StringEnd", format, path, index));
             }
 
             // Catch only value decoding failures, never table/index/boundary errors.

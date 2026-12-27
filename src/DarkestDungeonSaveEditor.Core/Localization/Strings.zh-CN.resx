@@ -2539,11 +2539,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_FileIssues_004">
-    <value>Mod 清单列出的文件不存在；文件={0}；</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
-  </data>
-  <data xml:space="preserve" name="CatalogLogDiagnostics_FileIssues_005">
-    <value>相关读取失败合并如下</value>
+    <value>Mod 清单列出的文件不存在：{0}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.FileIssues.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_001">
@@ -2600,11 +2596,11 @@
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_009">
-    <value>本地化文件读取失败；文件={0}；原因={1}；</value>
+    <value>无法读取本地化文件「{0}」。{1}</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_010">
-    <value>可用译文仍保留；随机姓名需读取 XML</value>
+    <value> · 可用译文仍保留，随机姓名需读取 XML。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/CatalogLogDiagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="CatalogLogDiagnostics_011">
@@ -5283,4 +5279,41 @@
   <data name="Trinket_ReadFile" xml:space="preserve"><value>无法读取饰品文件「{0}」。{1}</value></data>
   <data name="Trinket_ListBuffs" xml:space="preserve"><value>无法列出「{0}」中的饰品 Buff 文件。{1}</value></data>
   <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>无法读取物品定义文件「{0}」。{1}</value></data>
+  <data name="ItemUsage_Actors" xml:space="preserve"><value>无法在「{0}」中查找引用物品的英雄和怪物文件。{1}</value></data>
+  <data name="ItemUsage_List" xml:space="preserve"><value>无法在「{0}」中查找引用物品的文件。{1}</value></data>
+  <data name="Resource_XmlPosition" xml:space="preserve"><value>XML 格式或字符编码有误，位置在第 {0} 行第 {1} 列。</value></data>
+  <data name="Resource_InvalidXml" xml:space="preserve"><value>XML 格式或字符编码有误。</value></data>
+  <data name="Localization_Short" xml:space="preserve"><value>{0} 文件「{1}」过短，无法读取完整的文件头和索引桶表。</value></data>
+  <data name="Localization_Alignment" xml:space="preserve"><value>{0} 文件「{1}」的表长度与记录大小不匹配。</value></data>
+  <data name="Localization_Range" xml:space="preserve"><value>{0} 文件「{1}」的值范围 {2}+{3} 超出了值表。</value></data>
+  <data name="Localization_DuplicateHash" xml:space="preserve"><value>{0} 文件「{1}」中有重复的哈希记录 0x{2:X8}。</value></data>
+  <data name="Localization_LocOffsets" xml:space="preserve"><value>LOC 文件「{0}」的偏移量无效（值表 {1}，文本数据 {2}）。</value></data>
+  <data name="Localization_LocOffset" xml:space="preserve"><value>LOC 文件「{0}」的表偏移量过大（{1}）。</value></data>
+  <data name="Localization_Loc2Offsets" xml:space="preserve"><value>LOC2 文件「{0}」的偏移量无效（分组表 {1}，值表 {2}，文本数据 {3}，文件大小 {4}）。</value></data>
+  <data name="Localization_Counts" xml:space="preserve"><value>LOC2 文件「{0}」中有 {1} 条哈希记录和 {2} 个值组，数量不一致。</value></data>
+  <data name="Localization_Group" xml:space="preserve"><value>LOC2 文件「{0}」的哈希组索引 {1} 超出了分组表。</value></data>
+  <data name="Localization_Tag" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本含有不完整的颜色标签。</value></data>
+  <data name="Localization_ReadOffset" xml:space="preserve"><value>读取 LOC2 时偏移量 {0} 超出了文件范围。</value></data>
+  <data name="Localization_GroupTable" xml:space="preserve"><value>分组表</value></data>
+  <data name="Localization_ValueTable" xml:space="preserve"><value>值表</value></data>
+  <data name="Localization_Data" xml:space="preserve"><value>文本数据</value></data>
+  <data name="Localization_Loc2Offset" xml:space="preserve"><value>LOC2 文件「{0}」的{1}偏移量过大（{2}）。</value></data>
+  <data name="Localization_StringBounds" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本指向的位置超出了文本数据范围。</value></data>
+  <data name="Localization_StringEmpty" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本缺少 NUL 结束符。</value></data>
+  <data name="Localization_StringEnd" xml:space="preserve"><value>{0} 文件「{1}」中索引为 {2} 的文本未以 NUL 结尾。</value></data>
+  <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>找不到英雄皮肤目录「{0}」。</value></data>
+  <data name="Save_MissingObject" xml:space="preserve"><value>存档缺少必要的对象「{0}」。</value></data>
+  <data name="Save_ExpectedObject" xml:space="preserve"><value>「{0}」的 JSON 根节点应为对象。</value></data>
+  <data name="ItemUsage_FileRead" xml:space="preserve"><value>无法读取物品引用文件「{0}」。{1}</value></data>
+  <data name="Encounter_BossRead" xml:space="preserve"><value>无法读取怪物定义文件「{0}」，无法判断是否为首领。{1}</value></data>
+  <data name="Resource_PatternTimeout" xml:space="preserve"><value>文本匹配超时。</value></data>
+  <data name="Resource_Encoding" xml:space="preserve"><value>文本编码与预期不符。</value></data>
+  <data name="Discovery_OutsideManifest" xml:space="preserve"><value>Mod 清单中的路径超出了该 Mod 的目录范围，已跳过此项：{0}</value></data>
+  <data name="Discovery_AmbiguousRequest" xml:space="preserve"><value>多个来源的优先级相同，无法确定「{0}」的生效文件，已跳过。</value></data>
+  <data name="Discovery_MissingSource" xml:space="preserve"><value>找不到资源目录「{0}」。</value></data>
+  <data name="Discovery_OutsideSource" xml:space="preserve"><value>路径超出了资源目录范围，已跳过「{0}」。</value></data>
+  <data name="Discovery_AmbiguousFile" xml:space="preserve"><value>多个文件的优先级相同，无法确定「{0}」的生效文件，已跳过。相关文件：{1}</value></data>
+  <data name="SaveLog_EntryIndex" xml:space="preserve"><value>存档中的记录编号「{0}」无效。</value></data>
+  <data name="Language_InvalidPreference" xml:space="preserve"><value>language.json 中缺少语言选项，或所选语言不受支持。</value></data>
+  <data name="Resource_FileInUsePath" xml:space="preserve"><value>文件「{0}」正被占用。</value></data>
 </root>

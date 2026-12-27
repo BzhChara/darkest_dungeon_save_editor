@@ -39,7 +39,7 @@ public static partial class BattleEncounterCatalog
             }
         }
         // Missing files affect the fingerprint, internal diagnostic codes do not.
-        parts.AddRange(issues.Select(CatalogIssueCode.DiscoveryMessage).Order(StringComparer.Ordinal));
+        parts.AddRange(issues.Select(CatalogIssueCode.DiscoveryKey).Order(StringComparer.Ordinal));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts))));
     }
 
@@ -86,7 +86,8 @@ public static partial class BattleEncounterCatalog
             var files = ResolveEffectiveMashFiles(content.Sources, dungeonId, difficulty, issues);
             var fingerprints = files.Select(file => CaptureMashFingerprint(file, issues)).ToArray();
             if (issues.Count > 0)
-                throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_001", dungeonId, difficulty, mashType, issues[0]));
+                throw new InvalidOperationException(EditorText.Format("BattleEncounterCatalog_Maintenance_001",
+                    dungeonId, difficulty, mashType, CatalogIssueCode.DiscoveryMessage(issues[0])));
             var guard = new BattleEncounterTableGuard(dungeonId, difficulty,
                 Path.Combine(content.Profile.ProfileDirectory, "persist.game.json"), content.SourceGameSha256,
                 content.Sources, fingerprints, ComputeTableFingerprint(fingerprints)) { Resolution = content.Resolution };
@@ -134,6 +135,6 @@ public static partial class BattleEncounterCatalog
         // are not evidence that every monster in that source was removed.
         var failure = issues.FirstOrDefault(issue => CatalogIssueCode.Code(issue) != CatalogIssueCode.MissingContent);
         if (failure is not null)
-            throw new IOException(EditorText.Format("BattleEncounterCatalog_Maintenance_005", failure));
+            throw new IOException(EditorText.Format("BattleEncounterCatalog_Maintenance_005", CatalogIssueCode.DiscoveryMessage(failure)));
     }
 }

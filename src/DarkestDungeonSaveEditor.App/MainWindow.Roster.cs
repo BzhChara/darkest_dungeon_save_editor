@@ -34,7 +34,7 @@ public partial class MainWindow
         void Report(Exception error)
         {
             CrashDiagnostics.RecordException("Roster edit", error, command.Action.ToString());
-            AppendStatusSafely(error.Message, "Roster edit", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.StatusError(error), "Roster edit", DiagnosticLogLevel.Error);
             ThemedDialog.ShowMessage(this, error.Message, EditorText.Get("Roster_Confirm"), ThemedDialogKind.Error);
         }
 

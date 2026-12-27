@@ -56,7 +56,7 @@ public sealed partial class ManagedBattleEncounterBridgeService
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
             {
-                issues.Add(EditorText.Format("ManagedBattleEncounterBridgeService_Classification_004", source.DisplayName, error.Message));
+                issues.Add(EditorText.Format("ManagedBattleEncounterBridgeService_Classification_004", source.DisplayName, EditorText.ReadError(error)));
                 var sourcePrefix = Path.GetFullPath(source.Directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 var sourceRows = classifiedRows.Where(row => Path.GetFullPath(row.SourcePath)
                     .StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase)).ToArray();

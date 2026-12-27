@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private string? _maintenanceLocalModDirectory;
     private IReadOnlyDictionary<string, string?>? _catalogFileHashes;
     private string? _lastSyncError;
+    private string? _lastSyncDiagnostic;
     private int _catalogGeneration;
     private int _busyDepth;
     private bool _syncRequested;
@@ -149,7 +150,7 @@ public partial class MainWindow : Window
         _lastMaintenanceMessage = null;
         _catalogSnapshotReader = null;
         _catalogFileHashes = null;
-        _lastSyncError = null;
+        _lastSyncError = _lastSyncDiagnostic = null;
         _syncRequested = false;
         _syncReady = false;
         _syncApplying = false;
@@ -344,7 +345,7 @@ public partial class MainWindow : Window
                     if (firstLoad) CrashDiagnostics.SetStage("LoadCatalog: building content catalogs");
                     var quantityTask = contentChanged || read.Scene != _quantitySaveContext
                         ? diagnosticBatch.CaptureAsync(EditorText.Get("MainWindow_CatalogLoading_010"),
-                            () => read.LoadQuantityItemsAsync(token), catalog => catalog.Issues)
+                            () => read.LoadQuantityItemsAsync(token), catalog => catalog.Issues, read.CachedQuantityIssues)
                         : read.LoadQuantityItemsAsync(token);
                     var boardTask = read.LoadQuestBoardAsync(token);
                     var trinketTask = contentChanged ? Task.Run(() => diagnosticBatch.Capture(EditorText.Get("MainWindow_CatalogLoading_008"),
@@ -376,13 +377,13 @@ public partial class MainWindow : Window
                     await Task.Run(() => read.Validate(token, checkDefinitions, checkBoard, checkMap), token);
                     if (!CanContinue()) continue;
 
-                    var previousQuantities = reader.CurrentSnapshot?.QuantityItems;
+                    var previous = contentChanged ? null : reader.CurrentSnapshot;
                     var snapshot = read.Commit(token);
                     map?.Publish();
                     var sceneChanged = _quantitySaveContext != snapshot.QuantityItems.SaveContext;
                     var itemsChanged = !ReferenceEquals(_allItems, snapshot.QuantityItems.Items);
                     if (!contentChanged && !sceneChanged)
-                        RecordQuantitySaveIssues(previousQuantities, snapshot.QuantityItems, diagnosticBatch);
+                        RecordQuantitySaveIssues(previous?.QuantityItems, snapshot.QuantityItems, diagnosticBatch);
                     _activeContentSnapshot = snapshot.Content;
                     _catalogProfileDirectory = snapshot.Content.Profile.ProfileDirectory;
                     _quantitySaveContext = snapshot.QuantityItems.SaveContext;
@@ -394,9 +395,9 @@ public partial class MainWindow : Window
                         changedFiles.Contains("persist.quest.json") || changedFiles.Contains("persist.progression.json")))
                     {
                         var module = EditorText.Get("QuestBoard_WindowTitle");
-                        diagnosticBatch.Add(module, board.Issues);
+                        diagnosticBatch.Add(module, board.Issues, previous?.QuestBoard?.Issues);
                         if (snapshot.QuestBoardCatalog is { } questCatalog)
-                            diagnosticBatch.Add(module, questCatalog.Issues);
+                            diagnosticBatch.Add(module, questCatalog.Issues, previous?.QuestBoardCatalog?.Issues);
                     }
                     if (trinketTask is not null && heroTask is not null && eventTask is not null)
                     {
@@ -450,7 +451,7 @@ public partial class MainWindow : Window
                         AppendStatus(message);
                     }
                     if (_lastSyncError is not null) AppendStatus(EditorText.Get("MainWindow_ProfileSync_014"));
-                    _lastSyncError = null;
+                    _lastSyncError = _lastSyncDiagnostic = null;
                     LocalizedUi.Set(ProfileSyncStatusTextBlock, TextBlock.TextProperty, () => EditorText.Format("BattleMapView_LiveRefresh_008", snapshot.ReadAtUtc.ToLocalTime()));
                     LocalizedUi.Set(ProfileSyncStatusTextBlock, FrameworkElement.ToolTipProperty, () => EditorText.Get("MainWindow_ProfileSync_015"));
                     UpdateCatalogMode();
@@ -472,10 +473,13 @@ public partial class MainWindow : Window
             if (ObserveGameProcess()) return;
             _syncRequested = false;
             LocalizedUi.Set(ProfileSyncStatusTextBlock, TextBlock.TextProperty, () => EditorText.Get("MainWindow_ProfileSync_016"));
-            ProfileSyncStatusTextBlock.ToolTip = ex.Message;
-            if (_lastSyncError != ex.Message)
-                CrashDiagnostics.RecordStatus(EditorText.Format("MainWindow_ProfileSync_017", ex.Message), DiagnosticLogLevel.Warning);
-            _lastSyncError = ex.Message;
+            var message = EditorText.StatusError(ex);
+            ProfileSyncStatusTextBlock.ToolTip = message;
+            if (_lastSyncDiagnostic != ex.Message || _lastSyncError != message)
+                CrashDiagnostics.RecordStatus(EditorText.Format("MainWindow_ProfileSync_017", message),
+                    DiagnosticLogLevel.Warning, message == ex.Message && ex.InnerException is null ? null : ex);
+            _lastSyncDiagnostic = ex.Message;
+            _lastSyncError = message;
         }
         finally
         {
@@ -510,7 +514,7 @@ public partial class MainWindow : Window
 
     private void ReportMaintenanceError(Exception error)
     {
-        var message = EditorText.Get("MainWindow_ProfileSync_018") + error.Message;
+        var message = EditorText.Get("MainWindow_ProfileSync_018") + EditorText.StatusError(error);
         if (_lastMaintenanceMessage != message) AppendStatus(message);
         _lastMaintenanceMessage = message;
         _maintenanceRetryPending = true;
@@ -519,7 +523,7 @@ public partial class MainWindow : Window
     private void CompleteUnchangedSync(ProfileCatalogState snapshot)
     {
         if (_lastSyncError is not null) AppendStatus(EditorText.Get("MainWindow_ProfileSync_014"));
-        _lastSyncError = null;
+        _lastSyncError = _lastSyncDiagnostic = null;
         var wasReady = _syncReady;
         _syncReady = !_syncInvalidated;
         if (!wasReady && _syncReady)

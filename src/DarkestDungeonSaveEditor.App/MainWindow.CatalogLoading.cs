@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             CrashDiagnostics.RecordException("LoadCatalog handled exception", ex);
-            AppendStatusSafely(EditorText.Format("MainWindow_CatalogLoading_032", ex.Message), "LoadCatalog failure status", DiagnosticLogLevel.Error);
+            AppendStatusSafely(EditorText.Format("MainWindow_CatalogLoading_032", EditorText.StatusError(ex)), "LoadCatalog failure status", DiagnosticLogLevel.Error);
         }
         finally
         {
@@ -170,7 +170,7 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 CrashDiagnostics.RecordException("LoadCatalog cleanup exception", ex);
-                AppendStatusSafely(EditorText.Format("MainWindow_CatalogLoading_033", ex.Message), "LoadCatalog cleanup status", DiagnosticLogLevel.Error);
+                AppendStatusSafely(EditorText.Format("MainWindow_CatalogLoading_033", EditorText.StatusError(ex)), "LoadCatalog cleanup status", DiagnosticLogLevel.Error);
             }
         }
     }

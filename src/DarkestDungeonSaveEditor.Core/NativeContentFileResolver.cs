@@ -159,7 +159,7 @@ internal static class NativeContentFileResolver
             var winner = eligible[^1];
             if (eligible.Length > 1 && comparer.Compare(eligible[^2], winner) == 0)
             {
-                resolution.Fail($"{contentLabel} request '{request}' has multiple providers at the same unverified priority and was ignored.");
+                resolution.Fail(CatalogIssueCode.AmbiguousRequest + contentLabel + "\t" + request);
                 continue;
             }
             // Preserve the requested spelling for actor IDs, even when Windows

@@ -33,16 +33,57 @@ internal static class CatalogIssueCode
     internal static bool IsUnresolvedSource(string code) => code is MissingDlc or InvalidDlcRecord || IsUnresolvedMod(code);
 
     internal const string MissingContent = "[DDSE:MissingContent]";
+    internal const string OutsideManifest = "[DDSE:OutsideManifest]";
+    internal const string AmbiguousRequest = "[DDSE:AmbiguousRequest]";
+    internal const string FileReadFailure = "[DDSE:FileReadFailure]";
+
+    // Group a translated read failure by its exact path, without parsing the message.
+    internal static string FileReadIssue(string path, string message) => FileReadFailure + path + "\t" + message;
+
+    internal static string? MissingFilePath(string issue)
+    {
+        foreach (var marker in new[] { " listed by Mod is missing: ", " listed by active Mod is missing: " })
+        {
+            var index = issue.IndexOf(marker, StringComparison.Ordinal);
+            if (index > 0 && index + marker.Length < issue.Length) return issue[(index + marker.Length)..];
+        }
+        return null;
+    }
+
     internal const string EncounterSourceFailure = "[DDSE:EncounterSourceFailure]";
     internal const string RoomPropSourceFailure = "[DDSE:RoomPropSourceFailure]";
 
-    internal static string DiscoveryMessage(string issue) => Code(issue) switch
+    // Discovery feeds both the user-facing log and existing content fingerprints.
+    // Only the latter need the original, language-independent labels and wording.
+    internal static string DiscoveryMessage(string issue) => DescribeDiscovery(issue, forFingerprint: false);
+    internal static string DiscoveryKey(string issue) => DescribeDiscovery(issue, forFingerprint: true);
+
+    private static string DescribeDiscovery(string issue, bool forFingerprint)
     {
-        MissingContent => issue[MissingContent.Length..],
-        EncounterSourceFailure => issue[EncounterSourceFailure.Length..],
-        RoomPropSourceFailure => issue[RoomPropSourceFailure.Length..],
-        _ => issue
-    };
+        var code = Code(issue);
+        if (code is EncounterSourceFailure or RoomPropSourceFailure) return issue[code.Length..];
+        if (code is not (MissingContent or OutsideManifest or AmbiguousRequest or FileReadFailure)) return issue;
+        var separator = issue.IndexOf('\t', code.Length);
+        if (separator < 0)
+            return !forFingerprint && MissingFilePath(issue) is { } missing
+                ? EditorText.Format("CatalogLogDiagnostics_FileIssues_004", missing)
+                : issue[code.Length..];
+        if (code == FileReadFailure) return issue[(separator + 1)..];
+        var label = issue[code.Length..separator];
+        var path = issue[(separator + 1)..];
+        return code switch
+        {
+            OutsideManifest => forFingerprint
+                ? $"Ignored {label} manifest path outside its Mod directory: {path}"
+                : EditorText.Format("Discovery_OutsideManifest", path),
+            AmbiguousRequest => forFingerprint
+                ? $"{label} request '{path}' has multiple providers at the same unverified priority and was ignored."
+                : EditorText.Format("Discovery_AmbiguousRequest", path),
+            _ => forFingerprint
+                ? $"{label} content source is missing: {path}"
+                : EditorText.Format("Discovery_MissingSource", path)
+        };
+    }
 
     internal const string EncounterSlots = "[DDSE:EncounterSlots]";
     internal const string TrinketBuff = "[DDSE:TrinketBuff]";

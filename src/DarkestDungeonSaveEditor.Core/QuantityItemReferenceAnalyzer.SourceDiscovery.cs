@@ -31,7 +31,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 scanComplete = false;
-                issues.Add($"Failed to enumerate actor item consumers in '{source.Directory}': {ex.Message}");
+                issues.Add(EditorText.Format("ItemUsage_Actors", source.Directory, EditorText.ReadError(ex)));
             }
         }
         // Candidate discovery admits Windows aliases; provider lookup retains
@@ -52,7 +52,7 @@ internal static partial class QuantityItemReferenceAnalyzer
             {
                 scanComplete = false;
                 upgradeFilesComplete = false;
-                questResolution.Fail($"Failed to enumerate quantity-item reference files in '{source.Directory}': {ex.Message}");
+                questResolution.Fail(EditorText.Format("ItemUsage_List", source.Directory, EditorText.ReadError(ex)));
             }
         }
 
@@ -141,7 +141,8 @@ internal static partial class QuantityItemReferenceAnalyzer
                 if (!ReferencePathCanAffectContext(file.MountedPath, context)) continue;
                 issues.Add(file.JsonKind == NativeReferenceJsonKind.TownEvents
                     ? EditorText.Format("TownEvent_ReadFile", file.File.Path, EditorText.ReadError(ex))
-                    : $"Failed to read quantity-item reference file '{file.File.Path}': {ex.Message}");
+                    : CatalogIssueCode.FileReadIssue(file.File.Path,
+                        EditorText.Format("ItemUsage_FileRead", file.File.Path, EditorText.ReadError(ex))));
                 text = null;
             }
             // A failed read still occupies a slot for first-match Loot and event consumers.

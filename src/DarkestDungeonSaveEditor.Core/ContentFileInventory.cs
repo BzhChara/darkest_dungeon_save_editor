@@ -73,7 +73,7 @@ public static partial class ContentFileInventory
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new ContentModFileInventory(sourceId, root, false, false, [], [EditorText.Format("ContentFileInventory_002", ex.Message)]);
+            return new ContentModFileInventory(sourceId, root, false, false, [], [EditorText.Format("ContentFileInventory_002", EditorText.ReadError(ex))]);
         }
 
         var pending = new Stack<string>();
@@ -121,14 +121,14 @@ public static partial class ContentFileInventory
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         treeComplete = false;
-                        issues.Add(EditorText.Format("ContentFileInventory_006", Path.GetRelativePath(root, path), ex.Message));
+                        issues.Add(EditorText.Format("ContentFileInventory_006", Path.GetRelativePath(root, path), EditorText.ReadError(ex)));
                     }
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 treeComplete = false;
-                issues.Add(EditorText.Format("ContentFileInventory_007", Path.GetRelativePath(root, directory), ex.Message));
+                issues.Add(EditorText.Format("ContentFileInventory_007", Path.GetRelativePath(root, directory), EditorText.ReadError(ex)));
             }
         }
 
@@ -213,7 +213,7 @@ public static partial class ContentFileInventory
                     catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or InvalidDataException or RegexMatchTimeoutException)
                     {
                         manifestReadable = false;
-                        issues.Add(EditorText.Format("ContentFileInventory_014", lineNumber, ex.Message));
+                        issues.Add(EditorText.Format("ContentFileInventory_014", lineNumber, EditorText.ReadError(ex)));
                     }
                 }
             }
@@ -232,7 +232,7 @@ public static partial class ContentFileInventory
         {
             hasManifest = true;
             manifestReadable = false;
-            issues.Add(EditorText.Format("ContentFileInventory_016", ex.Message));
+            issues.Add(EditorText.Format("ContentFileInventory_016", EditorText.ReadError(ex)));
         }
 
         var files = new List<ContentInventoryFile>();
