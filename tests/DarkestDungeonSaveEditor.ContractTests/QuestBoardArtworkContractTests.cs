@@ -97,18 +97,45 @@ internal static partial class ContractSuite
         Assert(fallback.QuestBoard!.Quests[1].IconPath == BoardArtRoot + "quest_select_explore_1.png",
             "Deleting a physical plot override must restore the ordinary plot-type image lookup.");
 
-        // This reduced template is display-only and is not present on the saved board.
+        // Supply the picker with a real type and goal, plus an excluded plot with its own image.
+        var goalsPath = WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.types.json", """
+            {"types":[{"id":"explore","goal_lists":[]}],
+             "goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"percentage":0.9}}]}
+            """);
         var pickerDefinition = WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.plot_quests.json", """
         {"plot_quests":[{"id":"art_picker_only","quest":{"type":"explore","dungeon":"crypts",
           "difficulty":1,"length":1,"goal_ids":["explore_all_rooms"]}},
+          {"id":"art_excluded","quest":{"type":"explore","dungeon":"crypts",
+          "difficulty":1,"length":1,"goal_ids":["missing_goal"]}},
           {"id":"plot_tutorial_crypts","quest":{"type":"explore","dungeon":"crypts",
           "difficulty":1,"length":1,"goal_ids":["explore_all_rooms"]}}]}
         """);
         var pickerPath = Path.Combine(f.GameRoot, BoardArtRoot + "quest_select_art_picker_only.png");
+        const string excludedIcon = BoardArtRoot + "quest_select_art_excluded.png";
+        var excludedPath = Path.Combine(f.GameRoot, excludedIcon);
+        WriteBoardTestImage(excludedPath, 48, 48, 32);
         WriteBoardTestImage(pickerPath, 48, 48, 32);
         var pickerBefore = await reader.ReadAsync(refreshContent: true);
-        Assert(pickerBefore.QuestBoardCatalog!.Templates.Any(entry => entry.Quest.Id == "art_picker_only"),
+        var choices = pickerBefore.QuestBoardCatalog!;
+        Assert(choices.Templates.Any(entry => entry.Quest.Id == "art_picker_only" && entry.UnavailableReason.Length == 0),
             "The refresh contract must include an available choice absent from the saved board.");
+        var excluded = choices.Templates.Single(entry => entry.Quest.Id == "art_excluded");
+        Assert(excluded.UnavailableReason.Length > 0 && !choices.ImagePaths.ContainsKey(excludedIcon) &&
+               !QuestBoardEditCatalog.Load(pickerBefore.Content).ImagePaths.ContainsKey(excludedIcon),
+            "Standalone and synchronized pickers must omit images used only by excluded choices.");
+        WriteBoardTestImage(excludedPath, 64, 64, 64);
+        using (File.Open(excludedPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var unchanged = await reader.ReadAsync(refreshContent: true);
+            Assert(ReferenceEquals(unchanged.QuestBoardCatalog, choices) &&
+                   unchanged.QuestBoardArtworkFingerprint == pickerBefore.QuestBoardArtworkFingerprint,
+                "Checking an excluded choice must not read its image or invalidate the catalog.");
+        }
+        var saved = pickerBefore.QuestBoard! with { Quests = [excluded.Quest] };
+        var visible = QuestBoardArtwork.Refresh(pickerBefore.Content.Sources, saved, choices);
+        Assert(visible.Board.Quests.Single().IconPath == excludedIcon &&
+               QuestBoardArtwork.CaptureResolved(visible.Board, visible.Catalog).Images.ContainsKey(excludedIcon),
+            "A saved plot still needs its own image even if it cannot be created again.");
         WriteBoardTestImage(pickerPath, 64, 64, 64);
         var pickerAfter = await reader.ReadAsync(refreshContent: true);
         Assert(pickerAfter.QuestBoardArtworkFingerprint != pickerBefore.QuestBoardArtworkFingerprint &&
@@ -260,9 +287,6 @@ internal static partial class ContractSuite
             "quest_select_dungeon_layout_carnival: .quest_map_pos 720 130\n");
         var carnival = WriteMultiMash(f.GameRoot, "dungeons/carnival/carnival.dungeon.json",
             """{"requires_quest_to_display":true}""");
-        var goalsPath = WriteMultiMash(f.GameRoot, "campaign/quest/art.quest.types.json", """
-            {"goals":[{"id":"explore_all_rooms","type":"explore_room","data":{"percentage":0.9}}]}
-            """);
         var stringsPath = WriteMultiMash(f.GameRoot, "localization/art.string_table.xml", """
             <root><language id="english">
             <entry id="town_quest_goal_start_plural_explore_room">Explore %.0f%% of rooms.</entry>

@@ -127,13 +127,13 @@ internal sealed partial class TownEventInitializer
         }
         var document = new JsonObject { ["base_root"] = new JsonObject { ["quests"] = board } };
         var snapshot = QuestBoardSnapshotReader.ReadData(content, document, "", null, resources, _rewardDefinitions);
-        if (resources is null) snapshot = QuestBoardArtwork.Refresh(content.Sources, snapshot, null).Board;
         var entries = snapshot.Quests.Select(quest => new QuestBoardTemplate(quest.SaveKey, quest,
             errors.GetValueOrDefault(quest.SaveKey, ""))).ToArray();
         var excluded = entries.Where(item => item.UnavailableReason.Length > 0)
             .Select(item => EditorText.Format("QuestBoard_ExcludedTemplate", item.Quest.Id, item.UnavailableReason));
-        return new(entries, snapshot.ImagePaths, snapshot.Issues.Concat(_questIssues).Concat(excluded).ToArray())
+        var catalog = new QuestBoardEditCatalog(entries, snapshot.ImagePaths, snapshot.Issues.Concat(_questIssues).Concat(excluded).ToArray())
         { Regions = snapshot.Regions };
+        return resources is null ? QuestBoardArtwork.RefreshCatalog(content.Sources, catalog) : catalog;
     }
 
     internal JsonObject CreateBoardQuest(IReadOnlyDictionary<string, JsonObject> saves, string key, List<string> warnings)

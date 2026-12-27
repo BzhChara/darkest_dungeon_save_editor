@@ -20,7 +20,7 @@ public partial class QuestBoardPreview
 
     // Region menus, category counts and both pickers must use the same set.
     private QuestBoardTemplate[] EditChoices(string regionId) =>
-        _editCatalog?.Templates.Where(item => item.Quest.Dungeon == regionId && item.UnavailableReason.Length == 0)
+        _editCatalog?.AvailableTemplates.Where(item => item.Quest.Dungeon == regionId)
             .ToArray() ?? [];
 
     internal void SynchronizeProfile(QuestBoardSnapshot? snapshot, QuestBoardEditCatalog? catalog, bool contentChanged)

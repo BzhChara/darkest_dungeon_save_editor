@@ -11,6 +11,8 @@ public sealed record QuestBoardEditCatalog(IReadOnlyList<QuestBoardTemplate> Tem
     IReadOnlyDictionary<string, string> ImagePaths, IReadOnlyList<string> Issues)
 {
     public IReadOnlyList<QuestBoardRegionSnapshot> Regions { get; init; } = [];
+    // Keep rejected templates for diagnostics, but use the same choices for menus and artwork.
+    public IEnumerable<QuestBoardTemplate> AvailableTemplates => Templates.Where(entry => entry.UnavailableReason.Length == 0);
     // Rebinding artwork replaces the previous image diagnostics.
     internal IReadOnlyList<string> DefinitionIssues { get; } = Issues;
 

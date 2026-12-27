@@ -16,7 +16,7 @@ public static class QuestBoardArtwork
         internal static readonly State Empty = new(string.Empty, new Dictionary<string, ImageState>());
     }
 
-    private static string[] Requests(IEnumerable<QuestBoardQuest> quests)
+    private static string[] Requests(QuestBoardSnapshot? board, QuestBoardEditCatalog? catalog)
     {
         var requests = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in new[] { "quest_select.background.png", "quest_select.questverbose_bg.png", "quest_select.icon.png",
@@ -24,7 +24,9 @@ public static class QuestBoardArtwork
                      "quest_select_length_generated_1.png" }) requests.Add(QuestArt + file);
         foreach (var file in new[] { "marker_battle.png", "room_boss.png", "marker_curio.png", "room_treasure.png",
                      "marker_trap.png", "marker_obstacle.png", "indicator.png" }) requests.Add("panels/icons_map/" + file);
-        foreach (var quest in quests)
+        // A saved quest stays visible even if it is no longer a valid choice.
+        var choices = catalog?.AvailableTemplates.Select(entry => entry.Quest) ?? [];
+        foreach (var quest in (board?.Quests ?? []).Concat(choices))
         {
             // Include both possible plot icons, even when the dedicated image was
             // previously absent or has since disappeared from a directory provider.
@@ -40,10 +42,6 @@ public static class QuestBoardArtwork
         return requests.Where(path => path.Length > 0 && !Path.IsPathRooted(path) &&
             !path.Replace('\\', '/').Split('/').Any(part => part is ".." or ".")).Order(StringComparer.Ordinal).ToArray();
     }
-
-    internal static IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<ActiveContentSource> sources,
-        IEnumerable<QuestBoardQuest> quests, List<string> issues) =>
-        Resolve(sources, Requests(quests), issues);
 
     private static IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<ActiveContentSource> sources,
         IEnumerable<string> requests, List<string> issues, ModManifestBatch? manifests = null) =>
@@ -69,6 +67,22 @@ public static class QuestBoardArtwork
         return updated ?? templates;
     }
 
+    private static QuestBoardEditCatalog BindCatalog(QuestBoardEditCatalog catalog,
+        IReadOnlyDictionary<string, string> images, List<string> issues) =>
+        catalog with
+        {
+            Templates = BindTemplates(catalog.Templates, images),
+            ImagePaths = images,
+            Issues = catalog.DefinitionIssues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
+        };
+
+    internal static QuestBoardEditCatalog RefreshCatalog(IReadOnlyList<ActiveContentSource> sources, QuestBoardEditCatalog catalog)
+    {
+        var issues = new List<string>();
+        var images = Resolve(sources, Requests(null, catalog), issues);
+        return BindCatalog(catalog, images, issues);
+    }
+
     internal static (QuestBoardSnapshot Board, QuestBoardEditCatalog? Catalog) Refresh(
         IReadOnlyList<ActiveContentSource> sources, QuestBoardSnapshot board, QuestBoardEditCatalog? catalog)
     {
@@ -76,21 +90,14 @@ public static class QuestBoardArtwork
         // an image being added/removed and leave one view's chosen icon stale.
         // A cached picker retains its definitions; only its artwork is rebound.
         var issues = new List<string>();
-        var images = Resolve(sources, board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? []), issues);
-        if (catalog is not null)
-            catalog = catalog with
-            {
-                Templates = BindTemplates(catalog.Templates, images),
-                ImagePaths = images,
-                Issues = catalog.DefinitionIssues.Concat(issues).Distinct(StringComparer.Ordinal).ToArray()
-            };
-        return (BindBoard(board, images, issues), catalog);
+        var images = Resolve(sources, Requests(board, catalog), issues);
+        return (BindBoard(board, images, issues), catalog is null ? null : BindCatalog(catalog, images, issues));
     }
 
     internal static QuestBoardSnapshot? TryBindExisting(QuestBoardSnapshot board, QuestBoardEditCatalog catalog,
         State prior, out string[] requests)
     {
-        requests = Requests(board.Quests.Concat(catalog.Templates.Select(entry => entry.Quest)));
+        requests = Requests(board, catalog);
         return requests.Length == prior.Images.Count && requests.All(prior.Images.ContainsKey)
             ? BindBoard(board, catalog.ImagePaths, []) : null;
     }
@@ -129,7 +136,7 @@ public static class QuestBoardArtwork
         QuestBoardEditCatalog? catalog, CancellationToken cancellationToken, ModManifestBatch? manifests)
     {
         if (board is null) return string.Empty;
-        var requests = Requests(board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? []));
+        var requests = Requests(board, catalog);
         return Capture(requests, Resolve(sources, requests, [], manifests), cancellationToken).Fingerprint;
     }
 
@@ -140,7 +147,7 @@ public static class QuestBoardArtwork
         var images = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in catalog?.ImagePaths ?? new Dictionary<string, string>()) images[pair.Key] = pair.Value;
         foreach (var pair in board.ImagePaths) images[pair.Key] = pair.Value;
-        return Capture(Requests(board.Quests.Concat(catalog?.Templates.Select(entry => entry.Quest) ?? [])), images, cancellationToken);
+        return Capture(Requests(board, catalog), images, cancellationToken);
     }
 
     private static State Capture(IEnumerable<string> requests, IReadOnlyDictionary<string, string> images,
