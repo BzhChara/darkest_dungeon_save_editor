@@ -212,7 +212,9 @@ The ordinary room-prop exclusion is the exact literal `arena`, not every case va
 
 For a direct request such as `heroes/crusader/crusader.info.darkest`, a zero-byte entry lets the next eligible source supply the same path. Mod entries use the byte count in `modfiles.txt`. For path-only entries the editor skips a listed file only when it can verify that the file is empty. Physical game and DLC directories use file sizes on disk. An empty manifest supplies no Mod files.
 
-For enumerated libraries, select the effective file before reading its contents. In Buff, quirk, camping skill, trinket entry, town event, upgrade and loot libraries, a successfully read file with no data after an optional UTF-8 BOM and JSON whitespace (space, tab, CR, LF) contributes zero entries. It still masks a lower-priority file at the same path. Other files keep their definitions and their place in the load order.
+For enumerated libraries, select the effective file before reading its contents. A successfully read file with no data after an optional UTF-8 BOM and JSON whitespace (space, tab, CR, LF) contributes zero entries. It still masks a lower-priority file at the same path. Other files keep their definitions and their place in the load order. This applies to Buffs, quirks, camping skills, trinket entries and sets, town events, upgrades, loot, shared rules, traits, quest types and estate currencies.
+
+Static inspection of the Windows x64 executable identified in §2.1 traced the JSON reader (`0x290600`) and the shared rules (`0x4F401B`), traits (`0x51B69D`), trinket sets (`0x50122C`), quest types (`0x45B9F9`) and estate (`0x4530FD`) call sites. The game can show an assertion for empty input. After the player skips it with Esc, these loaders have no fields or rows to apply. The editor follows this continued load result, including keeping prior rule values.
 
 Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration must still resolve to valid data. Save and manifest validation are unchanged.
 
