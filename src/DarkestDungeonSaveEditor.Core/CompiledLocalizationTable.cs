@@ -8,6 +8,9 @@ internal sealed record CompiledLocalizationTable(
     string[] Values,
     LocalizationEntryDiagnostics Diagnostics)
 {
+    internal static CompiledLocalizationTable Empty(string path) =>
+        new(new Dictionary<uint, CompiledValueGroup>(), [], new LocalizationEntryDiagnostics(path));
+
     internal static IGrouping<uint, string>[] GroupKeys(IEnumerable<string> keys) =>
         keys.Where(key => !string.IsNullOrWhiteSpace(key))
             .Distinct(StringComparer.Ordinal)

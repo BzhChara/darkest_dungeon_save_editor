@@ -3,6 +3,55 @@ using System.Xml.Linq;
 
 internal static partial class ContractSuite
 {
+    private static void VerifyEmptyLocalizationFiles(string runRoot)
+    {
+        const string mainKey = "hero_class_name_main";
+        const string hiddenKey = "str_quirk_name_hidden";
+        const string otherKey = "str_quirk_name_other";
+        string[] keys = [mainKey, hiddenKey, otherKey];
+        foreach (var kind in new[] { "local", "workshop" })
+        {
+            var root = Path.Combine(runRoot, "empty-translations", kind);
+            var game = new ActiveContentSource("base", "Base", "base", Path.Combine(root, "base"), 0);
+            var mod = new ActiveContentSource("mod", "Mod", kind, Path.Combine(root, "mod"), 0);
+            var content = QueryContent(root, [game, mod]);
+            var baseDir = Directory.CreateDirectory(Path.Combine(game.Directory, "localization")).FullName;
+            var modDir = Directory.CreateDirectory(Path.Combine(mod.Directory, "localization")).FullName;
+            WriteLoc2(Path.Combine(baseDir, "english.loc2"), new Dictionary<string, string> { [mainKey] = "Base" });
+            WriteLoc2(Path.Combine(baseDir, "schinese.loc2"), new Dictionary<string, string> { [mainKey] = "原版" });
+            WriteLegacyLoc(Path.Combine(baseDir, "same_english.loc"), new Dictionary<string, string> { [hiddenKey] = "Hidden" });
+            WriteLoc2(Path.Combine(baseDir, "same_schinese.loc2"), new Dictionary<string, string> { [hiddenKey] = "隐藏" });
+            WriteLocalizationXml(Path.Combine(baseDir, "same.string_table.xml"),
+                new Dictionary<string, string> { [hiddenKey] = "Hidden XML" }, new Dictionary<string, string>());
+            WriteLoc2(Path.Combine(modDir, "other_english.loc2"), new Dictionary<string, string> { [otherKey] = "Visible" });
+            string[] additional = ["same_english.loc", "same_schinese.loc2", "same.string_table.xml"];
+            foreach (var name in additional.Append("english.loc2").Append("schinese.loc2"))
+                File.WriteAllBytes(Path.Combine(modDir, name), []);
+            WriteFixtureManifest(mod.Directory);
+
+            var build = new CatalogBuild();
+            using var scope = build.EnterRead();
+            var probe = ReadLocalizationProbe(content, keys);
+            Assert(probe.Issues.Count == 0 && probe.Names[mainKey] == new BilingualContentName("原版", "Base") &&
+                   probe.Names[hiddenKey] == BilingualContentName.Empty && probe.Names[otherKey].English == "Visible",
+                "Empty main overrides must fall through. Empty additional tables must mask their own paths without warning.");
+            var xml = Path.Combine(modDir, "same.string_table.xml");
+            var issues = new List<string>();
+            Assert(ContentLocalizationCatalog.ReadHeroNames(xml, issues).Count == 0 && issues.Count == 0,
+                "An empty XML file must not produce a second warning from the hero name pool.");
+
+            foreach (var name in additional) File.WriteAllBytes(Path.Combine(modDir, name), [0x20]);
+            WriteFixtureManifest(mod.Directory);
+            Assert(ReadLocalizationProbe(content, keys).Issues.Count == 0, "Empty tables are shared for the current build.");
+            ProfileCatalogContentFingerprint.Capture(content.Sources, default, build.StartCheck());
+            probe = ReadLocalizationProbe(content, keys);
+            Assert(additional.All(name => probe.Issues.Any(issue => issue.Contains(name, StringComparison.Ordinal))) &&
+                   probe.Names[hiddenKey] == BilingualContentName.Empty && probe.Names[otherKey].English == "Visible",
+                "A fresh check must still report each malformed nonempty table without unmasking the old files.");
+        }
+        Console.WriteLine("PASS: empty XML/LOC/LOC2, main table fallback, exact-path masks, name pool and fresh diagnostics.");
+    }
+
     private static void RunLocalizationPolicyContracts(ActiveContentSnapshot activeContent, ContractFixture fixture)
     {
         const string enabled = "dlc/100_feature_pack/features/enabled_feature";

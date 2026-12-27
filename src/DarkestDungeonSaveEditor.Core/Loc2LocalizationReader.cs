@@ -28,6 +28,7 @@ internal static class Loc2LocalizationReader
     internal static CompiledLocalizationTable Parse(string path)
     {
         var bytes = File.ReadAllBytes(path);
+        if (bytes.Length == 0) return CompiledLocalizationTable.Empty(path);
         var layout = ReadLayout(bytes, path);
         var index = ReadAndValidateIndex(bytes, path, layout);
         var diagnostics = new LocalizationEntryDiagnostics(path);

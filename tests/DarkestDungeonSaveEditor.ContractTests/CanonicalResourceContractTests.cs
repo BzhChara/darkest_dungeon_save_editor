@@ -12,6 +12,7 @@ internal static partial class ContractSuite
         VerifyCanonicalRegionRequests(runRoot);
         VerifyCanonicalOpenCatalogs(runRoot);
         VerifyEmptyOpenProviders(runRoot);
+        VerifyEmptyLocalizationFiles(runRoot);
         VerifyEffectAndDistrictQueries(runRoot);
         VerifyEffectSlotOrder(runRoot);
         await VerifyCanonicalBattlePersistenceAsync(runRoot, codec);

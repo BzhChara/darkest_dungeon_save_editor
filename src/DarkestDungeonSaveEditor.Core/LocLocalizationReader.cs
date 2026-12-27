@@ -21,6 +21,7 @@ internal static class LocLocalizationReader
     internal static CompiledLocalizationTable Parse(string path)
     {
         var bytes = File.ReadAllBytes(path);
+        if (bytes.Length == 0) return CompiledLocalizationTable.Empty(path);
         if (bytes.Length < HashRecordOffset)
         {
             throw new InvalidDataException($"LOC '{path}' is too short for its fixed header and bucket table.");

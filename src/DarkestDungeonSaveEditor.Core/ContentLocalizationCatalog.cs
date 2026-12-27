@@ -94,6 +94,7 @@ internal sealed class ContentLocalizationCatalog
     {
         ArgumentNullException.ThrowIfNull(activeContent);
         ArgumentNullException.ThrowIfNull(requestedKeys);
+        using var buildScope = CatalogBuild.BeginIfNeeded();
         var issues = new List<string>();
         var requestedKeyArray = requestedKeys
             .Where(key => !string.IsNullOrWhiteSpace(key) && IsSupportedKey(key))
@@ -102,17 +103,28 @@ internal sealed class ContentLocalizationCatalog
         var requestedKeySet = requestedKeyArray.ToHashSet(StringComparer.Ordinal);
         var compiledKeys = CompiledLocalizationTable.GroupKeys(requestedKeyArray);
         var candidates = new List<ContentFileCandidate>();
+        var primaryTables = new HashSet<string>(StringComparer.Ordinal);
         var enabledDlcPrefixes = ContentFileOverlay.GetEnabledDlcPrefixes(activeContent.Sources);
         foreach (var source in activeContent.Sources.OrderBy(item => item.LoadOrder))
         {
             foreach (var path in EnumerateLocalizationFiles(source, enabledDlcPrefixes, issues))
             {
+                // The game opens localization/<language>.loc2 by name. Only
+                // additional tables participate in the filename overlay.
+                var name = Path.GetFileName(path);
+                if (name.Equals("english.loc2", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("schinese.loc2", StringComparison.OrdinalIgnoreCase))
+                {
+                    primaryTables.Add("localization/" + name.ToLowerInvariant());
+                    continue;
+                }
                 candidates.Add(new ContentFileCandidate(source, path));
             }
         }
 
         var builders = new Dictionary<string, BilingualNameBuilder>(StringComparer.Ordinal);
         var files = NativeContentFileResolver.Resolve(candidates, activeContent.Sources, "Localization", issues)
+            .Concat(NativeContentFileResolver.ResolveOpenedFiles(activeContent.Sources, primaryTables, "Localization", issues))
             .OrderBy(file => GetLayer(file.Source.Kind))
             .ThenBy(file => file.Source.Kind is "workshop" or "local"
                 ? -file.Source.LoadOrder
@@ -250,9 +262,11 @@ internal sealed class ContentLocalizationCatalog
     private static XmlTable ParseXml(string path)
     {
         var diagnostics = new LocalizationEntryDiagnostics(path);
+        using var stream = File.OpenRead(path);
+        if (stream.Length == 0) return new XmlTable([], diagnostics, [], diagnostics);
         // Finish strict parsing before exposing any entry: invalid byte encoding,
         // declarations, comments or markup can invalidate the document's boundaries.
-        var document = XDocument.Load(path, LoadOptions.None);
+        var document = XDocument.Load(stream, LoadOptions.None);
         var result = new List<LocalizedEntry>();
         var entryIndex = 0;
         foreach (var language in document.Root?.Elements("language") ?? [])
