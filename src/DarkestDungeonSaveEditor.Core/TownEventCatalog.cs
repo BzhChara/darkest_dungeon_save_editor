@@ -35,7 +35,7 @@ public static class TownEventCatalog
                 var root = document.RootElement;
                 if (!NativeJsonReader.TryGetProperty(root, "events", out var events) ||
                     events.ValueKind != JsonValueKind.Array)
-                    throw new InvalidDataException("Missing events array.");
+                    throw new InvalidDataException(EditorText.Get("TownEvent_EventsNotArray"));
 
                 var parsed = new List<TownEventDefinition>();
                 foreach (var entry in events.EnumerateArray())
@@ -62,7 +62,7 @@ public static class TownEventCatalog
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 reads.RecordFailure();
-                issues.Add($"Town event file could not be read: {file.Path}: {error.Message}");
+                issues.Add(EditorText.Format("TownEvent_ReadFile", file.Path, EditorText.ReadError(error)));
             }
         }
 
@@ -107,9 +107,9 @@ public static class TownEventCatalog
             {
                 using var document = NativeJsonReader.OpenDefinition(file.Path);
                 var root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected an estate object.");
+                if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException(EditorText.Get("Resource_InvalidRoot"));
                 if (!NativeJsonReader.TryGetProperty(root, "currencies", out var rows)) continue;
-                if (rows.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Invalid currencies array.");
+                if (rows.ValueKind != JsonValueKind.Array) throw new InvalidDataException(EditorText.Get("TownEvent_InvalidCurrencies"));
                 foreach (var row in rows.EnumerateArray())
                 {
                     var id = NativeJsonReader.ReadBoundedString(row, "id", NativeInventoryIdentity.MaximumSaveBytes);
@@ -122,7 +122,7 @@ public static class TownEventCatalog
                 or InvalidDataException or InvalidOperationException or ArgumentException)
             {
                 complete = false;
-                issues.Add($"Town event currencies could not be read: {file.Path}: {error.Message}");
+                issues.Add(EditorText.Format("TownEvent_ReadCurrencies", file.Path, EditorText.ReadError(error)));
             }
         }
         // An incomplete table cannot prove a reward is unregistered.

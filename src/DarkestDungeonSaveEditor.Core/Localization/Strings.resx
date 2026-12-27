@@ -5014,7 +5014,7 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
     <value>Clear-battle objectives delete remaining required battles together with their attached treasure and curios. Skipped combat and interactions grant no loot. The editor keeps the current expedition; reopen it in the game to return and settle the quest. Apply these changes?</value>
   </data>
   <data name="QuestCompletion_Definitions" xml:space="preserve">
-    <value>Quest objective definitions could not be read reliably: {0}</value>
+    <value>Could not verify the quest objectives.&#xA;{0}</value>
   </data>
   <data name="QuestCompletion_Wave" xml:space="preserve">
     <value>You can't force quest completion in a wave expedition. You can still use “Force return to town”.</value>
@@ -5224,4 +5224,34 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="SteamDiscovery_LibrariesReadFailed" xml:space="preserve"><value>Could not read the Steam library list '{0}'. {1}</value></data>
   <data name="SteamDiscovery_UserDataReadFailed" xml:space="preserve"><value>Could not read the Steam userdata directory '{0}'. {1}</value></data>
   <data name="Text_WithDetail" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Resource_JsonPosition" xml:space="preserve"><value>Invalid JSON at line {0}, byte {1}.</value></data>
+  <data name="Resource_FileMissing" xml:space="preserve"><value>File not found.</value></data>
+  <data name="Resource_DirectoryMissing" xml:space="preserve"><value>Folder not found.</value></data>
+  <data name="Resource_AccessDenied" xml:space="preserve"><value>Read access denied.</value></data>
+  <data name="Resource_InvalidRoot" xml:space="preserve"><value>The JSON root must be an object.</value></data>
+  <data name="Resource_ReadFailed" xml:space="preserve"><value>Could not read resource file '{0}'. {1}</value></data>
+  <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>Invalid {1} in quest board layout file '{0}'.</value></data>
+  <data name="QuestBoard_ReadResource" xml:space="preserve"><value>Could not read quest board resource. {1}&#xA;{0}</value></data>
+  <data name="QuestBoard_ReadMonster" xml:space="preserve"><value>Could not read quest monster definition '{0}'. {1}</value></data>
+  <data name="QuestBoard_ReadLayout" xml:space="preserve"><value>Could not read quest map layout '{0}'. {1}</value></data>
+  <data name="QuestBoard_InvalidDisplayFlag" xml:space="preserve"><value>Missing or invalid requires_quest_to_display in quest region file '{0}'.</value></data>
+  <data name="QuestBoard_NoRegionLayout" xml:space="preserve"><value>Could not read the map layout for '{0}'. Its quests are still listed under unpositioned quests.</value></data>
+  <data name="QuestBoard_MissingThresholds" xml:space="preserve"><value>Dungeon level thresholds are missing.</value></data>
+  <data name="QuestBoard_EmptyThresholds" xml:space="preserve"><value>The dungeon level threshold table is empty.</value></data>
+  <data name="QuestBoard_ReadProgression" xml:space="preserve"><value>Could not read dungeon progress. {0}</value></data>
+  <data name="QuestBoard_NoTemplate" xml:space="preserve"><value>Quest template '{0}' is missing.</value></data>
+  <data name="QuestBoard_NegativeDifficultyOrLength" xml:space="preserve"><value>Quest difficulty and length cannot be negative.</value></data>
+  <data name="QuestBoard_InvalidAwardCategory" xml:space="preserve"><value>Invalid trinket category in quest rewards.</value></data>
+  <data name="QuestBoard_InvalidTrinketChance" xml:space="preserve"><value>Invalid trinket chance in quest rewards.</value></data>
+  <data name="QuestBoard_InvalidTrinketChanceSum" xml:space="preserve"><value>Invalid total trinket chance in quest rewards.</value></data>
+  <data name="TownEvent_DependencyUnavailable" xml:space="preserve"><value>Could not resolve event resource '{0}'.</value></data>
+  <data name="TownEvent_EventsNotArray" xml:space="preserve"><value>The events array is missing or invalid.</value></data>
+  <data name="TownEvent_ReadFile" xml:space="preserve"><value>Could not read town event file '{0}'. {1}</value></data>
+  <data name="TownEvent_InvalidCurrencies" xml:space="preserve"><value>The currencies field must be an array.</value></data>
+  <data name="TownEvent_ReadCurrencies" xml:space="preserve"><value>Could not read town event currency definitions in '{0}'. {1}</value></data>
+  <data name="Trinket_InvalidEntries" xml:space="preserve"><value>The entries array in trinket file '{0}' is missing or invalid.</value></data>
+  <data name="Trinket_ReadFile" xml:space="preserve"><value>Could not read trinket file '{0}'. {1}</value></data>
+  <data name="Trinket_ListBuffs" xml:space="preserve"><value>Could not list trinket Buff files in '{0}'. {1}</value></data>
+  <data name="Trinket_ReadBuffs" xml:space="preserve"><value>Could not read trinket Buff file '{0}'. {1}</value></data>
+  <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>Could not read item definition file '{0}'. {1}</value></data>
 </root>

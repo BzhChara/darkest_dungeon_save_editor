@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Text.Json;
 
 namespace DarkestDungeonSaveEditor.Core;
 
@@ -17,6 +18,17 @@ public static class EditorText
     public static bool IsChinese => Culture.TwoLetterISOLanguageName == "zh";
 
     public static string Get(string key) => Get(key, Culture);
+
+    // Callers supply the file path. JSON parser positions start at zero.
+    internal static string ReadError(Exception error) => error switch
+    {
+        JsonException { LineNumber: long line, BytePositionInLine: long offset } =>
+            Format("Resource_JsonPosition", line + 1, offset + 1),
+        FileNotFoundException => Get("Resource_FileMissing"),
+        DirectoryNotFoundException => Get("Resource_DirectoryMissing"),
+        UnauthorizedAccessException => Get("Resource_AccessDenied"),
+        _ => error.Message
+    };
 
     internal static string Get(string key, CultureInfo culture) => Resources.GetString(key, culture)
         ?? throw new MissingManifestResourceException($"Missing editor text resource: {key}");

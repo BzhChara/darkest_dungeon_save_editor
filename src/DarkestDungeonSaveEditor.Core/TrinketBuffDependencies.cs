@@ -33,7 +33,7 @@ internal sealed record TrinketBuffDependencies(
             {
                 complete = false;
                 unresolvedProviders = true;
-                issues.Add($"Failed to enumerate trinket Buff files '{source.Directory}': {error.Message}");
+                issues.Add(EditorText.Format("Trinket_ListBuffs", source.Directory, EditorText.ReadError(error)));
             }
         }
 
@@ -54,7 +54,7 @@ internal sealed record TrinketBuffDependencies(
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
                 complete = false;
-                issues.Add($"Failed to read trinket Buff definitions '{file.Path}': {error.Message}");
+                issues.Add(EditorText.Format("Trinket_ReadBuffs", file.Path, EditorText.ReadError(error)));
             }
         }
         // Missing/failed effective files cannot establish absence. A shadowed

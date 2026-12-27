@@ -103,7 +103,7 @@ public static partial class QuantityItemCatalog
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {
             reads?.RecordFailure();
-            var reason = $"Failed to read inventory item file '{file.Path}': {ex.Message}";
+            var reason = EditorText.Format("Inventory_ReadDefinitions", file.Path, EditorText.ReadError(ex));
             issues.Add(reason);
             readFailures?.Add(reason);
         }

@@ -133,7 +133,8 @@ internal static class QuestCompletionSaveEditor
                         NativeResourceIdentity.HashCString(definition.ItemType), NativeResourceIdentity.HashCString(definition.ItemId));
                     var matches = catalog.Items.Where(candidate => !candidate.IsSaveOnly &&
                         NativeQuantityItemIdentity.FromDefinition(candidate) == identity).ToArray();
-                    if (matches.Length != 1 || matches[0].HasProviderConflict || catalog.DefinitionReadFailures.Count > 0)
+                    // The catalog already marks items whose first definition a read failure could hide.
+                    if (matches.Length != 1 || matches[0].HasProviderConflict)
                         throw new InvalidOperationException(EditorText.Format("QuestCompletion_Item", definition.ItemId));
                     var capacity = catalog.RaidStorage?.MaxSlots
                         ?? throw new InvalidOperationException(EditorText.Get("QuestCompletion_Storage"));

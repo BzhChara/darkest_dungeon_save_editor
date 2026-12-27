@@ -18,7 +18,8 @@ internal sealed partial class TownEventInitializer
         var issues = new List<string>();
         var files = NativeContentFileResolver.ResolveOpenedFiles(content.Sources, [relative], "Town event dependency", issues);
         if (files.Count != 1)
-            throw new InvalidDataException($"Town event dependency is unresolved: {relative}. {string.Join("; ", issues)}");
+            throw new InvalidDataException(string.Join(Environment.NewLine,
+                issues.Select(CatalogIssueCode.DiscoveryMessage).Prepend(EditorText.Format("TownEvent_DependencyUnavailable", relative))));
         return ReadResource(files[0].Path);
     }
 
@@ -46,10 +47,28 @@ internal sealed partial class TownEventInitializer
         return files;
     }
 
+    private static JsonDocument OpenResourceDocument(string path)
+    {
+        try { return NativeJsonReader.OpenDefinition(path); }
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        {
+            var message = EditorText.Format("Resource_ReadFailed", path, EditorText.ReadError(error));
+            throw error switch
+            {
+                JsonException json => new JsonException(message, json.Path, json.LineNumber, json.BytePositionInLine, json),
+                FileNotFoundException => new FileNotFoundException(message, path, error),
+                DirectoryNotFoundException => new DirectoryNotFoundException(message, error),
+                UnauthorizedAccessException => new UnauthorizedAccessException(message, error),
+                _ => new IOException(message, error)
+            };
+        }
+    }
+
     private static JsonObject ReadResource(string path)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
-        return FirstMembers(document.RootElement) as JsonObject ?? throw new InvalidDataException($"Invalid resource: {path}.");
+        using var document = OpenResourceDocument(path);
+        return FirstMembers(document.RootElement) as JsonObject
+            ?? throw new InvalidDataException(EditorText.Format("Resource_ReadFailed", path, EditorText.Get("Resource_InvalidRoot")));
     }
 
     private static JsonNode? FirstMembers(JsonElement element, string? field = null)

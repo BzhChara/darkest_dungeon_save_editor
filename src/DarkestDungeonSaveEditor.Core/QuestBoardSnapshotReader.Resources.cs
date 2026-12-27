@@ -162,7 +162,7 @@ public static partial class QuestBoardSnapshotReader
                 if (slots.Length == 2 && double.TryParse(slots[0], CultureInfo.InvariantCulture, out var x) &&
                     double.TryParse(slots[1], CultureInfo.InvariantCulture, out var y) && double.IsFinite(x) && double.IsFinite(y) &&
                     (!positive || x > 0 && y > 0)) return new(x, y);
-                issues.Add($"Quest board layout has an invalid {field}: {path}.");
+                issues.Add(EditorText.Format("QuestBoard_InvalidLayoutField", path, field));
                 return current;
             }
             double Number(string field, double current)
@@ -171,7 +171,7 @@ public static partial class QuestBoardSnapshotReader
                 if (slots.Length == 0) return current;
                 if (double.TryParse(slots[0], CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value > 0)
                     return value;
-                issues.Add($"Quest board layout has an invalid {field}: {path}.");
+                issues.Add(EditorText.Format("QuestBoard_InvalidLayoutField", path, field));
                 return current;
             }
             if (kind == "town_quest_select_dungeon_layout")
@@ -210,7 +210,7 @@ public static partial class QuestBoardSnapshotReader
                 var columns = NativeDarkestReader.ReadInt(body, ".number_of_columns") ?? Layout.Rewards.Columns;
                 if (columns <= 0)
                 {
-                    issues.Add($"Quest board layout has an invalid .number_of_columns: {path}.");
+                    issues.Add(EditorText.Format("QuestBoard_InvalidLayoutField", path, ".number_of_columns"));
                     columns = Layout.Rewards.Columns;
                 }
                 Layout = Layout with { Rewards = Layout.Rewards with
@@ -233,13 +233,13 @@ public static partial class QuestBoardSnapshotReader
                 try
                 {
                     using var document = NativeJsonReader.OpenDefinition(file.Path);
-                    if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected a resource object.");
+                    if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(EditorText.Get("Resource_InvalidRoot"));
                     read(document.RootElement);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
                 {
                     ReadBlocked |= error is UnauthorizedAccessException or (IOException and not FileNotFoundException and not DirectoryNotFoundException);
-                    issues.Add($"Quest board resource could not be read: {file.Path}: {error.Message}");
+                    issues.Add(EditorText.Format("QuestBoard_ReadResource", file.Path, EditorText.ReadError(error)));
                 }
             }
         }
@@ -272,7 +272,7 @@ public static partial class QuestBoardSnapshotReader
             if (!NativeJsonReader.TryGetProperty(root, "goals", out var goals)) return;
             if (goals.ValueKind != JsonValueKind.Array)
             {
-                warn?.Invoke("Ignored quest goals outside an array.");
+                warn?.Invoke(EditorText.Format("QuestBoard_ExpectedArray", "goals"));
                 return;
             }
             foreach (var goal in goals.EnumerateArray())
@@ -280,7 +280,7 @@ public static partial class QuestBoardSnapshotReader
                 var id = DefinitionId(goal);
                 if (id.Length == 0)
                 {
-                    warn?.Invoke("Ignored quest goal without a valid string id.");
+                    warn?.Invoke(EditorText.Format("QuestBoard_InvalidId", "goals"));
                     continue;
                 }
                 var hash = NativeResourceIdentity.HashCString(id);
@@ -388,7 +388,7 @@ public static partial class QuestBoardSnapshotReader
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
                         ReadBlocked = true;
-                        issues.Add($"Quest monster definition could not be read: {file.Path}: {error.Message}");
+                        issues.Add(EditorText.Format("QuestBoard_ReadMonster", file.Path, EditorText.ReadError(error)));
                     }
                 }
                 result[HashSaved(id)] = shared;
@@ -424,7 +424,7 @@ public static partial class QuestBoardSnapshotReader
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
-                    issues.Add($"Quest map layout could not be read: {file.Path}: {error.Message}");
+                    issues.Add(EditorText.Format("QuestBoard_ReadLayout", file.Path, EditorText.ReadError(error)));
                 }
             }
             // A local deletion can empty any formerly occupied region.
@@ -441,7 +441,7 @@ public static partial class QuestBoardSnapshotReader
                 {
                     var requiresQuest = Child(definition, "requires_quest_to_display");
                     if (requiresQuest.ValueKind is not (JsonValueKind.False or JsonValueKind.True))
-                        issues.Add($"Quest board region has no valid requires_quest_to_display flag: {file.Path}.");
+                        issues.Add(EditorText.Format("QuestBoard_InvalidDisplayFlag", file.Path));
                     else if (requiresQuest.ValueKind is JsonValueKind.False ||
                              destinations.Contains(NativeResourceIdentity.HashCString(requests[path])))
                         visible.Add(requests[path]);
@@ -458,7 +458,7 @@ public static partial class QuestBoardSnapshotReader
             foreach (var id in savedRegions.Where(id => !definitions.Layouts.ContainsKey(id)))
             {
                 regions.Add(new(id, 0, 0, 4, BilingualContentName.Empty) { HasLayout = false });
-                boardIssues.Add($"Quest board region has no readable map layout: {id}. Its quests remain available in the unpositioned quest selector.");
+                boardIssues.Add(EditorText.Format("QuestBoard_NoRegionLayout", id));
             }
             return regions;
         }
@@ -487,16 +487,16 @@ public static partial class QuestBoardSnapshotReader
             {
                 const string path = "campaign/progression/progression.json";
                 var files = NativeContentFileResolver.ResolveOpenRequests(content.Sources, [path], "Quest board progression", issues);
-                if (!files.TryGetValue(path, out var file)) throw new InvalidDataException("Missing dungeon progression thresholds.");
+                if (!files.TryGetValue(path, out var file)) throw new InvalidDataException(EditorText.Get("QuestBoard_MissingThresholds"));
                 uint[] thresholds = [];
                 ReadJson([file], root => thresholds = NativeJsonReader.Array(Child(root, "dungeon"), "level_threshold_table")
                     .Select(value => unchecked((uint)value.GetInt32())).ToArray());
-                if (thresholds.Length == 0) throw new InvalidDataException("Empty dungeon progression thresholds.");
+                if (thresholds.Length == 0) throw new InvalidDataException(EditorText.Get("QuestBoard_EmptyThresholds"));
                 return thresholds;
             }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             {
-                issues.Add("Quest board progression could not be read: " + error.Message);
+                issues.Add(EditorText.Format("QuestBoard_ReadProgression", error.Message));
                 return [];
             }
         }
@@ -527,7 +527,7 @@ public static partial class QuestBoardSnapshotReader
             }
             catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
             {
-                boardIssues.Add("Quest board progression could not be read: " + error.Message);
+                boardIssues.Add(EditorText.Format("QuestBoard_ReadProgression", error.Message));
                 return regions;
             }
         }

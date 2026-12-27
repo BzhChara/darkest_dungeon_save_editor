@@ -191,7 +191,7 @@ internal static partial class ContractSuite
         var invalidGoal = QuestBoardEditCatalog.Load(fixture.Content);
         Assert(invalidGoal.Templates.Select(item => item.Key).SequenceEqual(catalog.Templates.Select(item => item.Key)) &&
                invalidGoal.Templates.Single(item => item.Key == ordinary.Key).UnavailableReason.Length == 0 &&
-               invalidGoal.Issues.Any(issue => issue.Contains("valid string id", StringComparison.Ordinal)),
+               invalidGoal.Issues.Any(issue => issue.Contains(EditorText.Format("QuestBoard_InvalidId", "goals"), StringComparison.Ordinal)),
             "An invalid goal ID is reported without disabling unrelated templates.");
         var typesFile = Path.Combine(game, "campaign/quest/board.quest.types.json");
         var originalTypes = File.ReadAllText(typesFile);
@@ -414,10 +414,22 @@ internal static partial class ContractSuite
                QuestBoardSnapshotReader.ReadGoalDefinitions(covered).Count == QuestBoardSnapshotReader.ReadGoalDefinitions(content).Count + 1,
             "An overridden absent file must not block the picker or forced completion. Use the higher-priority goals.");
         var exposed = content with { Sources = [.. content.Sources, missing with { LoadOrder = 999 }, present] };
-        var blocked = QuestBoardEditCatalog.Load(exposed);
-        Assert(blocked.Templates.Count == 0 && blocked.Issues.Any(issue => issue.Contains("overlay.quest.types.json")) &&
-               CaptureSaveFailure(() => QuestBoardSnapshotReader.ReadGoalDefinitions(exposed)) is InvalidDataException,
-            "A missing effective file must not fall back to a lower-priority copy.");
+        var originalCulture = EditorText.Culture;
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                var blocked = QuestBoardEditCatalog.Load(exposed);
+                var reason = EditorText.Get("Resource_DirectoryMissing");
+                Assert(blocked.Templates.Count == 0 && blocked.Issues.Any(issue =>
+                           issue.Contains("overlay.quest.types.json") && issue.Contains(reason)) &&
+                       CaptureSaveFailure(() => QuestBoardSnapshotReader.ReadGoalDefinitions(exposed)) is InvalidDataException error &&
+                       error.Message.Contains("overlay.quest.types.json") && error.Message.Contains(reason),
+                    $"Missing effective goals must report the path and cause in {language} without falling back. {string.Join(" | ", blocked.Issues)}");
+            }
+        }
+        finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
     }
 
     private static async Task VerifyPlotQuestPresentationAsync(ActiveContentSnapshot content, string plotPath,

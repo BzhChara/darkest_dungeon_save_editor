@@ -50,10 +50,23 @@ internal static partial class ContractSuite
         // A file that cannot be parsed can hide an effective goal and must block completion.
         // Individual invalid entries must not block unrelated goals in the same resource set.
         var otherTypes = WriteMultiMash(gameDirectory, "campaign/quest/other.quest.types.json", "{");
-        var blocked = false;
-        try { QuestBoardSnapshotReader.ReadGoalDefinitions(content); }
-        catch (InvalidDataException error) { blocked = error.Message.Contains(otherTypes, StringComparison.OrdinalIgnoreCase); }
-        Assert(blocked, "An unreadable quest definition file must still stop completion.");
+        var originalCulture = EditorText.Culture;
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en" })
+            foreach (var badJson in new[] { "{", "[]" })
+            {
+                EditorText.Initialize(language, EditorText.SystemCulture);
+                File.WriteAllText(otherTypes, badJson);
+                var error = CaptureSaveFailure(() => QuestBoardSnapshotReader.ReadGoalDefinitions(content));
+                var reason = badJson == "[]" ? EditorText.Get("Resource_InvalidRoot") : EditorText.Format("Resource_JsonPosition", 1, 2);
+                Assert(error is InvalidDataException && error.Message.Contains(
+                       EditorText.Format("QuestBoard_ReadResource", otherTypes, reason), StringComparison.OrdinalIgnoreCase) &&
+                       error.Message.Contains(language == "zh-CN" ? "无法读取任务板资源" : "Could not read quest board resource"),
+                    $"An unreadable quest file must stop completion with a localized path and cause. {error.Message}");
+            }
+        }
+        finally { EditorText.Initialize(originalCulture.Name, EditorText.SystemCulture); }
         File.WriteAllText(otherTypes, """{"goals":{"0":{"id":"missing_goal","type":"battle_room","data":{"percentage":1}}}}""");
         WriteMultiMash(gameDirectory, "campaign/quest/unused.quest.types.json", """{"goals":[{"id":1},{"id":"\ud800"}]}""");
         var definitions = QuestBoardSnapshotReader.ReadGoalDefinitions(content);
@@ -109,11 +122,32 @@ internal static partial class ContractSuite
         var gather = Complete("gather_holy_relic");
         Assert(RaidInventorySaveEditor.CountAmount(gather.Raid, item) == 3 && gather.Preview.AddedItems == 3,
             "Gather uses actual one-per-stack relics, not a fabricated progress counter.");
-        void Reject(JsonObject raid, IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal>? goals = null)
+        var mod = Path.Combine(root, "gather-items");
+        WriteMultiMash(mod, "modfiles.txt", "inventory/missing.inventory.items.darkest\ninventory/z.inventory.items.darkest\n");
+        WriteMultiMash(mod, "inventory/z.inventory.items.darkest",
+            "inventory_item: .type quest_item .id vermintide_tome .base_stack_limit 1\n");
+        var partial = content with { Sources = [source, new ActiveContentSource("mod", "Mod", "local", mod, -1000)] };
+        QuantityItemCatalogResult PartialInventory(JsonObject raid) => QuantityItemCatalog.LoadRaid(partial, raid);
+        var relicRaid = CompletionTestRaid(["gather_holy_relic"]);
+        var partialInventory = PartialInventory(relicRaid);
+        Assert(partialInventory.DefinitionReadFailures.Count > 0 &&
+               !partialInventory.Items.Single(i => i.ItemId == "holy_relic").HasProviderConflict &&
+               partialInventory.Items.Single(i => i.ItemId == "vermintide_tome").HasProviderConflict,
+            "A missing file can hide an earlier definition of the tome but not of the base game relic.");
+        var verified = QuestCompletionSaveEditor.Complete(map, relicRaid, Snapshot(relicRaid), definitions, PartialInventory);
+        Assert(verified.Preview.AddedItems == 3 && RaidInventorySaveEditor.CountAmount(verified.Raid, item) == 3,
+            "An unrelated file failure must not block a verified gather item.");
+        Reject(CompletionTestRaid(["gather_tome"]), inventory: PartialInventory);
+        Reject(CompletionTestRaid(["gather_holy_relic", "gather_tome"]), inventory: PartialInventory);
+        Reject(relicRaid, inventory: r => Inventory(r) with { Items = [item, item] });
+        Reject(relicRaid, inventory: r => Inventory(r) with { Items = [item with { SourcePath = "" }] });
+        Reject(relicRaid, inventory: r => Inventory(r) with { RaidStorage = null });
+        void Reject(JsonObject raid, IReadOnlyDictionary<uint, QuestCompletionSaveEditor.Goal>? goals = null,
+            Func<JsonObject, QuantityItemCatalogResult>? inventory = null)
         {
             var before = raid.ToJsonString();
             var rejected = false;
-            try { QuestCompletionSaveEditor.Complete(map, raid, Snapshot(raid), goals ?? definitions, Inventory); }
+            try { QuestCompletionSaveEditor.Complete(map, raid, Snapshot(raid), goals ?? definitions, inventory ?? Inventory); }
             catch (Exception error) when (error is InvalidOperationException or InvalidDataException) { rejected = true; }
             Assert(rejected && raid.ToJsonString() == before && map.ToJsonString() == originalMap,
                 "Unsupported or nonstationary input must fail without any partial mutation.");
@@ -288,7 +322,9 @@ internal static partial class ContractSuite
             CaptureSaveFailure(() => SaveEditService.RequireNoUnfinishedSave(pendingLocations, profile)) is InvalidOperationException,
             "A failed recovery journal update must report restored files and a pending transaction that still blocks edits.");
 
-        var reader = new ProfileCatalogSnapshotReader(content, codec, gameDirectory, null, null, root);
+        prepared = await service.PrepareQuestCompletionAsync(profile, snapshot, partial);
+        Assert(prepared.Preview.AddedItems == 3, "A verified gather goal must also pass the service preview.");
+        var reader = new ProfileCatalogSnapshotReader(partial, codec, gameDirectory, null, null, root);
         var before = await reader.ReadAsync();
         var result = await service.CommitAsync(prepared);
         VerifySaveJournal(result.BackupDirectory, "complete-quest-objectives",

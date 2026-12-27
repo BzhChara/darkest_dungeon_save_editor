@@ -59,10 +59,10 @@ internal sealed partial class TownEventInitializer
         var goals = new Dictionary<uint, QuestBoardSnapshotReader.BoardGoal>();
         foreach (var file in ResourceFiles("campaign/quest", NativeReferenceJsonKind.QuestTypes))
         {
-            using var document = NativeJsonReader.OpenDefinition(file.Path);
+            using var document = OpenResourceDocument(file.Path);
             var root = document.RootElement;
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
-                throw new InvalidDataException($"Invalid resource: {file.Path}.");
+                throw new InvalidDataException(EditorText.Format("Resource_ReadFailed", file.Path, EditorText.Get("Resource_InvalidRoot")));
             QuestBoardSnapshotReader.AddBoardGoals(root, goals);
             if (!NativeJsonReader.TryGetProperty(root, "types", out var rows)) continue;
             foreach (var type in IdentifiedQuestRows(QuestEntries(FirstMembers(rows), "types"), "types"))
@@ -241,7 +241,7 @@ internal sealed partial class TownEventInitializer
         ValidateQuestTemplate(JsonObject definition)
     {
         var template = definition["quest"] as JsonObject
-            ?? throw new InvalidDataException($"Missing quest template: {Text(definition, "id")}.");
+            ?? throw new InvalidDataException(EditorText.Format("QuestBoard_NoTemplate", Text(definition, "id")));
         var type = ReadDefinitionId(template["type"]) ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidType"));
         var dungeon = ReadDefinitionId(template["dungeon"]) ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidDungeon"));
         var types = ReadBoardTypes();
@@ -257,7 +257,7 @@ internal sealed partial class TownEventInitializer
         foreach (var value in new[] { Text(definition, "id"), type, dungeon, Text(template, "map_name"), Text(template, "torch_setting"), Text(template, "raid_rules_override") })
             NativeInventoryIdentity.RequireWritable(NativeInventoryIdentity.GetSaveIssue("quest", value));
         if (TownEventSaveEditor.RequiredInt(template, "difficulty") < 0 || TownEventSaveEditor.RequiredInt(template, "length") < 0)
-            throw new InvalidDataException("Negative quest difficulty or length.");
+            throw new InvalidDataException(EditorText.Get("QuestBoard_NegativeDifficultyOrLength"));
         var goals = DefinitionIds(template, "goal_ids", "QuestBoard_InvalidIdList");
         if (goals.Length == 0) throw new InvalidDataException(EditorText.Get("QuestBoard_NoGoals"));
         var progressionGoals = DefinitionIds(template, "progression_goal_ids", "QuestBoard_InvalidIdList");
@@ -351,12 +351,12 @@ internal sealed partial class TownEventInitializer
         }
         var rarities = ReadTrinketRarities().DistinctBy(item => Hash(Text(item, "id")))
             .Select(item => (Id: Hash(Text(item, "id")), Category: AwardCategory(item))).ToArray();
-        string Category(int index) => rarities[index].Category ?? throw new InvalidDataException("Invalid trinket award category.");
+        string Category(int index) => rarities[index].Category ?? throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidAwardCategory"));
         foreach (var row in GenerationRows("trinket_chance_table"))
         {
             if (Hash(Text(row, "dungeon")) is var restriction && restriction != 0 && restriction != dungeon) continue;
             var chance = (float)Number<double>("chances", [row]);
-            if (!float.IsFinite(chance)) throw new InvalidDataException("Invalid quest trinket chance.");
+            if (!float.IsFinite(chance)) throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidTrinketChance"));
             if (chance <= 0) continue;
             var rarityIndex = Array.FindIndex(rarities, item => item.Id == Hash(Text(row, "rarity")));
             if (rarityIndex < 0) throw new InvalidDataException(EditorText.Format("QuestBoard_MissingRarity", Text(row, "rarity")));
@@ -376,7 +376,7 @@ internal sealed partial class TownEventInitializer
         if (draws.Count > 0)
         {
             var total = draws.Aggregate(0f, (sum, draw) => sum + draw.Chance);
-            if (!float.IsFinite(total)) throw new InvalidDataException("Invalid quest trinket chance sum.");
+            if (!float.IsFinite(total)) throw new InvalidDataException(EditorText.Get("QuestBoard_InvalidTrinketChanceSum"));
             var roll = (float)_random.NextDouble() * total;
             var sum = 0f;
             var chosen = draws[^1].Trinket;

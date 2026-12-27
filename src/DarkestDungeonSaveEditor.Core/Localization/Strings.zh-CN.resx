@@ -5014,7 +5014,7 @@
     <value>清战斗目标会删除剩余相关战斗及其关联的宝箱、机关，不补发跳过战斗或互动的掉落。编辑器保留当前副本，请重新进入游戏返回并结算任务。确认应用这些修改？</value>
   </data>
   <data name="QuestCompletion_Definitions" xml:space="preserve">
-    <value>无法可靠读取任务目标定义：{0}</value>
+    <value>无法确认任务目标。&#xA;{0}</value>
   </data>
   <data name="QuestCompletion_Wave" xml:space="preserve">
     <value>波次副本不支持强制完成任务。仍可使用“强制返回城镇”。</value>
@@ -5224,4 +5224,34 @@
   <data name="SteamDiscovery_LibrariesReadFailed" xml:space="preserve"><value>无法读取 Steam 库列表「{0}」。{1}</value></data>
   <data name="SteamDiscovery_UserDataReadFailed" xml:space="preserve"><value>无法读取 Steam 用户数据目录「{0}」。{1}</value></data>
   <data name="Text_WithDetail" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="Resource_JsonPosition" xml:space="preserve"><value>JSON 格式有误，位置在第 {0} 行第 {1} 个字节。</value></data>
+  <data name="Resource_FileMissing" xml:space="preserve"><value>找不到文件。</value></data>
+  <data name="Resource_DirectoryMissing" xml:space="preserve"><value>找不到文件夹。</value></data>
+  <data name="Resource_AccessDenied" xml:space="preserve"><value>没有读取权限。</value></data>
+  <data name="Resource_InvalidRoot" xml:space="preserve"><value>JSON 根节点应为对象。</value></data>
+  <data name="Resource_ReadFailed" xml:space="preserve"><value>无法读取资源文件「{0}」。{1}</value></data>
+  <data name="QuestBoard_InvalidLayoutField" xml:space="preserve"><value>任务板布局文件「{0}」中的 {1} 无效。</value></data>
+  <data name="QuestBoard_ReadResource" xml:space="preserve"><value>无法读取任务板资源。{1}&#xA;{0}</value></data>
+  <data name="QuestBoard_ReadMonster" xml:space="preserve"><value>无法读取任务怪物定义「{0}」。{1}</value></data>
+  <data name="QuestBoard_ReadLayout" xml:space="preserve"><value>无法读取任务地图布局「{0}」。{1}</value></data>
+  <data name="QuestBoard_InvalidDisplayFlag" xml:space="preserve"><value>区域文件「{0}」缺少有效的 requires_quest_to_display 设置。</value></data>
+  <data name="QuestBoard_NoRegionLayout" xml:space="preserve"><value>无法读取区域「{0}」的地图布局。仍可从未定位任务列表中选择该区域的任务。</value></data>
+  <data name="QuestBoard_MissingThresholds" xml:space="preserve"><value>找不到副本等级进度表。</value></data>
+  <data name="QuestBoard_EmptyThresholds" xml:space="preserve"><value>副本等级进度表为空。</value></data>
+  <data name="QuestBoard_ReadProgression" xml:space="preserve"><value>无法读取副本进度。{0}</value></data>
+  <data name="QuestBoard_NoTemplate" xml:space="preserve"><value>找不到任务模板「{0}」。</value></data>
+  <data name="QuestBoard_NegativeDifficultyOrLength" xml:space="preserve"><value>任务难度和长度不能为负数。</value></data>
+  <data name="QuestBoard_InvalidAwardCategory" xml:space="preserve"><value>任务奖励中的饰品类别无效。</value></data>
+  <data name="QuestBoard_InvalidTrinketChance" xml:space="preserve"><value>任务奖励中的饰品概率无效。</value></data>
+  <data name="QuestBoard_InvalidTrinketChanceSum" xml:space="preserve"><value>任务奖励中的饰品概率总和无效。</value></data>
+  <data name="TownEvent_DependencyUnavailable" xml:space="preserve"><value>无法确定事件所需的资源文件「{0}」。</value></data>
+  <data name="TownEvent_EventsNotArray" xml:space="preserve"><value>缺少 events 数组，或格式有误。</value></data>
+  <data name="TownEvent_ReadFile" xml:space="preserve"><value>无法读取城镇事件文件「{0}」。{1}</value></data>
+  <data name="TownEvent_InvalidCurrencies" xml:space="preserve"><value>currencies 应为数组。</value></data>
+  <data name="TownEvent_ReadCurrencies" xml:space="preserve"><value>无法读取城镇事件的货币定义「{0}」。{1}</value></data>
+  <data name="Trinket_InvalidEntries" xml:space="preserve"><value>饰品文件「{0}」缺少 entries 数组，或格式有误。</value></data>
+  <data name="Trinket_ReadFile" xml:space="preserve"><value>无法读取饰品文件「{0}」。{1}</value></data>
+  <data name="Trinket_ListBuffs" xml:space="preserve"><value>无法列出「{0}」中的饰品 Buff 文件。{1}</value></data>
+  <data name="Trinket_ReadBuffs" xml:space="preserve"><value>无法读取饰品 Buff 文件「{0}」。{1}</value></data>
+  <data name="Inventory_ReadDefinitions" xml:space="preserve"><value>无法读取物品定义文件「{0}」。{1}</value></data>
 </root>

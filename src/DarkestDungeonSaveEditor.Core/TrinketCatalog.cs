@@ -114,7 +114,7 @@ public static class TrinketCatalog
                 entries.ValueKind != JsonValueKind.Array)
             {
                 reads.RecordFailure();
-                issues.Add($"Trinket file has no entries array: {path}");
+                issues.Add(EditorText.Format("Trinket_InvalidEntries", path));
                 return;
             }
 
@@ -226,7 +226,7 @@ public static class TrinketCatalog
         catch (Exception ex)
         {
             reads.RecordFailure();
-            issues.Add($"Failed to read trinket file '{path}': {ex.Message}");
+            issues.Add(EditorText.Format("Trinket_ReadFile", path, EditorText.ReadError(ex)));
         }
     }
 
