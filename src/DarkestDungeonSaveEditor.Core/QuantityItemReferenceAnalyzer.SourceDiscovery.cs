@@ -105,9 +105,17 @@ internal static partial class QuantityItemReferenceAnalyzer
             try
             {
                 if (DsonSaveCodec.IsDson(file.File.Path)) continue;
-                text = file.IsCurioTypeFile
-                    ? new UTF8Encoding(false, true).GetString(File.ReadAllBytes(file.File.Path))
-                    : File.ReadAllText(file.File.Path, Encoding.UTF8);
+                if (file.IsLootFile || file.JsonKind is NativeReferenceJsonKind.TownEvents or NativeReferenceJsonKind.Upgrades)
+                {
+                    text = NativeJsonReader.ReadDefinitionLibraryText(file.File.Path);
+                    if (text is null) continue;
+                }
+                else
+                {
+                    text = file.IsCurioTypeFile
+                        ? new UTF8Encoding(false, true).GetString(File.ReadAllBytes(file.File.Path))
+                        : File.ReadAllText(file.File.Path, Encoding.UTF8);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {

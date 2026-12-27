@@ -17,12 +17,30 @@ internal static class NativeJsonReader
     };
 
     // Each caller owns its document and disposes it after extracting its definitions.
-    internal static JsonDocument OpenDefinition(string path)
+    internal static JsonDocument OpenDefinition(string path) =>
+        JsonDocument.Parse(WithoutUtf8Bom(File.ReadAllBytes(path)), DefinitionOptions);
+
+    // A successfully read blank library contributes no declarations. Resolve
+    // overlays first, so even an empty winner still masks its previous provider.
+    internal static JsonDocument? OpenDefinitionLibrary(string path)
     {
-        ReadOnlyMemory<byte> bytes = File.ReadAllBytes(path);
-        if (bytes.Span.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
-        return JsonDocument.Parse(bytes, DefinitionOptions);
+        var bytes = WithoutUtf8Bom(File.ReadAllBytes(path));
+        return IsBlank(bytes) ? null : JsonDocument.Parse(bytes, DefinitionOptions);
     }
+
+    internal static string? ReadDefinitionLibraryText(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (IsBlank(WithoutUtf8Bom(bytes))) return null;
+        // Keep File.ReadAllText's encoding detection for nonblank reference inputs.
+        using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    private static ReadOnlyMemory<byte> WithoutUtf8Bom(ReadOnlyMemory<byte> bytes) =>
+        bytes.Span.StartsWith(Encoding.UTF8.Preamble) ? bytes[Encoding.UTF8.Preamble.Length..] : bytes;
+
+    private static bool IsBlank(ReadOnlyMemory<byte> bytes) => bytes.Span.IndexOfAnyExcept(" \t\r\n"u8) < 0;
 
     internal static JsonDocument ParseDefinition(string text) => JsonDocument.Parse(text, DefinitionOptions);
 

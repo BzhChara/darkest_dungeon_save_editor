@@ -117,14 +117,14 @@ internal static partial class ContractSuite
         var f = QuirkRuleContent(root, kind);
         File.WriteAllText(f.Quirks, ReferenceQuirks("buffs", "Az"));
         var first = WriteMultiMash(f.Source, "shared/buffs/a.buffs.json", ReferenceHpBuff("Az", 0.5));
-        var last = WriteMultiMash(f.Source, "shared/buffs/z.buffs.json", "{\"buffs\":[]}");
+        var last = WriteMultiMash(f.Source, "shared/buffs/z.buffs.json", "");
         if (kind != "base") WriteFixtureManifest(f.Source);
         var service = await SeedReferenceHeroProfileAsync(root, f.Content.Profile, codec);
         var paths = new[] { "town", "roster", "upgrades" }.Select(name => Path.Combine(f.Content.Profile.ProfileDirectory, "persist." + name + ".json")).ToArray();
         var originalHashes = paths.Select(ComputeSha256).ToArray();
         var initial = HeroClassCatalog.Load(f.Content);
         var generated = GenerateQuirkRuleHero(initial, "other");
-        Assert(generated.Preview.CurrentHp == 30, "Healthy first definition establishes the initial preview.");
+        Assert(generated.Preview.CurrentHp == 30, "A later zero-byte file must leave the established HP Buff available.");
         var prepared = await service.PrepareStagecoachHeroEditAsync(f.Content.Profile, generated, initial, f.Content);
         var before = ProfileCatalogContentFingerprint.Capture(f.Content.Sources);
         File.WriteAllText(last, ReferenceHpBuff("BE", 1));

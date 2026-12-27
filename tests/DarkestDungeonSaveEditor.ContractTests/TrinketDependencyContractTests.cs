@@ -209,6 +209,13 @@ internal static partial class ContractSuite
         var content = new ActiveContentSnapshot(profile, "normal", [new("base", "Base", "base", low, 0), new(kind, kind, kind, high, 1000)], [], root, "", 1, "");
         TrinketDefinition Selected() => TrinketCatalog.Load(content).Trinkets.Single();
         Assert(Selected().QuestUses == 7, "An empty higher provider must hide the lower Buff.");
+        foreach (var blank in new[] { "", " \t\r\n", "\uFEFF", "\uFEFF \r\n" })
+        {
+            WriteMultiMash(high, DependencyBuffPath, blank);
+            WriteFixtureManifest(high);
+            Assert(Selected() is { QuestUses: 7, HasProviderConflict: false },
+                "A blank winning file supplies no Buffs and must still mask the lower provider.");
+        }
         File.Delete(Path.Combine(high, DependencyBuffPath));
         Assert(Selected() is { QuestUses: 2, HasProviderConflict: true }, "A missing winning manifest slot must not revive a lower Buff or certify fallback trinket counters.");
         WriteMultiMash(high, DependencyBuffPath, DependencyBuffJson);

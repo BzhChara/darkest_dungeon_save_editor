@@ -202,11 +202,17 @@ There is no global case-folding switch. Preserve the distinction through discove
 
 Hero candidates and info/art override groups retain separate `selection` and `Selection` IDs. Class natural-generation quirk exclusions retain both `ban` and `Ban`; manual console-style assignment keeps the independent policy in section 7 and does not newly enforce that class list. HP-rule display and runtime-quirk summaries retain exact rule/quirk identities.
 
-Two eligible case-distinct keys in the same manifest remain two requests even when they open one Windows file. Keep both through actor registration, query discovery and native file-slot replay. Native resolvers request exact path grouping from the common overlay; diagnostic physical-file inventories and the existing localization/unverified-consumer policies remain separate. A same-manifest pair follows its exact tree keys and native ordinal sort rather than triggering the cross-provider case-competition warning.
+Native file enumeration keeps case-distinct keys separate within and across Mod manifests. For example, `faust.buffs.json` and `Faust.buffs.json` both contribute definitions. A higher-priority file with the first spelling replaces only the matching slot. The two names alone do not make the order uncertain. Physical-file inventories and the separate encounter index checks keep their own rules.
 
 Bridge table identity is `(exact dungeon ID, difficulty)`, with three independent type indexes. Windows filename collisions receive a distinct carrier filename recorded in the manifest; allocation, reuse, classification and automatic cleanup preserve exact region identity. See the [Bridge contract](encounter-runtime-order.md#bridge-contract).
 
 The ordinary room-prop exclusion is the exact literal `arena`, not every case variant: native `strncmp` is used. The saved no-dungeon sentinel is handled as exact `none`; a case-distinct custom region is not silently treated as town. Internal source identifiers, local Mod-title mapping, language aliases and heuristic display categories are separate metadata; this review does not claim a newly verified native case rule for each of them. Validation and scope are recorded in the case-policy fix (archived record `case-policy-and-capacity-fixes-2026-09-14.md`).
+
+### 2.9 Empty definition libraries
+
+Select the effective file before reading its contents. In Buff, quirk, camping skill, trinket entry, town event, upgrade and loot libraries, a successfully read file with no data after an optional UTF-8 BOM and JSON whitespace (space, tab, CR, LF) contributes zero entries. It still masks a lower-priority file at the same path. Other files keep their definitions and their place in the load order.
+
+Missing files, failed reads and malformed nonempty JSON still trigger the existing checks. Required configuration files, saves and manifest validation are unchanged.
 
 ## 3. Localization
 

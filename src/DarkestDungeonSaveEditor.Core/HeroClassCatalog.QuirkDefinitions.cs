@@ -252,7 +252,8 @@ public static partial class HeroClassCatalog
         string source,
         IReadOnlyList<string> providerSources)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
+        using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+        if (document is null) yield break;
         var root = document.RootElement;
         if (!NativeJsonReader.TryGetProperty(root, "quirks", out var quirks) ||
             quirks.ValueKind != JsonValueKind.Array)
@@ -304,7 +305,8 @@ public static partial class HeroClassCatalog
 
     private static IEnumerable<BuffDefinition> ReadBuffDefinitions(string path, string source)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
+        using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+        if (document is null) yield break;
         var root = document.RootElement;
         if (!NativeJsonReader.TryGetProperty(root, "buffs", out var buffs) ||
             buffs.ValueKind != JsonValueKind.Array)

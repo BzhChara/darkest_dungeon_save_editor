@@ -107,7 +107,8 @@ public static class TrinketCatalog
         var path = file.Path;
         try
         {
-            using var document = NativeJsonReader.OpenDefinition(path);
+            using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+            if (document is null) return;
             var root = document.RootElement;
             if (!NativeJsonReader.TryGetProperty(root, "entries", out var entries) ||
                 entries.ValueKind != JsonValueKind.Array)
@@ -229,7 +230,8 @@ public static class TrinketCatalog
 
     private static IEnumerable<string> ReadTrinketIds(string path)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
+        using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+        if (document is null) yield break;
         var root = document.RootElement;
         if (!NativeJsonReader.TryGetProperty(root, "entries", out var entries) ||
             entries.ValueKind != JsonValueKind.Array)

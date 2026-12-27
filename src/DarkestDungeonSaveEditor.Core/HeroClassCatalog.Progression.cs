@@ -22,7 +22,8 @@ public static partial class HeroClassCatalog
         {
             try
             {
-                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
+                if (document is null) continue;
                 if (document.RootElement.ValueKind != JsonValueKind.Object ||
                     !NativeJsonReader.TryGetProperty(document.RootElement, "trees", out var trees) ||
                     trees.ValueKind != JsonValueKind.Array)

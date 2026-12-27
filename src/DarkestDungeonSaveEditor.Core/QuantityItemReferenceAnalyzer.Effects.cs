@@ -101,7 +101,8 @@ internal static partial class QuantityItemReferenceAnalyzer
             var entries = new Dictionary<uint, T>();
             foreach (var file in Files(directory, "*json", accepts)) Read(file, () =>
             {
-                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
+                if (document is null) return;
                 var root = document.RootElement;
                 if (!NativeJsonReader.TryGetProperty(root, arrayName, out var array) || array.ValueKind != JsonValueKind.Array)
                     throw new JsonException($"Missing {arrayName} array.");

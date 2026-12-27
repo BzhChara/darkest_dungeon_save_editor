@@ -10,7 +10,8 @@ public static partial class HeroClassCatalog
 {
     private static IEnumerable<CampingSkillDefinition> ReadCampingSkills(string path)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
+        using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+        if (document is null) yield break;
         var root = document.RootElement;
         uint threshold = 0;
         if (NativeJsonReader.TryGetProperty(root, "configuration", out var configuration) && configuration.ValueKind == JsonValueKind.Object)
@@ -46,7 +47,8 @@ public static partial class HeroClassCatalog
 
     private static IEnumerable<RecruitEventGroup> ReadRecruitEvents(string path, string source)
     {
-        using var document = NativeJsonReader.OpenDefinition(path);
+        using var document = NativeJsonReader.OpenDefinitionLibrary(path);
+        if (document is null) yield break;
         var root = document.RootElement;
         if (!NativeJsonReader.TryGetProperty(root, "events", out var events) ||
             events.ValueKind != JsonValueKind.Array)

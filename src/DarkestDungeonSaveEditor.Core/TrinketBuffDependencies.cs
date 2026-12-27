@@ -45,7 +45,8 @@ internal sealed record TrinketBuffDependencies(
         {
             try
             {
-                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
+                if (document is null) continue;
                 var root = document.RootElement;
                 foreach (var buff in NativeJsonReader.Array(root, "buffs"))
                     if (NativeJsonReader.TryGetProperty(buff, "id", out var id) && id.ValueKind == JsonValueKind.String)

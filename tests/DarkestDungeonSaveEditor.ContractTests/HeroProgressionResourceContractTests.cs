@@ -134,8 +134,7 @@ internal static partial class ContractSuite
             var step = variant == "nested" || kind == "dlc-mod" ? 10 : 7;
             Assert(catalog.ResolveLevelThresholds.SequenceEqual(Enumerable.Range(0, 7).Select(i => i * step)) &&
                    catalog.HeroClasses.Single().GenerationAvailability.All(l => l.CanGenerate) &&
-                   catalog.Issues.All(i => variant == "physical-alias" && kind is "base" or "mode" or "dlc-feature" &&
-                       i.StartsWith("Roster variables mount paths differ only in case; native matching is unverified:", StringComparison.Ordinal)),
+                   catalog.Issues.Count == 0,
                 $"{kind}/{variant}: the mounted canonical roster file must supply all seven levels, without consuming nested namesakes. " +
                 $"Thresholds: {string.Join(',', catalog.ResolveLevelThresholds)}; issues: {string.Join(" | ", catalog.Issues)}");
             Assert(GenerateProgressionHero(catalog).Preview.ResolveXp == step && GenerateProgressionHero(catalog, 6).Preview.ResolveXp == 6 * step,

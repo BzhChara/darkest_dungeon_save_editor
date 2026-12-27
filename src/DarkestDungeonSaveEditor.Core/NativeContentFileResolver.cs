@@ -83,9 +83,8 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ContentFileCandidate> candidates,
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
-        List<string> issues,
-        bool reportCaseDifferences = true)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, reportCaseDifferences, flags: 0);
+        List<string> issues)
+        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 0);
 
     // OpenFile (0x140248040) tests the ORIGINAL request against each Mod's
     // case-sensitive manifest keys. Only physical directory devices use Windows
@@ -161,7 +160,7 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, reportCaseDifferences: true, flags: 1);
+        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 1);
 
     // PropLibrary (0x1404D87F7 / 0x1404D8A0A) and District (0x140559EB3)
     // use mode 1, flags 9.
@@ -173,8 +172,7 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues)
-        => ResolveCore(candidates, activeSources, contentLabel, issues, reportCaseDifferences: true,
-            flags: 9);
+        => ResolveCore(candidates, activeSources, contentLabel, issues, flags: 9);
 
     // The mode directory enumerates the names. Only the subsequent file open
     // asks Mod manifests for modes/<mode>/<path>. A Mod's modes tree is not
@@ -212,7 +210,6 @@ internal static class NativeContentFileResolver
         IReadOnlyList<ActiveContentSource> activeSources,
         string contentLabel,
         List<string> issues,
-        bool reportCaseDifferences,
         int flags)
     {
         var sources = candidates.Select(candidate => candidate.Source)
@@ -253,20 +250,11 @@ internal static class NativeContentFileResolver
         // path can contain the entire new relative path without equalling it.
         // Base establishes the initial list directly; only alternate mounts
         // execute this merge. Keep canonical opens on their separate rule.
-        var spellings = new Dictionary<string, (string Path, string SourceId, bool IsManifest)>(StringComparer.OrdinalIgnoreCase);
+        // A case difference is not a match, even across separate Mod manifests.
         var result = new List<EffectiveContentFile>();
         foreach (var file in ordered)
         {
             var path = MountedPath(file.RelativePath);
-            var isManifest = file.Source.Kind is "local" or "workshop";
-            if (reportCaseDifferences && spellings.TryGetValue(path, out var spelling) &&
-                !spelling.Path.Equals(path, StringComparison.Ordinal) &&
-                !(isManifest && spelling.IsManifest && spelling.SourceId.Equals(file.Source.Id, StringComparison.OrdinalIgnoreCase)))
-                issues.Add($"{contentLabel} mount paths differ only in case; native matching is unverified: {path}");
-            // One manifest has exact tree keys and strcmp ordering. Its aliases
-            // remain distinct requests; cross-provider case competition retains
-            // the existing uncertainty diagnostic.
-            spellings[path] = (path, file.Source.Id, isManifest);
             var slot = flags == 9 || MountSource(file).Kind == "base" ? -1
                 : result.FindIndex(existing => existing.RelativePath.Contains(path, StringComparison.Ordinal));
             if (flags == 1 && slot >= 0)

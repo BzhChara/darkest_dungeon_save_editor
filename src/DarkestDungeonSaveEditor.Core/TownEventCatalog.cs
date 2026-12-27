@@ -31,7 +31,8 @@ public static class TownEventCatalog
         {
             try
             {
-                using var document = NativeJsonReader.OpenDefinition(file.Path);
+                using var document = NativeJsonReader.OpenDefinitionLibrary(file.Path);
+                if (document is null) continue;
                 var root = document.RootElement;
                 if (!NativeJsonReader.TryGetProperty(root, "events", out var events) ||
                     events.ValueKind != JsonValueKind.Array)
