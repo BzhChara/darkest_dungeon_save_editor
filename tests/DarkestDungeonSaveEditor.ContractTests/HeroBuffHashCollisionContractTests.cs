@@ -43,7 +43,7 @@ internal static partial class ContractSuite
                     quirk.MaxHpModifiers.All(modifier => modifier.BuffId == winner) &&
                     GenerateQuirkRuleHero(catalog, "other").Preview.CurrentHp == hp,
                     $"{kind}: {string.Join(", ", references)} must resolve to complete Buff {winner}, HP {hp}.");
-                Assert(!catalog.Issues.Any(issue => issue.Contains("conflicting native identities", StringComparison.Ordinal)),
+                Assert(!catalog.Issues.Any(issue => issue.Contains("标识冲突", StringComparison.Ordinal)),
                     "A proven Buff winner must not retain the former unresolved-identity warning.");
             }
 

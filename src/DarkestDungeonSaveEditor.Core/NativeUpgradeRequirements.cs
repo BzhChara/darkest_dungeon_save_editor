@@ -18,23 +18,23 @@ internal static class NativeUpgradeRequirements
     {
         if (!NativeJsonReader.TryGetProperty(tree, "requirements", out var requirements) ||
             requirements.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException($"Upgrade tree '{treeId}' is missing its requirements array.");
+            throw new InvalidDataException(EditorText.Format("Upgrade_NoRequirements", treeId));
 
         var result = new Dictionary<byte, JsonElement>();
         foreach (var requirement in requirements.EnumerateArray())
         {
             if (requirement.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException($"Upgrade tree '{treeId}' contains a non-object requirement.");
+                throw new InvalidDataException(EditorText.Format("Upgrade_InvalidRequirement", treeId));
             try
             {
                 var code = NativeJsonReader.ReadString(requirement, "code");
                 if (code.Length == 0)
-                    throw new InvalidDataException($"Upgrade tree '{treeId}' requirement is missing code.");
+                    throw new InvalidDataException(EditorText.Format("Upgrade_NoCode", treeId));
                 result[Utf8.GetBytes(code)[0]] = requirement;
             }
             catch (Exception error) when (error is EncoderFallbackException or InvalidOperationException)
             {
-                throw new InvalidDataException($"Upgrade tree '{treeId}' has an invalid UTF-8 requirement code.", error);
+                throw new InvalidDataException(EditorText.Format("Upgrade_InvalidCode", treeId), error);
             }
         }
         return result.Values.ToArray();

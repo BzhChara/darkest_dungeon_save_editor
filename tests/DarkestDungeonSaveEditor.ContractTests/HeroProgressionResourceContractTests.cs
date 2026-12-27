@@ -177,7 +177,7 @@ internal static partial class ContractSuite
             File.WriteAllText(path, json);
             var catalog = HeroClassCatalog.Load(content);
             Assert(catalog.ResolveLevelThresholds.Count == 0 && catalog.Issues.Any(i => i.Contains(path, StringComparison.OrdinalIgnoreCase)) &&
-                   catalog.Issues.All(i => !i.StartsWith("No effective campaign/roster/roster.variables.json", StringComparison.Ordinal)),
+                   !catalog.Issues.Contains(EditorText.Get("HeroLog_NoRoster"), StringComparer.Ordinal),
                 "An invalid winning root roster file must retain its diagnostic source and cannot fall back to a valid baseline.");
             Assert(catalog.HeroClasses.Single().GenerationAvailability.Single().ResolveLevel == 0,
                 "Invalid thresholds must retain the existing level-zero-only boundary.");

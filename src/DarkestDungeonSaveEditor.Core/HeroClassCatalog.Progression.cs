@@ -28,7 +28,7 @@ public static partial class HeroClassCatalog
                     !NativeJsonReader.TryGetProperty(document.RootElement, "trees", out var trees) ||
                     trees.ValueKind != JsonValueKind.Array)
                 {
-                    throw new InvalidDataException("Upgrade definition is missing its trees array.");
+                    throw new InvalidDataException(EditorText.Format("ItemUsage_MissingArray", "trees"));
                 }
 
                 foreach (var tree in trees.EnumerateArray())
@@ -41,7 +41,7 @@ public static partial class HeroClassCatalog
                         : string.Empty;
                     if (string.IsNullOrWhiteSpace(id))
                     {
-                        issues.Add($"Upgrade tree is missing its id in '{file.Path}'.");
+                        issues.Add(EditorText.Format("HeroLog_TreeId", file.Path));
                         continue;
                     }
 
@@ -65,7 +65,7 @@ public static partial class HeroClassCatalog
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             {
                 reads.RecordFailure();
-                issues.Add($"Failed to read hero upgrade definition '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("HeroLog_ReadUpgrade", file.Path, EditorText.ReadError(ex)));
             }
         }
 
@@ -96,7 +96,7 @@ public static partial class HeroClassCatalog
                     SourcePath = candidates.GetValueOrDefault(id)?.SourcePath ?? string.Empty,
                     UnsupportedReason = EditorText.Get("HeroClassCatalog_Progression_002")
                 });
-                issues.Add($"Hero upgrade tree '{id}' is unavailable because its effective definition could not be verified.");
+                issues.Add(EditorText.Format("HeroLog_UnverifiedUpgrade", id));
                 return;
             }
             if (!candidates.TryGetValue(id, out var candidate))
@@ -115,7 +115,7 @@ public static partial class HeroClassCatalog
                 return;
             }
             if (!string.IsNullOrWhiteSpace(candidate.UnsupportedReason))
-                issues.Add($"Hero upgrade tree '{id}' is unavailable: {candidate.UnsupportedReason} ({candidate.SourcePath})");
+                issues.Add(EditorText.Format("HeroLog_UpgradeIssue", id, candidate.UnsupportedReason, candidate.SourcePath));
             // The caller constructs the ID. Tags and filenames do not change
             // which tree the game's skill/equipment lookup returns.
             trees.Add(new HeroUpgradeTreeDefinition(id, kind, candidate.Requirements)
@@ -133,7 +133,7 @@ public static partial class HeroClassCatalog
         }
         catch (InvalidOperationException error)
         {
-            issues.Add($"Hero equipment upgrade targets are unavailable: {error.Message}");
+            issues.Add(EditorText.Format("HeroLog_Equipment", EditorText.ReadError(error)));
         }
         try
         {
@@ -144,7 +144,7 @@ public static partial class HeroClassCatalog
         {
             // Keep the hero visible. The same target validation in generation
             // makes its preflight unavailable without aborting other classes.
-            issues.Add($"Hero combat upgrade targets are unavailable: {error.Message}");
+            issues.Add(EditorText.Format("HeroLog_Combat", EditorText.ReadError(error)));
         }
 
         IReadOnlyDictionary<string, int> Requirements(HeroUpgradeTreeKind kind) => trees
@@ -169,15 +169,14 @@ public static partial class HeroClassCatalog
             .ToArray();
         if (matches.Length == 0)
         {
-            issues.Add("No effective campaign/roster/roster.variables.json was found; only level-zero hero generation is available.");
+            issues.Add(EditorText.Get("HeroLog_NoRoster"));
             return [];
         }
 
         if (matches.Length > 1)
         {
             issues.Add(
-                "Multiple effective root roster.variables files were found; only level-zero hero generation is available: " +
-                string.Join(" | ", matches.Select(file => file.Path)));
+                EditorText.Format("HeroLog_MultipleRosters", string.Join(" | ", matches.Select(file => file.Path))));
             return [];
         }
 
@@ -187,7 +186,7 @@ public static partial class HeroClassCatalog
             if (!NativeJsonReader.TryGetProperty(document.RootElement, "resolve_level_thresholds", out var thresholdsNode) ||
                 thresholdsNode.ValueKind != JsonValueKind.Array)
             {
-                issues.Add($"Resolve level thresholds are missing from '{matches[0].Path}'.");
+                issues.Add(EditorText.Format("HeroLog_NoThresholds", matches[0].Path));
                 return [];
             }
 
@@ -196,7 +195,7 @@ public static partial class HeroClassCatalog
             {
                 if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var threshold))
                 {
-                    issues.Add($"Resolve level thresholds contain a non-integer value in '{matches[0].Path}'.");
+                    issues.Add(EditorText.Format("HeroLog_ThresholdType", matches[0].Path));
                     return [];
                 }
 
@@ -207,7 +206,7 @@ public static partial class HeroClassCatalog
                 thresholds.Any(value => value < 0) ||
                 thresholds.Zip(thresholds.Skip(1), (left, right) => right > left).Any(increasing => !increasing))
             {
-                issues.Add($"Resolve level thresholds are not a strictly increasing sequence beginning at zero in '{matches[0].Path}'.");
+                issues.Add(EditorText.Format("HeroLog_ThresholdOrder", matches[0].Path));
                 return [];
             }
 
@@ -215,7 +214,7 @@ public static partial class HeroClassCatalog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            issues.Add($"Failed to read resolve level thresholds '{matches[0].Path}': {ex.Message}");
+            issues.Add(EditorText.Format("HeroLog_ReadThresholds", matches[0].Path, EditorText.ReadError(ex)));
             return [];
         }
     }
@@ -230,9 +229,9 @@ public static partial class HeroClassCatalog
                 : string.Empty;
             var prerequisiteLevel = ReadJsonInt(requirement, "prerequisite_resolve_level");
             if (string.IsNullOrWhiteSpace(code) || prerequisiteLevel is null or < 0)
-                throw new InvalidDataException($"Upgrade tree '{treeId}' requirement is missing code or prerequisite_resolve_level.");
+                throw new InvalidDataException(EditorText.Format("HeroLog_Requirements", treeId));
             if (!NativeUpgradeRequirements.IsSupportedPurchaseCode(code))
-                throw new InvalidDataException($"Upgrade tree '{treeId}' requires one nonblank printable ASCII character per purchase code.");
+                throw new InvalidDataException(EditorText.Format("HeroLog_PurchaseCode", treeId));
 
             parsedRequirements[code] = prerequisiteLevel.Value;
         }

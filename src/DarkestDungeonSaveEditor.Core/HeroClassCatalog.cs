@@ -47,7 +47,7 @@ public static partial class HeroClassCatalog
         {
             if (!actorFiles.TryGetValue($"heroes/{id}/{id}{HeroInfoSuffix}", out var info))
             {
-                issues.Add($"Hero '{id}' has no canonical info file; no generation template is available.");
+                issues.Add(EditorText.Format("HeroLog_NoTemplate", id));
                 continue;
             }
             heroFiles.Add(info);
@@ -85,7 +85,7 @@ public static partial class HeroClassCatalog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                issues.Add($"Failed to read hero definition '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("HeroLog_ReadHero", file.Path, EditorText.ReadError(ex)));
             }
         }
 
@@ -101,8 +101,7 @@ public static partial class HeroClassCatalog
         foreach (var pair in heroOverridesByClass.Where(pair => !candidates.ContainsKey(pair.Key)))
         {
             issues.Add(
-                $"Hero override for '{pair.Key}' has no active base definition and was ignored: " +
-                string.Join(" | ", pair.Value.Select(file => file.Path)));
+                EditorText.Format("HeroLog_OrphanOverride", pair.Key, string.Join(" | ", pair.Value.Select(file => file.Path))));
         }
 
         var effectReads = new OrderedDefinitionReadState<uint>(firstMatch: false,
@@ -122,7 +121,7 @@ public static partial class HeroClassCatalog
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException or DecoderFallbackException)
             {
                 effectReads.RecordFailure();
-                issues.Add($"Failed to read effect definitions '{file.Path}': {ex.Message}");
+                issues.Add(EditorText.Format("HeroLog_ReadEffects", file.Path, EditorText.ReadError(ex)));
             }
         }
 
@@ -172,7 +171,7 @@ public static partial class HeroClassCatalog
         {
             // Unknown providers have no provable slot relative to the files above.
             verifiedBuffHashes.Clear();
-            issues.Add("Hero Buff provider discovery is incomplete; referenced attributes could not be verified.");
+            issues.Add(EditorText.Get("HeroLog_Buffs"));
         }
 
         var campingReads = new OrderedDefinitionReadState(firstMatch: true, orderKnown: campingOrderKnown);
@@ -202,10 +201,10 @@ public static partial class HeroClassCatalog
         foreach (var id in NativeResourceIdentity.FindCollisions(campingSkills.Keys))
         {
             campingSkills.Remove(id);
-            issues.Add($"Camping skill '{id}' has conflicting native identities and was left unresolved.");
+            issues.Add(EditorText.Format("HeroLog_CampingConflict", id));
         }
         foreach (var skill in campingSkills.Values.Where(skill => skill.IsShared is null))
-            issues.Add($"Camping skill '{skill.Id}' has no valid hero_classes array in its first record; generation classification is unavailable.");
+            issues.Add(EditorText.Format("HeroLog_CampingClasses", skill.Id));
 
         foreach (var file in nameFiles)
         {
@@ -218,7 +217,7 @@ public static partial class HeroClassCatalog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException or RegexMatchTimeoutException)
             {
-                issues.Add($"Failed to read hero names '{file.Path}': {ex.Message}");
+                issues.Add($"Failed to read hero names '{file.Path}': {EditorText.ReadError(ex)}");
             }
         }
 
@@ -264,7 +263,7 @@ public static partial class HeroClassCatalog
             eventCandidates,
             definition => definition.EventId,
             definitions => definitions[0],
-            "Town event",
+            EditorText.Get("HeroLog_TownEvent"),
             issues);
         var recruitEvents = effectiveEvents.Values
             .Where(group => eventReads.IsVerified(group.EventId))
@@ -281,7 +280,7 @@ public static partial class HeroClassCatalog
         var verifiedCampingSkills = campingSkills.Where(pair => campingReads.IsVerified(pair.Key))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var heroHashCollisions = NativeResourceIdentity.FindCollisions(heroIds);
-        if (heroHashCollisions.Count > 0) issues.Add("Hero IDs share native hashes and remain unresolved: " + string.Join(", ", heroHashCollisions));
+        if (heroHashCollisions.Count > 0) issues.Add(EditorText.Format("HeroLog_HashCollision", string.Join(", ", heroHashCollisions)));
         var heroClasses = candidates
             .Values
             .Select(classCandidates => MergeHeroClass(

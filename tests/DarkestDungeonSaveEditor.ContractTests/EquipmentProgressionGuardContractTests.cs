@@ -57,7 +57,7 @@ internal static partial class ContractSuite
         var trees = JsonNode.Parse(File.ReadAllText(malformed.Trees))!.AsObject();
         trees["trees"]!.AsArray().Add(new JsonObject { ["id"] = "equipment.armour", ["requirements"] = "invalid" });
         File.WriteAllText(malformed.Trees, trees.ToJsonString());
-        await Reject(malformed.Content, 0, "requirements array");
+        await Reject(malformed.Content, 0, EditorText.Format("Upgrade_NoRequirements", "equipment.armour"));
 
         var alias = EquipmentContent(Path.Combine(root, "hash-alias"), "base", ordinary);
         Assert(HashLoc2Key("equipment.weapon") == HashLoc2Key("equipment.weapp9"), "Fixture must be a real native hash alias.");
@@ -129,7 +129,7 @@ internal static partial class ContractSuite
             if (supported) continue;
             var unsafeTree = EquipmentContent(Path.Combine(codeRoot, "catalog"), "base",
                 ordinary with { Requirements = [("a", 1), (code, 0)] });
-            await Reject(unsafeTree.Content, 0, "printable ASCII");
+            await Reject(unsafeTree.Content, 0, EditorText.Format("HeroLog_PurchaseCode", "equipment.weapon"));
             var writerFailure = await CaptureSaveFailureAsync(() =>
             {
                 StagecoachHeroSaveEditor.AddCandidate(

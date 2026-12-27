@@ -279,7 +279,9 @@ internal static partial class ContractSuite
                 var before = ProfileCatalogContentFingerprint.Capture(content.Sources);
                 File.Delete(Path.Combine(mod, "heroes/query/query.info.darkest"));
                 var missing = HeroClassCatalog.Load(content);
-                Assert(missing.HeroClasses.All(hero => hero.Id != "query") && missing.Issues.Any(issue => issue.Contains("Failed to read hero definition")),
+                Assert(missing.HeroClasses.All(hero => hero.Id != "query") && missing.Issues.Contains(
+                    EditorText.Format("HeroLog_ReadHero", Path.Combine(mod, "heroes", "query", "query.info.darkest"),
+                        EditorText.Get("Resource_FileMissing")), StringComparer.OrdinalIgnoreCase),
                     "A listed missing winner must be diagnosed, not replaced by the old Base hero.");
                 Assert(ProfileCatalogContentFingerprint.Capture(content.Sources) != before, "Missing canonical content must refresh catalogs.");
             }

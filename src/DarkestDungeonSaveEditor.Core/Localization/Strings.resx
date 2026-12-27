@@ -4002,7 +4002,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_006">
-    <value>Class '{0}' active upgrade template contains an empty tree ID or requirement code.</value>
+    <value>The upgrade template for class '{0}' has an empty tree ID or requirement code.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_007">
@@ -5293,6 +5293,10 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="ItemUsage_TreeIdRead" xml:space="preserve"><value>Could not read the upgrade tree ID in '{0}'. {1}</value></data>
   <data name="ItemUsage_TreeId" xml:space="preserve"><value>An upgrade tree in '{0}' has no valid ID. Some item uses could not be verified.</value></data>
   <data name="ItemUsage_UpgradeIncomplete" xml:space="preserve"><value>Could not verify all item references for upgrade tree '{0}' ({1}). {2}</value></data>
+  <data name="Upgrade_NoRequirements" xml:space="preserve"><value>Upgrade tree '{0}' is missing its requirements array.</value></data>
+  <data name="Upgrade_InvalidRequirement" xml:space="preserve"><value>Upgrade tree '{0}' contains a non-object requirement.</value></data>
+  <data name="Upgrade_NoCode" xml:space="preserve"><value>Upgrade tree '{0}' requirement is missing code.</value></data>
+  <data name="Upgrade_InvalidCode" xml:space="preserve"><value>Upgrade tree '{0}' has an invalid UTF-8 requirement code.</value></data>
   <data name="Resource_XmlPosition" xml:space="preserve"><value>Invalid XML or character encoding at line {0}, column {1}.</value></data>
   <data name="Resource_InvalidXml" xml:space="preserve"><value>Invalid XML format or character encoding.</value></data>
   <data name="Localization_Short" xml:space="preserve"><value>{0} file '{1}' is too short for its header and bucket table.</value></data>
@@ -5342,7 +5346,33 @@ Objectives: {1}; battle locations to clear: {2}; quest items to add: {3}.</value
   <data name="ItemUsage_InvalidObject" xml:space="preserve"><value>Invalid {0} object.</value></data>
   <data name="ItemUsage_InvalidRecord" xml:space="preserve"><value>Invalid {0} record.</value></data>
   <data name="ItemUsage_InvalidNumber" xml:space="preserve"><value>Invalid {0} number.</value></data>
+  <data name="HeroLog_NoTemplate" xml:space="preserve"><value>Hero class '{0}' has no standard info file. This class cannot be recruited.</value></data>
+  <data name="HeroLog_ReadHero" xml:space="preserve"><value>Could not read hero definition '{0}'. {1}</value></data>
+  <data name="HeroLog_ReadEffects" xml:space="preserve"><value>Could not read effect definitions in '{0}'. {1}</value></data>
+  <data name="HeroLog_OrphanOverride" xml:space="preserve"><value>Skipped overrides for '{0}' because no base definition is active. Files: {1}</value></data>
+  <data name="HeroLog_Buffs" xml:space="preserve"><value>Some hero Buff sources could not be identified. Affected stats could not be verified.</value></data>
+  <data name="HeroLog_CampingConflict" xml:space="preserve"><value>Conflicting IDs prevent verification of camping skill '{0}'.</value></data>
+  <data name="HeroLog_CampingClasses" xml:space="preserve"><value>The first entry for camping skill '{0}' has no valid hero_classes array. Eligible classes for recruitment are unknown.</value></data>
+  <data name="HeroLog_HashCollision" xml:space="preserve"><value>These hero IDs share a game hash and could not be resolved: {0}</value></data>
+  <data name="HeroLog_TownEvent" xml:space="preserve"><value>Town event</value></data>
+  <data name="HeroLog_IdentityConflict" xml:space="preserve"><value>{0} '{1}' has conflicting native identities and was left unresolved.</value></data>
   <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>Hero skin source directory not found: {0}</value></data>
+  <data name="HeroLog_QuirkLimit" xml:space="preserve"><value>Quirk limit '{0}' in '{1}' must be a nonnegative integer.</value></data>
+  <data name="HeroLog_ReadLimits" xml:space="preserve"><value>Could not read quirk limits in '{0}'. {1}</value></data>
+  <data name="HeroLog_TreeId" xml:space="preserve"><value>Upgrade tree is missing its id in '{0}'.</value></data>
+  <data name="HeroLog_ReadUpgrade" xml:space="preserve"><value>Could not read hero upgrade file '{0}'. {1}</value></data>
+  <data name="HeroLog_UnverifiedUpgrade" xml:space="preserve"><value>Hero upgrade tree '{0}' is unavailable because its effective definition could not be verified.</value></data>
+  <data name="HeroLog_UpgradeIssue" xml:space="preserve"><value>Hero upgrade tree '{0}' is unavailable: {1} ({2})</value></data>
+  <data name="HeroLog_Equipment" xml:space="preserve"><value>Hero equipment upgrade targets are unavailable: {0}</value></data>
+  <data name="HeroLog_Combat" xml:space="preserve"><value>Hero combat upgrade targets are unavailable: {0}</value></data>
+  <data name="HeroLog_NoRoster" xml:space="preserve"><value>No active campaign/roster/roster.variables.json was found. Only level 0 heroes can be recruited.</value></data>
+  <data name="HeroLog_MultipleRosters" xml:space="preserve"><value>Multiple root roster.variables files are active. Only level 0 heroes can be recruited. Files: {0}</value></data>
+  <data name="HeroLog_NoThresholds" xml:space="preserve"><value>Resolve level thresholds are missing from '{0}'.</value></data>
+  <data name="HeroLog_ThresholdType" xml:space="preserve"><value>Resolve level thresholds contain a non-integer value in '{0}'.</value></data>
+  <data name="HeroLog_ThresholdOrder" xml:space="preserve"><value>Resolve level thresholds are not a strictly increasing sequence beginning at zero in '{0}'.</value></data>
+  <data name="HeroLog_ReadThresholds" xml:space="preserve"><value>Could not read resolve level thresholds in '{0}'. {1}</value></data>
+  <data name="HeroLog_Requirements" xml:space="preserve"><value>Upgrade tree '{0}' requirement is missing code or prerequisite_resolve_level.</value></data>
+  <data name="HeroLog_PurchaseCode" xml:space="preserve"><value>Upgrade tree '{0}' requires one nonblank printable ASCII character per purchase code.</value></data>
   <data name="Inventory_NoSource" xml:space="preserve"><value>Inventory config content source is missing: {0}</value></data>
   <data name="Inventory_TypeCollision" xml:space="preserve"><value>Inventory types '{0}' and '{1}' have the same hash. Capacity is unknown. File: {2}.</value></data>
   <data name="Inventory_ConfigRead" xml:space="preserve"><value>Could not read inventory settings in '{0}'. {1}</value></data>

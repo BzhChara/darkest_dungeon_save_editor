@@ -4002,7 +4002,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_006">
-    <value>职业 '{0}' 的活动 upgrade 模板包含空树 ID 或空 requirement code。</value>
+    <value>职业「{0}」的升级模板中有空的升级树 ID 或升级条件代码。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/StagecoachHeroCandidateFactory.Progression.cs</comment>
   </data>
   <data xml:space="preserve" name="StagecoachHeroCandidateFactory_Progression_007">
@@ -5293,6 +5293,10 @@
   <data name="ItemUsage_TreeIdRead" xml:space="preserve"><value>无法读取「{0}」中的升级树 ID。{1}</value></data>
   <data name="ItemUsage_TreeId" xml:space="preserve"><value>「{0}」中的升级树缺少有效 ID，部分物品用途无法确认。</value></data>
   <data name="ItemUsage_UpgradeIncomplete" xml:space="preserve"><value>无法确认升级树「{0}」引用的全部物品（{1}）。{2}</value></data>
+  <data name="Upgrade_NoRequirements" xml:space="preserve"><value>升级树「{0}」缺少有效的 requirements 数组。</value></data>
+  <data name="Upgrade_InvalidRequirement" xml:space="preserve"><value>升级树「{0}」中有一项升级条件不是对象。</value></data>
+  <data name="Upgrade_NoCode" xml:space="preserve"><value>升级树「{0}」的升级条件缺少 code 字段。</value></data>
+  <data name="Upgrade_InvalidCode" xml:space="preserve"><value>升级树「{0}」的升级条件代码含有无效的 UTF-8 字符。</value></data>
   <data name="Resource_XmlPosition" xml:space="preserve"><value>XML 格式或字符编码有误，位置在第 {0} 行第 {1} 列。</value></data>
   <data name="Resource_InvalidXml" xml:space="preserve"><value>XML 格式或字符编码有误。</value></data>
   <data name="Localization_Short" xml:space="preserve"><value>{0} 文件「{1}」过短，无法读取完整的文件头和索引桶表。</value></data>
@@ -5342,7 +5346,33 @@
   <data name="ItemUsage_InvalidObject" xml:space="preserve"><value>{0} 对象无效。</value></data>
   <data name="ItemUsage_InvalidRecord" xml:space="preserve"><value>{0} 记录无效。</value></data>
   <data name="ItemUsage_InvalidNumber" xml:space="preserve"><value>{0} 的数值无效。</value></data>
+  <data name="HeroLog_NoTemplate" xml:space="preserve"><value>找不到职业「{0}」的标准 info 文件，无法生成该职业的英雄。</value></data>
+  <data name="HeroLog_ReadHero" xml:space="preserve"><value>无法读取英雄定义「{0}」。{1}</value></data>
+  <data name="HeroLog_ReadEffects" xml:space="preserve"><value>无法读取效果定义「{0}」。{1}</value></data>
+  <data name="HeroLog_OrphanOverride" xml:space="preserve"><value>找不到职业「{0}」的基础定义，已跳过覆盖文件「{1}」。</value></data>
+  <data name="HeroLog_Buffs" xml:space="preserve"><value>未能找到所有英雄 Buff 文件，部分属性无法确认。</value></data>
+  <data name="HeroLog_CampingConflict" xml:space="preserve"><value>扎营技能「{0}」的标识冲突，无法确认生效的定义。</value></data>
+  <data name="HeroLog_CampingClasses" xml:space="preserve"><value>扎营技能「{0}」的首条记录缺少有效的 hero_classes 数组，无法确定招募时适用的职业。</value></data>
+  <data name="HeroLog_HashCollision" xml:space="preserve"><value>以下英雄 ID 的哈希相同，无法区分：{0}。</value></data>
+  <data name="HeroLog_TownEvent" xml:space="preserve"><value>城镇事件</value></data>
+  <data name="HeroLog_IdentityConflict" xml:space="preserve"><value>{0}「{1}」的标识冲突，无法确认生效的定义。</value></data>
   <data name="HeroLog_SkinDirectory" xml:space="preserve"><value>找不到英雄皮肤目录「{0}」。</value></data>
+  <data name="HeroLog_QuirkLimit" xml:space="preserve"><value>怪癖上限 {0} 必须是非负整数，文件「{1}」。</value></data>
+  <data name="HeroLog_ReadLimits" xml:space="preserve"><value>无法读取「{0}」中的怪癖上限。{1}</value></data>
+  <data name="HeroLog_TreeId" xml:space="preserve"><value>「{0}」中有升级树缺少有效的 id。</value></data>
+  <data name="HeroLog_ReadUpgrade" xml:space="preserve"><value>无法读取英雄升级文件「{0}」。{1}</value></data>
+  <data name="HeroLog_UnverifiedUpgrade" xml:space="preserve"><value>无法确认英雄升级树「{0}」的生效定义，暂不可用。</value></data>
+  <data name="HeroLog_UpgradeIssue" xml:space="preserve"><value>英雄升级树「{0}」不可用。{1}（{2}）</value></data>
+  <data name="HeroLog_Equipment" xml:space="preserve"><value>无法确定英雄的装备升级目标。{0}</value></data>
+  <data name="HeroLog_Combat" xml:space="preserve"><value>无法确定英雄的战斗技能升级目标。{0}</value></data>
+  <data name="HeroLog_NoRoster" xml:space="preserve"><value>找不到生效的 campaign/roster/roster.variables.json，只能招募 0 级英雄。</value></data>
+  <data name="HeroLog_MultipleRosters" xml:space="preserve"><value>找到多个生效的根目录 roster.variables 文件，只能招募 0 级英雄。文件：{0}。</value></data>
+  <data name="HeroLog_NoThresholds" xml:space="preserve"><value>「{0}」中缺少英雄升级所需的经验值。</value></data>
+  <data name="HeroLog_ThresholdType" xml:space="preserve"><value>「{0}」中的英雄升级经验值必须是整数。</value></data>
+  <data name="HeroLog_ThresholdOrder" xml:space="preserve"><value>「{0}」中的英雄升级经验值必须从 0 开始逐级递增。</value></data>
+  <data name="HeroLog_ReadThresholds" xml:space="preserve"><value>无法读取「{0}」中的英雄升级经验值。{1}</value></data>
+  <data name="HeroLog_Requirements" xml:space="preserve"><value>升级树「{0}」的升级条件缺少 code 或 prerequisite_resolve_level。</value></data>
+  <data name="HeroLog_PurchaseCode" xml:space="preserve"><value>升级树「{0}」的每个购买码必须是单个非空白的可打印 ASCII 字符。</value></data>
   <data name="Inventory_NoSource" xml:space="preserve"><value>找不到物品栏配置目录「{0}」。</value></data>
   <data name="Inventory_TypeCollision" xml:space="preserve"><value>物品栏类型「{0}」与「{1}」的哈希冲突，无法确定容量。文件：{2}。</value></data>
   <data name="Inventory_ConfigRead" xml:space="preserve"><value>无法读取物品栏配置「{0}」。{1}</value></data>

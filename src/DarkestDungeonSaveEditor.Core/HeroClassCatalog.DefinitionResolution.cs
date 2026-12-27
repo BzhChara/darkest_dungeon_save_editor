@@ -122,7 +122,7 @@ public static partial class HeroClassCatalog
             if (pair.Value.Any(value => collisions.Contains(getId(value))) ||
                 pair.Value.Select(getId).Distinct(StringComparer.Ordinal).Skip(1).Any())
             {
-                issues.Add($"{contentLabel} '{pair.Key}' has conflicting native identities and was left unresolved.");
+                issues.Add(EditorText.Format("HeroLog_IdentityConflict", contentLabel, pair.Key));
                 continue;
             }
             result[pair.Key] = select(pair.Value);
