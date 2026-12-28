@@ -131,6 +131,12 @@ internal static partial class ContractSuite
         try
         {
             if (failure == "missing") File.Delete(path);
+            else if (failure is "upgrade-id-utf8" or "upgrade-id-escape")
+            {
+                const string json = """{"trees":[{"id":"?"},{"id":"progression.armour","requirements":[{"code":"0","prerequisite_resolve_level":4}]}]}""";
+                if (failure == "upgrade-id-utf8") WriteInvalidUtf8(path, json);
+                else File.WriteAllText(path, json.Replace("?", @"\uD800", StringComparison.Ordinal));
+            }
             else if (failure == "quirk-text")
                 WriteInvalidUtf8(path, """{"quirks":[{"id":"partial"},{"id":"other","buffs":["?"]}]}""");
             else if (failure == "camping-text")
@@ -163,12 +169,22 @@ internal static partial class ContractSuite
         File.WriteAllText(last, updatedText);
         var failures = new List<string> { "locked", "malformed" };
         if (kind != "base") failures.Add("missing");
-        if (!upgrades) failures.Add("quirk-text");
+        if (upgrades) failures.AddRange(["upgrade-id-utf8", "upgrade-id-escape"]);
+        else failures.Add("quirk-text");
         foreach (var failure in failures)
         {
             await WithFailedDefinitionAsync(last, failure, async () =>
             {
                 var partial = HeroClassCatalog.Load(f.Content);
+                if (failure is "upgrade-id-utf8" or "upgrade-id-escape")
+                {
+                    var trees = partial.HeroClasses.Single(h => h.Id == "progression").UpgradeTrees;
+                    var armour = trees.Single(t => t.Id == "progression.armour");
+                    Assert(partial.Issues.Contains(EditorText.Format("ItemUsage_TreeIdRead", last, EditorText.Get("Resource_InvalidJsonText"))) &&
+                           trees.Single(t => t.Id == "progression.weapon").Source == "unresolved" &&
+                           armour.UnsupportedReason.Length == 0 && armour.Requirements.Single().PrerequisiteResolveLevel == 4,
+                        "An unreadable ID invalidates earlier winners but a later tree in the same file still wins.");
+                }
                 if (failure == "quirk-text")
                     Assert(partial.InitialQuirks.All(q => q.Id != "partial") &&
                            partial.Issues.Any(issue => issue.Contains(last) && issue.Contains(EditorText.Get("Resource_InvalidJsonText"))),

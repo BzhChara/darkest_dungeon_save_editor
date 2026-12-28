@@ -35,10 +35,15 @@ public static partial class HeroClassCatalog
                 {
                     // Native IDs are hashed verbatim; display-text trimming would
                     // merge distinct trees and change their effective definition.
-                    var id = tree.ValueKind == JsonValueKind.Object &&
-                             NativeJsonReader.TryGetProperty(tree, "id", out var idNode) && idNode.ValueKind == JsonValueKind.String
-                        ? idNode.GetString() ?? string.Empty
-                        : string.Empty;
+                    string id;
+                    try { id = NativeJsonReader.ReadString(tree, "id"); }
+                    catch (InvalidOperationException error)
+                    {
+                        // This slot could override an earlier tree. Later IDs can still be verified.
+                        reads.RecordFailure();
+                        issues.Add(EditorText.Format("ItemUsage_TreeIdRead", file.Path, EditorText.JsonReadError(error)));
+                        continue;
+                    }
                     if (string.IsNullOrWhiteSpace(id))
                     {
                         issues.Add(EditorText.Format("HeroLog_TreeId", file.Path));
