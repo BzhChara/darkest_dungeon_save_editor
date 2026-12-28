@@ -35,8 +35,7 @@ public sealed partial class SaveEditService
         ValidateProfile(profile);
         if (activeContent is null)
         {
-            throw new InvalidOperationException(
-                "The active content snapshot is unavailable; quantity-item preview and commit are disabled.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_CatalogUnavailable"));
         }
 
         ValidateActiveContentSnapshot(profile, activeContent);
@@ -54,9 +53,7 @@ public sealed partial class SaveEditService
         var readFailures = new List<string>();
         var (currentDefinitions, storage, manifestFingerprints) =
             ReadQuantityItemInputs(activeContent, saveContext, needsStorage, readFailures);
-        ValidateManifestFingerprints(
-            manifestFingerprints,
-            "after the quantity-item catalog was loaded; reload the content catalog");
+        ValidateManifestFingerprints(manifestFingerprints, afterPreview: false);
         ValidateQuantityDefinitions(items, currentDefinitions, readFailures, afterPreview: false);
         if (needsStorage && storage is null)
             throw new InvalidOperationException(QuantityStorageUnavailable(saveContext));
@@ -94,7 +91,7 @@ public sealed partial class SaveEditService
         if (!copyHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||
             !currentHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("The target save changed while the item edit workspace was being prepared.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_ChangedDuringCopy", targetFileName));
         }
 
         var sourceWasDson = DsonSaveCodec.IsDson(sourceCopy);
@@ -216,7 +213,7 @@ public sealed partial class SaveEditService
         // only their paths. The preview's final on-disk check runs outside this scope.
         using var check = CatalogBuild.BeginManifestCheck(out var manifests, "darkest");
         var fingerprints = CheckManifestInputs(content.Sources, expected,
-            path => manifests.Read(path).Sha256.ToLowerInvariant(), "after preview; prepare a new preview");
+            path => manifests.Read(path).Sha256.ToLowerInvariant());
         var definitions = QuantityItemCatalog.LoadDefinitions(content, context, readFailures: readFailures);
         var storage = !needsStorage ? null :
             InventorySystemConfigCatalog.ReadCapacity(content.Sources, context == QuantityItemSaveContext.Raid ? "raid" : "estate", []);
@@ -233,8 +230,7 @@ public sealed partial class SaveEditService
                 prepared.ContentGuard.SourceGameSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active Mod/DLC configuration changed after preview; prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_GameChangedAfterPreview"));
         }
 
         var items = prepared.Changes.Select(c => c.Item).ToArray();

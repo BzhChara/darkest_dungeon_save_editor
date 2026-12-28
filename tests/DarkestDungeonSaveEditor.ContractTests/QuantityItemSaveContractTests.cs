@@ -69,7 +69,7 @@ internal static partial class ContractSuite
                 "Quantity preview must ignore a stale outer batch, hash the original bytes and parse only inventory paths.");
             File.WriteAllBytes(manifest, originalManifest);
             var stale = await CaptureSaveFailureAsync(() => quantityService.CommitAsync(fresh));
-            Assert(stale is InvalidOperationException && stale.Message.Contains("manifest changed after preview") &&
+            Assert(stale is InvalidOperationException && stale.Message == EditorText.Format("SaveGuard_ManifestChangedAfterPreview", manifest) &&
                 !Directory.Exists(quantityLocations.BackupDirectory),
                 "A manifest-only change must block the next independent quantity check before backup.");
         }

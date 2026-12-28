@@ -36,13 +36,12 @@ public sealed partial class SaveEditService
 
         if (activeContent is null)
         {
-            throw new InvalidOperationException(
-                "The active content snapshot is unavailable; trinket preview and commit are disabled.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_CatalogUnavailable"));
         }
 
         ValidateActiveContentSnapshot(profile, activeContent);
         var (currentCatalog, manifestFingerprints) = ReadCatalogInputs(activeContent, TrinketCatalog.Load);
-        ValidateManifestFingerprints(manifestFingerprints, "after the catalog was loaded; reload the content catalog");
+        ValidateManifestFingerprints(manifestFingerprints, afterPreview: false);
         var currentStorage = currentCatalog.Storage
             ?? throw new InvalidOperationException(EditorText.Get("CatalogRestriction_TrinketStorage"));
         if (!StorageDefinitionMatches(currentStorage, expectedStorage))
@@ -70,13 +69,7 @@ public sealed partial class SaveEditService
         var roundTripPath = Path.Combine(roundTripDirectory, "persist.estate.json");
         File.Copy(profile.EstateSavePath, sourceCopy, overwrite: false);
 
-        var copyHash = ComputeSha256(sourceCopy);
-        var currentHash = ComputeSha256(profile.EstateSavePath);
-        if (!copyHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||
-            !currentHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("The estate save changed while the edit workspace was being prepared.");
-        }
+        ValidateUnchangedDuringCopy(profile.EstateSavePath, sourceCopy, originalHash, "persist.estate.json");
 
         var sourceWasDson = DsonSaveCodec.IsDson(sourceCopy);
         await _codec.DecodeAsync(sourceCopy, decodedPath, cancellationToken).ConfigureAwait(false);
@@ -159,8 +152,7 @@ public sealed partial class SaveEditService
                 prepared.ContentGuard.SourceGameSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active Mod/DLC configuration changed after preview; prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_GameChangedAfterPreview"));
         }
 
         var currentSnapshot = new ActiveContentSnapshot(

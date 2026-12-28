@@ -432,7 +432,7 @@ internal static partial class ContractSuite
         File.AppendAllText(gamePath, " ");
         failed = false;
         try { await service.CommitAsync(prepared); }
-        catch (InvalidOperationException error) when (error.Message.Contains("configuration changed", StringComparison.Ordinal)) { failed = true; }
+        catch (InvalidOperationException error) when (error.Message == EditorText.Get("SaveGuard_GameChanged")) { failed = true; }
         Assert(failed && ComputeSha256(profile.RaidSavePath).Equals(prepared.SourceHashes["persist.raid.json"], StringComparison.OrdinalIgnoreCase),
             "Changed game/profile state invalidates the prepared completion without writing.");
         File.WriteAllText(gamePath, """{"base_root":{"inraid":true,"raiddungeon":"weald","raid_save":"plot_trial","date":{"week":13}}}""");

@@ -185,9 +185,8 @@ internal static partial class ContractSuite
         {
             _ = await service.CommitAsync(prepared);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "active Mod manifest changed after preview",
-            StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException ex) when (ex.Message ==
+            EditorText.Format("SaveGuard_ManifestChangedAfterPreview", activeWorkshopManifestPath))
         {
             changedManifestBlocked = true;
         }
@@ -237,9 +236,7 @@ internal static partial class ContractSuite
         {
             _ = await service.CommitAsync(prepared);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(
-            "Mod/DLC configuration changed after preview",
-            StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message == EditorText.Get("SaveGuard_GameChangedAfterPreview"))
         {
             staleModConfigurationBlocked = true;
         }
@@ -260,7 +257,8 @@ internal static partial class ContractSuite
         {
             _ = await service.CommitAsync(prepared);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("changed after preview", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message ==
+            EditorText.Format("SaveGuard_TargetChangedAfterPreview", "persist.estate.json"))
         {
             staleCommitBlocked = true;
         }

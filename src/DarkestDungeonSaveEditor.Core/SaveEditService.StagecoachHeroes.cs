@@ -52,9 +52,7 @@ public sealed partial class SaveEditService
         ValidateTownSnapshot(profile, activeContent);
         var expectedCatalogSha256 = ComputeHeroCatalogSha256(expectedCatalog);
         var (currentCatalog, manifestFingerprints) = ReadCatalogInputs(activeContent, HeroClassCatalog.Load);
-        ValidateManifestFingerprints(
-            manifestFingerprints,
-            "while the hero catalog was being checked; reload the content catalog");
+        ValidateManifestFingerprints(manifestFingerprints, afterPreview: false);
         if (!ComputeHeroCatalogSha256(currentCatalog).Equals(
                 expectedCatalogSha256,
                 StringComparison.OrdinalIgnoreCase))
@@ -114,13 +112,9 @@ public sealed partial class SaveEditService
         File.Copy(townTargetPath, townSourceCopy, overwrite: false);
         File.Copy(rosterTargetPath, rosterSourceCopy, overwrite: false);
         File.Copy(upgradesTargetPath, upgradesSourceCopy, overwrite: false);
-        ValidateUnchangedDuringCopy(townTargetPath, townSourceCopy, townOriginalHash, "town");
-        ValidateUnchangedDuringCopy(rosterTargetPath, rosterSourceCopy, rosterOriginalHash, "roster");
-        ValidateUnchangedDuringCopy(
-            upgradesTargetPath,
-            upgradesSourceCopy,
-            upgradesOriginalHash,
-            "upgrades");
+        ValidateUnchangedDuringCopy(townTargetPath, townSourceCopy, townOriginalHash, "persist.town.json");
+        ValidateUnchangedDuringCopy(rosterTargetPath, rosterSourceCopy, rosterOriginalHash, "persist.roster.json");
+        ValidateUnchangedDuringCopy(upgradesTargetPath, upgradesSourceCopy, upgradesOriginalHash, "persist.upgrades.json");
 
         await _codec.DecodeAsync(townSourceCopy, townDecodedPath, cancellationToken).ConfigureAwait(false);
         await _codec.DecodeAsync(rosterSourceCopy, rosterDecodedPath, cancellationToken).ConfigureAwait(false);
@@ -244,8 +238,7 @@ public sealed partial class SaveEditService
                 contentGuard.SourceGameSha256,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active Mod/DLC configuration changed after the hero preview; prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_GameChangedAfterPreview"));
         }
 
         // Keep source bindings and the game save current between replacements.
@@ -261,10 +254,8 @@ public sealed partial class SaveEditService
             0,
             contentGuard.SourceGameSha256) { Resolution = contentGuard.Resolution };
         var (currentCatalog, _) = ReadCatalogInputs(currentSnapshot, HeroClassCatalog.Load,
-            contentGuard.ManifestFingerprints, "after the hero preview; prepare a new preview");
-        ValidateManifestFingerprints(
-            contentGuard.ManifestFingerprints,
-            "while the hero preview was being revalidated; prepare a new preview");
+            contentGuard.ManifestFingerprints);
+        ValidateManifestFingerprints(contentGuard.ManifestFingerprints, afterPreview: true);
         if (!ComputeHeroCatalogSha256(currentCatalog).Equals(
                 contentGuard.HeroCatalogSha256,
                 StringComparison.OrdinalIgnoreCase))

@@ -86,7 +86,7 @@ internal static partial class ContractSuite
                     {
                         await service.CommitAsync(prepared);
                     }
-                    catch (InvalidOperationException error) when (error.Message.Contains("changed after the hero preview", StringComparison.Ordinal))
+                    catch (InvalidOperationException error) when (error.Message == EditorText.Get("SaveGuard_GameChangedAfterPreview"))
                     {
                         rejected = true;
                     }

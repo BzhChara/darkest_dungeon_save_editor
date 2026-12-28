@@ -35,9 +35,9 @@ public sealed partial class SaveEditService
             foreach (var file in files)
             {
                 if (!ComputeSha256(file.TargetPath).Equals(file.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"The live {file.FileName} save changed after preview. Prepare a new preview.");
+                    throw new InvalidOperationException(EditorText.Format("SaveGuard_TargetChangedAfterPreview", file.FileName));
                 if (checkContent && !ComputeSha256(file.EncodedPath).Equals(file.EncodedSha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"The prepared encoded {file.FileName} save changed after validation.");
+                    throw new InvalidOperationException(EditorText.Format("SaveGuard_PreparedFileChanged", file.FileName));
             }
         }, stateDetails: details.Length == 1
             ? new { details[0].CandidateGuid, details[0].targetPool }

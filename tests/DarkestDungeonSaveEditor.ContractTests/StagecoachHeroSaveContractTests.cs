@@ -444,7 +444,8 @@ internal static partial class ContractSuite
         {
             _ = await stagecoachService.CommitAsync(preparedStagecoach);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("changed after preview", StringComparison.Ordinal))
+        catch (InvalidOperationException ex) when (ex.Message ==
+            EditorText.Format("SaveGuard_TargetChangedAfterPreview", "persist.upgrades.json"))
         {
             staleStagecoachCommitBlocked = true;
         }

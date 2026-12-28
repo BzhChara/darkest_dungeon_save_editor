@@ -5429,4 +5429,17 @@
   <data name="Language_InvalidPreference" xml:space="preserve"><value>language.json 中缺少语言选项，或所选语言不受支持。</value></data>
   <data name="QuestBoard_InvalidGoalText" xml:space="preserve"><value>任务目标「{0}」中的文本编码无效。</value></data>
   <data name="Resource_FileInUsePath" xml:space="preserve"><value>文件「{0}」正被占用。</value></data>
+  <data name="SaveGuard_CatalogUnavailable" xml:space="preserve"><value>内容目录不可用，请重新载入存档。</value></data>
+  <data name="SaveGuard_CatalogProfileMismatch" xml:space="preserve"><value>内容目录与所选存档不符，请重新载入存档。</value></data>
+  <data name="SaveGuard_GameChanged" xml:space="preserve"><value>存档状态或 Mod/DLC 配置已变化，请重新载入存档。</value></data>
+  <data name="SaveGuard_GameChangedAfterPreview" xml:space="preserve"><value>存档状态或 Mod/DLC 配置已变化，请重新生成预览。</value></data>
+  <data name="SaveGuard_ManifestChanged" xml:space="preserve"><value>Mod 清单「{0}」已变化，请重新载入存档。</value></data>
+  <data name="SaveGuard_ManifestChangedAfterPreview" xml:space="preserve"><value>Mod 清单「{0}」已变化，请重新生成预览。</value></data>
+  <data name="SaveGuard_WrongTarget" xml:space="preserve"><value>「{0}」的路径与所选存档不符。</value></data>
+  <data name="SaveGuard_MissingFile" xml:space="preserve"><value>所选存档缺少「{0}」。</value></data>
+  <data name="SaveGuard_ChangedDuringCopy" xml:space="preserve"><value>复制存档文件「{0}」时内容发生了变化，请重试。</value></data>
+  <data name="SaveGuard_TargetChangedAfterPreview" xml:space="preserve"><value>存档文件「{0}」已变化，请重新生成预览。</value></data>
+  <data name="SaveGuard_MissingPreparedFile" xml:space="preserve"><value>找不到待写入的「{0}」，请重新生成预览。</value></data>
+  <data name="SaveGuard_PreparedFileChanged" xml:space="preserve"><value>待写入的「{0}」在校验后发生了变化，请重新生成预览。</value></data>
+  <data name="SaveGuard_ChangedDuringBackup" xml:space="preserve"><value>备份期间存档已变化，本次修改未写入。备份目录为「{0}」。</value></data>
 </root>

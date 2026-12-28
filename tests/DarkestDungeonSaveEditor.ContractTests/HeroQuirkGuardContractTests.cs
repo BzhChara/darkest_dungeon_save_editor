@@ -98,6 +98,34 @@ internal static partial class ContractSuite
         var system = EditorText.SystemCulture;
         try
         {
+            var manifest = Path.Combine(f.Source, "modfiles.txt");
+            var game = Path.Combine(profile.ProfileDirectory, "persist.game.json");
+            foreach (var language in new[] { "zh-CN", "en" })
+            {
+                EditorText.Initialize(language, system);
+                foreach (var (path, message) in new[]
+                {
+                    (manifest, EditorText.Format("SaveGuard_ManifestChangedAfterPreview", manifest)),
+                    (game, EditorText.Get("SaveGuard_GameChangedAfterPreview")),
+                    (neutralPrepared.TownFile.EncodedPath, EditorText.Format("SaveGuard_PreparedFileChanged", "persist.town.json"))
+                })
+                {
+                    var bytes = File.ReadAllBytes(path);
+                    try
+                    {
+                        File.AppendAllText(path, " ");
+                        var blocked = await CaptureSaveFailureAsync(() => service.CommitAsync(neutralPrepared));
+                        Assert(blocked is InvalidOperationException && blocked.Message == message &&
+                               message.Contains(language == "en" ? "new preview" : "重新生成预览", StringComparison.Ordinal),
+                            $"Stale stagecoach inputs must report the correct reason in {language}. Got {blocked.Message}");
+                    }
+                    finally { File.WriteAllBytes(path, bytes); }
+                }
+            }
+            Assert(!Directory.Exists(Path.Combine(root, "backups")) &&
+                   originals.All(p => ComputeSha256(Path.Combine(profile.ProfileDirectory, "persist." + p.Key + ".json")) == p.Value),
+                "Rejecting a changed manifest, configuration or encoded file must precede backup and writing.");
+
             EditorText.Initialize("en", system);
             var translated = HeroClassCatalog.Load(f.Content);
             static string Reason(HeroClassCatalogResult result) => result.HeroClasses.Single(h => h.Id == "other")

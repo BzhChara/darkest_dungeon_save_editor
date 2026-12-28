@@ -12,13 +12,10 @@ public sealed partial class SaveEditService
         var expectedEstatePath = Path.GetFullPath(Path.Combine(profile.ProfileDirectory, "persist.estate.json"));
         if (!expectedEstatePath.Equals(Path.GetFullPath(profile.EstateSavePath), StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("Estate save path is outside the selected profile directory.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_WrongTarget", "persist.estate.json"));
         }
 
-        if (!File.Exists(expectedEstatePath))
-        {
-            throw new FileNotFoundException("persist.estate.json was not found in the selected profile.", expectedEstatePath);
-        }
+        ValidateRequiredSaveFile(expectedEstatePath, "persist.estate.json");
 
         RequireNoUnfinishedTransaction(_locations, profile);
     }
@@ -50,8 +47,7 @@ public sealed partial class SaveEditService
         if (!copyHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase) ||
             !currentHash.Equals(originalHash, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                $"The {saveLabel} save changed while the edit workspace was being prepared.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_ChangedDuringCopy", saveLabel));
         }
     }
 
@@ -64,7 +60,7 @@ public sealed partial class SaveEditService
     {
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException($"{fileName} was not found in the selected profile.", path);
+            throw new FileNotFoundException(EditorText.Format("SaveGuard_MissingFile", fileName), path);
         }
     }
 
@@ -77,15 +73,13 @@ public sealed partial class SaveEditService
         if (!preparedFile.FileName.Equals(expectedFileName, StringComparison.OrdinalIgnoreCase) ||
             !Path.GetFullPath(preparedFile.TargetPath).Equals(expectedPath, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                $"Prepared {expectedFileName} target is outside the selected profile directory.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_WrongTarget", expectedFileName));
         }
 
         ValidateRequiredSaveFile(expectedPath, expectedFileName);
         if (!File.Exists(preparedFile.EncodedPath))
         {
-            throw new FileNotFoundException(
-                $"Prepared encoded {expectedFileName} was not found.",
+            throw new FileNotFoundException(EditorText.Format("SaveGuard_MissingPreparedFile", expectedFileName),
                 preparedFile.EncodedPath);
         }
     }
@@ -97,16 +91,14 @@ public sealed partial class SaveEditService
         ActiveContentResolver.ValidateSourceBindings(activeContent.Resolution, activeContent.Sources);
         if (!ProfileBackupPaths.SameDirectory(activeContent.Profile.ProfileDirectory, profile.ProfileDirectory))
         {
-            throw new InvalidOperationException(
-                "The active content snapshot belongs to a different save profile.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_CatalogProfileMismatch"));
         }
 
         var gameSavePath = Path.Combine(profile.ProfileDirectory, "persist.game.json");
         var hash = File.Exists(gameSavePath) ? ComputeSha256(gameSavePath) : null;
         if (hash is null || !hash.Equals(activeContent.SourceGameSha256, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "The active Mod/DLC configuration changed after the content catalog was loaded; reload the catalog.");
+            throw new InvalidOperationException(EditorText.Get("SaveGuard_GameChanged"));
         }
         return hash;
     }
@@ -128,22 +120,21 @@ public sealed partial class SaveEditService
 
     internal static (T Catalog, IReadOnlyList<PreparedContentFileFingerprint> Fingerprints) ReadCatalogInputs<T>(
         ActiveContentSnapshot content, Func<ActiveContentSnapshot, T> load,
-        IReadOnlyList<PreparedContentFileFingerprint>? expected = null,
-        string changeContext = "after preview; prepare a new preview")
+        IReadOnlyList<PreparedContentFileFingerprint>? expected = null)
     {
         var build = new CatalogBuild();
         using var scope = build.EnterRead();
-        var fingerprints = CheckManifestInputs(content.Sources, expected, build.CaptureManifestHash, changeContext);
+        var fingerprints = CheckManifestInputs(content.Sources, expected, build.CaptureManifestHash);
         return (load(content), fingerprints);
     }
 
     private static IReadOnlyList<PreparedContentFileFingerprint> CheckManifestInputs(
         IReadOnlyList<ActiveContentSource> sources, IReadOnlyList<PreparedContentFileFingerprint>? expected,
-        Func<string, string> hash, string changeContext)
+        Func<string, string> hash)
     {
         if (expected is not null)
         {
-            ValidateManifestFingerprints(expected, changeContext, hash);
+            ValidateManifestFingerprints(expected, afterPreview: true, hash);
             return expected;
         }
         return sources
@@ -159,7 +150,7 @@ public sealed partial class SaveEditService
 
     private static void ValidateManifestFingerprints(
         IReadOnlyList<PreparedContentFileFingerprint> fingerprints,
-        string changeContext, Func<string, string>? hash = null)
+        bool afterPreview, Func<string, string>? hash = null)
     {
         hash ??= ComputeSha256;
         foreach (var fingerprint in fingerprints)
@@ -170,8 +161,8 @@ public sealed partial class SaveEditService
                     fingerprint.Sha256,
                     StringComparison.OrdinalIgnoreCase)))
             {
-                throw new InvalidOperationException(
-                    $"An active Mod manifest changed {changeContext}: {fingerprint.Path}");
+                throw new InvalidOperationException(EditorText.Format(afterPreview
+                    ? "SaveGuard_ManifestChangedAfterPreview" : "SaveGuard_ManifestChanged", fingerprint.Path));
             }
         }
     }

@@ -51,13 +51,13 @@ public sealed partial class SaveEditService
         ValidateProfile(profile);
         validate();
         if (!ComputeSha256(target).Equals(originalHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The live target save changed after preview. Prepare a new preview.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_TargetChangedAfterPreview", Path.GetFileName(target)));
         if (!ComputeSha256(encoded).Equals(encodedHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The prepared encoded save changed after validation.");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_PreparedFileChanged", Path.GetFileName(target)));
 
         var backup = ProfileSaveFiles.CreateBackup(_locations, profile, sessionId, operation, details, (target, originalHash));
         if (!ComputeSha256(target).Equals(originalHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"The save changed during backup. No edit was applied. Backup: {backup.Directory}");
+            throw new InvalidOperationException(EditorText.Format("SaveGuard_ChangedDuringBackup", backup.Directory));
 
         var paths = definitions.Where(path => !string.IsNullOrWhiteSpace(path))
             .Append(Path.Combine(profile.ProfileDirectory, "persist.game.json"))
