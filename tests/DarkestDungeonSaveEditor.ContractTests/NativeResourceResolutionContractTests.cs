@@ -80,6 +80,7 @@ internal static partial class ContractSuite
             hall: .chance 1 .types missing_A
             hall: .chance 1 .types real_A
             hall: .chance 1 .types zero_A
+            hall: .chance 1 .types real_A missing_A
             """);
         var tables = new BattleEncounterCatalog.MaintenanceTables(content);
         var sizes = tables.AllSizes;
@@ -87,13 +88,14 @@ internal static partial class ContractSuite
             "Monster metadata must use canonical info/art, native comments and final integer fields, with zero for an uninitialized native class.");
         var nativeRows = tables.Read("cove", 2, 0);
         var usable = tables.ReadUsableSizes();
-        Assert(nativeRows.Select(row => row.MashIndex).SequenceEqual([0, 1, 2]) &&
-            nativeRows.Select(row => row.CanPlaceDirectly).SequenceEqual([false, true, true]) &&
+        Assert(nativeRows.Select(row => row.MashIndex).SequenceEqual([0, 1, 2, 3]) &&
+            nativeRows.Select(row => row.CanPlaceDirectly).SequenceEqual([false, true, true, false]) &&
             !usable.ContainsKey("missing_A") && usable["zero_A"] == 0,
             "Uninitialized native classes retain their zero-size index slots but are unavailable to placement/maintenance; an authored zero-size class remains usable.");
         var map = await new BattleMapSnapshotReader(codec).LoadAsync(profile.ProfileDirectory);
         var encounters = BattleEncounterCatalog.Load(content, map);
-        Assert(encounters.BridgeEncounters.All(row => !row.MonsterIds.Contains("missing_A")) &&
+        Assert(encounters.BridgeEncounters.All(row => !row.MonsterIds.Contains("missing_A") && row.SourceLine != 4) &&
+            encounters.DirectEncounters.All(row => row.MashIndex != 3) &&
             encounters.DirectEncounters.Any(row => row.MashIndex == 1 && row.MonsterIds.SequenceEqual(["real_A"])),
             "An unusable class must not enter the Bridge source list or block a later valid native entry.");
         var trinkets = TrinketCatalog.Load(content).Trinkets;

@@ -83,7 +83,7 @@ public static partial class BattleEncounterCatalog
             // IDs contribute zero but retain the native row. A sum > 4 is
             // dropped by the game. Do not silently assign indexes past it.
             if (row.MonsterIds.Count > 4 ||
-                row.MonsterIds.Any(id => monsters.Sizes.TryGetValue(id, out var size) && size is null) ||
+                row.MonsterIds.Any(monsters.HasUnknownSize) ||
                 row.MonsterIds.Sum(id => monsters.Sizes.GetValueOrDefault(id) ?? 0) > 4)
             {
                 reason = EditorText.Format("BattleEncounterCatalog_RuntimeOrder_005", row.SourcePath, row.SourceLine);
@@ -95,12 +95,12 @@ public static partial class BattleEncounterCatalog
     }
 
     private static bool IsNativeSkippedRow(BattleEncounterDefinition row, AvailableMonsterDefinitions monsters) =>
-        !row.MonsterIds.Any(id => monsters.Sizes.TryGetValue(id, out var size) && size is null) &&
+        !row.MonsterIds.Any(monsters.HasUnknownSize) &&
         row.MonsterIds.Sum(id => monsters.Sizes.GetValueOrDefault(id) ?? 0) > 4;
 
     private static BattleEncounterDefinition[] RuntimeRows(
         IEnumerable<BattleEncounterDefinition> rows, AvailableMonsterDefinitions monsters) =>
-        rows.Where(row => !IsNativeSkippedRow(row, monsters)).ToArray();
+        rows.Where(row => !IsNativeSkippedRow(row, monsters)).Select(monsters.ResolveFormation).ToArray();
 
     internal static string DedicatedMashPath(string dungeonId, int difficulty, int fileNumber = 0)
     {

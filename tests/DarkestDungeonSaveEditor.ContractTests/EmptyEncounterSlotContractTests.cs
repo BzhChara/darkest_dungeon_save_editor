@@ -31,11 +31,11 @@ internal static partial class ContractSuite
                 {{kind}}: .chance 1 .types missing
                 {{kind}}: .chance 1 .types large
                 {{kind}}: .chance 1 .types "" "" "" "" large
-                {{kind}}: .chance 1 .types native native native
+                {{kind}}: .chance 1 .types native missing native native large
                 """)));
         WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest",
             string.Join('\n', new[] { "hall", "room", "boss" }.Select(kind =>
-                $"{kind}: .chance 1 .types foreign\n{kind}: .chance 1 .types \"\"")));
+                $"{kind}: .chance 1 .types missing foreign .limit 1\n{kind}: .chance 1 .types \"\"")));
         CreateBaseGameResources(game);
         CreateBattleMonsterDefinitions(game, ["native", "foreign", "large"]);
         var largeInfo = Directory.EnumerateFiles(Path.Combine(game, "monsters"), "large.info.darkest", SearchOption.AllDirectories).Single();
@@ -52,6 +52,7 @@ internal static partial class ContractSuite
             Assert(rows.Select(row => row.MashIndex).SequenceEqual(new int?[] { 0, 1, 2, 3, 4, 5 }) &&
                    rows.Select(row => row.CanPlaceDirectly).SequenceEqual(new[] { true, false, true, false, false, true }) &&
                    rows[1].MonsterIds.Count == 0 && rows[4].MonsterIds.Count == 0 &&
+                   rows[5].MonsterIds.SequenceEqual(["native", "native", "native"]) &&
                    catalog.Encounters.Single(row => row.MashType == type && row.MonsterIds.SequenceEqual(["large"])).MashIndex is null,
                 "Explicit empty slots and missing monsters retain native indexes; oversized rows and fifth actors do not shift later rows.");
             foreach (var row in rows.Where(row => row.CanPlaceDirectly)) BattleEncounterCatalog.ValidateDirectEncounter(row);
@@ -64,7 +65,10 @@ internal static partial class ContractSuite
                 "Preflight must reject a forged placeable empty row even when its identity and numeric slot are correct.");
             var maintenanceRows = BattleEncounterCatalog.ReadMaintenanceTable(content, "cove", 2, type);
             Assert(maintenanceRows.Select(row => (row.MashIndex, row.CanPlaceDirectly))
-                    .SequenceEqual(rows.Select(row => (row.MashIndex, row.CanPlaceDirectly))),
+                    .SequenceEqual(rows.Select(row => (row.MashIndex, row.CanPlaceDirectly))) &&
+                   maintenanceRows[5].MonsterIds.SequenceEqual(rows[5].MonsterIds) &&
+                   BattleEncounterCatalog.ReadMaintenanceTable(content, "cove", 2, type, authoredOnly: true)
+                       .Last().MonsterIds.SequenceEqual(["native", "missing", "native", "native"]),
                 "Maintenance and placement catalogs must agree on retained empty indexes and non-placeability.");
         }
         Assert(catalog.BridgeEncounters.All(row => row.MonsterIds.Count > 0),
@@ -75,8 +79,10 @@ internal static partial class ContractSuite
         {
             var source = catalog.BridgeEncounters.Single(row => row.OriginDungeonId == "ruins" && row.MashType == type);
             var added = await bridge.EnsureEncounterAsync(profile, snapshot, content, catalog, source, game, null, mods);
-            Assert(added.MashIndex == 6,
-                "A new foreign composition must append after all six retained slots, including empty/missing rows.");
+            Assert(added.MashIndex == 6 && added.MonsterIds.SequenceEqual(["foreign"]) &&
+                   added.DirectEncounter.MonsterIds.SequenceEqual(["foreign"]) &&
+                   File.ReadLines(added.MashFilePath).All(line => line.EndsWith(".types foreign", StringComparison.Ordinal)),
+                "Bridge rows append after all six retained slots and serialize only actors that spawn.");
             content = added.ActiveContent;
             catalog = added.Catalog;
             var area = type switch { 0 => "coAB", 1 => "rooD", _ => "rooB" };
@@ -88,6 +94,9 @@ internal static partial class ContractSuite
                 var placed = snapshot.Areas.Single(row => row.AreaId == area).Tiles.Single(row => row.TileId == tile);
                 Assert(placed.MashType == type && placed.MashIndex == selection.MashIndex,
                     "Creation and replacement must serialize the proven native indexes after empty slots.");
+                var check = await bridge.ReconcileAsync(content, game, mods, inspectOnly: true);
+                Assert(!check.Changed && !check.Deferred && !check.RequiresWrite,
+                    "Maintenance must recognize placed survivors even when the authored row still lists a missing actor.");
             }
             await maps.CommitAsync(await maps.PrepareDeleteContentAsync(profile, snapshot, area, tile));
             snapshot = await reader.LoadAsync(profile.ProfileDirectory);

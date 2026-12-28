@@ -53,6 +53,7 @@ public sealed record BattleEncounterDefinition(
     BattleEncounterTableGuard TableGuard)
 {
     internal ContentSourceLabel? LocalizedSource { get; init; }
+    internal bool IsManagedBridgeRow { get; init; }
     public string DisplaySourceLabel => LocalizedSource?.ToString() ?? SourceLabel;
 
     public string DisplayName => MonsterIds.Count == 0 ? EditorText.Get("BattleEncounterCatalog_001") : string.Join(" + ", MonsterIds);
@@ -179,7 +180,7 @@ public static partial class BattleEncounterCatalog
         issues.AddRange(unavailableTypeReasons.Where(pair => !string.IsNullOrEmpty(pair.Value))
             .Select(pair => EditorText.Format("BattleEncounterCatalog_007", pair.Key, pair.Value)));
         var encounters = new List<BattleEncounterDefinition>(parsed.Length);
-        foreach (var entry in parsed)
+        foreach (var entry in parsed.Select(availableMonsters.ResolveFormation))
         {
             if (entry.SourceKind != BattleEncounterSourceKind.Standard)
             {
@@ -223,11 +224,12 @@ public static partial class BattleEncounterCatalog
         var globalRows = mashFiles.Global(globalIssues)
             .Where(file => !otherBridges.Contains(file.Source))
             .SelectMany(file => ParseFile(file, activeContent.Sources, guard, globalIssues))
+            .Select(availableMonsters.ResolveFormation)
             .ToArray();
         var bridgeCandidateRows = globalRows.Where(IsBridgeCandidate).ToArray();
         var localization = ContentLocalizationCatalog.Load(
             activeContent,
-            parsed
+            encounters
                 .Concat(bridgeCandidateRows)
                 .SelectMany(encounter => encounter.MonsterIds)
                 .Distinct(StringComparer.Ordinal)
@@ -390,7 +392,8 @@ public static partial class BattleEncounterCatalog
         }
 
         ValidateGuard(encounter.TableGuard);
-        ValidateMonsterDefinitions(encounter, ResolveAvailableMonsterDefinitions(encounter.TableGuard.ActiveSources, []));
+        var monsters = ResolveAvailableMonsterDefinitions(encounter.TableGuard.ActiveSources, []);
+        ValidateMonsterDefinitions(encounter, monsters);
         var issues = new List<string>();
         var matchingFiles = ResolveEffectiveMashFiles(
                 encounter.TableGuard.ActiveSources,
@@ -418,7 +421,8 @@ public static partial class BattleEncounterCatalog
                 encounter.TableGuard.ActiveSources,
                 encounter.TableGuard,
                 issues))
-            .Any(candidate => IsBridgeCandidate(candidate) && SameEncounterIdentity(encounter, candidate));
+            .Any(candidate => IsBridgeCandidate(candidate) &&
+                SameEncounterIdentity(encounter, monsters.ResolveFormation(candidate)));
         if (!matches)
         {
             throw new InvalidOperationException(
@@ -569,6 +573,7 @@ public static partial class BattleEncounterCatalog
         }
 
         var sourceKind = file.Query.SourceKind;
+        var isManagedBridgeRow = file.Files.IsManagedBridge(file.Source);
         var sourceLabel = ContentSourceLabelFormatter.Create(
             file.Source.Id,
             file.ProviderSources,
@@ -608,6 +613,7 @@ public static partial class BattleEncounterCatalog
                 guard)
             {
                 LocalizedSource = sourceLabel,
+                IsManagedBridgeRow = isManagedBridgeRow,
                 OriginDungeonId = file.Query.DungeonId,
                 OriginDifficulty = file.Query.Difficulty,
                 SourceRelativePath = file.RelativePath,

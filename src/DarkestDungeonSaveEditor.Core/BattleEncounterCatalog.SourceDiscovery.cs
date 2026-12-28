@@ -31,6 +31,7 @@ public static partial class BattleEncounterCatalog
         private readonly List<(ContentFileCandidate File, string RelativePath, bool Manifest)> _candidates = [];
         private readonly List<string> _discoveryIssues = [];
         private readonly CatalogBuild.FileCache<MashDocument> _documents = new();
+        private readonly Dictionary<ActiveContentSource, bool> _managedSources = [];
         private readonly bool _checkOnly;
 
         internal MashFiles(IReadOnlyList<ActiveContentSource> sources, bool checkOnly = false)
@@ -46,6 +47,13 @@ public static partial class BattleEncounterCatalog
 
         internal MashDocument Read(string path) => _documents.Read(path, Open);
         private MashDocument Open(string path) => new(path, _checkOnly);
+
+        internal bool IsManagedBridge(ActiveContentSource source)
+        {
+            if (!_managedSources.TryGetValue(source, out var managed))
+                _managedSources[source] = managed = ManagedBattleEncounterBridgeService.IsManagedBridgeSource(source);
+            return managed;
+        }
 
         internal IReadOnlyList<EffectiveMashFile> ForDungeon(string dungeonId, int difficulty, List<string> issues)
         {
@@ -138,7 +146,11 @@ public static partial class BattleEncounterCatalog
         IReadOnlyList<ActiveContentSource> sources,
         List<string> issues)
     {
+        var beforeDiscovery = issues.Count;
         var ids = NativeContentFileResolver.DiscoverActorIds(sources, "monsters", issues);
+        // A missing file listed in a manifest still registers its ID. A failed
+        // enumeration, on the other hand, cannot establish that an ID is absent.
+        var complete = issues.Skip(beforeDiscovery).All(issue => CatalogIssueCode.MissingFilePath(issue) is not null);
         var bossIds = new HashSet<string>(StringComparer.Ordinal);
         var usableIds = new HashSet<string>(StringComparer.Ordinal);
         var hashCollisions = NativeResourceIdentity.FindCollisions(ids);
@@ -171,7 +183,7 @@ public static partial class BattleEncounterCatalog
             }
             sizes[id] = size;
         }
-        return new AvailableMonsterDefinitions(usableIds, bossIds, sizes);
+        return new AvailableMonsterDefinitions(usableIds, bossIds, sizes, complete);
     }
 
     private static (int? Size, bool IsBoss) ReadMonsterDefinition(string path, int? size, List<string> issues)
@@ -285,5 +297,29 @@ public static partial class BattleEncounterCatalog
     private sealed record AvailableMonsterDefinitions(
         HashSet<string> Ids,
         HashSet<string> BossIds,
-        IReadOnlyDictionary<string, int?> Sizes);
+        IReadOnlyDictionary<string, int?> Sizes,
+        bool CompleteDiscovery)
+    {
+        private readonly HashSet<uint> _registeredKeys = Sizes.Keys.Select(Loc2LocalizationReader.HashName).ToHashSet();
+
+        // An unmatched spelling with a registered native key is not a null actor.
+        internal bool HasUnknownSize(string id) => Sizes.TryGetValue(id, out var size)
+            ? size is null : _registeredKeys.Contains(Loc2LocalizationReader.HashName(id));
+
+        internal BattleEncounterDefinition ResolveFormation(BattleEncounterDefinition row)
+        {
+            // FillOutBattle (x64 28385) skips null actors in all four slots.
+            // Keep unplaceable rows intact for diagnostics and table numbering.
+            // Installed Bridge rows must still match their manifest exactly.
+            if (!CompleteDiscovery || row.TableGuard.Resolution?.HasUnresolvedSources == true ||
+                row.IsManagedBridgeRow || row.MonsterIds.Count < 2 || row.MonsterIds.All(Ids.Contains))
+                return row;
+            foreach (var id in row.MonsterIds)
+                if (!Ids.Contains(id) && (Sizes.ContainsKey(id) || HasUnknownSize(id)))
+                    return row;
+
+            var actors = row.MonsterIds.Where(Ids.Contains).ToArray();
+            return actors.Length == 0 ? row : row with { MonsterIds = Array.AsReadOnly(actors) };
+        }
+    }
 }
