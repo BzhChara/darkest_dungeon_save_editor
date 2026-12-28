@@ -84,9 +84,7 @@ public static partial class BattleEncounterCatalog
               EditorText.Get("BattleEncounterCatalog_Diagnostics_011") +
               EditorText.Get("BattleEncounterCatalog_Diagnostics_012")
             : row.FieldSlotTokens.Length > 0
-            ? EditorText.Get("BattleEncounterCatalog_Diagnostics_013") + string.Join(", ", row.FieldSlotTokens) +
-              EditorText.Get("BattleEncounterCatalog_Diagnostics_014") +
-              EditorText.Get("BattleEncounterCatalog_Diagnostics_015")
+            ? EditorText.Format("BattleEncounterCatalog_Diagnostics_013", string.Join(", ", row.FieldSlotTokens))
             : EditorText.Get("BattleEncounterCatalog_Diagnostics_016");
         return EditorText.Format("BattleEncounterCatalog_Diagnostics_017", reason, encounter.SourceLabel) +
             EditorText.Format("BattleEncounterCatalog_Diagnostics_018", encounter.SourcePath, encounter.SourceLine, encounter.SourceRecordIndex) +

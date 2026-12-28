@@ -1723,7 +1723,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_005">
-    <value>Each row is counted once. These groups were excluded from battle placement. Other groups are checked separately.</value>
+    <value> Each excluded row is counted once.</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_006">
@@ -1755,15 +1755,7 @@ Backup directory:
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_013">
-    <value>Original slots contain possible following fields; evidence=</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_014">
-    <value>; these strings occupy the first four original slots, so the complete group cannot be verified;</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_015">
-    <value> this is not an equivalent count of missing monster files. The editor does not remove fields or reorder slots automatically</value>
+    <value>Could not confirm a playable group. The first four slots include possible fields ({0})</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_016">

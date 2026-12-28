@@ -1723,7 +1723,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_005">
-    <value>每行只计一类。已从可放置的战斗中排除这些组合，其他组合单独检查。</value>
+    <value>每条排除记录只计一次。</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_006">
@@ -1755,15 +1755,7 @@
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_013">
-    <value>原始槽位含疑似后续字段；字段线索=</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_014">
-    <value>；这些字符串进入前四个原始槽位，当前组合无法完整确认；</value>
-    <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
-  </data>
-  <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_015">
-    <value>不等于相同数量的怪物文件缺失；编辑器不自动删除字段或重排槽位</value>
+    <value>无法确认可出场的组合，前四个位置中含有疑似后续字段（{0}）</value>
     <comment>src/DarkestDungeonSaveEditor.Core/BattleEncounterCatalog.Diagnostics.cs</comment>
   </data>
   <data xml:space="preserve" name="BattleEncounterCatalog_Diagnostics_016">
