@@ -235,10 +235,10 @@ internal static partial class ContractSuite
         var nativePath = WriteMultiMash(game, "dungeons/cove/cove.2.mash.darkest",
             "hall: .chance 1 .types native\nroom: .chance 1 .types native\nboss: .chance 1 .types native\n");
         var foreignPath = WriteMultiMash(game, "dungeons/ruins/ruins.2.mash.darkest",
-            "hall: .chance 1 .types historical lost\nhall: .chance 1 .types valid\n" +
+            "hall: .chance 1 .types historical Az_A\nhall: .chance 1 .types valid\n" +
             "room: .chance 1 .types valid\nboss: .chance 1 .types valid\n");
         CreateBaseGameResources(game);
-        CreateBattleMonsterDefinitions(game, ["native", "historical", "lost", "valid", "mod_added"]);
+        CreateBattleMonsterDefinitions(game, ["native", "historical", "Az_A", "valid", "mod_added"]);
         var nativeHash = ComputeSha256(nativePath);
         var foreignHash = ComputeSha256(foreignPath);
         var locations = new SaveEditorLocations(root, Path.Combine(root, "workspaces"), Path.Combine(root, "backups"));
@@ -311,13 +311,30 @@ internal static partial class ContractSuite
             Assert(name.All(char.IsAscii) && NativeDirectoryDiscovery.IsDiscovered(mods, Path.Combine(mods, name, "project.xml")),
                 "Non-ASCII or native-hidden profile IDs must still produce a discoverable physical package name.");
         }
-        // A previously usable monster disappears. Native retains this row's slot.
-        File.Delete(Directory.EnumerateFiles(Path.Combine(game, "monsters"), "lost.info.darkest", SearchOption.AllDirectories).Single());
         content = installed.ActiveContent;
+        // BE_A still registers the native key referenced by the old Az_A slot.
+        File.Delete(Path.Combine(game, "monsters", "Az", "Az_A", "Az_A.info.darkest"));
+        CreateBattleMonsterDefinitions(game, ["BE_A"]);
+        var originalManifest = ComputeSha256(installed.ManifestPath);
+        var originalMash = ComputeSha256(dedicatedPath);
+        var ambiguous = BattleEncounterCatalog.Load(content, snapshot);
+        Assert(!ambiguous.BridgeEncounters.Any(row => row.SourcePath == foreignPath && row.MonsterIds.Contains("historical")),
+            "An unresolved spelling with a registered native key must not produce a reduced formation.");
+        foreach (var inspect in new[] { true, false })
+        {
+            var failure = await CaptureSaveFailureAsync(() => service.ReconcileAsync(content, game, mods, inspectOnly: inspect));
+            Assert(failure is InvalidOperationException &&
+                   failure.Message.StartsWith(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_012"), StringComparison.Ordinal) &&
+                   ComputeSha256(installed.ManifestPath) == originalManifest && ComputeSha256(dedicatedPath) == originalMash,
+                "An ambiguous native monster key must defer maintenance without removing the installed formation.");
+        }
+        // With neither class registered, the slot is now provably empty.
+        File.Delete(Path.Combine(game, "monsters", "BE", "BE_A", "BE_A.info.darkest"));
         catalog = BattleEncounterCatalog.Load(content, snapshot);
-        Assert(catalog.Encounters.Single(row => row.SourcePath == dedicatedPath).MashIndex == 1 &&
-               !catalog.Encounters.Single(row => row.SourcePath == dedicatedPath).CanPlaceDirectly,
-            "An unavailable historical formation must retain its numeric slot without remaining placeable.");
+        var stored = catalog.Encounters.Single(row => row.SourcePath == dedicatedPath);
+        Assert(stored.MashIndex == 1 && !stored.CanPlaceDirectly && stored.MonsterIds.SequenceEqual(["historical", "Az_A"]) &&
+               catalog.BridgeEncounters.Any(row => row.SourcePath == foreignPath && row.MonsterIds.SequenceEqual(["historical"])),
+            "Offer the surviving actor from the original source, but never repurpose an installed Bridge entry with a missing member.");
 
         foreach (var mashType in new[] { 0, 1, 2 })
         {

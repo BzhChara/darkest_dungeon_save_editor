@@ -72,6 +72,7 @@ public static partial class BattleEncounterCatalog
 
         // Uninitialized classes still occupy native slots, but cannot be placed.
         internal IReadOnlyDictionary<string, int?> AllSizes => Monsters.Sizes;
+        internal bool HasUnknownSize(string id) => Monsters.HasUnknownSize(id);
 
         internal IReadOnlyDictionary<string, int?> ReadUsableSizes()
         {

@@ -159,9 +159,9 @@ public sealed partial class ManagedBattleEncounterBridgeService
                 var retained = new List<ManagedBridgeEncounterManifest>();
                 foreach (var entry in table.Entries)
                 {
-                    var missing = entry.MonsterIds.Where(id => !monsters.ContainsKey(id)).ToArray();
-                    if (missing.Length == 0 && entry.MonsterIds.Any(id => monsters[id] is null))
+                    if (entry.MonsterIds.Any(finalTables.HasUnknownSize))
                         throw new InvalidOperationException(EditorText.Get("ManagedBattleEncounterBridgeService_Maintenance_012") + string.Join(", ", entry.MonsterIds));
+                    var missing = entry.MonsterIds.Where(id => !monsters.ContainsKey(id)).ToArray();
                     if (missing.Length > 0 || entry.MonsterIds.Count > 4 || entry.MonsterIds.Sum(id => monsters[id] ?? 0) > 4)
                     {
                         affectedBridgeTables.Add((table.DungeonId, table.Difficulty, entry.MashType));
